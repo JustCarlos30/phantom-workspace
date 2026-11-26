@@ -70,6 +70,12 @@ async function client(payload, context) {
   const call = args => jsonCommand(context, process.execPath, [cli, ...args, ...flags], { cwd: root, maxBuffer: PHANTOM_MAX_BUFFER, timeout: 30000 });
   return { root, workspace, cli, flags, call, config, nativeHome, backend: createHash('sha256').update(stable({ root, cli, nativeHome })).digest('hex') };
 }
+// Launch spec for the harness MCP Events server (stdio). Same CLI/config resolution as every other Phantom call.
+// Assumption: the harness serves MCP over stdio through `<cli> mcp`; the capability is verified at connect time.
+export async function phantomEventsConnection(payload, context) {
+  const c = await client(payload, context);
+  return { command: process.execPath, args: [c.cli, 'mcp', ...(c.config.phantomData !== undefined ? ['--data', c.nativeHome] : [])], cwd: c.root, workspace: c.root };
+}
 function unavailableReason(error) {
   const reason = error.message.includes('maxBuffer') ? 'el catálogo de Phantom supera el límite de lectura de 64 MiB; archiva o cancela tareas antiguas' : error.killed === true || error.code === 'ETIMEDOUT' ? 'la CLI de Phantom no respondió a tiempo' : error.message;
   return `Phantom unavailable: ${reason}`;
@@ -544,6 +550,7 @@ export async function phantom(method, payload, context) {
     catch (error) { return { available: false, items: [], reason: unavailableReason(error), observedAt: observedAt() }; }
   }
   if (method === 'phantom.control' && payload.action === 'run') return control(payload, context, await workspaceRoot(context, payload));
+  if (method === 'phantom.eventsConnection') return phantomEventsConnection(payload, context);
   const c = await client(payload, context);
   if (method === 'phantom.events') return events(payload, context, c);
   if (method === 'phantom.detail') return detail(payload, context, c);

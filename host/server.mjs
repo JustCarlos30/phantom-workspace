@@ -14,7 +14,9 @@ import { Repo } from './repo.mjs';
 import { createLimits } from './limits.mjs';
 import { agentContext, validateAgent, isDefaultTerminalTitle, cardPanelTitle, cardTitleOf, autoBindings, applyPlanOp } from './agents.mjs';
 import { nextPlanStep, planNote } from './plan-chain.mjs';
-import { validatePluginPanel } from '../shared/plugins.mjs';
+import { validatePluginPanel, validatePluginPreferences } from '../shared/plugins.mjs';
+import { createHarnessEvents } from '../integrations/harness-events.mjs';
+import { createHarnessEventNotices } from './harness-event-notices.mjs';
 import { roleEnv } from './merge-guard.mjs';
 import { handleReference, forgetNode, mentionBrief } from './references.mjs';
 import { MobileAccess } from './mobile.mjs';
@@ -71,7 +73,7 @@ export function probeSocket(socketPath) { return new Promise(resolve => { const 
 async function bounded(promise,milliseconds,label) {
   let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(`${label} timed out`)),milliseconds);})]);}finally{clearTimeout(timer);}
 }
-export async function createHost({dataDir=dataHome(),handleIntegration,shutdownIntegrations,mobileOptions,handoffOptions,processOptions,providerOptions,traceOptions,supervisorOptions}={}) {
+export async function createHost({dataDir=dataHome(),handleIntegration,shutdownIntegrations,mobileOptions,handoffOptions,processOptions,providerOptions,traceOptions,supervisorOptions,harnessEventsOptions}={}) {
   assert(!process.versions.electron,'Run the host with system Node, never Electron');
   dataDir=path.resolve(dataDir); fs.mkdirSync(dataDir,{recursive:true,mode:0o700}); fs.chmodSync(dataDir,0o700);
   const socketPath=path.join(dataDir,'host.sock'), lockPath=path.join(dataDir,'host.lock');
@@ -80,7 +82,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const arbitration=net.createServer();
   await new Promise((resolve,reject)=>{arbitration.once('error',()=>reject(new Error('Host already running or starting')));arbitration.listen('\0phantom-workspace-'+createHash('sha256').update(fs.realpathSync(dataDir)).digest('hex'),resolve);});
   try {fs.writeFileSync(lockPath,JSON.stringify({pid:process.pid}),{mode:0o600});}catch(e){arbitration.close();throw e;}
-  let store,terminals,chats,merges,branches,repo,server,mobile,android,providers,traces,supervisor,closingPromise,ownsSocket=false;
+  let store,terminals,chats,merges,branches,repo,server,mobile,android,providers,traces,supervisor,harness,closingPromise,ownsSocket=false;
   const clients=new Set();
   const limits=providerOptions?.limits??createLimits();
   // Effective provider policy: read from settings on every use, never cached as a fallback.
@@ -114,10 +116,11 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if(store&&!closingPromise&&event.type==='tool.status'&&event.status==='running'&&r?.source==='phantom'&&r.action==='run'&&typeof r.origin?.nodeId==='string')bindRunStart(r,event.workspaceId).catch(()=>{});
       if(store&&!closingPromise&&event.type==='tool.status'&&r?.source==='phantom'&&r.action==='run'&&typeof r.origin?.nodeId==='string'&&typeof r.taskId==='string'){
         const target={id:r.id,taskId:r.taskId,workspaceId:event.workspaceId??r.workspaceId,nodeId:r.origin.nodeId,via:r.origin.via==='chat'?'chat':'terminal',startedAt:r.createdAt};
-        if(event.status==='running')runWatch.track(target);
+        if(event.status==='running'){runWatch.track(target);harness?.remember(target);}
         else if(['completed','failed','stopped'].includes(event.status)){runWatch.untrack(r.id);finishCard(target,r).catch(()=>{});}
       }
-      if(store&&!closingPromise)runWake.accept(event);
+      // With a confirmed harness Events subscription the project hears through it; legacy wake only as explicit fallback.
+      if(store&&!closingPromise&&!harness?.live(event.workspaceId??r?.workspaceId))runWake.accept(event);
     }catch{}
     try{const step=store&&!closingPromise?planTarget(event):null;if(step)planChain(step).catch(()=>{});}catch{}
     try{if(store&&traces&&!closingPromise){traceRun(event);traceExit(event);}}catch{}
@@ -202,7 +205,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(!session||session.status!=='running'||session.nodeId!==node.id||!terminals.foreground(session.id)?.agent)return {};
     try{terminals.write(session.id,message+'\r');return {delivered:true};}catch{return {};}
   };
-  const runWatch=createRunWatch({fetchHealth,fetchTask:async target=>{const a=await routeIntegration('phantom.detail',{workspaceId:target.workspaceId,topic:'tasks',id:target.taskId});return a?.handled?a.result:undefined;},apply:applyLive,notify:deliverNotice,limit:noticeLimit,onTick:()=>runWake.flush()});
+  const runWatch=createRunWatch({fetchHealth,fetchTask:async target=>{const a=await routeIntegration('phantom.detail',{workspaceId:target.workspaceId,topic:'tasks',id:target.taskId});return a?.handled?a.result:undefined;},apply:applyLive,notify:(target,kind,message)=>harness?.live(target.workspaceId)?{}:deliverNotice(target,kind,message),limit:noticeLimit,onTick:()=>runWake.flush()});
   runWatch.start();
   // The run ended: the card always gets its final state, whatever happens to the notice or its recipient.
   const finishCard=async(target,controller)=>{
@@ -267,6 +270,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const dirtyWorkspaces=new Set();let dirtyGlobal=false,dirtyTimer;
   const markChanged=workspaceId=>{
     if(workspaceId)dirtyWorkspaces.add(workspaceId);else dirtyGlobal=true;
+    harness?.schedule();
     dirtyTimer??=setImmediate(()=>{dirtyTimer=undefined;const ids=[...dirtyWorkspaces],global=dirtyGlobal;dirtyWorkspaces.clear();dirtyGlobal=false;for(const workspaceId of ids)broadcast({type:'state.changed',workspaceId});if(global)broadcast({type:'state.changed'});});
   };
   const persist=workspaceId=>{store.persist();markChanged(workspaceId);};
@@ -280,6 +284,116 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       return integration(method,payload,{dataDir,workspace:payload.workspaceId?store.getWorkspace(payload.workspaceId):undefined,getWorkspace:id=>store.getWorkspace(id),state:store.state,persist:()=>persist(payload.workspaceId),emit,chatRunning:nodeId=>chats?.turns.has(nodeId),sessions:terminals.sessions.map(s=>terminals.descriptor(s)),...(envCwd!==undefined?{envCwd}:{})});
     })();inFlightIntegrations.add(request);try{return await request;}finally{inFlightIntegrations.delete(request);}
   };
+  // --- Harness MCP Events (phantom.task.activity): one persistent stdio subscription per Phantom-enabled project. ---
+  // Not the Workspace MCP server: here Workspace is the client. Targets come only from explicit mappings
+  // (terminal agent.cardId; runs launched from a chat/terminal, persisted); unknown tasks are retained, never guessed.
+  {
+    const opts=harnessEventsOptions??{},heDir=path.join(dataDir,'harness-events'),subs=new Map(),runTargets=new Map(),unavailable=new Map();
+    const retryMs=opts.retryMs??30000,rtFile=path.join(heDir,'run-targets.json');
+    const sha=v=>createHash('sha256').update(v).digest('hex').slice(0,32);
+    const nid=(w,n)=>`${w}|${n}`,split=id=>({workspaceId:id.slice(0,id.indexOf('|')),nodeId:id.slice(id.indexOf('|')+1)});
+    const asTarget=t=>({...split(t.id),via:t.kind==='chat'?'chat':'terminal'});
+    // runTargets survive restarts: a run launched before a restart must still reach its launcher.
+    try{
+      const raw=JSON.parse(fs.readFileSync(rtFile,'utf8'));
+      for(const [taskId,list] of Array.isArray(raw?.tasks)?raw.tasks:[]){
+        if(typeof taskId!=='string'||!Array.isArray(list))continue;
+        const byNode=new Map();
+        for(const t of list)if(t&&typeof t.workspaceId==='string'&&typeof t.nodeId==='string'&&['chat','terminal'].includes(t.via))byNode.set(t.nodeId,{workspaceId:t.workspaceId,nodeId:t.nodeId,via:t.via});
+        if(byNode.size)runTargets.set(taskId,byNode);
+      }
+    }catch{}
+    const saveTargets=()=>{
+      try{
+        fs.mkdirSync(heDir,{recursive:true,mode:0o700});
+        const tmp=`${rtFile}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp,JSON.stringify({v:1,tasks:[...runTargets].map(([taskId,byNode])=>[taskId,[...byNode.values()]])}),{mode:0o600});
+        fs.renameSync(tmp,rtFile);
+      }catch{}
+    };
+    const canHear=target=>{
+      if(closingPromise)return false;
+      let node;try{node=wakeNode(target);}catch{}
+      if(!node)return false;
+      if(target.via==='chat')return Boolean(node.data.chat?.provider)&&!chats.running(node.id)&&chats.turns.size+chats.operations.size<16&&!chats.get(node).queue.length;
+      let s;try{s=terminals.get(node.data.sessionId);}catch{}
+      return s?.status==='running'&&s.nodeId===node.id&&Boolean(terminals.foreground(s.id)?.agent);
+    };
+    const notices=createHarnessEventNotices({...opts.notices,file:path.join(heDir,'notices.json'),
+      resolveTargets:(ref,origin)=>{
+        let w;try{w=store.getWorkspace(origin.projectId);}catch{return [];}
+        const out=[],ok=(nodeId,via)=>{try{return Boolean(wakeNode({workspaceId:w.id,nodeId,via}));}catch{return false;}};
+        for(const n of w.nodes)if(n.type==='terminal'&&n.data.agent?.cardId===ref.taskId)out.push({id:nid(w.id,n.id),projectId:w.id,kind:'terminal'});
+        for(const t of runTargets.get(ref.taskId)?.values()??[])if(t.workspaceId===w.id&&ok(t.nodeId,t.via))out.push({id:nid(w.id,t.nodeId),projectId:w.id,kind:t.via});
+        return out;
+      },
+      isReady:target=>canHear(asTarget(target)),
+      deliver:async batch=>{const r=await deliverNotice(asTarget(batch.target),'harness',batch.text);if(!r?.delivered)throw new Error('El destinatario no pudo recibir el aviso');}});
+    // Flush only when something is waiting: an idle host must not rewrite the notice file.
+    let flushTimer,flushing=Promise.resolve();
+    const flush=()=>flushing=flushing.then(async()=>{if(closingPromise)return;const s=await notices.snapshot();if(s.pending||s.unmapped||s.inflight)await notices.flush();}).catch(()=>{});
+    const scheduleFlush=()=>{if(closingPromise||flushTimer)return;flushTimer=setTimeout(()=>{flushTimer=undefined;flush();},opts.flushDelayMs??50);flushTimer.unref?.();};
+    let reconcileTimer;
+    const schedule=()=>{if(closingPromise||reconcileTimer)return;reconcileTimer=setTimeout(()=>{reconcileTimer=undefined;reconcile();},opts.reconcileDelayMs??200);reconcileTimer.unref?.();scheduleFlush();};
+    const flushInterval=setInterval(()=>{
+      scheduleFlush();
+      // A failed subscription (capability missing, invalid_cursor, bad config) is retried at a bounded cadence, never silently reset.
+      if(opts.enabled!==false&&[...subs.values()].some(s=>s.state==='failed'&&Date.now()-s.failedAt>=retryMs))schedule();
+    },opts.flushMs??2000);flushInterval.unref?.();
+    const pluginOn=w=>{try{return validatePluginPreferences(w.plugins).phantom.enabled;}catch{return false;}};
+    const resolveConnection=opts.resolveConnection??(async w=>{const a=await routeIntegration('phantom.eventsConnection',{workspaceId:w.id});if(!a?.handled)throw new Error('Phantom no está disponible');return a.result;});
+    const keyOf=(id,c)=>sha(JSON.stringify([id,c.command,c.args,c.cwd,c.workspace,c.taskId??null,c.types??null]));
+    let chain=Promise.resolve();
+    const reconcile=()=>chain=chain.then(async()=>{
+      if(closingPromise||opts.enabled===false)return;
+      const want=new Map();
+      for(const w of [...store.state.workspaces])if(pluginOn(w)){
+        try{const c=await resolveConnection(w);want.set(w.id,{c,key:keyOf(w.id,c)});unavailable.delete(w.id);}
+        catch(error){unavailable.set(w.id,error.message);}
+      }
+      for(const id of [...unavailable.keys()])if(!store.state.workspaces.some(w=>w.id===id&&pluginOn(w)))unavailable.delete(id);
+      for(const [id,sub] of [...subs])if(want.get(id)?.key!==sub.key||(sub.state==='failed'&&Date.now()-sub.failedAt>=retryMs)){subs.delete(id);await sub.ev.stop().catch(()=>{});}
+      if(closingPromise)return;
+      for(const [id,{c,key}] of want){
+        if(subs.has(id))continue;
+        // One bad project configuration must not stop the others.
+        try{
+          const origin={projectId:id,source:`harness:${key.slice(0,16)}`,filter:{workspace:c.workspace,taskId:c.taskId??null,types:c.types??null,includeChildren:true}};
+          const sub={key,confirmed:false,state:'idle',failedAt:0};
+          sub.ev=createHarnessEvents({...opts.events,connection:{...c,stateFile:path.join(heDir,`${sha(id)}.json`)},
+            // Resolves only after the event is persisted/queued with its cursor in the notice outbox.
+            onEvent:async e=>{await notices.ingest({eventId:e.eventId,name:e.name,cursor:e.cursor,data:e.data},origin);scheduleFlush();},
+            onStatus:s=>{sub.state=s.state;if(s.state==='failed')sub.failedAt=Date.now();if(s.state==='connected')sub.confirmed=true;broadcast({type:'harness.events.status',workspaceId:id,state:s.state,fallback:!harness.live(id),reason:s.lastError?.reason});}});
+          subs.set(id,sub);
+          unavailable.delete(id);
+          sub.ev.start().catch(()=>{});
+        }catch(error){unavailable.set(id,error.message);}
+      }
+    }).catch(()=>{});
+    harness={
+      // Legacy runWatch notices / runWake continuations stay off only while the subscription is confirmed and not failed.
+      live:workspaceId=>{const s=subs.get(workspaceId);return Boolean(s?.confirmed)&&!['failed','stopped','idle'].includes(s.state);},
+      remember:target=>{
+        const known=runTargets.get(target.taskId),prev=known?.get(target.nodeId);
+        const byNode=known??new Map();byNode.set(target.nodeId,{workspaceId:target.workspaceId,nodeId:target.nodeId,via:target.via});
+        runTargets.delete(target.taskId);runTargets.set(target.taskId,byNode);
+        while(runTargets.size>500)runTargets.delete(runTargets.keys().next().value);
+        if(!prev||prev.workspaceId!==target.workspaceId||prev.via!==target.via||!known)saveTargets();
+        scheduleFlush();
+      },
+      schedule,
+      reconcile:async()=>{await reconcile();},
+      flush,
+      status:()=>[...subs].map(([workspaceId,s])=>({workspaceId,...s.ev.getStatus(),confirmed:s.confirmed,fallback:!harness.live(workspaceId)}))
+        .concat([...unavailable].map(([workspaceId,reason])=>({workspaceId,state:'unavailable',lastError:{reason:'unavailable',message:reason},confirmed:false,fallback:true}))),
+      async stop(){
+        clearTimeout(flushTimer);clearTimeout(reconcileTimer);clearInterval(flushInterval);flushTimer=undefined;reconcileTimer=undefined;
+        await chain;
+        await Promise.allSettled([...subs.values()].map(s=>s.ev.stop()));
+        await flushing;await notices.close();
+      },
+    };
+  }
   // --- Agent observability: durable traces (host/agent-traces.mjs) and the workspace supervisor ---------------------
   // Ownership is explicit data. A Phantom run is attributed to the node its verified origin names; a chat root is
   // the deterministic root of that node and provider; PTY sub-agents arrive only through their live session.
@@ -435,6 +549,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(method==='android.bootstrap') return android.bootstrap();
     if(method==='android.approve') return android.approve(p);
     if(method==='android.revoke') return android.revoke(p);
+    if(method==='harness.events.status') return harness.status();
     if(method==='system.info') return {platform:process.platform,node:process.version,pid:process.pid,dataDir};
     if(method==='state.get') {const state=structuredClone(store.state);delete state.terminalHistory;state.settings=publicSettings(state.settings);return state;}
     if(method==='settings.update') {
@@ -729,6 +844,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     try{supervisor?.close();}catch{}
     closingPromise=(async()=>{
       try {
+        try{await bounded(Promise.resolve().then(()=>harness?.stop()),5000,'Harness events shutdown');}catch{}
         try { await Promise.all([mobile?.stop(),android?.stop()]); } finally {
           // Let short RPCs finish, then stop integration-owned work; never import
           // production adapters solely to close a host using injected fixtures.
@@ -778,7 +894,8 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       send(socket,{event:{type:'connection',status:'connected'}});
     });
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(socketPath,()=>{ownsSocket=true;fs.chmodSync(socketPath,0o600);resolve();});});
-    return {invoke,close,store,terminals,chats,merges,traces,supervisor,server,socketPath,emit};
+    harness.reconcile().catch(()=>{});
+    return {invoke,close,store,terminals,chats,merges,traces,supervisor,server,socketPath,emit,harnessEvents:harness};
   } catch(e) {await close();throw e;}
 }
 export const startHost=createHost;
