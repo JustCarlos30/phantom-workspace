@@ -255,7 +255,7 @@ export const EncargoPhantomCierre = { render: () => <div style={{ display: 'grid
 
 // Header de terminal: misma estructura que CanvasNode para que apliquen las reglas de .canvas-node[data-type=terminal] > .node-header.
 const HEADER_SUMMARIES = [
-  { tone: 'working', label: 'Trabajando', now: 'Editando', nowDetail: 'src/canvas-ui.css', age: '2 min' },
+  { tone: 'working', label: 'Trabajando', now: 'Editando', nowDetail: 'src/canvas-ui.css y src/stories/Conversations.stories.jsx con una acción muy larga', age: '2 min' },
   { tone: 'attention', label: 'Te necesita' },
   { tone: 'error', label: 'Falló' },
   { tone: 'success', label: 'Terminó' },
@@ -273,10 +273,10 @@ const HeaderExample = ({ summary, width }) => <article className="canvas-node" d
   </header>
 </article>;
 export const HeaderTerminalEstados = { render: () => <div style={{ display: 'grid', gap: 16, justifyItems: 'start' }}>
-  {[480, 300].flatMap(width => HEADER_SUMMARIES.map(summary => <HeaderExample key={`${width}-${summary.tone}`} summary={summary} width={width} />))}
+  {[720, 480, 400].flatMap(width => HEADER_SUMMARIES.map(summary => <HeaderExample key={`${width}-${summary.tone}`} summary={summary} width={width} />))}
 </div>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  for (const label of ['Trabajando', 'Te necesita', 'Falló', 'Terminó', 'En reposo']) await expect(canvas.getAllByText(label).length).toBe(2);
+  for (const label of ['Trabajando', 'Te necesita', 'Falló', 'Terminó', 'En reposo']) await expect(canvas.getAllByText(label).length).toBe(3);
   await expect(canvas.getAllByText('Editando')[0]).toBeVisible();
 } };
 

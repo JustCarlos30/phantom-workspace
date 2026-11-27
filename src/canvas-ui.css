@@ -412,16 +412,14 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-node > .node-header > .panel-now { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); font: var(--t-support); white-space: nowrap; text-overflow: ellipsis; }
 .canvas-node > .node-header > .panel-age { flex: none; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .canvas-node:is(.overview, .compact) > .node-header > :is(.panel-now, .panel-age) { display: none; }
-/* Terminal: el título conserva 96 px; cede primero la acción (elipsis), luego la antigüedad; el estado nunca se trunca. */
+/* Orden de cesión: 1º la acción (base 0, solo usa lo que sobra), 2º el título hasta 96 px (peso 100000), 3º el texto del estado (la palabra salta a una línea recortada); los controles nunca se recortan. */
 .canvas-node[data-type="terminal"] > header.node-header { container: terminal-header / inline-size; }
-.canvas-node[data-type="terminal"] > .node-header > .node-title { min-width: 96px; }
-/* Base en su ancho natural: el título solo se trunca cuando el estado ya colapsó hasta su marca. */
-.canvas-node[data-type="terminal"] > .node-header > .node-title { flex: 1 1 auto; }
-.canvas-node[data-type="terminal"] > .node-header > .panel-now { flex-shrink: 1000; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-now { flex: 1 1 0; min-width: 0; }
+.canvas-node[data-type="terminal"] > .node-header > .node-title { flex: 0 100000 auto; min-width: 96px; }
 @container terminal-header (max-width: 340px) { .canvas-node[data-type="terminal"] > .node-header > .panel-age { display: none; } }
 .canvas-node[data-type="terminal"] > .node-header > .icon-button { flex: none; }
-/* El estado cede el texto sin umbral: si no cabe marca + palabra, la palabra salta a una segunda línea recortada. */
-.canvas-node[data-type="terminal"] > .node-header > .panel-state { flex: 0 100 auto; flex-basis: max-content; min-width: 6px; flex-wrap: wrap; align-content: flex-start; row-gap: 16px; height: 16px; overflow: hidden; }
+.canvas-node[data-type="terminal"] > .node-header > button.icon-button:first-of-type { margin-left: auto; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-state { flex: 0 1 max-content; min-width: 6px; flex-wrap: wrap; align-content: flex-start; row-gap: 16px; height: 16px; overflow: hidden; }
 .canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-mark { margin: 5px 0; }
 .canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-word { white-space: nowrap; }
 .canvas-node[data-type="terminal"]:not(.overview) > .node-header { height: 48px; min-height: 48px; }

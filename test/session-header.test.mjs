@@ -36,11 +36,11 @@ test('el estado cede su texto por wrap + altura fija + overflow, sin umbral de 3
   assert.match(state[1], /flex-wrap: wrap/);
   assert.match(state[1], /height: 16px/);
   assert.match(state[1], /overflow: hidden/);
-  assert.match(state[1], /flex: 0 100 auto/);
-  assert.match(state[1], /flex-basis: max-content/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ flex: 1 1 auto; \}/);
+  assert.match(state[1], /flex: 0 1 max-content/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ flex: 0 100000 auto; min-width: 96px; \}/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > button\.icon-button:first-of-type \{ margin-left: auto; \}/);
   assert.match(canvasCss, /\.panel-state > \.panel-state-word \{ white-space: nowrap; \}/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px; \}/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.panel-now \{ flex: 1 1 0; min-width: 0; \}/);
   assert.match(state[1], /row-gap: 16px/);
   assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.panel-state > \.panel-state-mark \{ margin: 5px 0; \}/);
   assert.match(notch, /<span className="panel-state-word">\{summary\.label\}<\/span>/);
@@ -135,8 +135,8 @@ test('CanvasNode pasa onSummary y solo pinta acción en working/attention', () =
 });
 
 test('el título del header de terminal conserva 96 px y la acción cede antes', () => {
-  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px; \}/);
-  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.panel-now \{ flex-shrink: 1000; \}/);
+  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ flex: 0 100000 auto; min-width: 96px; \}/);
+  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.panel-now \{ flex: 1 1 0; min-width: 0; \}/);
   assert.match(canvasCss, /@container terminal-header \([^)]*\) \{ [^{]*\.panel-age \{ display: none; \} \}/);
 });
 
