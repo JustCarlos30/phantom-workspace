@@ -81,7 +81,7 @@ export function createQuotaFlow({ decide, queue, inhibitor, limits, enabledEngin
   }
   async function process(target, controller) {
     const task = await fetchTask(target);
-    const reason = clean(controller?.error ?? task?.blockedReason ?? task?.reason ?? task?.run?.blockedReason ?? task?.error, 600);
+    const reason = clean(reasonFromDump(firstText(task?.blockedReason, task?.reason, task?.run?.blockedReason, task?.error, controller?.error)), 600);
     const blocker = classifyBlocker(reason, { ...task, id: target.taskId });
     if (blocker?.category !== 'rate_limit') return false;
     const from = splitModel(controller?.requestedModel ?? task?.contract?.model);

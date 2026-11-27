@@ -107,6 +107,10 @@ test('queueNote indica el traslado a la cuenta B usando el nombre de limits', ()
   assert.equal(queueNote({ taskId: 't2', state: 'moved', from: 'A', to: 'B' }, { providers: [{ id: 'B', label: 'Codex' }] }), 'movida a cuenta Codex');
 });
 
+test('queueNote acepta rerouted como alias de moved', () => {
+  assert.equal(queueNote({ taskId: 't2', state: 'rerouted', to: 'B' }), 'movida a cuenta B');
+});
+
 test('queueNote devuelve null para estados no tratados', () => {
   assert.equal(queueNote({ taskId: 't3', state: 'running' }), null);
   assert.equal(queueNote(undefined), null);

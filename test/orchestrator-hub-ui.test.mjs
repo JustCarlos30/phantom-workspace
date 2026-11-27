@@ -292,6 +292,7 @@ test('compositor: isla de 720 px centrada, Enviar marfil con borrador y campo de
 });
 
 const thread = (page, project = 'Alfa') => region(page, new RegExp(`^Conversación con el orquestador de ${project}`));
+const decisions = (page, project = 'Alfa') => region(page, new RegExp(`^Decisiones pendientes del orquestador de ${project}`));
 
 test('el hilo del orquestador del proyecto destino muestra su respuesta, es colapsable y conserva la última lectura sin conexión', async () => {
   const page = await render({ width: 900 });
@@ -333,15 +334,16 @@ test('enviar con un orquestador de chat usa chat.send al nodo y el mensaje apare
 
 test('un permiso pendiente del orquestador se responde desde el hub', async () => {
   const page = await render({ width: 900 });
-  const box = thread(page);
-  await box.getByRole('group', { name: /write pide permiso/ }).waitFor();
-  await box.getByRole('button', { name: 'Aprobar' }).click();
-  await until(async () => (await box.getByRole('button', { name: 'Aprobar' }).count()) === 0);
-  await box.getByText('Aprobado').waitFor();
+  const dock = decisions(page);
+  await dock.getByRole('group', { name: /write pide permiso/ }).waitFor();
+  assert.match(await thread(page).innerText(), /Quiere usar[\s\S]*write/, 'el hilo deja una fila de atención');
+  await dock.getByRole('button', { name: 'Sí, esta vez' }).click();
+  await until(async () => (await page.getByRole('button', { name: 'Sí, esta vez' }).count()) === 0);
+  await thread(page).getByText('Aprobado').waitFor();
   const answers = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.permission.answer').map(call => call.payload));
   assert.deepEqual(answers, [{ workspaceId: 'hub-alfa', nodeId: 'n-alfa-orch', requestId: 'hub-perm', decision: 'allow' }]);
   await close(page);
-  results.push('Permiso pendiente en el hilo con Rechazar/Siempre/Aprobar; Aprobar llama chat.permission.answer al nodo y la fila pasa a «Aprobado».');
+  results.push('Permiso pendiente en el dock de decisión con «Sí, esta vez», «Sí, y no volver a preguntar en esta conversación» y «No»; «Sí, esta vez» llama chat.permission.answer al nodo y la fila del hilo pasa a «Aprobado».');
 });
 
 test('cambiar de destino cambia de hilo: terminal con «Abrir sesión», sin orquestador con estado vacío, y el borrador sigue', async () => {
@@ -397,23 +399,23 @@ test('a 900 px el hilo abre por defecto con mensajes y «Conversación» empieza
   results.push('A 900 px el hilo abre por defecto con mensajes y el botón «Conversación» arranca en la misma x (≤ 1 px) que los encabezados de grupo y la isla del compositor.');
 });
 
-test('a 320 px el permiso pendiente se ve completo con sus tres acciones dentro del hilo', async () => {
+test('a 320 px el permiso pendiente se ve completo con sus tres acciones en el dock de decisión', async () => {
   const page = await render({ width: 320 });
-  const box = thread(page);
-  await box.getByRole('group', { name: /write pide permiso/ }).waitFor();
+  await decisions(page).getByRole('group', { name: /write pide permiso/ }).waitFor();
   const found = await page.evaluate(() => {
-    const log = document.querySelector('.oh-thread .pc-thread').getBoundingClientRect();
-    const group = document.querySelector('.oh-thread [role="group"]');
-    const items = [group, ...group.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top - log.top, bottom: log.bottom - r.bottom, left: r.left, right: window.innerWidth - r.right }; });
-    return { items, count: group.querySelectorAll('button').length, page: document.documentElement.scrollWidth - window.innerWidth, composer: !!document.querySelector('.oh-field') };
+    const dock = document.querySelector('.oh-decisions').getBoundingClientRect(), hub = document.querySelector('.oh').getBoundingClientRect();
+    const group = document.querySelector('.oh-decisions [role="group"]');
+    const items = [group, ...group.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top - dock.top, bottom: dock.bottom - r.bottom, left: r.left, right: window.innerWidth - r.right }; });
+    return { items, count: group.querySelectorAll('button').length, dock: { top: dock.top - hub.top, bottom: hub.bottom - dock.bottom }, page: document.documentElement.scrollWidth - window.innerWidth, composer: !!document.querySelector('.oh-field') };
   });
   assert.equal(found.count, 3, 'tres acciones');
-  for (const item of found.items) assert.ok(item.top >= -1 && item.bottom >= -1 && item.left >= -1 && item.right >= -1, `visible dentro del hilo ${JSON.stringify(item)}`);
+  assert.ok(found.dock.top >= -1 && found.dock.bottom >= -1, `el dock queda dentro del hub ${JSON.stringify(found.dock)}`);
+  for (const item of found.items) assert.ok(item.top >= -1 && item.bottom >= -1 && item.left >= -1 && item.right >= -1, `visible dentro del dock ${JSON.stringify(item)}`);
   assert.ok(found.page <= 0 && found.composer);
   assert.ok(await page.getByRole('textbox', { name: /^Mensaje para el orquestador/ }).isVisible());
   await page.screenshot({ path: `${artifacts}/orchestrator-hub-permission-320.png` });
   await close(page);
-  results.push('A 320 px el permiso pendiente con Rechazar/Siempre/Aprobar queda completamente visible dentro del hilo (alto mínimo 160 px), sin desborde horizontal y con el compositor a la vista.');
+  results.push('A 320 px el permiso pendiente con sus tres acciones queda completamente visible en el dock de decisión entre el hilo y el compositor, sin desborde horizontal y con el compositor a la vista.');
 });
 
 async function until(check, ms = 5000) {

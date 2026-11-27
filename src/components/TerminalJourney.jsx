@@ -3,15 +3,21 @@ import { AlertCircle, Ban, Check, ChevronRight, CircleDot, CircleHelp, Clock, Co
 import '../terminal-journey.css';
 
 // Recorrido de una terminal a partir de terminalJourney(): franja de fases, actividad con antigüedad y detalle plegable.
+// La palabra y el tono salen de sessionState (session-state.mjs); aquí solo se pintan.
 // Presentación pura; no hay botones propios: los controles existentes de la tarjeta se conservan en sus consumidores.
 const KIND_ICON = { discovery: Search, planning: Compass, develop: Pencil, checks: ListChecks, judge: ShieldCheck, repair: Wrench, children: Network, integration: GitMerge, wait: Clock, step: CircleDot };
 const END_ICON = { done: Check, blocked: AlertCircle, stopped: Ban };
 const STATUS_TEXT = { done: 'Hecha', current: 'En curso', blocked: 'Bloqueada', pending: 'Pendiente', stopped: 'Detenida', unknown: 'Sin estado' };
 const SOURCE_LABEL = { subagent: 'Subagente', child: 'Hijo', task: 'Encargo' };
 
-function PhaseIcon({ phase }) {
-  const Icon = phase.status === 'done' ? Check : phase.kind === 'end' ? END_ICON[phase.status] || CircleHelp : phase.status === 'unknown' ? CircleHelp : KIND_ICON[phase.kind] || CircleDot;
+// Único juego de iconos de fase; lo comparten la franja y el plan completo (PlanPhases).
+export function PhaseIcon({ phase }) {
+  const Icon = phase.status === 'done' ? Check : phase.kind === 'end' ? END_ICON[phase.status] || CircleHelp : phase.status === 'blocked' ? AlertCircle : phase.status === 'unknown' ? CircleHelp : KIND_ICON[phase.kind] || CircleDot;
   return <Icon size={12} strokeWidth={1.75} aria-hidden="true" />;
+}
+
+export function PhaseMark({ phase }) {
+  return <span className="tj-mark" data-status={phase.status}><PhaseIcon phase={phase} /></span>;
 }
 
 // Una sola vez: si el estado solo repite la fase actual no se muestra (queda para lectores); si la antecede, solo el resto.
@@ -24,7 +30,7 @@ function statusText(statusLabel, phases, blocker) {
   return label.startsWith(`${current} · `) ? label.slice(current.length + 3) : label;
 }
 
-export default function TerminalJourney({ view, compact = false }) {
+export default function TerminalJourney({ view, compact = false, hideStatus = false }) {
   const [open, setOpen] = React.useState(false);
   const bodyId = React.useId();
   if (!view) return null;
@@ -40,16 +46,16 @@ export default function TerminalJourney({ view, compact = false }) {
   if (technical) rows.push(['Técnico', technical, true]);
   return <section className="tj" data-tone={tone} data-compact={compact ? 'true' : undefined} aria-label="Recorrido de la terminal">
     <div className="tj-line">
-      <strong className={shown ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown || statusLabel}</strong>
+      <strong className={shown && !hideStatus ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown || statusLabel}</strong>
       {phases.length > 0 && <ol className="tj-strip" aria-label="Fases">
         {phases.map(phase => <li key={phase.key} className="tj-phase" data-status={phase.status} data-kind={phase.kind} aria-current={phase.current ? 'step' : undefined} title={phase.detail ? `${phase.label} · ${phase.detail}` : phase.label}>
-          <span className="tj-mark"><PhaseIcon phase={phase} /></span>
+          <PhaseMark phase={phase} />
           <span className="tj-phase-label">{phase.label}{!compact && phase.detail && <span className="tj-phase-detail"> · {phase.detail}</span>}</span>
           <span className="tj-sr">{STATUS_TEXT[phase.status] || STATUS_TEXT.unknown}{phase.detail ? `: ${phase.detail}` : ''}</span>
         </li>)}
       </ol>}
       {activity && <p className="tj-now" title={activity.detail ? `${activity.label} · ${activity.detail}` : activity.label}>
-        <span className="tj-now-label">{activity.label}</span>
+        <span className="tj-now-label">{activity.label}{technical && <span className="tj-now-detail"> {technical}</span>}</span>
         {activity.age && <span className="tj-age">· hace {activity.age}</span>}
       </p>}
       {rows.length > 0 && <button type="button" className="tj-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(value => !value)}>Detalles<ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /></button>}
@@ -74,7 +80,7 @@ export function TerminalDelegates({ view }) {
   return <details className="tj-delegates" data-running={running > 0 ? 'true' : undefined}>
     <summary><Cpu size={14} strokeWidth={1.75} aria-hidden="true" /><span className="tj-delegates-summary">{summary}</span><ChevronRight className="tj-caret" size={14} aria-hidden="true" /></summary>
     <ul className="tj-delegate-list" aria-label="Delegaciones">
-      {items.map(item => <li key={item.key} className="tj-delegate" data-status={item.status}>
+      {items.map(item => <li key={item.key} className="tj-delegate" data-status={item.status} data-tone={item.tone}>
         <i className="tj-delegate-dot" aria-hidden="true" />
         <span className="tj-delegate-main"><strong title={item.label}>{item.label}</strong><em>{item.type || SOURCE_LABEL[item.source]}</em></span>
         <span className="tj-delegate-state">{item.statusLabel}</span>

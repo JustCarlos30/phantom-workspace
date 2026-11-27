@@ -1,14 +1,14 @@
 /* Recorrido de la terminal: franja de fases, actividad y delegaciones. Solo tokens del sistema; sin bordes de caja. */
 .tj { position: relative; container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; color: var(--muted); font: var(--t-support); }
 .tj-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); min-width: 0; min-height: 24px; }
-.tj-status { flex-shrink: 0; max-width: 100%; color: var(--ink); font-weight: 500; }
+.tj-status { flex-shrink: 0; max-width: 100%; color: var(--muted); font-weight: 500; }
 .tj[data-tone="working"] .tj-status { color: var(--working); }
 .tj[data-tone="attention"] .tj-status { color: var(--attention); }
-.tj[data-tone="review"] .tj-status { color: var(--success); }
+.tj[data-tone="success"] .tj-status { color: var(--success); }
 .tj[data-tone="error"] .tj-status { color: var(--danger); }
-.tj[data-tone="unknown"] .tj-status { color: var(--ink-3); }
 .tj-now { display: flex; flex: 1 1 0; justify-content: flex-end; gap: 4px; min-width: 0; margin: 0; }
 .tj-now-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tj-now-detail { color: var(--ink-3); font-family: var(--mono); }
 .tj-age { flex-shrink: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tj-warning, .tj-blocker-summary { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .tj-warning { color: var(--attention); }
@@ -18,13 +18,15 @@
 .tj-phase + .tj-phase::before { content: ""; flex-shrink: 0; width: 12px; height: 1px; margin: 0 2px 0 6px; background: var(--hairline); }
 .tj-phase[data-status="done"] + .tj-phase::before { background: var(--ink-3); }
 .tj-mark { display: grid; flex-shrink: 0; place-items: center; width: 16px; height: 16px; color: var(--ink-3); transition: color var(--dur-fast) linear; }
-.tj-phase[data-status="done"] .tj-mark { color: var(--muted); }
-.tj-phase[data-status="current"] .tj-mark { color: var(--ink); }
-.tj[data-tone="working"] .tj-phase[data-status="current"] .tj-mark { color: var(--working); }
+/* La marca lleva su propio data-status: la comparten la franja y el plan completo (PlanPhases). */
+.tj-mark[data-status="done"], .tj-mark[data-status="stopped"] { color: var(--muted); }
+.tj-mark[data-status="current"] { color: var(--ink); }
+.tj[data-tone="working"] .tj-mark[data-status="current"] { color: var(--working); }
+.tj[data-tone="success"] .tj-mark[data-status="current"] { color: var(--success); }
 /* Atención es tinta o marca compacta, nunca una superficie teñida: solo el icono toma el tono. */
-.tj[data-tone="attention"] .tj-phase[data-status="current"] .tj-mark, .tj-phase[data-status="blocked"] .tj-mark { color: var(--attention); }
-.tj[data-tone="error"] .tj-phase[data-status="current"] .tj-mark, .tj[data-tone="error"] .tj-phase[data-status="blocked"] .tj-mark { color: var(--danger); }
-.tj-phase[data-status="stopped"] .tj-mark { color: var(--muted); }
+.tj[data-tone="attention"] .tj-mark[data-status="current"], .tj-mark[data-status="blocked"] { color: var(--attention); }
+.tj[data-tone="error"] .tj-mark:is([data-status="current"], [data-status="blocked"]) { color: var(--danger); }
+.plan-phase-head > .tj-mark { width: 14px; height: 14px; }
 .tj-phase-label { min-width: 0; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .tj-phase[data-status="done"] .tj-phase-label { color: var(--muted); }
 .tj-phase[data-status="current"] .tj-phase-label, .tj-phase[data-status="blocked"] .tj-phase-label { color: var(--ink); font-weight: 500; }
@@ -56,12 +58,12 @@
 .tj-delegate-list { display: flex; flex-direction: column; gap: var(--s-1); margin: 0; padding: var(--s-2) 0 0; list-style: none; }
 .tj-delegate { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s-2); min-width: 0; }
 .tj-delegate-dot { width: 6px; height: 6px; border-radius: var(--r-mark); background: var(--ink-3); align-self: center; }
-.tj-delegate[data-status="running"] .tj-delegate-dot { background: var(--working); }
-.tj-delegate[data-status="done"] .tj-delegate-dot { background: var(--success); }
-.tj-delegate[data-status="error"] .tj-delegate-dot { background: var(--danger); }
+.tj-delegate[data-tone="working"] .tj-delegate-dot { background: var(--working); }
+.tj-delegate[data-tone="success"] .tj-delegate-dot { background: var(--success); }
+.tj-delegate[data-tone="error"] .tj-delegate-dot { background: var(--danger); }
 /* Marca compacta: el punto toma la tinta ámbar del texto, sin superficie teñida. */
-.tj-delegate[data-status="blocked"] .tj-delegate-dot { color: var(--attention); background: currentColor; }
-.tj-delegate[data-status="blocked"] .tj-delegate-state { color: var(--attention); }
+.tj-delegate[data-tone="attention"] .tj-delegate-dot { color: var(--attention); background: currentColor; }
+.tj-delegate[data-tone="attention"] .tj-delegate-state { color: var(--attention); }
 .tj-delegate-main { display: flex; gap: 6px; min-width: 0; }
 .tj-delegate-main strong { min-width: 0; overflow: hidden; color: var(--ink); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .tj-delegate-main em { flex-shrink: 0; color: var(--ink-3); font-style: normal; }
@@ -71,6 +73,7 @@
 @container (max-width: 479px) {
   .tj-toggle { margin-left: auto; }
   .tj-now { order: 1; flex: 1 0 100%; justify-content: flex-start; }
+  .tj-phase[data-status="done"] .tj-phase-label { display: none; }
 }
 @container (max-width: 319px) {
   .tj-phase:not([aria-current]) .tj-phase-label { display: none; }

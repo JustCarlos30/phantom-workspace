@@ -385,7 +385,7 @@ const run = (extra = {}) => ({ id: 'task_1', title: 'Rediseñar filas', goal: 'R
 test('a working sub-agent is live, names its current step and counts steps without a percentage', () => {
   const view = delegateView(sub('running', { type: 'Explore', model: 'anthropic/claude-sonnet-5-5', total: 12, steps: [{ id: 'a', name: 'Read', detail: 'a.js', status: 'done' }, { id: 'b', name: 'Grep', detail: 'delegate', status: 'running' }, { id: 'c', name: 'Edit', detail: 'x', status: 'done' }], prompt: 'Revisa', text: 'Voy bien' }, { output: '' }));
   assert.deepEqual([view.kind, view.label, view.id, view.title, view.tone, view.stateLabel], ['subagent', 'Subagente', 'toolu_1', 'Revisar el modelo', 'live', 'Trabajando']);
-  assert.deepEqual(view.now, { label: 'Grep', detail: 'delegate' });
+  assert.deepEqual(view.now, { label: 'Buscando', detail: 'delegate' });
   assert.equal(view.model, 'claude-sonnet-5-5');
   assert.deepEqual(view.meta, ['Explore', '12 pasos']);
   assert.equal(view.attention, null);
@@ -420,7 +420,9 @@ test('a sub-agent asks for the user only with a pending question and measures ti
 test('a working assignment is live and shows the recorded activity, never a percentage', () => {
   const view = delegateView(run({ model: 'claude-code/sonnet', turns: 7, tools: 31, activity: { current: { label: 'Editar', detail: 'src/a.mjs' }, total: 31 }, phases: [{ key: 'prep' }], checks: [{ name: 'build', result: 'Sin resultado' }] }));
   assert.deepEqual([view.kind, view.label, view.id, view.title, view.tone, view.stateLabel, view.duration, view.model], ['run', 'Encargo', 'task_1', 'Rediseñar filas', 'live', 'En curso', '2 min 00 s', 'sonnet']);
-  assert.deepEqual(view.now, { label: 'Editar', detail: 'src/a.mjs' });
+  assert.deepEqual(view.now, { label: 'Editando', detail: 'src/a.mjs' });
+  assert.deepEqual(delegateView(run({ activity: { current: { label: 'Phantom', detail: 'x' } } })).now, { label: 'Phantom', detail: 'x' });
+  assert.deepEqual(delegateView(run({ activity: { current: { kind: 'read', label: 'Leer', detail: 'a.md' } } })).now, { label: 'Leyendo', detail: 'a.md' });
   assert.deepEqual(view.meta, ['7 turnos', '31 herramientas', '1 check sin resultado']);
   assert.deepEqual(view.sections.map(section => section.key), ['phases', 'checks', 'activity']);
   assert.equal(JSON.stringify(view).includes('%'), false);
