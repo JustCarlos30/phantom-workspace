@@ -377,6 +377,10 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-continuation p { margin: 0; }
 .pc-continuation label { display: flex; flex-direction: column; gap: 4px; }
 .pc-continuation textarea { min-height: 96px; resize: vertical; }
+.pc-terminal-continuation { overflow: auto; overflow-wrap: anywhere; padding: 2px; }
+.pc-terminal-continuation textarea { box-sizing: border-box; width: 100%; min-height: 72px; max-height: 30vh; padding: 8px; }
+.pc-continuation-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-terminal-continuation .button { white-space: normal; text-align: start; }
 .pc-session-row:focus:not(:focus-visible):not(:hover) { background-color: transparent; }
 .pc-session-row:active:not(:disabled, :hover) { background-color: transparent; }
 .pc-session-settings:has(.pc-session-row:hover) .pc-session-row[aria-expanded="true"]:not(:hover) { background-color: transparent; }
@@ -711,6 +715,8 @@ button.pc-reasoning:hover:not(:disabled), button.pc-reasoning.is-open { backgrou
 .pc-nudge-actions { display: flex; align-items: center; gap: 2px; }
 .pc-nudge-actions > button:not(.pc-icon) { padding: 5px 9px; border-radius: var(--r-ctl); color: var(--ink); font: 600 12px/1 var(--sans); white-space: nowrap; cursor: pointer; }
 .pc-nudge-actions > button:not(.pc-icon):hover { background: var(--fill-3); }
+.pc-nudge > .pc-terminal-action { grid-column: 2 / -1; min-width: 0; }
+.pc-terminal-action button { padding: 5px 9px; white-space: normal; text-align: start; }
 @media (prefers-reduced-motion: reduce) { .pc-nudge { animation: none; } }
 .pc-context-cap { margin: -4px 0 0; color: var(--muted); font-size: 11px; }
 .pc-context-cap.is-active { color: var(--ink-3); font-weight: 500; }

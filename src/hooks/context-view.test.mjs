@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pinnedRef, readerKind, emptyMessage, compactionBlocked } from './context-view.mjs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { pinnedRef, readerKind, emptyMessage, compactionBlocked, terminalContinuationBlocked, terminalDestination, validTerminalSummary } from './context-view.mjs';
 
 test('Compactación solo se ofrece en sesiones soportadas, conectadas y sin cola ni operación', () => {
   const chat = { provider: 'opencode', sessionId: 'native-session', running: false, queue: [] };
@@ -34,4 +39,116 @@ test('emptyMessage ofrece vacíos según pestaña y búsqueda', () => {
   assert.equal(emptyMessage('docs', ' guía '), 'Sin resultados para “guía”.');
   for (const query of ['', '   ', null, undefined]) assert.equal(emptyMessage('decisions', query), 'Aún no hay decisiones. Declara la primera para que los agentes la recuerden.');
   for (const query of ['guía', ' guía ']) assert.equal(emptyMessage('decisions', query), 'Sin resultados para “guía”.');
+});
+
+test('La continuidad no abre terminal con cola, ejecución, desconexión u operación activa', () => {
+  const chat = { provider: 'claude', sessionId: 'chat', queue: [] };
+  assert.equal(terminalContinuationBlocked(chat, true), '');
+  assert.match(terminalContinuationBlocked(chat, false), /Conecta/);
+  assert.match(terminalContinuationBlocked(chat, true, true), /operación/);
+  assert.match(terminalContinuationBlocked({ ...chat, running: true }, true), /operación/);
+  assert.match(terminalContinuationBlocked({ ...chat, operation: 'capabilities' }, true), /operación/);
+  assert.match(terminalContinuationBlocked({ ...chat, queue: [{ id: 'q' }] }, true), /cola/);
+});
+
+test('El resumen requiere texto y respeta el límite inclusive', () => {
+  for (const summary of [null, undefined, '', '  \n\t', 'x'.repeat(32769)]) assert.equal(validTerminalSummary(summary), false);
+  assert.equal(validTerminalSummary('x'.repeat(32768)), true);
+});
+
+test('Una conversación cargada con destino confirmado queda en solo lectura', () => {
+  const done = { status: 'done', nodeId: 'terminal', sessionId: 'destino', summary: 'Revisado' };
+  const chat = { provider: 'codex', sessionId: 'source', meta: { terminalContinuation: done } };
+  assert.strictEqual(terminalDestination(chat), done);
+  assert.equal(terminalDestination({ terminalContinuation: { ...done, status: 'error' } }), null);
+  assert.match(terminalContinuationBlocked(chat, true), /solo lectura/);
+  assert.match(compactionBlocked(chat), /solo lectura/);
+});
+
+let ui;
+function loadContinuationUI() {
+  return ui ??= build({
+    stdin: {
+      contents: `export { ContinuationForms, terminalReviewActions } from './ChatCard.jsx';
+        export { ContextNudge, TerminalContinuationAction } from './chat/ChatPickers.jsx';`,
+      resolveDir: fileURLToPath(new URL('../components/', import.meta.url)),
+    },
+    bundle: true, platform: 'node', format: 'cjs', write: false, packages: 'external', loader: { '.css': 'empty' },
+  }).then(({ outputFiles: [file] }) => {
+    const module = { exports: {} };
+    new Function('require', 'module', 'exports', file.text)(createRequire(import.meta.url), module, module.exports);
+    return module.exports;
+  });
+}
+
+function control(element, type, label) {
+  if (!React.isValidElement(element)) return null;
+  const { children } = element.props;
+  if (element.type === type && (!label || children === label)) return element.props;
+  for (const child of React.Children.toArray(children)) {
+    const found = control(child, type, label);
+    if (found) return found;
+  }
+  return null;
+}
+
+test('El formulario real con capability null prepara, edita y confirma solo por acción explícita; conserva el borrador al fallar', async () => {
+  const { ContinuationForms, ContextNudge, TerminalContinuationAction, terminalReviewActions } = await loadContinuationUI();
+  const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
+  const source = { workspaceId: 'workspace', nodeId: 'origen', cwd: '/synthetic/worktree', branch: 'feature/contexto' };
+  let current = null;
+  const calls = [], pending = { current: false };
+  let fail = true, release;
+  const options = {
+    ...source, identity: 'source-session', blocked: '', pending,
+    setReview: value => { current = value; }, closeCodex: () => {},
+    prepareTerminal: () => { calls.push('prepare'); return new Promise(resolve => { release = resolve; }); },
+    continueTerminal: async summary => { calls.push(summary); if (fail) { fail = false; throw new Error('Terminal ocupada'); } },
+  };
+  const actions = () => terminalReviewActions({ ...options, current });
+  const props = () => ({ terminal: current && { ...current, ...actions() }, capability: null });
+  const html = () => render(ContinuationForms, props());
+  const form = () => ContinuationForms(props());
+
+  assert.equal(html(), '');
+  for (const tokens of [139999, 140000]) {
+    const nudge = render(ContextNudge, { meta: { contextSource: 'claude:request-v1', contextTokens: tokens, contextWindow: 200000 }, terminalAction: { onPrepare: actions().prepare } });
+    assert.equal(nudge.includes('Continuar en una terminal nueva'), tokens === 140000);
+  }
+  assert.deepEqual(calls, [], 'ni el montaje ni el umbral invocan IPC');
+  const prepare = control(TerminalContinuationAction({ action: { onPrepare: actions().prepare } }), 'button', 'Continuar en una terminal nueva');
+  const first = prepare.onClick();
+  await prepare.onClick();
+  assert.deepEqual(calls, ['prepare'], 'la preparación duplicada se descarta');
+  assert.match(html(), /Preparando el borrador/);
+  release({ summary: 'Borrador inicial', source });
+  await first;
+  assert.match(html(), /<textarea[^>]*>Borrador inicial<\/textarea>/);
+  assert.match(html(), /feature\/contexto/);
+  control(form(), 'textarea').onChange({ target: { value: '  ' } });
+  assert.equal(control(form(), 'button', 'Confirmar y abrir terminal').disabled, true);
+  control(form(), 'textarea').onChange({ target: { value: 'Resumen revisado' } });
+  assert.match(html(), /Resumen revisado/);
+  assert.deepEqual(calls, ['prepare']);
+  const confirm = control(form(), 'button', 'Confirmar y abrir terminal');
+  assert.equal(confirm.disabled, false);
+  await Promise.all([confirm.onClick(), confirm.onClick()]);
+  assert.deepEqual(calls, ['prepare', 'Resumen revisado'], 'la doble confirmación no duplica la llamada');
+  assert.match(html(), /role="alert">Terminal ocupada/);
+  assert.match(html(), /Resumen revisado/);
+  await control(form(), 'button', 'Confirmar y abrir terminal').onClick();
+  assert.deepEqual(calls, ['prepare', 'Resumen revisado', 'Resumen revisado']);
+  assert.equal(html(), '', 'el éxito cierra la revisión');
+});
+
+test('La rama Codex todavía renderiza su razón y usa su confirmación propia', async () => {
+  const { ContinuationForms } = await loadContinuationUI();
+  let confirmed = false;
+  const props = { terminal: null, capability: { kind: 'continuation', reason: 'Codex necesita una sesión nueva' }, codex: { summary: 'Resumen Codex', proceed: () => { confirmed = true; } } };
+  const html = renderToStaticMarkup(React.createElement(ContinuationForms, props));
+  assert.match(html, /Continuar Codex con resumen/);
+  assert.match(html, /Codex necesita una sesión nueva/);
+  assert.equal(confirmed, false);
+  control(ContinuationForms(props), 'button', 'Crear sesión nueva y enviar resumen').onClick();
+  assert.equal(confirmed, true);
 });

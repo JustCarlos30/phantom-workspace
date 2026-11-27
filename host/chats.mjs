@@ -462,7 +462,7 @@ export class Chats {
     this.codexHome = codexHome;
     this.onTrace = typeof onTrace === 'function' ? onTrace : NO_TRACE;
     this.traceFailures = { count: 0, last: null };
-    this.store = store; this.emit = emit; this.role = role; this.turns = new Map(); this.operations = new Map(); this.drains = new Map(); this.dirty = false; this.closed = false;
+    this.store = store; this.emit = emit; this.role = role; this.turns = new Map(); this.operations = new Map(); this.drains = new Map(); this.terminalPending = new Set(); this.dirty = false; this.closed = false;
     this.filename = path.join(store.dir, 'chats.json');
     this.nodes = {};
     try { if (fs.existsSync(this.filename)) this.nodes = JSON.parse(fs.readFileSync(this.filename, 'utf8')); } catch { this.nodes = {}; }
@@ -505,6 +505,21 @@ export class Chats {
     return thread;
   }
   running(nodeId) { return this.turns.has(nodeId) || this.operations.has(nodeId); }
+  assertWritable(node) {
+    assert(!node.data.terminalContinuation && !node.data.continuation, 'La conversación se continuó en una terminal; el historial es de solo lectura');
+    assert(!this.terminalPending.has(node.id), 'Espera a que termine la apertura de la terminal de continuidad');
+  }
+  assertTerminalIdle(node) {
+    assert(!this.closed && !this.running(node.id), 'La conversación está ocupada (turno, permisos u operación de contexto)');
+    const threads = Object.values(this.nodes[node.id]?.threads ?? {});
+    assert(!threads.some(thread => thread.queue?.length), 'Vacía o resuelve la cola antes de continuar');
+  }
+  terminalArchived(workspace, node) {
+    const { status, nodeId, sessionId, summary } = node.data.terminalContinuation;
+    const thread = this.nodes[node.id]?.threads?.[node.data.chat?.provider];
+    this.emit({ type: 'chat.update', workspaceId: workspace.id, nodeId: node.id, provider: node.data.chat.provider,
+      running: false, messages: [], meta: { ...thread?.meta, terminalContinuation: { status, nodeId, sessionId, summary } } });
+  }
   // Read on every call: providers.configure changes it while the host runs.
   policy() { return executionPolicy(this.store.state?.settings); }
   // The canvas browser bridge, for chat cards as for PTYs. One stable identity
@@ -522,9 +537,13 @@ export class Chats {
   get(node) {
     const provider = node.data.chat?.provider ?? null, thread = provider ? this.thread(node.id, provider) : null;
     let cwd = node.data.cwd; try { assert(cwd && fs.statSync(cwd).isDirectory()); } catch { cwd = null; }
-    return { provider, autoApprove: ['auto', 'full'].includes(explicitMode(node.data.chat)), permissionMode: explicitMode(node.data.chat), mode: chatMode(node, cwd), model: (provider && node.data.chat?.models?.[provider]) || null, models: node.data.chat?.models || {}, reasoning: node.data.chat?.reasoning || {}, running: this.running(node.id), operation: this.operations.get(node.id)?.kind ?? null, compactions: thread?.compactions ?? [], continuations: thread?.continuations ?? [], sessionId: thread?.sessionId ?? null, meta: thread?.meta ?? {}, messages: thread?.messages ?? [], queue: thread?.queue ?? [] };
+    const archived = node.data.terminalContinuation;
+    const meta = { ...thread?.meta };
+    if (archived) { const { status, nodeId, sessionId, summary } = archived; meta.terminalContinuation = { status, nodeId, sessionId, summary }; }
+    return { provider, autoApprove: ['auto', 'full'].includes(explicitMode(node.data.chat)), permissionMode: explicitMode(node.data.chat), mode: archived?.mode ?? chatMode(node, cwd), model: (provider && node.data.chat?.models?.[provider]) || null, models: node.data.chat?.models || {}, reasoning: node.data.chat?.reasoning || {}, running: this.running(node.id), operation: this.operations.get(node.id)?.kind ?? null, compactions: thread?.compactions ?? [], continuations: thread?.continuations ?? [], sessionId: thread?.sessionId ?? null, meta, messages: thread?.messages ?? [], queue: thread?.queue ?? [] };
   }
   async compaction(workspace, node, kind = 'compact') {
+    this.assertWritable(node);
     assert(['compact', 'capabilities'].includes(kind), 'Operación de contexto inválida');
     assert(!this.closed, 'Host is shutting down');
     assert(!this.running(node.id), 'La sesión está ocupada');
@@ -575,6 +594,7 @@ export class Chats {
     }
   }
   async continueSession(workspace, node, summary) {
+    this.assertWritable(node);
     text(summary, 'resumen de continuidad', 32 * 1024); assert(summary.trim(), 'Revisa y escribe un resumen antes de continuar');
     assert(node.data.chat?.provider === 'codex', 'La continuación con resumen solo está disponible para Codex');
     assert(!this.running(node.id), 'La sesión está ocupada');
@@ -600,6 +620,7 @@ export class Chats {
   // A message written while the agent works waits its turn, in order; one
   // written while others still wait joins the end of the line.
   send(workspace, node, message) {
+    this.assertWritable(node);
     assert(!this.closed, 'Host is shutting down');
     const provider = node.data.chat?.provider; assert(Object.hasOwn(CHAT_PROVIDERS, provider ?? ''), 'Elige un agente antes de escribir');
     const policy = this.policy();
@@ -624,7 +645,7 @@ export class Chats {
     if (this.closed || this.running(nodeId) || !thread.queue?.length || this.nodes[nodeId]?.threads?.[provider] !== thread) return;
     let node = null;
     try { node = nodeId === Chats.mainId(workspace) ? this.mainNode(workspace) : this.store.getWorkspace(workspace.id).nodes.find(n => n.id === nodeId); } catch { /* Project closed. */ }
-    if (node?.data?.chat?.provider !== provider) return;
+    if (node?.data?.chat?.provider !== provider || node.data.terminalContinuation || node.data.continuation || this.terminalPending.has(nodeId)) return;
     const item = thread.queue.shift();
     try { this.start(workspace, node, item.text); }
     catch (error) { thread.queue.unshift(item); this.publishQueue(workspace, nodeId, provider, thread); throw error; }
@@ -639,6 +660,7 @@ export class Chats {
   }
   // Resumes a paused line; with an ID, that message goes first.
   sendQueued(workspace, node, id) {
+    this.assertWritable(node);
     assert(!this.running(node.id), 'El agente todavía está respondiendo');
     const provider = node.data.chat?.provider, thread = provider ? this.nodes[node.id]?.threads?.[provider] : null;
     assert(thread?.queue?.length, 'No hay mensajes en espera');
@@ -650,6 +672,7 @@ export class Chats {
     return { ok: true };
   }
   start(workspace, node, message, continuation) {
+    this.assertWritable(node);
     const provider = node.data.chat.provider;
     assertClientAllowed(provider, this.policy(), 'El agente de este chat');
     if (node.data.chat.models?.[provider]) assertClientModel(provider, node.data.chat.models[provider], this.policy(), 'modelo guardado del chat');
@@ -911,6 +934,7 @@ export class Chats {
   }
   // Start over: the provider session is forgotten here, never deleted there.
   clear(workspace, node) {
+    this.assertWritable(node);
     assert(!this.running(node.id), 'Detén la respuesta antes de empezar una conversación nueva');
     const provider = node.data.chat?.provider;
     if (provider && this.nodes[node.id]?.threads?.[provider]) { delete this.nodes[node.id].threads[provider]; this.save(); }

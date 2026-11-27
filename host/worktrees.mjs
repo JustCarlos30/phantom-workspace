@@ -15,23 +15,39 @@ async function git(cwd, args) {
   return stdout.trim();
 }
 
+export async function continuationDirectory(store, workspace, node, sourceNodeId = node.id) {
+  const saved = node.data?.worktree;
+  assert(saved && !node.data.process && !node.data.main && node.data.role !== 'orchestrator', 'La conversación no tiene un worktree propio; no se puede continuar desde el checkout del proyecto');
+  assert(/^[\da-f-]{36}$/i.test(sourceNodeId), 'Identidad de origen inválida');
+  const relative = path.join('worktrees', workspace.id, sourceNodeId);
+  const expected = path.join(canonicalFolder(store.dir), relative);
+  assert([expected, path.join(store.dir, relative)].includes(saved.path) && node.data.cwd === expected && canonicalFolder(expected) === expected && expected !== workspace.canonicalPath,
+    'No se pudo comprobar el worktree propio de esta conversación');
+  const directory = await readSavedDirectory(canonicalFolder(workspace.canonicalPath || workspace.path), saved);
+  assert(directory.cwd === expected && directory.worktree?.branch && directory.worktree.branch === saved.branch,
+    'La rama del worktree cambió o no está activa; no se puede continuar de forma segura');
+  return directory;
+}
+
+async function readSavedDirectory(source, saved) {
+  const cwd = canonicalFolder(saved.path);
+  const [top, common, originalCommon] = await Promise.all([
+    git(cwd, ['rev-parse', '--show-toplevel']),
+    git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
+    git(source, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
+  ]);
+  assert(canonicalFolder(top) === cwd && canonicalFolder(common) === canonicalFolder(originalCommon), 'El worktree de esta terminal ya no pertenece al repositorio del proyecto.');
+  const branch = await git(cwd, ['branch', '--show-current']);
+  return { cwd, worktree: { ...saved, branch: branch || null }, worktreeReason: null };
+}
+
 export async function prepareTerminalDirectory(store, workspace, node) {
   if (node.data?.process) return { cwd: canonicalFolder(node.data.process.cwd), worktree: null, worktreeReason: 'Proceso lanzado por un agente: usa la carpeta de su sesión' };
   const source = canonicalFolder(workspace.canonicalPath || workspace.path);
   // The orchestrator session integrates in the project checkout itself.
   if (node.data?.role === 'orchestrator') return { cwd: source, worktree: null, worktreeReason: 'Sesión orquestadora: trabaja en el checkout del proyecto' };
   const saved = node.data?.worktree;
-  if (saved) {
-    const cwd = canonicalFolder(saved.path);
-    const [top, common, originalCommon] = await Promise.all([
-      git(cwd, ['rev-parse', '--show-toplevel']),
-      git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
-      git(source, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
-    ]);
-    assert(canonicalFolder(top) === cwd && canonicalFolder(common) === canonicalFolder(originalCommon), 'El worktree de esta terminal ya no pertenece al repositorio del proyecto.');
-    const branch = await git(cwd, ['branch', '--show-current']);
-    return { cwd, worktree: { ...saved, branch: branch || null }, worktreeReason: null };
-  }
+  if (saved) return readSavedDirectory(source, saved);
   let inside;
   try { inside = await git(source, ['rev-parse', '--is-inside-work-tree']); }
   catch (error) {

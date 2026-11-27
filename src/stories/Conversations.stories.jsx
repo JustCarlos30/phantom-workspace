@@ -83,6 +83,96 @@ export const PermisosProyecto = { ...Compositor320, play: async ({ canvasElement
   await userEvent.click(await canvas.findByRole('checkbox', { name: 'Usar estos permisos en nuevas conversaciones de este proyecto' }));
 } };
 export const PermisosProyectoError = { ...PermisosProyecto, args: { ...Compositor320.args, saveError: true } };
+
+const draftSummary = 'Objetivo: revisar la migración.';
+const reviewedSummary = 'Objetivo: revisar la migración y conservar los cambios locales.';
+const continuationTarget = { id: 'terminal-continuada', type: 'terminal', title: 'Continuación sintética' };
+function ContinuationExample({ narrow = false, reload = false }) {
+  const [opened, setOpened] = React.useState('');
+  const [calls, setCalls] = React.useState([]);
+  const continuation = React.useRef(reload ? { status: 'done', nodeId: continuationTarget.id, sessionId: 'terminal-session', summary: reviewedSummary } : null);
+  const failed = React.useRef(false);
+  const workspace = React.useMemo(() => ({ ...demo.workspace, nodes: [...demo.workspace.nodes, continuationTarget] }), []);
+  const nodeId = narrow ? `phantom:${workspace.id}` : chatNode.id;
+  const api = React.useCallback(async (method, payload) => {
+    if (method === 'chat.get') {
+      const chat = await demo.api(method, payload);
+      return { ...chat, provider: 'claude', sessionId: 'practice-session', running: false, queue: [],
+        meta: { contextSource: 'claude:request-v1', contextTokens: 140000, contextWindow: 200000, terminalContinuation: continuation.current },
+        messages: [{ id: 'continuation-original', role: 'user', createdAt: '2026-11-26T10:00:00.000Z', parts: [{ type: 'text', text: 'Historial original de la migración.' }] }] };
+    }
+    if (method === 'chat.terminal.prepare' || method === 'chat.terminal.continue') {
+      setCalls(values => [...values, method]);
+      if (payload.workspaceId !== workspace.id || payload.nodeId !== nodeId || Object.keys(payload).length !== (method === 'chat.terminal.prepare' ? 2 : 3)) throw new Error('Solicitud sintética inesperada.');
+      if (method === 'chat.terminal.prepare') return { summary: draftSummary, source: { workspaceId: workspace.id, nodeId, cwd: '/synthetic/proyecto/worktree-con-cambios-locales', branch: 'feature/conservar-cambios' } };
+      if (narrow && !failed.current) { failed.current = true; throw new Error('Fallo sintético al abrir la terminal.'); }
+      if (payload.summary !== reviewedSummary) throw new Error('No se recibió el resumen revisado.');
+      continuation.current = { status: 'done', nodeId: continuationTarget.id, sessionId: 'terminal-session', summary: payload.summary };
+      return { workspaceId: workspace.id, nodeId: continuationTarget.id, sessionId: 'terminal-session', continuationId: 'continuation-demo' };
+    }
+    return demo.api(method, payload);
+  }, [narrow, nodeId, workspace.id]);
+  const props = { ...demo, workspace, api, onOpenPanel: (type, data) => setOpened(`${type}:${data.focusNodeId}`) };
+  return <div style={{ width: narrow ? 320 : 640, maxWidth: '100%' }}>
+    <div data-composer-example style={{ width: '100%', height: 680, position: 'relative', containerType: 'inline-size' }}>
+      <style>{'[data-composer-example] > .phantom-chat { position: relative; inset: auto; width: 100%; height: 100%; }'}</style>
+      {narrow ? <PhantomChat {...props} /> : <ChatCard {...props} node={chatNode} />}
+    </div>
+    <output aria-label="Solicitudes de continuidad">{calls.join(', ')}</output>
+    <output aria-label="Destino abierto">{opened}</output>
+  </div>;
+}
+
+async function reviewContinuation(canvasElement, narrow = false) {
+  const canvas = within(canvasElement);
+  const alert = await canvas.findByRole('status', { name: 'Aviso de contexto' });
+  const requests = canvas.getByLabelText('Solicitudes de continuidad');
+  await expect(requests).toBeEmptyDOMElement();
+  const actionName = 'Continuar en una terminal nueva';
+  if (narrow) {
+    await userEvent.click(canvas.getByRole('button', { name: /^Contexto:/ }));
+    await userEvent.click(within(canvas.getByRole('dialog', { name: 'Ventana de contexto' })).getByRole('button', { name: actionName }));
+  } else await userEvent.click(within(alert).getByRole('button', { name: actionName }));
+  const form = within(await canvas.findByRole('region', { name: 'Revisar continuidad en terminal' }));
+  const summary = await form.findByRole('textbox', { name: 'Resumen para la terminal nueva' });
+  await expect(summary).toHaveValue(draftSummary);
+  await expect(summary).toHaveFocus();
+  await expect(requests).toHaveTextContent(/^chat\.terminal\.prepare$/);
+  await userEvent.clear(summary);
+  const confirm = form.getByRole('button', { name: 'Confirmar y abrir terminal' });
+  await expect(confirm).toBeDisabled();
+  await userEvent.type(summary, reviewedSummary);
+  await expect(requests).toHaveTextContent(/^chat\.terminal\.prepare$/);
+  if (narrow) {
+    const box = canvasElement.querySelector('[data-composer-example]').getBoundingClientRect();
+    const button = confirm.getBoundingClientRect();
+    await expect(button.width > 0 && button.left >= box.left && button.right <= box.right).toBe(true);
+  }
+  await userEvent.click(confirm);
+  if (narrow) {
+    await expect(await form.findByRole('alert')).toHaveTextContent('Fallo sintético');
+    await expect(summary).toHaveValue(reviewedSummary);
+    await expect(confirm).toBeEnabled();
+    await userEvent.click(confirm);
+  }
+  await expect(await canvas.findByText(/Continuación abierta en/)).toHaveTextContent(continuationTarget.title);
+  await expect(requests.textContent.split(', ')).toEqual(['chat.terminal.prepare', ...Array(narrow ? 2 : 1).fill('chat.terminal.continue')]);
+  await expect(canvas.getByText('Historial original de la migración.')).toBeVisible();
+  await expect(canvas.getByRole('textbox', { name: /^Mensaje para / })).toBeDisabled();
+  await userEvent.click(canvas.getByRole('button', { name: 'Ir a la terminal' }));
+  await expect(canvas.getByLabelText('Destino abierto')).toHaveTextContent(`terminal:${continuationTarget.id}`);
+}
+
+export const ContinuarEnTerminal = { render: () => <ContinuationExample />, play: ({ canvasElement }) => reviewContinuation(canvasElement) };
+export const ContinuarEnTerminalError320 = { render: () => <ContinuationExample narrow />, play: ({ canvasElement }) => reviewContinuation(canvasElement, true) };
+export const ContinuacionAlReabrir = { render: () => <ContinuationExample reload />, play: async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText(/Continuación abierta en/)).toHaveTextContent(continuationTarget.title);
+  await expect(canvas.getByRole('textbox', { name: /^Mensaje para / })).toBeDisabled();
+  await expect(canvas.getByText('Historial original de la migración.')).toBeVisible();
+  await expect(canvas.getByLabelText('Solicitudes de continuidad')).toBeEmptyDOMElement();
+} };
+
 // Encargo Phantom: formas de datos compatibles con summarizePhantomRun / delegateView. Todo sintético y estable.
 const RUN_ID = 'task_00000000-0000-4000-8000-000000000001';
 const GOAL = '## Título\nRediseñar la tarjeta de encargos Phantom para que el objetivo se lea completo en el chat sin truncarse a una sola línea.\n\n## Propósito\nSintético.';

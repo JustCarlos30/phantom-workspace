@@ -1,0 +1,7 @@
+{
+  "id": "phantom-continuar",
+  "version": "1.0.0",
+  "description": "Prepara un resumen editable para continuar una conversación de Phantom en una terminal nueva del mismo worktree. Úsala cuando el usuario pida preparar la continuación o resumir el contexto para retomarlo.",
+  "actions": ["chat.terminal.prepare"],
+  "bodyFile": "SKILL.md"
+}
