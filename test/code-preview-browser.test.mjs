@@ -14,7 +14,7 @@ test('editor renderizado conserva geometría, selección, edición, guardado y t
     executablePath = installed.flatMap(name => ['chrome-linux', 'chrome-linux64'].map(dir => `/ms-playwright/${name}/${dir}/chrome`)).find(path => existsSync(path));
     assert.ok(executablePath, 'Chromium preinstalado en la imagen declarada');
   }
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-overlay-scrollbar'] });
+  const browser = await chromium.launch({ executablePath, headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--no-sandbox', '--disable-overlay-scrollbar'] });
   try {
     const page = await browser.newPage({ viewport: { width: 900, height: 650 } });
     await page.route('http://preview.test/', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
@@ -55,7 +55,13 @@ test('editor renderizado conserva geometría, selección, edición, guardado y t
     await area.focus();
     const status = page.locator('.rp-editor-status');
     const select = async (start, end, direction) => area.evaluate((el, args) => { el.setSelectionRange(...args); el.dispatchEvent(new Event('select', { bubbles: true })); }, [start, end, direction]);
-    const expectPosition = async (line, column) => { await page.waitForFunction(([l, c]) => document.querySelector('.rp-editor-status').textContent.includes(`Línea ${l}, columna ${c}`), [line, column]); };
+    const expectPosition = async (line, column) => {
+      try { await page.waitForFunction(([l, c]) => document.querySelector('.rp-editor-status').textContent.includes(`Línea ${l}, columna ${c}`), [line, column], { timeout: 5000 }); }
+      catch (error) {
+        const actual = await area.evaluate(el => ({ start: el.selectionStart, end: el.selectionEnd, direction: el.selectionDirection, status: document.querySelector('.rp-editor-status').textContent }));
+        throw new Error(`Posición esperada ${line}:${column}, actual ${JSON.stringify(actual)}`, { cause: error });
+      }
+    };
     await select(0, 5, 'forward'); await expectPosition(1, 6);
     await select(0, 5, 'backward'); await expectPosition(1, 1);
     const secondLine = await area.evaluate(el => el.value.indexOf('\n') + 1);
@@ -81,7 +87,7 @@ test('editor renderizado conserva geometría, selección, edición, guardado y t
     await page.keyboard.insertText('let');
     await measure(1, 1);
     await page.keyboard.press('Control+s');
-    await page.waitForFunction(() => window.previewWrites.length === 1);
+    await page.waitForFunction(() => window.previewWrites.length === 1, null, { timeout: 5000 }).catch(error => { throw new Error('Ctrl+S no produjo una escritura', { cause: error }); });
     const writes = await page.evaluate(() => window.previewWrites);
     assert.equal(writes[0].hash, 'original-hash');
     assert.ok(writes[0].content.startsWith('let'));

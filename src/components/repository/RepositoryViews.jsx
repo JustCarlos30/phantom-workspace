@@ -82,6 +82,11 @@ export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
   }, [file?.editable, sync]);
   useEffect(() => { sync(); }, [content, sync]);
   const updateCursor = el => setCursor(positionAt(el.value, el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd));
+  useEffect(() => {
+    const selectionChanged = () => { if (document.activeElement === area.current) updateCursor(area.current); };
+    document.addEventListener('selectionchange', selectionChanged);
+    return () => document.removeEventListener('selectionchange', selectionChanged);
+  }, []);
   const load = useCallback(async () => {
     setError(null); setBusy(true);
     try { const value = await api('repo.file.read', { workspaceId: workspace.id, tree: tab.tree, path: tab.path }); setFile(value); setContent(value.content ?? ''); onDirty(false); }
