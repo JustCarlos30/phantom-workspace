@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
+import { lowerPriority } from './process-priority.mjs';
 import { codexRolloutPath, codexContextReading, probeCodexCompaction } from './codex-context.mjs';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
@@ -551,6 +552,7 @@ export class Chats {
       else {
         const env = openCodeServerEnv({ ...process.env, PWD: cwd });
         const child = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', '0'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+        lowerPriority(child.pid);
         child.stdin.on('error', () => {}); child.stdin.end(); child.stderr.resume();
         operation.child = child;
         result = await driveOpenCode(child, { cwd, sessionId: thread.sessionId, model, password: env.OPENCODE_SERVER_PASSWORD, operation: kind, signal: operation.controller.signal,
@@ -731,6 +733,7 @@ export class Chats {
         // OpenCode trusts PWD over the real working directory; keep both in step.
         // A permission waits for the user as long as it takes.
         { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+      lowerPriority(child.pid);
     } catch (error) { if (turn.token) this.gates.delete(turn.token); turn.browser?.revoke(); thread.messages.splice(thread.messages.indexOf(user), 2); throw error; }
     turn.child = child; this.turns.set(node.id, turn);
     if (provider !== 'opencode') child.on('error', error => finish(null, error.code === 'ENOENT' ? `No se encontró «${bin}». Instálalo o define settings.${definition.setting} con su ruta.` : error.message));
