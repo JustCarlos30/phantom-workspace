@@ -53,7 +53,9 @@ test('avisa de atoro y de bucle (bucle prevalece)', () => {
 test('hijos y log', () => {
   const log = Array.from({ length: 25 }, (_, i) => ({ at: '2026-11-23T12:01:00Z', text: `línea ${i}` }));
   const view = runProgressView({ ...base, phase: 'children', children: { done: 1, total: 2, items: [{ key: 'ui', status: 'done', activity: '' }, { key: 'host', status: 'running', activity: 'check tests' }] }, log }, T0);
-  assert.deepEqual(view.children.items.map(i => [i.key, i.statusLabel, i.activity]), [['ui', 'Listo', ''], ['host', 'En curso', 'check tests']]);
+  assert.deepEqual(view.children.items.map(i => [i.key, i.statusLabel, i.activity]), [['ui', 'Aceptado', ''], ['host', 'En curso', 'check tests']]);
+  const more = runProgressView({ ...base, children: { done: 0, total: 3, items: [{ key: 'a', status: 'skipped' }, { key: 'b', status: 'done', reused: true }, { key: 'c', status: 'waiting' }] } }, T0);
+  assert.deepEqual(more.children.items.map(i => i.statusLabel), ['Omitido', 'Reutilizado', 'En cola']);
   assert.equal(view.children.total, 2);
   assert.equal(view.lines.length, 20);
   assert.equal(view.lines.at(-1).text, 'línea 24');
@@ -92,35 +94,35 @@ test('recorrido: un permiso pendiente pesa más que trabajar y no desaparece al 
   for (const screenState of ['working', undefined]) {
     const view = terminalJourney({ node: node({ status: 'working' }), screenState, messages, running: true, now: T0 + 10_000 });
     assert.equal(view.tone, 'attention');
-    assert.equal(view.statusLabel, 'Pide permiso');
+    assert.equal(view.statusLabel, 'Te necesita · Pide permiso');
     assert.equal(view.needsAttention, true);
     assert.equal(view.activity.source, 'request');
     assert.equal(view.activity.detail, 'rm -rf build');
   }
-  assert.equal(terminalJourney({ node: node(), screenState: 'awaiting_approval' }).statusLabel, 'Pide permiso');
+  assert.equal(terminalJourney({ node: node(), screenState: 'awaiting_approval' }).statusLabel, 'Te necesita · Pide permiso');
 });
 
-test('recorrido: una pregunta pendiente en reposo sigue pidiendo atención, incluso sin conexión', () => {
+test('recorrido: una pregunta pendiente en reposo sigue pidiendo atención; sin conexión manda «Sin conexión»', () => {
   const messages = [turn([{ type: 'question', id: 'q', status: 'pending', questions: [{ question: '¿Mantengo la duración?' }] }], 'done')];
-  for (const connected of [true, false]) {
-    const view = terminalJourney({ node: node({ status: 'idle' }), connected, messages, now: T0 });
-    assert.equal(view.needsAttention, true);
-    assert.equal(view.statusLabel, 'Hace una pregunta');
-    assert.equal(view.activity.detail, '¿Mantengo la duración?');
-  }
+  const view = terminalJourney({ node: node({ status: 'idle' }), messages, now: T0 });
+  assert.equal(view.needsAttention, true);
+  assert.equal(view.statusLabel, 'Te necesita · Hace una pregunta');
+  assert.equal(view.activity.detail, '¿Mantengo la duración?');
+  const offline = terminalJourney({ node: node({ status: 'idle' }), connected: false, messages, now: T0 });
+  assert.deepEqual([offline.statusLabel, offline.needsAttention, offline.activity.detail], ['Sin conexión', false, '¿Mantengo la duración?']);
   const answered = [turn([{ type: 'question', id: 'q', status: 'answered', questions: [] }], 'done')];
   assert.equal(terminalJourney({ node: node({ status: 'idle' }), messages: answered }).needsAttention, false);
-  assert.equal(terminalJourney({ node: node({ status: 'idle' }), screenState: 'awaiting_input' }).statusLabel, 'Terminó · tu turno');
+  assert.equal(terminalJourney({ node: node({ status: 'idle' }), screenState: 'awaiting_input' }).statusLabel, 'Te necesita · Terminó · tu turno');
 });
 
 test('recorrido: espera autónoma y recuperación no se confunden con una decisión humana', () => {
   const wait = terminalJourney({ node: node({ run: blocked({ category: 'rate_limit', autonomy: 'auto', retryAt: '2026-11-23T13:00:00Z' }) }), now: T0 });
-  assert.equal(wait.tone, 'idle');
   assert.equal(wait.needsAttention, false);
-  assert.match(wait.statusLabel, /^Se recupera sola · reintento /);
   assert.equal(wait.blocker.kind, 'recovery');
+  assert.ok(wait.blocker.retryAt);
   const orchestrator = terminalJourney({ node: node({ run: blocked({ category: 'contract', autonomy: 'orchestrator' }) }), now: T0 });
-  assert.equal(orchestrator.statusLabel, 'Espera al orquestador');
+  assert.equal(orchestrator.statusLabel, 'En espera · Contrato incompleto');
+  assert.equal(orchestrator.tone, 'idle');
   assert.equal(orchestrator.needsAttention, false);
   const decision = terminalJourney({ node: node({ run: blocked({ category: 'budget', autonomy: 'ask_user' }) }), now: T0 });
   assert.equal(decision.needsAttention, true);
@@ -135,22 +137,22 @@ test('recorrido: el plan explícito manda y la fase real del run solo se une a s
   const plan = { phases: [{ key: 'a', title: 'Explorar', status: 'done', taskId: 't0' }, { key: 'b', title: 'Implementar', status: 'running', taskId: 't1' }, { key: 'c', title: 'Revisar', status: 'pending' }] };
   const view = terminalJourney({ node: node({ run: { ...base, phase: 'checks' } }, { plan }), now: T0 + 20_000 });
   assert.deepEqual(view.phases.map(p => [p.label, p.kind, p.status]), [['Explorar', 'discovery', 'done'], ['Implementar', 'develop', 'current'], ['Revisar', 'judge', 'pending']]);
-  assert.equal(view.phases[1].detail, 'Ejecutando checks');
+  assert.equal(view.phases[1].detail, 'Verificando');
   assert.equal(view.phases[1].current, true);
-  assert.equal(view.statusLabel, 'Ejecutando checks');
+  assert.equal(view.statusLabel, 'Verificando');
   const other = terminalJourney({ node: node({ run: { ...base, taskId: 'otro', phase: 'checks' } }, { plan }), now: T0 + 20_000 });
   assert.equal(other.phases[1].detail, 'En curso');
 });
 
 test('recorrido: reparación y juez salen de la fase real y no dan por hechas las demás', () => {
   const repair = terminalJourney({ node: node({ run: { ...base, phase: 'repair', round: 2 } }), now: T0 + 20_000 });
-  assert.equal(repair.statusLabel, 'Reparación 2');
+  assert.equal(repair.statusLabel, 'Reparando');
   assert.equal(repair.tone, 'working');
   assert.equal(repair.needsAttention, false);
   assert.deepEqual(repair.phases.map(p => [p.kind, p.status]), [['develop', 'done'], ['checks', 'done'], ['repair', 'current'], ['judge', 'pending']]);
-  assert.equal(repair.phases[2].detail, '2 rondas');
+  assert.equal(repair.phases[2].detail, 'ronda 2');
   const judge = terminalJourney({ node: node({ run: { ...base, phase: 'judge' } }), now: T0 + 20_000 });
-  assert.equal(judge.statusLabel, 'Juez revisando');
+  assert.equal(judge.statusLabel, 'Juzgando');
   assert.deepEqual(judge.phases.filter(p => p.current).map(p => p.kind), ['judge']);
   assert.deepEqual(judge.phases.map(p => [p.kind, p.status]), [['develop', 'done'], ['checks', 'done'], ['judge', 'current']]);
   const judged = terminalJourney({ node: node({ run: { ...base, phase: 'judge', round: 1 } }), now: T0 + 20_000 });
@@ -161,7 +163,7 @@ test('recorrido: reparación y juez salen de la fase real y no dan por hechas la
 
 test('recorrido: en reparación Desarrollo y Checks ya ocurrieron y se marcan hechos', () => {
   const view = terminalJourney({ node: node({ run: { ...base, phase: 'repair', round: 1 } }), now: T0 + 20_000 });
-  assert.deepEqual(view.phases.map(p => [p.key, p.status, p.detail]), [['agent', 'done', ''], ['checks', 'done', ''], ['repair', 'current', '1 ronda'], ['judge', 'pending', '']]);
+  assert.deepEqual(view.phases.map(p => [p.key, p.status, p.detail]), [['agent', 'done', ''], ['checks', 'done', ''], ['repair', 'current', 'ronda 1'], ['judge', 'pending', '']]);
 });
 
 test('recorrido: un bloqueo tras reparar conserva el camino recorrido y termina en Bloqueado', () => {
@@ -178,7 +180,7 @@ test('recorrido: un bloqueo tras reparar conserva el camino recorrido y termina 
 test('recorrido: terminar no infiere integración ni la inventa', () => {
   const done = terminalJourney({ node: node({ run: { ...base, phase: 'completed', elapsedMs: 90_000 } }), now: T0 + 999_000 });
   assert.equal(done.statusLabel, 'Terminó');
-  assert.equal(done.tone, 'review');
+  assert.equal(done.tone, 'idle');
   assert.deepEqual(done.phases.map(p => [p.key, p.status, p.detail]), [['agent', 'done', ''], ['completed', 'done', 'Sin datos de integración']]);
   assert.equal(done.phases.some(p => p.kind === 'integration'), false);
   const plan = { phases: [{ key: 'dev', title: 'Desarrollo', status: 'done' }, { key: 'int', title: 'Integrar a main', status: 'pending' }] };
@@ -186,14 +188,14 @@ test('recorrido: terminar no infiere integración ni la inventa', () => {
   assert.deepEqual(declared.phases.map(p => [p.kind, p.status]), [['develop', 'done'], ['integration', 'pending']]);
 });
 
-test('recorrido: sin datos o sin conexión es desconocido y no inventa fases, actividad ni hora', () => {
+test('recorrido: sin datos o sin conexión queda en reposo y no inventa fases, actividad ni hora', () => {
   for (const view of [terminalJourney(), terminalJourney({ node: node() })]) {
-    assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['unknown', 'Sin datos', false]);
+    assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['idle', 'En reposo', false]);
     assert.deepEqual([view.phases, view.activity, view.blocker, view.lastEventAt], [[], null, null, null]);
     assert.deepEqual(view.delegates, { total: 0, running: 0, items: [] });
   }
   const offline = terminalJourney({ node: node({ status: 'working' }), connected: false, screenState: 'working', running: true });
-  assert.deepEqual([offline.tone, offline.statusLabel], ['unknown', 'Sin conexión']);
+  assert.deepEqual([offline.tone, offline.statusLabel], ['idle', 'Sin conexión']);
 });
 
 test('recorrido: nombra Phantom con el vocabulario del chat (phantom-run-link) y conserva el texto técnico con su antigüedad', () => {
@@ -227,5 +229,5 @@ test('recorrido: delegados combinan subagentes, hijos y encargos propios sin dup
   assert.deepEqual([agent.type, agent.label, agent.activity], ['general-purpose', 'Escribir pruebas', 'Edit a.test.mjs']);
   assert.deepEqual([child.source, child.activity, child.statusLabel], ['child', 'check tests', 'En curso']);
   assert.deepEqual([task.source, task.label], ['task', 'Revisar CSS']);
-  assert.deepEqual([finished.type, finished.statusLabel], ['Explore', 'Listo']);
+  assert.deepEqual([finished.type, finished.statusLabel, finished.tone], ['Explore', 'Aceptado', 'success']);
 });

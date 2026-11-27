@@ -207,6 +207,7 @@ La fila «ahora» reúne marca cuadrada de 6 px, paso legible a 13 px y antigüe
 La píldora de trabajo usa una marca cuadrada pixelada; lima `--working` para trabajo y ámbar `--attention` para atención.
 La línea actual usa una marca lima trabajando y ámbar al pedir permiso o ceder el turno. Solo trabajo recibe borde superior y lavado lima estático del 7 %; atención conserva el pozo neutro, sin lavado ni anillo. Su etiqueta ámbar descansa sobre `--fill-2`; la acción primaria es marfil.
 No hay animación continua: solo `materialize` al cambiar de paso, desactivada con movimiento reducido.
+El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: working lima, attention ámbar, error rojo, success verde solo con integración hecha, idle en tinta `--muted`; «Lista para revisar», «Terminó», «Sin conexión» y la ausencia de datos son idle, nunca verde. Sus verbos de actividad son los de `stepVerb` («Ejecutando» + detalle).
 
 ### Tokens (`src/canvas-ui.css`, bloque `:root`)
 
@@ -407,7 +408,7 @@ La card es la caja. Dentro no hay líneas:
 
 ## Sesión: estado, header, hilo y decisión
 
-Especificación aprobada el 2026-11-27; implementación por fases 2 a 5. Entregado en la fase 2: «Fila única del hilo», «Línea viva», «Bloque de decisión» (permiso y pregunta), la parte de «Nota de sistema» para error de turno y respuesta detenida, y «Movimiento». Header, recorrido, cuota, integración y cierre siguen pendientes.
+Especificación aprobada el 2026-11-27; implementación por fases 2 a 5. Entregado en la fase 2: «Fila única del hilo», «Línea viva», «Bloque de decisión» (permiso y pregunta), la parte de «Nota de sistema» para error de turno y respuesta detenida, y «Movimiento». Entregado en la fase 3a: el recorrido (franja de fases de `TerminalJourney` y plan de `PlanPhases` con un único juego de iconos y el vocabulario de sesión). Header, banda del nodo (3b), cuota, integración y cierre siguen pendientes.
 
 ### Tonos y vocabulario
 
@@ -448,6 +449,8 @@ Precedencia de `sessionState` (la primera que aplica gana):
 ### Header de una banda
 
 Alto 48 px: motor que responde, título, rol, marca de 6 px y palabra de estado en su tono, acción actual y tiempo, controles. El recorrido (segunda línea, 32 px) aparece solo con run o plan: fases con un único juego de iconos; la fase actual lleva su dato (ronda, checks pasados, hijos hechos/total); Integración es siempre la última fase; a la derecha el presupuesto consumido, en ámbar desde 75 %. Modelo, permisos, rama y contexto siguen en el compositor.
+
+Entregado (fase 3a): una sola función construye la franja para plan y run; cada fase lleva estado y, si es la actual, su dato (repair «ronda N», hijos «hechos de total»; checks y juez sin dato porque el run no lo trae). Integración se añade al final solo cuando llega su estado (en cola, integrando, hecha, conflicto, rechazada); hoy nadie la envía. Bajo 480 px de contenedor las fases hechas muestran solo su marca. Pendiente: el presupuesto, porque el dato de consumo no llega al renderer (fase 4).
 
 ### Fila única del hilo
 
