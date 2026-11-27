@@ -31,7 +31,8 @@ const priority = (event) => (CRITICAL.has(noticeKind(event)) || event?.escalated
 function describe(event, lookup) {
   const id = text(event.entityId, 200) || 'desconocida';
   const info = (event.kind === 'card' && typeof lookup === 'function' ? (() => { try { return lookup(event.entityId) ?? {}; } catch { return {}; } })() : {});
-  const label = quote(event.goal || info.goal || event.title, 160);
+  const title = text(event.title, 160) === text(event.entityId, 200) ? '' : event.title;
+  const label = quote(event.goal || info.goal || title, 160);
   const state = [text(event.status, 30), event.phase ? `fase ${text(event.phase, 30)}` : '', Number.isInteger(event.round) ? `ronda ${event.round}` : ''].filter(Boolean).join(', ');
   const reason = quote(event.reason, 200);
   const who = event.kind === 'terminal' ? `La terminal ${id}`
@@ -49,14 +50,18 @@ function action(event, role, d) {
   const worker = role === 'worker', orch = role === 'orchestrator';
   if (kind === 'card-blocked' || kind === 'card-failed') {
     const blocker = classifyBlocker(text(event.reason, 600), { id, goal: text(event.goal || d.info.goal, 240) });
+    const target = d.parentId ? d.parentId : id;
+    const fix = d.parentId
+      ? `Es una subtarea de la card ${target}; la card padre quedará bloqueada. Corrige la CARD ${target} con un contrato nuevo (no integres la hija) en esta misma terminal; no abras otra terminal ni esperes al usuario.`
+      : `Corrígelo ahora en esta misma terminal con un contrato nuevo y cancela el bloqueado ${id}; no abras otra terminal ni esperes al usuario.`;
     const directive = blocker.autonomy === 'orchestrator' || blocker.autonomy === 'auto'
-      ? `Corrígelo ahora en esta misma terminal con un contrato nuevo y cancela el bloqueado ${id}; no abras otra terminal ni esperes al usuario.`
-      : 'Informa al usuario y no lo destrabes tú.';
+      ? fix
+      : d.parentId ? `Es una subtarea de la card ${target}; la card padre quedará bloqueada. Informa al usuario y no lo destrabes tú.` : 'Informa al usuario y no lo destrabes tú.';
     return { directive, blocker: blockerText(blocker) };
   }
   if (kind === 'card-review' || kind === 'card-completed') {
     const parts = [];
-    if (event.acceptance === 'accepted') parts.push(`Verifica el resultado, trae main${worker ? ` y pide la integración con agent.mjs submit ${id}` : ''}.`);
+    if (event.acceptance === 'accepted') parts.push(worker ? 'Verifica el resultado, haz commit en tu rama, trae main y pide la integración con agent.mjs submit "Resumen de una línea".' : 'Verifica el resultado, revísalo e incorpóralo.');
     else parts.push('Revisa el resultado antes de darlo por bueno.');
     if (kind === 'card-completed' && d.parentId) parts.push(`Hija completada: reanuda el padre ${d.parentId}.`);
     return { directive: parts.join(' ') };

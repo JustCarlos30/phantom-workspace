@@ -40,7 +40,8 @@ export function isMaterial(ev, sub) {
     if (card) {
       if (!(ev.audience === 'owner' || ev.ownerNodeId === sub.id)) return false;
       if (ev.alert) return ev.alert === 'stalled';
-      return WORKER_CARD.has(ev.status) || ev.phase === 'repair';
+      if (ev.parentId) return ev.status === 'blocked' || ev.status === 'failed';
+      return WORKER_CARD.has(ev.status);
     }
     return integration && !ev.alert && ev.ownerNodeId === sub.id;
   };

@@ -41,10 +41,33 @@ test('card review aceptada: verificar, traer main y submit solo para worker', ()
   const ev = card({ status: 'review', acceptance: 'accepted' });
   const w = render(ev, worker);
   assert.match(w, /trae main/);
-  assert.match(w, /agent\.mjs submit task_1/);
+  assert.match(w, /agent\.mjs submit "Resumen de una línea"/);
+  assert.match(w, /haz commit en tu rama/);
+  assert.doesNotMatch(w, /submit task_1/);
   const o = render(ev, orch);
-  assert.match(o, /trae main/);
+  assert.match(o, /incorpóralo/);
   assert.doesNotMatch(o, /agent\.mjs submit/);
+});
+
+test('hija bloqueada nombra la card padre y no pide integrar', () => {
+  const out = render(card({ status: 'blocked', parentId: 'task_p', reason: 'Faltan pruebas suficientes (minNewPassedTests)' }));
+  assert.match(out, /subtarea de la card task_p/);
+  assert.match(out, /card padre quedará bloqueada/);
+  assert.match(out, /CARD task_p/);
+  assert.doesNotMatch(out, /submit/);
+});
+
+test('título igual al ID se sustituye por el goal o se omite', () => {
+  const same = card({ status: 'blocked', title: 'task_1', reason: 'x' });
+  assert.match(render(same, worker, () => ({ goal: 'Meta' })), /«Meta»/);
+  const out = render(same);
+  assert.doesNotMatch(out, /task_1 «/);
+});
+
+test('título vacío usa el goal del lookup y nunca repite el ID como título', () => {
+  const empty = card({ status: 'blocked', title: '', reason: 'x' });
+  assert.match(render(empty, worker, () => ({ goal: 'Meta' })), /«Meta»/);
+  assert.doesNotMatch(render(empty), /task_1 «task_1»/);
 });
 
 test('hija completada con padre reanuda el padre', () => {

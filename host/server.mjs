@@ -113,7 +113,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(closingPromise||goalTried.has(taskId)||registry.get(taskId)?.goal)return;
     if(goalTried.size>=5000)goalTried.clear();
     goalTried.add(taskId);
-    routeIntegration('phantom.detail',{workspaceId,topic:'tasks',id:taskId}).then(a=>{const goal=a?.handled?a.result?.contract?.goal:undefined;if(typeof goal==='string'&&goal&&!closingPromise)registry.remember({taskId,workspaceId:registry.get(taskId)?.workspaceId??workspaceId,goal:goal.slice(0,240)});}).catch(()=>{});
+    routeIntegration('phantom.detail',{workspaceId,topic:'tasks',id:taskId}).then(a=>{const goal=a?.handled?a.result?.contract?.goal:undefined;if(typeof goal==='string'&&goal&&!closingPromise)registry.remember({taskId,workspaceId:registry.get(taskId)?.workspaceId??workspaceId,goal:goal.slice(0,240)});else goalTried.delete(taskId);}).catch(()=>{goalTried.delete(taskId);});
   };
   const registerTask=entry=>{try{if(registry.remember(entry))learnGoal(entry.taskId,entry.workspaceId);}catch{}};
   const activityHandler=workspaceId=>async ev=>{

@@ -59,13 +59,17 @@ function fakeHarness({ extension = true } = {}) {
   return { spawn, procs, push: (...events) => { for (const p of procs) if (p.streaming) for (const e of events) p.out(frame(e)); } };
 }
 
-async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, health, events, watch } = {}) {
+async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, health, events, watch, detail } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-delivery-'));
   const dataDir = path.join(root, 'state');
   const foreground = new Set(), writes = [], chatSends = [];
   const start = (h) => createHost({
     dataDir,
-    handleIntegration: async (method, payload) => (method === 'phantom.events' && health ? { handled: true, result: health(payload.id) } : { handled: false }),
+    handleIntegration: async (method, payload) => {
+      if (method === 'phantom.events' && health) return { handled: true, result: health(payload.id) };
+      const goal = method === 'phantom.detail' && detail ? detail(payload.id) : undefined;
+      return goal ? { handled: true, result: { contract: { goal } } } : { handled: false };
+    },
     supervisorOptions: { summarize: async () => ({ summary: 'Sin novedades', proposals: [] }) },
     activityOptions: { spawn: h.spawn, launch: async (w) => ({ command: 'fake-phantom', args: ['mcp'], root: w.canonicalPath }), client: { backoff: { baseMs: 5, maxMs: 20 } } },
     deliveryOptions: {
@@ -157,6 +161,35 @@ test('una tarea raíz bloqueada llega a su terminal dueña con la categoría del
   const [sent] = await until(() => { const found = sentTo(f, sessionId, P); return found.length && found; });
   assert.match(sent.data, /blocked/);
   assert.match(sent.data, /budget/i);
+});
+
+test('una hija que termina no avisa; una hija bloqueada sí y nombra a la card padre', async (t) => {
+  const f = await fixture(t);
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  owned(f, node, P);
+  f.harness.push({ id: 'h1', taskId: C, parentTaskId: P, type: 'task.completed', payload: {} });
+  f.harness.push({ id: 'h2', taskId: U, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+  const [sent] = await until(() => { const found = sentTo(f, sessionId, U); return found.length && found; });
+  assert.match(sent.data, new RegExp(`subtarea de la card ${P}`));
+  assert.equal(sentTo(f, sessionId, C).length, 0, 'la hija terminada no avisa');
+});
+
+test('tras aprender el goal un evento posterior de la hija lo lleva como título', async (t) => {
+  const detail = new Map();
+  const f = await fixture(t, { detail: (id) => detail.get(id) });
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  owned(f, node, P);
+  detail.set(U, 'Meta de la hija');
+  f.harness.push({ id: 'g1', taskId: U, parentTaskId: P, type: 'task.started', payload: {} });
+  await pause(150);
+  f.harness.push({ id: 'g2', taskId: U, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+  const [sent] = await until(() => { const found = sentTo(f, sessionId, U); return found.length && found; });
+  assert.match(sent.data, /«Meta de la hija»/);
+  assert.doesNotMatch(sent.data, new RegExp(`${U} «${U}»`));
 });
 
 test('sin agente en primer plano escala al orquestador y luego al chat principal', async (t) => {
@@ -280,13 +313,13 @@ test('aviso de fin de tarea para un dueño ocupado queda en cola y se entrega un
   const { node, sessionId } = await session(f);
   await f.streaming();
   f.host.emit({ type: 'tool.status', workspaceId: f.workspace.id, id: `ctl-${P}`, status: 'running', result: { source: 'phantom', action: 'create', taskId: P, title: 'Tarea', origin: { nodeId: node.id } } });
-  f.harness.push({ id: 'e1', taskId: C, parentTaskId: P, type: 'task.completed', payload: {} });
+  f.harness.push({ id: 'e1', taskId: P, type: 'task.completed', payload: {} });
   await until(() => subscriber(f, node.id)?.queued >= 1);
   assert.equal(f.writes.length + f.chatSends.length, 0);
   f.foreground.add(sessionId);
-  await until(() => sentTo(f, sessionId, C).length);
+  await until(() => sentTo(f, sessionId, P).length);
   await pause(300);
-  assert.equal(sentTo(f, sessionId, C).length, 1);
+  assert.equal(sentTo(f, sessionId, P).length, 1);
   assert.equal(subscriber(f, node.id).queued, 0);
 });
 
