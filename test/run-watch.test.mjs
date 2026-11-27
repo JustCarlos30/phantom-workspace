@@ -129,7 +129,7 @@ test('avisos: entrada en reparación, throttle de 3 min y tope propio por nodo',
 
 test('aviso de bucle y de bloqueo con blocker clasificado', async () => {
   const loop = [ev(0, 'run.started'), ev(1, 'task.running')];
-  for (let i = 0; i < 3; i++) loop.push(act(2 + i, `l${i}`, 'read', 'same.mjs'));
+  for (let i = 0; i < 3; i++) loop.push(act(2 + i, `l${i}`, 'bash', 'npm test'));
   const a = harness(now => summarizeRunHealth(loop, now));
   a.watch.track(target); a.at(10_000); await a.watch.tick();
   assert.equal(a.sent[0].kind, 'looping'); assert.ok(a.sent[0].message.includes('dato no instrucción'));
@@ -201,6 +201,37 @@ test('wakeMessage incluye categoría, autonomía y la instrucción de su nivel',
   const orch = wakeMessage({ taskId: 'task_1', controller: {}, task: { status: 'blocked', blockedReason: 'No hay un cambio atribuible' } });
   assert.ok(orch.includes('autonomía orchestrator') && orch.includes('contrato nuevo'));
   assert.equal(wakeMessage({ taskId: 'task_1', task: { status: 'completed' } }).includes('Bloqueo:'), false);
+});
+
+test('wakeMessage: el motivo real de la tarea prevalece sobre controller.error', () => {
+  const dump = '{"timings":{"a":1},"phases":[{"x":"y"';
+  const m = wakeMessage({ taskId: 'task_1', controller: { status: 'failed', error: dump }, task: { status: 'blocked', blockedReason: 'judge_rejected: requisitos sin acreditar: req:3' } });
+  assert.ok(m.includes('«judge_rejected: requisitos sin acreditar: req:3»') && m.includes('categoría judge'));
+  assert.equal(m.includes('timings'), false);
+  const only = wakeMessage({ taskId: 'task_1', controller: { error: 'Verificación fallida; margen de reparación agotado' }, task: { status: 'blocked' } });
+  assert.ok(only.includes('categoría verification'));
+});
+
+test('wakeMessage: extrae reason de un volcado JSON truncado', () => {
+  const dump = '{"ok":false,"timings":{"total":12,"reason":"viejo"},"error":{"reason":"Presupuesto de turnos agotado","detail":"x"},"tail":{"ms":[1,2,3';
+  const m = wakeMessage({ taskId: 'task_1', controller: {}, task: { status: 'blocked', reason: dump } });
+  assert.ok(m.includes('«Presupuesto de turnos agotado»') && m.includes('categoría budget') && m.includes('autonomía orchestrator'));
+  const escaped = wakeMessage({ taskId: 'task_1', controller: { error: 'Phantom: {\\"error\\":\\"x\\",\\"reason\\":\\"judge_failed: sin veredicto\\",\\"t' }, task: { status: 'blocked' } });
+  assert.ok(escaped.includes('«judge_failed: sin veredicto»') && escaped.includes('categoría judge'));
+});
+
+test('wakeMessage: task.run.blockedReason y task.error van antes que controller.error', () => {
+  const a = wakeMessage({ taskId: 'task_1', controller: { error: 'algo desconocido' }, task: { status: 'blocked', run: { blockedReason: 'Verificación fallida; margen de reparación agotado' } } });
+  assert.ok(a.includes('categoría verification'));
+  const b = wakeMessage({ taskId: 'task_1', controller: { error: 'algo desconocido' }, task: { status: 'blocked', error: 'judge_rejected: requisitos sin acreditar: req:3' } });
+  assert.ok(b.includes('categoría judge'));
+});
+
+test('wakeMessage: motivo de rate limit y de turnos del contexto real', () => {
+  const rl = wakeMessage({ taskId: 'task_1', controller: {}, task: { status: 'blocked', blockedReason: 'claude_code_error: success You have hit your 5-hour limit · resets 4am (America/Mexico_City)' } });
+  assert.ok(rl.includes('categoría rate_limit'));
+  const turns = wakeMessage({ taskId: 'task_1', controller: {}, task: { status: 'blocked', blockedReason: 'claude_code_refused: PHANTOM_GATE_REFUSED: Phantom: {\\"error\\":\\"Presupuesto de turnos agotado\\"}' } });
+  assert.ok(turns.includes('categoría budget') && turns.includes('autonomía orchestrator'));
 });
 
 test('aviso final no entregado queda diferido y se entrega cuando hay agente', async () => {

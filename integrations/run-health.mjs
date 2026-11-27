@@ -4,6 +4,7 @@ export const LOOP_THRESHOLD = 3;
 
 const LOG_MAX = 20;
 const QUIET_TOOLS = new Set(['read', 'grep', 'glob', 'list', 'ls']);
+const EDIT_TOOLS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'patch']);
 const DONE_CHILD = ['completed', 'done', 'failed', 'cancelled', 'blocked', 'settled', 'delivery_accepted'];
 
 const relevantType = type => /^(?:process|child|action|task|run|verification|judge)\./.test(type ?? '');
@@ -75,9 +76,19 @@ export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
   const ended = ['completed', 'blocked', 'cancelled'].includes(phase);
   const elapsedMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(first));
   const idleMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(last));
-  const signatures = selected.filter(event => event.type === 'action.intended' && timestamp(event) >= clock - loopWindowMs).map(event => `${event.data?.tool ?? ''}\0${actionTarget(event.data ?? {})}`);
   const counts = new Map();
-  for (const signature of signatures) counts.set(signature, (counts.get(signature) ?? 0) + 1);
+  let started = false;
+  for (const event of selected) {
+    if (event.type === 'task.running') { started = true; counts.clear(); continue; }
+    if (event.type === 'task.verifying' || event.type === 'verification.recorded') { counts.clear(); continue; }
+    if (event.type !== 'action.intended' || !started) continue;
+    const tool = String(event.data?.tool ?? '').toLowerCase();
+    if (EDIT_TOOLS.has(tool)) { counts.clear(); continue; }
+    const target = oneLine(actionTarget(event.data ?? {}), 240);
+    if (QUIET_TOOLS.has(tool) || !target || timestamp(event) < clock - loopWindowMs) continue;
+    const signature = `${tool}\0${target}`;
+    counts.set(signature, (counts.get(signature) ?? 0) + 1);
+  }
   const looping = !ended && [...counts.values()].some(count => count >= loopThreshold);
   const open = [...children.values()].filter(done => !done).length;
   const stalled = !ended && open === 0 && idleMs >= stallMs;

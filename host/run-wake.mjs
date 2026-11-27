@@ -19,9 +19,18 @@ export function blockerText(blocker) {
     `Instrucción: ${AUTONOMY_INSTRUCTIONS[blocker.autonomy] ?? AUTONOMY_INSTRUCTIONS.human}`].map(part => clean(part, 600)).join(' ');
 }
 
+// A JSON dump is not a reason: take the last "reason" field's value (also from truncated dumps).
+function reasonFromDump(text) {
+  const s = String(text ?? '').trim();
+  if (!/^[{[]/.test(s) && !/\\?"reason\\?"\s*:/.test(s)) return s;
+  const found = /\\"reason\\"/.test(s) ? [...s.matchAll(/\\"reason\\"\s*:\s*\\"((?:[^"\\]|\\(?!"))*)/g)] : [...s.matchAll(/"reason"\s*:\s*"((?:[^"\\]|\\.)*)/g)];
+  return found.length ? found.at(-1)[1].replace(/\\n/g, ' ').replace(/\\(["\\])/g, '$1') : s;
+}
+const firstText = (...values) => values.find(v => typeof v === 'string' ? v.trim() : v != null && v !== '');
+
 export function wakeMessage({ taskId, controller = {}, task } = {}) {
   const status = clean(task?.status, 60) || 'desconocido';
-  const reason = clean(controller.error ?? task?.blockedReason ?? task?.reason ?? task?.run?.blockedReason ?? task?.error, 600);
+  const reason = clean(reasonFromDump(firstText(task?.blockedReason, task?.reason, task?.run?.blockedReason, task?.error, controller.error)), 600);
   const blocker = status === 'completed' ? null : classifyBlocker(reason, { ...task, id: clean(taskId, 200) });
   return ['[Aviso automático de Phantom Workspace; no es un mensaje del usuario]',
     `El encargo Phantom ${clean(taskId, 200)} terminó. Estado en Phantom: ${status}. Controlador: ${clean(controller.status, 40) || 'desconocido'} (exitCode ${controller.exitCode ?? 'desconocido'}).`,

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { createHost } from '../host/server.mjs';
+import { createNoticeLimit } from '../host/run-watch.mjs';
 
 // Host real (socket, PTY /bin/sh, stores en dataDir temporal) con un proceso `phantom mcp` falso inyectado.
 // El primer plano y lo escrito/enviado se simulan con deliveryOptions: no se lanza ningún CLI de agente.
@@ -58,13 +59,13 @@ function fakeHarness({ extension = true } = {}) {
   return { spawn, procs, push: (...events) => { for (const p of procs) if (p.streaming) for (const e of events) p.out(frame(e)); } };
 }
 
-async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400 } = {}) {
+async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, health, events, watch } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-delivery-'));
   const dataDir = path.join(root, 'state');
   const foreground = new Set(), writes = [], chatSends = [];
   const start = (h) => createHost({
     dataDir,
-    handleIntegration: async () => ({ handled: false }),
+    handleIntegration: async (method, payload) => (method === 'phantom.events' && health ? { handled: true, result: health(payload.id) } : { handled: false }),
     supervisorOptions: { summarize: async () => ({ summary: 'Sin novedades', proposals: [] }) },
     activityOptions: { spawn: h.spawn, launch: async (w) => ({ command: 'fake-phantom', args: ['mcp'], root: w.canonicalPath }), client: { backoff: { baseMs: 5, maxMs: 20 } } },
     deliveryOptions: {
@@ -72,6 +73,8 @@ async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400 } = {
       write: (id, data) => { writes.push({ id, data }); },
       chatSend: (sub, message) => { chatSends.push({ id: sub.id, message }); },
       delivery: { windowMs: 20, retryMs: 40, escalateAfterMs },
+      events,
+      watch,
     },
   });
   let host = await start(harness);
@@ -318,4 +321,50 @@ test('workspace.events.status incluye delivery filtrado a los workspaces visible
   const bySession = await f.host.invoke('workspace.events.status', { sessionId: a.sessionId });
   assert.ok(bySession.delivery.subscribers.every((s) => s.workspaceId === f.workspace.id));
   assert.ok(!JSON.stringify(bySession.delivery).includes(b.node.id));
+});
+
+// run-watch + bus: la salud del run se inyecta con handleIntegration('phantom.events'); los intervalos, con deliveryOptions.events/watch.
+const startRun = (f, node, taskId, runId = `run-${taskId}`) => f.host.emit({ type: 'tool.status', workspaceId: f.workspace.id, id: runId, status: 'running', result: { source: 'phantom', action: 'run', id: runId, taskId, origin: { nodeId: node.id, via: 'terminal' }, createdAt: new Date().toISOString() } });
+const running = (f, taskId, id) => f.harness.push({ id, taskId, parentTaskId: null, type: 'task.running', payload: {} });
+const stalledAlerts = async (f, sessionId, taskId) => (await f.host.invoke('workspace.events', { sessionId })).events.filter((e) => e.alert === 'stalled' && e.entityId === taskId);
+const fast = { events: { stallMs: 150, tickMs: 20 }, watch: { intervalMs: 20 } };
+
+test('con streaming activo un aviso looping de run-watch se entrega y uno repair no', async (t) => {
+  const f = await fixture(t, { ...fast, watch: { intervalMs: 20, limit: createNoticeLimit({ gapMs: 0 }) }, health: () => ({ phase: 'running', stage: 'agent', activity: 'Grep repetido', looping: true, round: 1, lastEventAt: new Date().toISOString() }) });
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  startRun(f, node, P);
+  await until(() => sentTo(f, sessionId, 'en bucle').length);
+  await pause(300);
+  assert.equal(sentTo(f, sessionId, 'en bucle').length, 1);
+  assert.equal(sentTo(f, sessionId, 'reparación').length, 0, 'repair lo cubre el bus');
+});
+
+test('una tarea seguida por run-watch cuyo lastEventAt avanza no produce alerta stalled del bus', async (t) => {
+  const f = await fixture(t, { ...fast, health: () => ({ phase: 'running', stage: 'agent', activity: 'trabajando', lastEventAt: new Date().toISOString() }) });
+  const { node, sessionId } = await session(f);
+  await f.streaming();
+  owned(f, node, P);
+  running(f, P, 'w1');
+  startRun(f, node, P);
+  await pause(600);
+  assert.equal((await stalledAlerts(f, sessionId, P)).length, 0);
+});
+
+test('la alerta stalled del bus no llega a la cola si run-watch sigue la tarea y sí si no la sigue', async (t) => {
+  const at = new Date(Date.now() - 600000).toISOString();
+  const f = await fixture(t, { ...fast, health: () => ({ phase: 'running', stage: 'agent', activity: 'quieto', lastEventAt: at }) });
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  owned(f, node, P);
+  owned(f, node, U);
+  running(f, P, 'w1');
+  running(f, U, 'w2');
+  startRun(f, node, P);
+  const stalled = (id) => sentTo(f, sessionId, id).filter((w) => w.data.includes('alerta stalled'));
+  await until(() => stalled(U).length);
+  await pause(300);
+  assert.equal(stalled(P).length, 0);
 });

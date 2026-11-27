@@ -75,7 +75,7 @@ export function createNoticeLimit({ gapMs = NOTICE_MIN_GAP_MS, max = 6 } = {}) {
 //  fetchHealth(target) -> run-health summary; fetchTask(target) -> task (optional, for blocker);
 //  apply(target, { step, run }) -> false when the card no longer belongs to the task;
 //  notify(target, kind, message) -> delivery attempt (never retried here).
-export function createRunWatch({ fetchHealth, fetchTask, apply, notify, now = Date.now, intervalMs = WATCH_INTERVAL_MS, limit = createNoticeLimit(), onTick }) {
+export function createRunWatch({ fetchHealth, fetchTask, apply, notify, now = Date.now, intervalMs = WATCH_INTERVAL_MS, limit = createNoticeLimit(), onTick, onHealth }) {
   const tracked = new Map();
   let timer = null, busy = false, closed = false;
   const watchOne = async state => {
@@ -90,6 +90,7 @@ export function createRunWatch({ fetchHealth, fetchTask, apply, notify, now = Da
       blocker = classifyBlocker(health.blockReason ?? '', { ...task, id: target.taskId }, at);
     }
     const run = buildRun({ health, taskId: target.taskId, startedAt: target.startedAt, now: at, blocker }), step = stepLine(run), sig = signature(step, run);
+    try { onHealth?.(target, { run, health }); } catch { /* Observers must not break the watch. */ }
     if (sig !== state.signature) {
       let applied; try { applied = apply(target, { step, run }); } catch { applied = true; }
       if (applied === false) { tracked.delete(target.id); limit.forget(target.id); return; }
@@ -118,6 +119,7 @@ export function createRunWatch({ fetchHealth, fetchTask, apply, notify, now = Da
     track(target) { if (!closed && !tracked.has(target.id)) tracked.set(target.id, { target, signature: '', round: 0, stalled: false, looping: false, blocked: false }); },
     untrack(id) { tracked.delete(id); limit.forget(id); },
     tick,
+    tracks(taskId) { for (const { target } of tracked.values()) if (target.taskId === taskId) return true; return false; },
     start() { if (timer || closed) return; timer = setInterval(() => { void tick().catch(() => {}); }, intervalMs); timer.unref?.(); },
     stop() { closed = true; clearInterval(timer); timer = null; tracked.clear(); },
     get size() { return tracked.size; },

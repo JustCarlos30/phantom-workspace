@@ -21,7 +21,7 @@ test('clasifica los motivos reales observados', () => {
     ['Los checks modificaron el workspace', 'contract', 'orchestrator'],
     ['regresión previa detectada', 'contract', 'orchestrator'],
     ['Presupuesto de tokens agotado', 'budget', 'ask_user'],
-    ['PHANTOM_GATE_REFUSED: Presupuesto de turnos excedido', 'budget', 'ask_user'],
+    ['PHANTOM_GATE_REFUSED: Presupuesto de turnos excedido', 'budget', 'orchestrator'],
     ["You've hit your 5-hour limit · resets 1:50pm", 'rate_limit', 'orchestrator'],
     ['APIError: model gpt-5.9 not supported', 'engine', 'human'],
     ['git_dirty: el árbol tiene cambios', 'policy', 'human'],
@@ -141,13 +141,34 @@ test('amend: sin maxTurns vigente usa 150 x1.5; motivo de tiempo se rechaza', as
 test('bloqueos de presupuesto: turnos -> --max-turns; tiempo -> contrato nuevo', () => {
   const t = { id: 'task_1', contract: { budget: { maxTokens: 900000, maxTurns: 100 } } };
   const turns = cls('Presupuesto agregado de turns agotado', t);
-  assert.equal(turns.category, 'budget'); assert.equal(turns.autonomy, 'ask_user');
-  assert.deepEqual(turns.commands, ['phantom amend task_1 --max-turns 150 --reason "presupuesto de turnos ampliado con aprobación del usuario"', 'agent.mjs run task_1']);
+  assert.equal(turns.category, 'budget'); assert.equal(turns.autonomy, 'orchestrator');
+  assert.deepEqual(turns.commands, ['phantom amend task_1 --max-turns 150 --reason "presupuesto de turnos agotado; ampliado sin subir maxTokens"', 'agent.mjs run task_1']);
+  assert.equal(turns.commands.some(c => c.includes('--max-tokens')), false);
   assert.match(cls('Presupuesto de turnos agotado', { id: 'task_1' }).commands[0], /--max-turns 225 /);
   const time = cls('Presupuesto de tiempo agotado', t);
   assert.equal(time.category, 'contract'); assert.equal(time.autonomy, 'orchestrator');
   assert.equal(time.commands.some(c => c.includes('amend')), false);
   assert.match(cls('Presupuesto de tokens agotado', t).commands[0], /--max-tokens 1350000 /);
+});
+
+test('categoría judge, presupuesto de turnos/herramientas y rate limit con hora', () => {
+  const real = [
+    'judge_rejected: requisitos sin acreditar: req:3',
+    'Verificación fallida; margen de reparación agotado',
+    'claude_code_error: success You have hit your 5-hour limit · resets 4am (America/Mexico_City)',
+    'claude_code_refused: PHANTOM_GATE_REFUSED: Phantom: {\\"error\\":\\"Presupuesto de turnos agotado\\"}',
+  ];
+  const [j, v, r, t] = real.map(x => cls(x, task, Date.parse('2026-11-23T18:00:00.000Z')));
+  assert.equal(j.category, 'judge'); assert.equal(j.autonomy, 'orchestrator');
+  assert.match(j.remedy, /judge\.json/); assert.match(j.remedy, /unverifiable/); assert.match(j.remedy, /nunca quites/);
+  for (const reason of ['judge_invalid_verdict', 'judge_failed: x', 'judge_required', 'judge_modified_workspace']) assert.equal(cls(reason).category, 'judge', reason);
+  assert.equal(v.category, 'verification');
+  assert.equal(r.category, 'rate_limit'); assert.equal(r.autonomy, 'auto'); assert.equal(r.retryAt, '2026-11-24T10:00:00.000Z');
+  assert.equal(t.category, 'budget'); assert.equal(t.autonomy, 'orchestrator');
+  assert.equal(cls('maxTools agotado').autonomy, 'orchestrator');
+  assert.equal(cls('maxTools agotado').commands.some(c => c.includes('amend')), false);
+  assert.equal(cls('Presupuesto de turnos agotado en un hijo').commands.some(c => c.includes('amend')), false);
+  assert.equal(cls('Presupuesto de tokens agotado').autonomy, 'ask_user');
 });
 
 test('amend: validación estricta del payload', async t => {
