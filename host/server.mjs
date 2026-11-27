@@ -9,6 +9,7 @@ import { applySubagent, validateSubagentOp } from './subagents.mjs';
 import { Terminals } from './terminals.mjs';
 import { Chats, validateChat, validateModel, permissionPatch, applyPatch, assertNewChatPolicy } from './chats.mjs';
 import { Merges } from './merges.mjs';
+import { releaseTerminalWorktree, sweepTerminalWorktrees } from './worktrees.mjs';
 import { Branches } from './branches.mjs';
 import { Repo } from './repo.mjs';
 import { createLimits } from './limits.mjs';
@@ -104,6 +105,9 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const broadcast=event=>{for(const c of clients)send(c,{event});};
   // The renderer feed also feeds the supervisor's local feed: the same events, no second source.
   const hostEvents=createHostEvents({dataDir,...deliveryOptions?.events,broadcast:event=>{broadcast(event);if(event.type==='workspace.event')feedSupervisor(event.event);}});
+  // Best-effort worktree hygiene: never blocks or fails the caller.
+  function sweepWorktrees(workspaceId){if(!store||closingPromise)return;let w;try{w=store.getWorkspace(workspaceId);}catch{return;}sweepTerminalWorktrees(store,w).catch(()=>{});}
+  async function releaseWorktree(w,node){if(node?.type!=='terminal'||!node.data?.worktree)return undefined;try{const r=await releaseTerminalWorktree(store,w,node.data.worktree);return {status:r.status,reason:r.reason};}catch(error){return {status:'kept',reason:'error'};}}
   function feedSupervisor(event){try{if(supervisor&&!closingPromise)supervisor.ingest({...event,...(event.kind==='card'&&event.entityId?{taskId:event.entityId}:{})});}catch{}}
   // --- Task activity: harness stream (phantom mcp) -> registry -> projection -> bus. One client per project root. ---
   // The stream knows tasks, not nodes: the registry maps taskId -> owner; an unknown task is workspace-audience only.
@@ -645,7 +649,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
        w.nodes.push(node);return node;
     });
      if(method==='node.update') return mutate(p.workspaceId,()=>{const w=store.getWorkspace(p.workspaceId),n=w.nodes.find(n=>n.id===p.id);assert(n,'Node not found');object(p.patch);for(const key of Object.keys(p.patch)) assert(['title','x','y','width','height','groupId','data'].includes(key),'Unsupported node patch');const patch={...p.patch};if(n.type==='reference'&&patch.data){for(const key of ['file','hash','kind','mime','previousVersion']) assert(patch.data[key]===undefined||patch.data[key]===n.data[key],'La identidad de la referencia es inmutable; importa una nueva versión');patch.data={...patch.data};for(const key of ['file','hash','kind','mime','previousVersion']) if(n.data[key]!==undefined)patch.data[key]=n.data[key];}if(n.type==='terminal'&&patch.data){object(patch.data);patch.data={...patch.data};delete patch.data.agent;if(n.data.agent)patch.data.agent=n.data.agent;delete patch.data.handoff;if(n.data.handoff)patch.data.handoff=n.data.handoff;delete patch.data.process;if(n.data.process)patch.data.process=n.data.process;delete patch.data.chat;if(n.data.chat)patch.data.chat=n.data.chat;delete patch.data.role;if(n.data.role)patch.data.role=n.data.role;delete patch.data.plan;if(n.data.plan)patch.data.plan=n.data.plan;}if(patch.data!==undefined){object(patch.data);patch.data={...patch.data};validatePluginPanel(n.type,patch.data);}Object.assign(n,patch);return n;});
-    if(method==='node.remove') { const w=store.getWorkspace(p.workspaceId); assert(w.nodes.some(n=>n.id===p.id),'Node not found');assert(!terminals.sessions.some(s=>s.nodeId===p.id&&s.workspaceId===w.id&&s.status==='running'),'Terminal is running: hide this panel (data.hidden) or stop its session before removing it');chats.removeNode(p.id);await envRelease(w.id,null,p.id);return mutate(w.id,()=>{const current=store.getWorkspace(w.id),node=current.nodes.find(n=>n.id===p.id);forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==p.id);return {ok:true};}); }
+    if(method==='node.remove') { const w=store.getWorkspace(p.workspaceId); assert(w.nodes.some(n=>n.id===p.id),'Node not found');assert(!terminals.sessions.some(s=>s.nodeId===p.id&&s.workspaceId===w.id&&s.status==='running'),'Terminal is running: hide this panel (data.hidden) or stop its session before removing it');chats.removeNode(p.id);await envRelease(w.id,null,p.id);let removed;const out=await mutate(w.id,()=>{const current=store.getWorkspace(w.id),node=current.nodes.find(n=>n.id===p.id);removed=node;forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==p.id);return {ok:true};});const worktree=await releaseWorktree(w,removed);return worktree?{...out,worktree}:out; }
     if(method.startsWith('reference.')||method.startsWith('comment.')) return handleReference(method,p,{store,mutate,dataDir,brief:(w,comment)=>mentionBrief(w,comment,dataDir,CANVAS_CLI),mention:(w,comment,brief)=>chats.send(w,chats.mainNode(w),brief)});
     if(method==='terminal.create') {
       const w=store.getWorkspace(p.workspaceId); let node=p.nodeId?w.nodes.find(n=>n.id===p.nodeId):null; if(p.nodeId) assert(node?.type==='terminal','Terminal node not found');
@@ -799,7 +803,8 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       assert(node?.type==='terminal','Terminal node not found');
       runWake.cancel(node.id,'La terminal se cerró');
       await terminals.closeNode(node.id);chats.removeNode(node.id);await envRelease(w.id,null,node.id);
-      return mutate(w.id,()=>{const current=store.getWorkspace(w.id);forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+      const closed=await mutate(w.id,()=>{const current=store.getWorkspace(w.id);forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+      const worktree=await releaseWorktree(w,node);return worktree?{...closed,worktree}:closed;
     }
     // Chat cards: a terminal node whose data.chat.provider selects an agent CLI
     // driven headlessly. data.chat changes only through chat.configure.
@@ -934,7 +939,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     supervisor=createWorkspaceSupervisor({dataDir,...supervisorOptions,
       summarize:supervisorOptions?.summarize??createSupervisorSummarizer({settings:()=>store.state.settings,workspaceOf:id=>store.state.workspaces.find(w=>w.id===id)}),
       onChange:({workspaceId})=>broadcast({type:'supervisor.changed',workspaceId})});
-    terminals=new Terminals(store,emit);merges=new Merges({store,terminals,mutate,emit,onTransition:({workspaceId,id,status,branch,ownerNodeId,reason})=>{if(closingPromise)return;hostEvents.ingest({workspaceId,kind:'integration',entityId:id,status:status==='withdrawn'?'rejected':status,title:branch,branch,ownerNodeId,reason:reason??(status==='withdrawn'?'Solicitud retirada':undefined)});}});merges.resume();branches=new Branches({store,terminals,mutate,merges});repo=new Repo({store});terminals.integrationBase=w=>merges.baseName(w);chats=new Chats(store,emit,(w,node)=>node.data.main?{env:{...merges.agentContext(w,node).env,...mainEnv(w)},instructions:phantomInstructions(w)}:merges.agentContext(w,node),{onTrace:record=>traces.record(record)});
+    terminals=new Terminals(store,emit);merges=new Merges({store,terminals,mutate,emit,onTransition:({workspaceId,id,status,branch,ownerNodeId,reason})=>{if(closingPromise)return;hostEvents.ingest({workspaceId,kind:'integration',entityId:id,status:status==='withdrawn'?'rejected':status,title:branch,branch,ownerNodeId,reason:reason??(status==='withdrawn'?'Solicitud retirada':undefined)});if(status==='integrated')sweepWorktrees(workspaceId);}});merges.resume();for(const w of store.state.workspaces)sweepWorktrees(w.id);branches=new Branches({store,terminals,mutate,merges});repo=new Repo({store});terminals.integrationBase=w=>merges.baseName(w);chats=new Chats(store,emit,(w,node)=>node.data.main?{env:{...merges.agentContext(w,node).env,...mainEnv(w)},instructions:phantomInstructions(w)}:merges.agentContext(w,node),{onTrace:record=>traces.record(record)});
     providers=createProviders({...providerOptions,limits,settings:()=>store.state.settings,cwd:()=>{try{return store.getWorkspace(store.state.activeWorkspaceId).canonicalPath;}catch{return dataDir;}}});publishPolicy();limits.start?.();
     mobile=new MobileAccess({...mobileOptions,dataDir,store,terminals,chats});
     android=new AndroidGateway({hostDataDir:dataDir,listWorkspaces:()=>store.state.workspaces});
