@@ -37,6 +37,30 @@ export function standardGrants(workspaces = []) {
   ]);
 }
 
+export function profileGrants(selection, workspaces, ids) {
+  const chosen = workspaces.filter(workspace => ids.includes(workspace.id));
+  const additions = chosen.flatMap(workspace => [
+    { workspaceId: workspace.id, nodeId: null, capabilities: ['workspace.read', ...projectActions().map(action => action.capability)] },
+    { workspaceId: workspace.id, nodeId: `phantom:${workspace.id}`, capabilities: ['read', ...chatActions().map(action => action.capability)] },
+    ...workspace.nodes.filter(node => node.type === 'terminal' || node.hasChat || node.type === 'chat').map(node => ({
+      workspaceId: workspace.id, nodeId: node.id, capabilities: ['read', ...nodeActions(node).map(action => action.capability)],
+    })),
+  ]);
+  const grants = grantsFromSelection(selection, workspaces);
+  for (const addition of additions) {
+    const existing = grants.find(grant => grant.workspaceId === addition.workspaceId && grant.nodeId === addition.nodeId);
+    if (existing) existing.capabilities = [...new Set([...existing.capabilities, ...addition.capabilities])];
+    else grants.push(addition);
+  }
+  return { ...selection, grants };
+}
+
+export function sameGrants(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  const normalize = grants => grants.map(grant => JSON.stringify([grant.workspaceId, grant.nodeId, [...new Set(grant.capabilities ?? [])].sort()])).sort();
+  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
+
 export function grantsFromSelection(selection, workspaces = []) {
   return (selection.grants ?? []).flatMap(grant => {
     const workspace = workspaces.find(item => item.id === grant.workspaceId);

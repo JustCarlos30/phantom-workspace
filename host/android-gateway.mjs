@@ -29,7 +29,7 @@ export class AndroidGateway {
       try { return JSON.parse(fs.readFileSync(path.join(this.hostDataDir, 'state.json'), 'utf8')).workspaces ?? []; }
       catch (error) { if (error.code === 'ENOENT') return []; throw new Error(`No se pueden comprobar los proyectos: ${error.message}`); }
     });
-    this.lastError = null; this.expectedExits = new WeakSet();
+    this.lastError = null; this.commandErrors = new Map(); this.expectedExits = new WeakSet();
   }
 
   config() {
@@ -71,8 +71,19 @@ export class AndroidGateway {
 
   async command(name, args = []) {
     const repo = this.activeRepo ?? this.config().repoPath;
-    try { return JSON.parse(await this.execute([path.join(repo, 'host/cli.mjs'), name, ...args, '--data', this.gatewayDataDir])); }
-    catch (error) { this.lastError = error.message; throw error; }
+    try {
+      const result = JSON.parse(await this.execute([path.join(repo, 'host/cli.mjs'), name, ...args, '--data', this.gatewayDataDir]));
+      const previous = this.commandErrors.get(name);
+      this.commandErrors.delete(name);
+      if (previous && this.commandErrorOwner === name && this.lastError === previous) {
+        const latest = [...this.commandErrors].at(-1);
+        this.commandErrorOwner = latest?.[0]; this.lastError = latest?.[1] ?? null;
+      }
+      return result;
+    } catch (error) {
+      this.commandErrors.delete(name); this.commandErrors.set(name, error.message);
+      this.commandErrorOwner = name; this.lastError = error.message; throw error;
+    }
   }
 
   async status() {
@@ -80,7 +91,9 @@ export class AndroidGateway {
     const node = await this.detectNode();
     let gateway = this.ready ?? {};
     if (this.alive() && this.ready && !this.stopping) {
-      try { gateway = await this.command('status'); } catch { /* El error queda visible sin perder los controles de parada. */ }
+      try {
+        gateway = await this.command('status');
+      } catch { /* command conserva el error mientras se usa el estado anterior. */ }
     }
     const processAlive = this.alive();
     return { ...gateway, ...config, node, hostDataDir: this.hostDataDir, gatewayDataDir: this.gatewayDataDir,
@@ -88,7 +101,7 @@ export class AndroidGateway {
       starting: !!this.starting, stopping: !!this.stopping, lastError: this.lastError,
       devices: processAlive ? (gateway.devices ?? []) : [], workspaceId: null, scope: gateway.scope ?? 'all',
       workspaces: this.listWorkspaces().map(workspace => ({ id: workspace.id, name: workspace.name,
-        nodes: (workspace.nodes ?? []).filter(node => node.type === 'terminal' || node.type === 'chat' || node.data?.chat)
+        nodes: (workspace.nodes ?? [])
           .map(node => ({ id: node.id, title: node.title, type: node.type, role: node.data?.role || null,
             hasChat: node.type === 'chat' || Boolean(node.data?.chat) })) })) };
   }
@@ -99,7 +112,7 @@ export class AndroidGateway {
     fs.mkdirSync(path.dirname(this.configFile), { recursive: true, mode: 0o700 });
     fs.writeFileSync(this.configFile, JSON.stringify({ repoPath: path.resolve(repoPath) }) + '\n', { mode: 0o600 });
     fs.chmodSync(this.configFile, 0o600);
-    this.lastError = null;
+    this.lastError = null; this.commandErrors.clear(); this.commandErrorOwner = undefined;
     return this.status();
   }
 
@@ -140,7 +153,7 @@ export class AndroidGateway {
     fs.mkdirSync(this.gatewayDataDir, { recursive: true, mode: 0o700 });
     check(!inside(fs.realpathSync(this.hostDataDir), fs.realpathSync(this.gatewayDataDir)), 'Los datos del gateway deben estar separados de los del desktop');
     fs.chmodSync(this.gatewayDataDir, 0o700);
-    this.activeRepo = config.repoPath; this.lastError = null; this.ready = null;
+    this.activeRepo = config.repoPath; this.lastError = null; this.commandErrors.clear(); this.commandErrorOwner = undefined; this.ready = null;
     const args = [path.join(config.repoPath, 'host/cli.mjs'), 'start', '--address', address,
       '--host-data', this.hostDataDir, '--data', this.gatewayDataDir, '--port', String(port)];
     const child = this.spawn(this.nodeBin, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
