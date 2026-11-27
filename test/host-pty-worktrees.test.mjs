@@ -191,6 +191,15 @@ test('continuity rechecks native writers before publishing a target', async t =>
   assert.equal(f.host.terminals.live.size, 0);
 });
 
+test('removing a chat makes the node unavailable before asynchronous cleanup', async t => {
+  const f = await continuationFixture(t);
+  await f.stop();
+  const removed = f.host.invoke('node.remove', { workspaceId: f.ids.workspaceId, id: f.ids.nodeId });
+  const continued = f.rpc('chat.terminal.continue', { summary: 'No transferir un chat que se está eliminando' });
+  await Promise.all([removed, assert.rejects(continued, /Chat card not found/)]);
+  assert.equal(f.launches().length, 0);
+});
+
 test('an early Claude exit leaves no continuation; simultaneous retries accept one target', async t => {
   const f = await continuationFixture(t);
   await f.stop();

@@ -742,7 +742,14 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
        w.nodes.push(node);return node;
     });
       if(method==='node.update') return mutate(p.workspaceId,()=>{const w=store.getWorkspace(p.workspaceId),n=w.nodes.find(n=>n.id===p.id);assert(n,'Node not found');object(p.patch);for(const key of Object.keys(p.patch)) assert(['title','x','y','width','height','groupId','data'].includes(key),'Unsupported node patch');const patch={...p.patch};if(n.type==='reference'&&patch.data){for(const key of ['file','hash','kind','mime','previousVersion']) assert(patch.data[key]===undefined||patch.data[key]===n.data[key],'La identidad de la referencia es inmutable; importa una nueva versión');patch.data={...patch.data};for(const key of ['file','hash','kind','mime','previousVersion']) if(n.data[key]!==undefined)patch.data[key]=n.data[key];}if(n.type==='terminal'&&patch.data){object(patch.data);patch.data={...patch.data};for(const key of ['agent','handoff','process','chat','role','plan','worktree','cwd','worktreeReason','continuation','terminalContinuation',...(n.data.continuation?['sessionId']:[])]){delete patch.data[key];if(Object.hasOwn(n.data,key))patch.data[key]=n.data[key];}}if(patch.data!==undefined){object(patch.data);patch.data={...patch.data};validatePluginPanel(n.type,patch.data);}Object.assign(n,patch);return n;});
-     if(method==='node.remove') { const w=store.getWorkspace(p.workspaceId),node=w.nodes.find(n=>n.id===p.id);assert(node,'Node not found');assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');assert(!terminals.sessions.some(s=>s.nodeId===p.id&&s.workspaceId===w.id&&s.status==='running'),'Terminal is running: hide this panel (data.hidden) or stop its session before removing it');chats.removeNode(p.id);await envRelease(w.id,null,p.id);let removed;const out=await mutate(w.id,()=>{const current=store.getWorkspace(w.id),node=current.nodes.find(n=>n.id===p.id);removed=node;forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==p.id);return {ok:true};});const worktree=await releaseWorktree(w,removed);return worktree?{...out,worktree}:out; }
+      if(method==='node.remove') {
+        const w=store.getWorkspace(p.workspaceId),node=w.nodes.find(n=>n.id===p.id);assert(node,'Node not found');
+        assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
+        assert(!terminals.sessions.some(s=>s.nodeId===node.id&&s.workspaceId===w.id&&s.status==='running'),'Terminal is running: hide this panel (data.hidden) or stop its session before removing it');
+        const out=mutate(w.id,()=>{forgetNode(w,node,dataDir);w.nodes=w.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+        chats.removeNode(node.id);await envRelease(w.id,null,node.id);
+        const worktree=await releaseWorktree(w,node);return worktree?{...out,worktree}:out;
+      }
     if(method.startsWith('reference.')||method.startsWith('comment.')) return handleReference(method,p,{store,mutate,dataDir,brief:(w,comment)=>mentionBrief(w,comment,dataDir,CANVAS_CLI),mention:(w,comment,brief)=>chats.send(w,chats.mainNode(w),brief)});
     if(method==='terminal.create') {
       const w=store.getWorkspace(p.workspaceId); let node=p.nodeId?w.nodes.find(n=>n.id===p.nodeId):null; if(p.nodeId) assert(node?.type==='terminal','Terminal node not found');
@@ -899,8 +906,9 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       assert(node?.type==='terminal','Terminal node not found');
       assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
       runWake.cancel(node.id,'La terminal se cerró');
-      await terminals.closeNode(node.id);chats.removeNode(node.id);await envRelease(w.id,null,node.id);
-      const closed=await mutate(w.id,()=>{const current=store.getWorkspace(w.id);forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+       await terminals.closeNode(node.id);
+       const closed=mutate(w.id,()=>{const current=store.getWorkspace(w.id);assert(current.nodes.includes(node),'Terminal node not found');assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+       chats.removeNode(node.id);await envRelease(w.id,null,node.id);
       const worktree=await releaseWorktree(w,node);return worktree?{...closed,worktree}:closed;
     }
     // Chat cards: a terminal node whose data.chat.provider selects an agent CLI

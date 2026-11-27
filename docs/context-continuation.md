@@ -2,7 +2,7 @@
 
 ## Flujo de escritorio
 
-1. En la conversación de origen, usa **Continuar en nueva terminal**. La preparación es de solo lectura: el host identifica el origen y devuelve un borrador basado en el texto disponible, o explica qué impide continuar. No inicia un agente ni consulta a un proveedor para resumir.
+1. En la tarjeta de chat de origen, usa **Continuar en una terminal nueva**. La conversación principal de Phantom y las orquestadoras no admiten este traspaso. La preparación es de solo lectura: el host identifica el origen y devuelve un borrador basado en el texto disponible, o explica qué impide continuar. No inicia un agente ni consulta a un proveedor para resumir.
 2. Revisa y edita el resumen (texto no vacío, máximo 32 768 caracteres). Conserva el objetivo, las decisiones, los pendientes y las referencias que permitan retomar el trabajo. Puedes pedir a `phantom-continuar` un texto para pegar en el editor.
 3. Confirma desde la interfaz. El host resuelve la identidad, el directorio y la rama; la terminal nueva usa ese mismo worktree, con los cambios rastreados y los archivos sin rastrear intactos. No hay cambio de `HEAD`, commit ni integración Git. Se mantienen el proveedor, el modelo y la política de permisos; no hay sustitución automática si el proveedor no se admite o está deshabilitado.
 

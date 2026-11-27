@@ -87,23 +87,24 @@ export const PermisosProyectoError = { ...PermisosProyecto, args: { ...Composito
 const draftSummary = 'Objetivo: revisar la migración.';
 const reviewedSummary = 'Objetivo: revisar la migración y conservar los cambios locales.';
 const continuationTarget = { id: 'terminal-continuada', type: 'terminal', title: 'Continuación sintética' };
-function ContinuationExample({ narrow = false, reload = false }) {
+function ContinuationExample({ narrow = false, reload = false, dock = false }) {
   const [opened, setOpened] = React.useState('');
   const [calls, setCalls] = React.useState([]);
   const continuation = React.useRef(reload ? { status: 'done', nodeId: continuationTarget.id, sessionId: 'terminal-session', summary: reviewedSummary } : null);
   const failed = React.useRef(false);
   const workspace = React.useMemo(() => ({ ...demo.workspace, nodes: [...demo.workspace.nodes, continuationTarget] }), []);
-  const nodeId = narrow ? `phantom:${workspace.id}` : chatNode.id;
+  const nodeId = dock ? `phantom:${workspace.id}` : chatNode.id;
   const api = React.useCallback(async (method, payload) => {
     if (method === 'chat.get') {
       const chat = await demo.api(method, payload);
       return { ...chat, provider: 'claude', sessionId: 'practice-session', running: false, queue: [],
         meta: { contextSource: 'claude:request-v1', contextTokens: 140000, contextWindow: 200000, terminalContinuation: continuation.current },
-        messages: [{ id: 'continuation-original', role: 'user', createdAt: '2026-11-26T10:00:00.000Z', parts: [{ type: 'text', text: 'Historial original de la migración.' }] }] };
+        messages: [{ id: dock ? 'dock-context-original' : 'continuation-original', role: 'user', createdAt: '2026-11-26T10:00:00.000Z', parts: [{ type: 'text', text: 'Historial original de la migración.' }] }] };
     }
     if (method === 'chat.terminal.prepare' || method === 'chat.terminal.continue') {
       setCalls(values => [...values, method]);
       if (payload.workspaceId !== workspace.id || payload.nodeId !== nodeId || Object.keys(payload).length !== (method === 'chat.terminal.prepare' ? 2 : 3)) throw new Error('Solicitud sintética inesperada.');
+      if (dock) throw new Error('No se admite continuar la conversación principal u orquestadora en una terminal de trabajo');
       if (method === 'chat.terminal.prepare') return { summary: draftSummary, source: { workspaceId: workspace.id, nodeId, cwd: '/synthetic/proyecto/worktree-con-cambios-locales', branch: 'feature/conservar-cambios' } };
       if (narrow && !failed.current) { failed.current = true; throw new Error('Fallo sintético al abrir la terminal.'); }
       if (payload.summary !== reviewedSummary) throw new Error('No se recibió el resumen revisado.');
@@ -111,12 +112,12 @@ function ContinuationExample({ narrow = false, reload = false }) {
       return { workspaceId: workspace.id, nodeId: continuationTarget.id, sessionId: 'terminal-session', continuationId: 'continuation-demo' };
     }
     return demo.api(method, payload);
-  }, [narrow, nodeId, workspace.id]);
+  }, [dock, narrow, nodeId, workspace.id]);
   const props = { ...demo, workspace, api, onOpenPanel: (type, data) => setOpened(`${type}:${data.focusNodeId}`) };
   return <div style={{ width: narrow ? 320 : 640, maxWidth: '100%' }}>
     <div data-composer-example style={{ width: '100%', height: 680, position: 'relative', containerType: 'inline-size' }}>
       <style>{'[data-composer-example] > .phantom-chat { position: relative; inset: auto; width: 100%; height: 100%; }'}</style>
-      {narrow ? <PhantomChat {...props} /> : <ChatCard {...props} node={chatNode} />}
+      {dock ? <PhantomChat {...props} /> : <ChatCard {...props} node={chatNode} />}
     </div>
     <output aria-label="Solicitudes de continuidad">{calls.join(', ')}</output>
     <output aria-label="Destino abierto">{opened}</output>
@@ -165,6 +166,15 @@ async function reviewContinuation(canvasElement, narrow = false) {
 
 export const ContinuarEnTerminal = { render: () => <ContinuationExample />, play: ({ canvasElement }) => reviewContinuation(canvasElement) };
 export const ContinuarEnTerminalError320 = { render: () => <ContinuationExample narrow />, play: ({ canvasElement }) => reviewContinuation(canvasElement, true) };
+export const DockContextoAlto = { render: () => <ContinuationExample dock narrow />, play: async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const alert = within(await canvas.findByRole('status', { name: 'Aviso de contexto' }));
+  await userEvent.click(alert.getByRole('button', { name: 'Ver opciones' }));
+  const options = within(await canvas.findByRole('dialog', { name: 'Ventana de contexto' }));
+  await expect(options.getByRole('button', { name: 'Compactar…' })).toBeVisible();
+  await expect(canvas.queryByRole('button', { name: 'Continuar en una terminal nueva' })).not.toBeInTheDocument();
+  await expect(canvas.getByLabelText('Solicitudes de continuidad')).toBeEmptyDOMElement();
+} };
 export const ContinuacionAlReabrir = { render: () => <ContinuationExample reload />, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText(/Continuación abierta en/)).toHaveTextContent(continuationTarget.title);

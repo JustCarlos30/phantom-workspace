@@ -31,7 +31,7 @@ const PERMISSIONS = {
 export default function PhantomChat({ workspace, api, notify, connected, onClose, focusRequest, onFocusOwnership, tab = 'chat', onTab, status, onOpenPanel, onTask, agentRequest, onAgentRequestConsumed, onOpenOrchestrator }) {
   const nodeId = `phantom:${workspace.id}`;
   // The host owns the provider; `pending` only shows a switch in flight.
-  const { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession, prepareTerminal, continueTerminal } = useChat({ workspaceId: workspace.id, nodeId, provider: 'phantom', api, connected });
+  const { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession } = useChat({ workspaceId: workspace.id, nodeId, provider: 'phantom', api, connected });
   const [pending, setPending] = useState(null);
   // A sub-agent clicked here, or in a canvas card (App hands it down as agentRequest), opens its detail in the
   // Orquestador tab; the tab consumes the request once.
@@ -76,7 +76,7 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   useEffect(() => { if (focusRequest && tab === 'chat') input.current?.focus({ preventScroll: true }); }, [focusRequest, tab]);
   const preview = dictationPreview(voice, draft);
   useComposerSize(input, preview, tab === 'chat');
-  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal, continueTerminal, workspace, nodeId, onOpenPanel, composerBusy: sending || switching || voice.status !== 'idle' });
+  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, workspace, nodeId });
   const chooseProvider = async id => {
     if (id === active || running || switching || compaction.locked) return;
     setSwitching(true); setPending(id);

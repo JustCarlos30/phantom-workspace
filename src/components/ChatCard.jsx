@@ -482,7 +482,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   useEffect(() => { if (focused) input.current?.focus({ preventScroll: true }); }, [focused, provider]);
   const preview = dictationPreview(voice, draft);
   useComposerSize(input, preview, !overview);
-  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal, continueTerminal, workspace, nodeId: node.id, onOpenPanel, composerBusy: sending || voice.status !== 'idle' });
+  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal: node.data.role === 'orchestrator' ? undefined : prepareTerminal, continueTerminal, workspace, nodeId: node.id, onOpenPanel, composerBusy: sending || voice.status !== 'idle' });
   const submit = async (value = draftRef.current, fromVoice = false) => {
     if (sending || !connected || compaction.locked) return;
     if (!fromVoice) {
