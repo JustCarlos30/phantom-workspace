@@ -405,6 +405,70 @@ La card es la caja. Dentro no hay líneas:
 - **Preguntas y permisos pendientes:** estado escrito y acciones explícitas, sin caja ni borde decorativo. Las opciones conservan controles nativos, validación, disabled y foco visible.
 - **Zoom semántico:** por debajo del 45 % la card es una ficha (título, estado, tres líneas de salida); por debajo del 25 %, título y estado.
 
+## Sesión: estado, header, hilo y decisión
+
+Especificación aprobada el 2026-11-27; implementación por fases 2 a 5. Nada de esta sección está entregado todavía en la UI.
+
+### Tonos y vocabulario
+
+`src/hooks/session-state.mjs` es la única fuente de vocabulario de estado para header, recorrido, hilo, rail y hub.
+
+| Tono | Significado | Color |
+| --- | --- | --- |
+| working | Trabajo en curso | lima |
+| attention | Solo cuando necesita al usuario | ámbar |
+| error | Falló | rojo |
+| success | Éxito verificado: checks, juez o integrada | verde |
+| idle | Reposo, espera o hecho | tinta |
+
+Ámbar solo para «te necesita»; verde solo para éxito verificado; hecho es tinta.
+
+Precedencia de `sessionState` (la primera que aplica gana):
+
+| Condición | Tono | Palabra | Detalle |
+| --- | --- | --- | --- |
+| Sin conexión | idle | Sin conexión | |
+| Permiso | attention | Te necesita | Pide permiso |
+| Pregunta | attention | Te necesita | Hace una pregunta |
+| Bloqueo ask_user | attention | Te necesita | título del bloqueo |
+| Cuota en espera | idle | En espera | Cuota (· se reanuda hora) |
+| Bloqueo orchestrator | idle | En espera | título del bloqueo |
+| Otro bloqueo o fase blocked | error | Bloqueado | título si existe |
+| Integración conflicto / rechazada | error | Bloqueado | Conflicto al integrar / Integración rechazada |
+| Fase agent / checks / repair / judge / children | working | Trabajando / Verificando / Reparando / Juzgando / Coordinando | |
+| Fase waiting / cancelled | idle | En espera / Cancelado | |
+| Integración queued / merging / merged | idle / working / success | En cola / Integrando / Integrada | |
+| Fase completed | idle | Terminó | |
+| Delegando | working | Esperando | |
+| En ejecución o declarado working | working | Trabajando | |
+| Terminó y es tu turno | attention | Te necesita | Terminó · tu turno |
+| Declarado review / blocked | idle / attention | Lista para revisar / Te necesita | Declaró un bloqueo |
+| Resto | idle | En reposo | |
+
+### Header de una banda
+
+Alto 48 px: motor que responde, título, rol, marca de 6 px y palabra de estado en su tono, acción actual y tiempo, controles. El recorrido (segunda línea, 32 px) aparece solo con run o plan: fases con un único juego de iconos; la fase actual lleva su dato (ronda, checks pasados, hijos hechos/total); Integración es siempre la última fase; a la derecha el presupuesto consumido, en ámbar desde 75 %. Modelo, permisos, rama y contexto siguen en el compositor.
+
+### Fila única del hilo
+
+Alto 32 px (28 px anidada): marca de 20 px, verbo que cambia de tiempo, objeto (chip mono para rutas y comandos; texto para títulos), meta a la derecha (duración, +añadidas −quitadas, palabra de estado solo si no salió bien) y caret siempre visible en lo que se abre. Herramienta, subagente, encargo Phantom, hijo y proceso usan esta fila; lo anidado cuelga de una guía de 1 px. Un grupo plegado nombra objetos, no solo cuenta.
+
+### Línea viva
+
+Una al final del turno, con palabra (Pensando, Trabajando, Esperando), tiempo y cómo detener. Con el run stalled muestra «Sin señal», sin animación.
+
+### Bloque de decisión
+
+Uno solo, fijo sobre el compositor, para permiso, pregunta, presupuesto y bloqueo que necesita al usuario. Etiqueta ámbar, pregunta, motivo, objeto en mono y acciones que dicen su consecuencia; contador «1 de N».
+
+### Nota de sistema
+
+Línea entre hairlines dentro del hilo para cambio de motor, espera de cuota, compactación, error de turno, detenido y cierre en tres partes (Ejecución, Aceptación, Integración).
+
+### Movimiento
+
+En bucle solo la marca viva (opacidad 1 → .3, 1,6 s) y el brillo del verbo en curso (2,4 s lineal). Entrada de fila 200 ms y 4 px. Nada más se anima. Con prefers-reduced-motion no hay bucle ni entrada.
+
 ## Panel de Phantom
 
 Isla a la derecha, espejo geométrico del rail: `--r-isle`, hueco `--gutter`, material vertical y sombra común de objeto, sin backdrop-filter. El espacio de trabajo cede su ancho. Cabecera de 56 px, «Phantom» en Título y contexto en Apoyo; ámbar si necesita al usuario. Conserva Chat y Agentes (antes «Orquestador»: historial de agentes y cola de incorporaciones, con el enlace «Abrir orquestador» a la sección global) y la conversión explícita en tarea. Proveedor, contexto, campo y controles usan la presentación E5 descrita arriba.
