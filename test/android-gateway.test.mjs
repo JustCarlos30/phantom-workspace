@@ -118,7 +118,7 @@ test('CLI antiguo sin --grants se rechaza antes de spawn', async t => {
   assert.ok(f.argv().some(args => args.length === 1 && args[0] === '--help'));
 });
 
-test('status devuelve catálogo vivo filtrado y grants por proyecto', async t => {
+test('status devuelve catálogo vivo sin datos sensibles y grants por proyecto', async t => {
   const workspaces = [{ id: WORKSPACE, name: 'Uno', nodes: [
     { id: SESSION, title: 'Terminal', type: 'terminal', data: { role: 'orchestrator' } },
     { id: DEVICE, title: 'Chat', type: 'note', data: { chat: {} } },
@@ -135,6 +135,7 @@ test('status devuelve catálogo vivo filtrado y grants por proyecto', async t =>
   assert.deepEqual(status.workspaces, [{ id: WORKSPACE, name: 'Uno', nodes: [
     { id: SESSION, title: 'Terminal', type: 'terminal', role: 'orchestrator', hasChat: false },
     { id: DEVICE, title: 'Chat', type: 'note', role: null, hasChat: true },
+    { id: 'nota', title: 'Nota', type: 'note', role: null, hasChat: false },
   ] }]);
   workspaces.push({ id: DEVICE, name: 'Dos', nodes: [] });
   status = await f.gateway.status();

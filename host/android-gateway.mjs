@@ -80,7 +80,11 @@ export class AndroidGateway {
     const node = await this.detectNode();
     let gateway = this.ready ?? {};
     if (this.alive() && this.ready && !this.stopping) {
-      try { gateway = await this.command('status'); } catch { /* El error queda visible sin perder los controles de parada. */ }
+      try {
+        gateway = await this.command('status');
+        if (this.statusError && this.lastError === this.statusError) this.lastError = null;
+        this.statusError = null;
+      } catch (error) { this.statusError = error.message; }
     }
     const processAlive = this.alive();
     return { ...gateway, ...config, node, hostDataDir: this.hostDataDir, gatewayDataDir: this.gatewayDataDir,
@@ -88,7 +92,7 @@ export class AndroidGateway {
       starting: !!this.starting, stopping: !!this.stopping, lastError: this.lastError,
       devices: processAlive ? (gateway.devices ?? []) : [], workspaceId: null, scope: gateway.scope ?? 'all',
       workspaces: this.listWorkspaces().map(workspace => ({ id: workspace.id, name: workspace.name,
-        nodes: (workspace.nodes ?? []).filter(node => node.type === 'terminal' || node.type === 'chat' || node.data?.chat)
+        nodes: (workspace.nodes ?? [])
           .map(node => ({ id: node.id, title: node.title, type: node.type, role: node.data?.role || null,
             hasChat: node.type === 'chat' || Boolean(node.data?.chat) })) })) };
   }

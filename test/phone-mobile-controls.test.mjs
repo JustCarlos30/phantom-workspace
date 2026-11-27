@@ -62,10 +62,10 @@ test('status del host conectado a nodeActions: terminal y chat con hasChat, sin 
     { id: 'chat', title: 'Chat', type: 'chat', data: {} },
     { id: 'note', title: 'Nota', type: 'note', data: {} },
   ]);
-  assert.deepEqual(nodes.map(node => node.hasChat), [true, false, true]);
+  assert.deepEqual(nodes.map(node => node.hasChat), [true, false, true, false]);
   assert.ok(!JSON.stringify(nodes).includes('no-exponer') && !JSON.stringify(nodes).includes('provider'));
   assert.deepEqual(nodes.map(node => Object.keys(node).sort()), [
-    ['hasChat', 'id', 'role', 'title', 'type'], ['hasChat', 'id', 'role', 'title', 'type'], ['hasChat', 'id', 'role', 'title', 'type']]);
+    ['hasChat', 'id', 'role', 'title', 'type'], ['hasChat', 'id', 'role', 'title', 'type'], ['hasChat', 'id', 'role', 'title', 'type'], ['hasChat', 'id', 'role', 'title', 'type']]);
   assert.deepEqual(caps(nodes[0]), ['terminal.write', 'terminal.stop', 'chat.send', 'chat.stop', 'chat.question.answer', 'chat.permission.answer']);
   assert.deepEqual(caps(nodes[1]), ['terminal.write', 'terminal.stop']);
   assert.deepEqual(caps(nodes[2]), ['chat.send', 'chat.stop', 'chat.question.answer', 'chat.permission.answer']);
@@ -76,7 +76,7 @@ test('status→nodeActions: nota con data.chat conserva hasChat true sin exponer
     { id: 'note', title: 'Nota chat', type: 'note', data: { chat: { provider: 'claude', secret: 'no-exponer' } } },
     { id: 'plain', title: 'Nota', type: 'note', data: {} },
   ]);
-  assert.deepEqual(nodes.map(node => node.id), ['note']);
+  assert.deepEqual(nodes.map(node => node.id), ['note', 'plain']);
   assert.equal(nodes[0].hasChat, true);
   assert.deepEqual(Object.keys(nodes[0]).sort(), ['hasChat', 'id', 'role', 'title', 'type']);
   assert.ok(!JSON.stringify(nodes).includes('no-exponer'));
