@@ -25,6 +25,8 @@ export const HOST_METHODS = new Set([
   'workflow.save', 'workflow.remove', 'context.pin', 'context.unpin', 'context.scan', 'context.read', 'skills.catalog', 'skills.read',
   'orchestrator.send',
   'attention.list', 'attention.ack', 'attention.create', 'storage.export', 'storage.import', 'host.shutdown',
+  // Salud de los avisos a agentes: solo lectura.
+  'workspace.events.status',
   'git.inspect', 'services.list', 'services.pin', 'services.remove', 'docker.list', 'docker.logs', 'docker.action',
   // Entorno: el renderer observa y baja servicios; subir y ejecutar jobs es de las terminales.
   'env.list', 'env.down',

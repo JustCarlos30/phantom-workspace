@@ -34,6 +34,12 @@ test('interface scale IPC is desktop-local, exact-shaped and strictly bounded', 
   assert.throws(() => validateInvocation('desktop.interfaceScale.reset', {}));
 });
 
+test('workspace.events.status is an allowed read-only renderer method', async () => {
+  const { HOST_METHODS } = await import('../desktop/security.mjs');
+  assert.equal(HOST_METHODS.has('workspace.events.status'), true);
+  assert.doesNotThrow(() => validateInvocation('workspace.events.status', { workspaceId }));
+});
+
 test('agent observability RPCs: exact renderer methods are allowed, the agent API never reaches the renderer', async () => {
   const { HOST_METHODS, LOCAL_METHODS } = await import('../desktop/security.mjs');
   for (const method of ['agent.traces.list', 'agent.traces.detail', 'supervisor.read', 'supervisor.configure', 'supervisor.refresh']) {
