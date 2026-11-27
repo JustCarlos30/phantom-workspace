@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { lowerPriority } from '../host/process-priority.mjs';
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -73,6 +74,7 @@ export function runCommand(executable, args, { cwd, timeoutMs = 30_000, outputLi
     };
     try {
       child = spawn(executable, args, { cwd, env, detached: process.platform !== 'win32', shell: false, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      lowerPriority(child.pid);
       child.once('spawn', () => onSpawn(child.pid));
       child.once('error', error => finish(error));
       child.once('close', (code, exitSignal) => finish(null, code, exitSignal));
