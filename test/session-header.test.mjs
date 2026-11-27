@@ -38,7 +38,9 @@ test('el estado cede su texto por wrap + altura fija + overflow, sin umbral de 3
   assert.match(state[1], /overflow: hidden/);
   assert.match(state[1], /flex: 0 1 auto/);
   assert.match(canvasCss, /\.panel-state > \.panel-state-word \{ white-space: nowrap; \}/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ min-width: calc\(96px \* var\(--map-label-scale, 1\)\); flex-shrink: 100; \}/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px; \}/);
+  assert.match(state[1], /row-gap: 16px/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.panel-state > \.panel-state-mark \{ margin: 5px 0; \}/);
   assert.match(notch, /<span className="panel-state-word">\{summary\.label\}<\/span>/);
 });
 
@@ -131,7 +133,7 @@ test('CanvasNode pasa onSummary y solo pinta acción en working/attention', () =
 });
 
 test('el título del header de terminal conserva 96 px y la acción cede antes', () => {
-  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ min-width: calc\(96px \* var\(--map-label-scale, 1\)\);/);
+  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px; \}/);
   assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.panel-now \{ flex-shrink: 1000; \}/);
   assert.match(canvasCss, /@container terminal-header \([^)]*\) \{ [^{]*\.panel-age \{ display: none; \} \}/);
 });
