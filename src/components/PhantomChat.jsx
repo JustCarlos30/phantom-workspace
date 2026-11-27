@@ -7,6 +7,7 @@ import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
 import { VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { useVoiceDraft } from './VoiceProvider';
 import { ComposerControls, ContextMeter, Message, ModelPicker, PermissionRow, PermissionSwitch, ProviderChoices, QueuedMessages, ReasoningPicker, SessionChip, SessionContext, configurePermission, useCompaction, useEnabledProviders, withEdited } from './ChatCard';
+import { QuestionCard } from './chat/ChatTools';
 import PhantomOrchestrator from './PhantomOrchestrator';
 
 const PROVIDERS = [{ id: 'claude', label: 'Claude', hint: 'Claude Code en la carpeta del proyecto' }, { id: 'opencode', label: 'OpenCode', hint: 'OpenCode en la carpeta del proyecto' }, { id: 'codex', label: 'Codex', hint: 'Codex en la carpeta del proyecto' }];
@@ -53,8 +54,9 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   const label = PROVIDERS.find(p => p.id === active)?.label || active;
   const permissionMode = chat?.permissionMode || (chat?.autoApprove ? 'auto' : 'ask');
   const waiting = messages.some(message => message.parts?.some(part => ['permission', 'question'].includes(part.type) && part.status === 'pending'));
-  // Message hides pending permissions; they are answered in the dock above the composer.
-  const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => part.type === 'permission' && part.status === 'pending'));
+  // Pending permissions and questions: one decision block in the dock above the composer, «1 de N» when there are more.
+  const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => (part.type === 'permission' || part.type === 'question') && part.status === 'pending'));
+  const decision = pendingAsks[0], counter = { index: 1, total: pendingAsks.length };
   const recorderVoice = useVoiceRecorder({
     api, workspaceId: workspace.id, scopeId: `${nodeId}:${active}:${tab}`, enabled: connected && tab === 'chat',
     onText: text => {
@@ -121,11 +123,13 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
       <div className="pc-column">
         {!messages.length && (!connected || !chat) && <p role="status">{!connected ? 'Sin conexión con el host' : 'Cargando la conversación…'}</p>}
         {!messages.length && connected && chat && <div className="pc-session-new"><ProviderChoices active={active} enabled={enabled} disabled={running || switching} onChoose={chooseProvider} />{context}<details className="phantom-chat-starters"><summary>Ideas para empezar</summary><div className="phantom-chat-suggestions">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={running || sending} onClick={() => submit(text)}><Icon size={16} aria-hidden="true" /><span>{text}</span></button>)}</div></details></div>}
-        {messages.map(message => <Message key={message.id} message={message} label="Phantom" provider={active} model={meta.model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={openAgent} />)}
+        {messages.map(message => <Message key={message.id} message={message} label="Phantom" provider={active} model={meta.model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={openAgent} docked />)}
       </div>
     </div>
     {error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
-    {pendingAsks.length > 0 && <div className="pc-dock">{pendingAsks.map(part => <PermissionRow key={part.id} part={part} onAnswer={answer} />)}</div>}
+    {decision && <div className="pc-dock">{decision.type === 'question'
+      ? <QuestionCard key={decision.id} part={decision} onReply={reply} counter={counter} />
+      : <PermissionRow key={decision.id} part={decision} onAnswer={answer} counter={counter} />}</div>}
     {voice.error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="pc-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={14} /></button></p>}
     <form className="pc-composer phantom-chat-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }}>
       <QueuedMessages queue={chat?.queue} running={running} connected={connected} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />
