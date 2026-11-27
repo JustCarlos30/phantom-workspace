@@ -15,18 +15,35 @@ test('null or empty status does not throw and gives a neutral lead', () => {
   }
 });
 
-test('dropped notices are the top priority and use correct plurals', () => {
-  const v = view([sub('a', { dropped: 1, escalated: 3 })]);
-  assert.equal(v.lead.tone, 'bad');
-  assert.equal(v.lead.text, 'Se descartó 1 aviso.');
-  assert.match(view([sub('a', { dropped: 2 })]).lead.text, /2 avisos/);
-  assert.match(v.lead.why, /tope de la cola/);
+test('dropped and escalated are history, not alarms', () => {
+  const v = view([sub('a', { dropped: 1, escalated: 1, delivered: 1 })]);
+  assert.equal(v.lead.tone, 'ok');
+  assert.equal(v.lead.why, '1 entregado · 1 descartado en total · 1 pasado al agente padre en total.');
+  assert.equal(v.rows[0].tone, 'none');
+  assert.equal(v.rows[0].label, '1 descartado en total');
+  assert.equal(view([sub('a', { dropped: 2 })]).rows[0].label, '2 descartados en total');
 });
 
-test('escalated notices warn', () => {
-  const v = view([sub('a', { escalated: 2 })]);
-  assert.equal(v.lead.tone, 'warn');
-  assert.equal(v.lead.text, '2 avisos se pasaron al agente padre.');
+test('lead warns for throttled agents with singular and plural', () => {
+  const one = view([sub('a', { throttled: true, dropped: 3 }), sub('b')]);
+  assert.equal(one.lead.tone, 'warn');
+  assert.equal(one.lead.text, 'Un agente llegó al tope de avisos.');
+  assert.match(one.lead.why, /se reanuda solo/);
+  assert.equal(one.rows[0].label, 'Tope de avisos alcanzado');
+  assert.equal(view([sub('a', { throttled: true }), sub('b', { throttled: true })]).lead.text, '2 agentes llegaron al tope de avisos.');
+});
+
+test('ok lead why composes queued and history', () => {
+  const v = view([sub('a', { queued: 2, oldestQueuedAt: now - 1000, delivered: 3, dropped: 2, escalated: 4 })]);
+  assert.equal(v.lead.tone, 'ok');
+  assert.equal(v.lead.why, '3 entregados · 2 en espera · 2 descartados en total · 4 pasados al agente padre en total.');
+  assert.equal(view([sub('a')]).lead.why, 'Todavía no se ha entregado ningún aviso.');
+});
+
+test('zero timestamps count as absent', () => {
+  const v = view([sub('a', { lastDeliveredAt: 0, oldestQueuedAt: 0, queued: 1 })]);
+  assert.equal(v.rows[0].lastDeliveredAt, null);
+  assert.equal(v.rows[0].waitingMs, null);
 });
 
 test('a long wait warns, a short one does not', () => {
@@ -47,7 +64,7 @@ test('non-streaming source warns with fallback explanation; streaming is ok', ()
   assert.equal(ok.lead.tone, 'ok');
   assert.equal(ok.source.label, 'En vivo');
   assert.match(ok.source.detail, /2 reconexiones/);
-  assert.match(ok.lead.why, /3 avisos/);
+  assert.match(ok.lead.why, /3 entregados/);
 });
 
 test('only subscribers of the workspace count and names resolve', () => {
@@ -67,7 +84,7 @@ test('rows put problems first, then newest delivery', () => {
     sub('drop', { dropped: 1 }),
     sub('wait', { queued: 1, oldestQueuedAt: now - 60000 }),
   ]);
-  assert.deepEqual(v.rows.map(r => r.id), ['drop', 'thr', 'wait', 'new', 'old']);
-  assert.equal(v.rows[1].label, 'Tope de avisos alcanzado');
-  assert.equal(v.rows[0].label, '1 descartado');
+  assert.deepEqual(v.rows.map(r => r.id), ['thr', 'wait', 'new', 'old', 'drop']);
+  assert.equal(v.rows[0].label, 'Tope de avisos alcanzado');
+  assert.equal(v.rows[4].label, '1 descartado en total');
 });

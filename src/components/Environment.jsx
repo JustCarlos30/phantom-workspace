@@ -59,7 +59,7 @@ export default function Environment({ workspace, api, refresh, notify, onOpenPan
   const lead = envLead({ setup, rows, ports, scripts });
   const notices = eventsHealthView(events.data, workspaceId, workspace.nodes);
   const eventsEntry = (Array.isArray(events.data?.workspaces) ? events.data.workspaces : []).find(item => item?.workspaceId === workspaceId);
-  const when = value => { const t = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(t) ? new Date(t).toLocaleString() : 'nunca'; };
+  const when = value => { const t = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(t) && t !== 0 ? new Date(t).toLocaleString() : 'nunca'; };
 
   const stopSession = async sessionId => {
     await api('terminal.stop', { sessionId });
@@ -138,7 +138,7 @@ export default function Environment({ workspace, api, refresh, notify, onOpenPan
         {notices.rows.map(row => <article className="tw-item" key={row.id}>
           <div className="tw-heading"><strong>{row.name}</strong><Badge tone={row.tone}>{row.label}</Badge></div>
           <small>Entregados: {row.delivered} · Último aviso: {when(row.lastDeliveredAt)}</small>
-          {(row.tone === 'bad' || row.tone === 'warn') && <Help what={row.dropped ? 'Se superó el tope de la cola y algunos avisos se descartaron.' : row.throttled ? 'Este agente recibió demasiados avisos seguidos y se pausó el envío.' : 'Hay avisos esperando a que este agente pueda recibirlos.'} todo="El estado real sigue en las tarjetas. Los avisos pendientes se entregan cuando haya un agente en primer plano o el chat quede libre." />}
+          {(row.tone === 'bad' || row.tone === 'warn') && <Help what={row.throttled ? 'Este agente recibió demasiados avisos seguidos y se pausó el envío.' : 'Hay avisos esperando a que este agente pueda recibirlos.'} todo="El estado real sigue en las tarjetas. Los avisos pendientes se entregan cuando haya un agente en primer plano o el chat quede libre." />}
           <DataView label="Detalles" value={row} />
         </article>)}
         <DataView label="Detalles técnicos" value={{ client: eventsEntry?.client ?? null, mapping: eventsEntry?.mapping ?? null, seq: eventsEntry?.bus?.seq ?? null }} />

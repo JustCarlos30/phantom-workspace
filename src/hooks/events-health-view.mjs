@@ -2,7 +2,8 @@
 const WAIT_WARN_MS = 5 * 60 * 1000;
 const num = value => Number.isFinite(value) ? value : 0;
 const time = value => { const t = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(t) ? t : null; };
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const stamp = value => { const t = time(value); return t ? t : null; };
+const plural =(n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function sourceView(client) {
   if (!client) return { tone: 'none', label: 'Sin actividad en vivo en este proyecto', detail: '' };
@@ -21,19 +22,19 @@ function sourceView(client) {
 function rowView(sub, nodes, now) {
   const queued = num(sub.queued) + num(sub.inflight);
   const dropped = num(sub.dropped), throttled = Boolean(sub.throttled);
-  const oldest = time(sub.oldestQueuedAt);
+  const oldest = stamp(sub.oldestQueuedAt);
   const waitingMs = oldest == null ? null : Math.max(0, now - oldest);
   const node = nodes.find(item => item?.id === sub.id);
   const id = String(sub.id ?? '');
   const name = node?.title || (id.startsWith('phantom:') ? 'Chat principal' : 'Sesión cerrada');
   let tone = 'ok', label = 'Al día';
-  if (dropped > 0) { tone = 'bad'; label = plural(dropped, 'descartado', 'descartados'); }
-  else if (throttled) { tone = 'warn'; label = 'Tope de avisos alcanzado'; }
+  if (throttled) { tone = 'warn'; label = 'Tope de avisos alcanzado'; }
   else if (queued > 0) { tone = waitingMs != null && waitingMs >= WAIT_WARN_MS ? 'warn' : 'none'; label = `${queued} en espera`; }
-  return { id, name, role: sub.role, queued, delivered: num(sub.delivered), escalated: num(sub.escalated), dropped, throttled, lastDeliveredAt: sub.lastDeliveredAt ?? null, waitingMs, tone, label };
+  else if (dropped > 0) { tone = 'none'; label = `${plural(dropped, 'descartado', 'descartados')} en total`; }
+  return { id, name, role: sub.role, queued, delivered: num(sub.delivered), escalated: num(sub.escalated), dropped, throttled, lastDeliveredAt: stamp(sub.lastDeliveredAt), waitingMs, tone, label };
 }
 
-const rank = row => [row.dropped > 0 ? 1 : 0, row.throttled ? 1 : 0, row.waitingMs ?? -1];
+const rank = row => [row.throttled ? 1 : 0, row.waitingMs ?? -1];
 
 export function eventsHealthView(status, workspaceId, nodes = [], now = Date.now()) {
   const list = Array.isArray(nodes) ? nodes : [];
@@ -42,18 +43,24 @@ export function eventsHealthView(status, workspaceId, nodes = [], now = Date.now
   const rows = subs.map(sub => rowView(sub, list, now)).sort((a, b) => {
     const ra = rank(a), rb = rank(b);
     for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return rb[i] - ra[i];
-    return (time(b.lastDeliveredAt) ?? 0) - (time(a.lastDeliveredAt) ?? 0);
+    return (b.lastDeliveredAt ?? 0) - (a.lastDeliveredAt ?? 0);
   });
   const sum = key => rows.reduce((total, row) => total + row[key], 0);
   const counts = { delivered: sum('delivered'), queued: sum('queued'), retried: subs.reduce((t, s) => t + num(s.retried), 0), escalated: sum('escalated'), dropped: sum('dropped'), unknown: num(entry?.mapping?.unknown) };
   const source = sourceView(entry?.client ?? null);
 
+  const throttledCount = rows.filter(row => row.throttled).length;
   let lead;
   if (!status) lead = { tone: 'none', text: 'Sin datos de avisos.', why: '' };
-  else if (counts.dropped > 0) lead = { tone: 'bad', text: `${counts.dropped === 1 ? 'Se descartó' : 'Se descartaron'} ${plural(counts.dropped, 'aviso', 'avisos')}.`, why: 'Se superó el tope de la cola de un agente. El estado real sigue en las tarjetas.' };
-  else if (counts.escalated > 0) lead = { tone: 'warn', text: `${plural(counts.escalated, 'aviso se pasó', 'avisos se pasaron')} al agente padre.`, why: 'El agente no pudo recibirlos directamente.' };
+  else if (throttledCount > 0) lead = { tone: 'warn', text: throttledCount === 1 ? 'Un agente llegó al tope de avisos.' : `${throttledCount} agentes llegaron al tope de avisos.`, why: 'El envío se reanuda solo o cuando escribas en esa sesión.' };
   else if (rows.some(row => row.waitingMs != null && row.waitingMs >= WAIT_WARN_MS)) lead = { tone: 'warn', text: 'Hay avisos esperando a un agente.', why: 'Se entregan cuando haya un agente en primer plano o el chat quede libre.' };
   else if (source.tone === 'warn') lead = { tone: 'warn', text: source.label, why: 'Los avisos siguen llegando por la consulta periódica de respaldo.' };
-  else lead = { tone: 'ok', text: 'Los avisos a los agentes están al día.', why: counts.delivered ? `Se han entregado ${plural(counts.delivered, 'aviso', 'avisos')}.` : 'Todavía no se ha entregado ningún aviso.' };
+  else {
+    const parts = [counts.delivered ? plural(counts.delivered, 'entregado', 'entregados') : 'Todavía no se ha entregado ningún aviso'];
+    if (counts.queued > 0) parts.push(`${counts.queued} en espera`);
+    if (counts.dropped > 0) parts.push(`${plural(counts.dropped, 'descartado', 'descartados')} en total`);
+    if (counts.escalated > 0) parts.push(`${plural(counts.escalated, 'pasado', 'pasados')} al agente padre en total`);
+    lead = { tone: 'ok', text: 'Los avisos a los agentes están al día.', why: `${parts.join(' · ')}.` };
+  }
   return { lead, source, counts, rows };
 }
