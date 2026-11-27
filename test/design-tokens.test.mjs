@@ -335,8 +335,9 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   assert.match(source, /'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'/);
   assert.match(source, /<blockquote className="pc-message is-user">/);
   assert.match(source, /phantom \? <PhantomGlyph size=\{16\}/);
-  assert.match(source, /state.live && state.total > 0 && <progress[^>]+max=\{state.total\} value=\{state.passed\}/);
-  assert.doesNotMatch(source, /<progress(?![^>]*max=\{state.total\})/);
+  // Checks progress is said as text from the real counts («1 de 3 checks»), never drawn from observed steps.
+  assert.match(source, /state.total > 0 \? state.live \? `\$\{state.passed\} de \$\{state.total\} checks`/);
+  assert.doesNotMatch(source, /<progress/);
   assert.match(chat, /\.pc-message.is-user\s*\{[^}]*border-left: var\(--quote-width\) solid var\(--on\);[^}]*background: none/);
   assert.match(chat, /\.pc-tools::before\s*\{[^}]*left: 32px; top: 10px; bottom: 18px;[^}]*background: var\(--divider\)/);
   assert.match(chat, /\.pc-subagent\s*\{[^}]*background: none/);
@@ -472,7 +473,9 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   for (const state of ['working', 'error', 'success']) assert.match(canvas, new RegExp(`\\.canvas-node\\.pulse-${state}\\s*\\{\\s*--pulse:`));
   for (const name of ['canvas-ui', 'terminal', 'chat', 'phantom-chat', 'sidebar', 'studio']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
-    assert.doesNotMatch(css, /animation\s*:[^;}]*\binfinite\b/, `${name}: no continuous material/status animation`);
+    // The thread's live mark and verb shine are the only loops allowed, and only in chat.css.
+    const loops = [...css.matchAll(/animation\s*:\s*([\w-]+)[^;}]*\binfinite\b/g)].map(match => match[1]);
+    assert.deepEqual(loops.filter(loop => !(name === 'chat' && ['pc-live', 'pc-shine'].includes(loop))), [], `${name}: no continuous material/status animation`);
   }
 });
 

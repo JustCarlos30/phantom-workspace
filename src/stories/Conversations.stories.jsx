@@ -106,9 +106,10 @@ function RunExample({ kind, width }) {
     <p role="status" aria-label="Destino abierto" style={{ font: '12px/16px var(--mono)', color: 'var(--muted)' }}>{opened}</p>
   </div>;
 }
-const toggleDetails = async canvasElement => {
+// The assignment row itself opens its detail: find it by its verb.
+const toggleDetails = async (canvasElement, verb = 'Completó encargo') => {
   const canvas = within(canvasElement);
-  const summary = await canvas.findByText('Detalles de ejecución');
+  const summary = (await canvas.findByText(verb)).closest('summary');
   const details = summary.closest('details');
   await expect(details).not.toHaveAttribute('open');
   await userEvent.click(summary);
@@ -126,8 +127,8 @@ export const EncargoPhantomCompletada = { render: () => <RunExample kind="comple
 export const EncargoPhantomEnEjecucion = { render: () => <RunExample kind="running" width={720} />, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(await canvas.findByRole('status', { name: 'Actividad actual' })).toBeVisible();
-  await expect(canvas.getByRole('progressbar', { name: '0 de 2 checks pasados' })).toBeVisible();
-  await toggleDetails(canvasElement);
+  await expect(canvas.getByText('0 de 2 checks')).toBeVisible();
+  await toggleDetails(canvasElement, 'Ejecutando encargo');
 } };
 export const EncargoPhantomBloqueada = { render: () => <RunExample kind="blocked" width={720} />, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
