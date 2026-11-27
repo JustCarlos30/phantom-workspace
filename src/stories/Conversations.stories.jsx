@@ -123,15 +123,17 @@ const toggleDetails = async (canvasElement, verb = 'Completó encargo') => {
 };
 export const EncargoPhantomCompletada = { render: () => <RunExample kind="completed" width={720} />, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('2 de 2 checks pasados')).toBeVisible();
+  const checks = await canvas.findByText('2 de 2 checks pasados');
+  await waitFor(() => expect(checks).toBeVisible());
   await toggleDetails(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: 'Ver resultado' }));
   await expect(canvas.getByRole('status', { name: 'Destino abierto' })).toHaveTextContent(`phantom-cards: ${RUN_ID}`);
 } };
 export const EncargoPhantomEnEjecucion = { render: () => <RunExample kind="running" width={720} />, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByRole('status', { name: 'Actividad actual' })).toBeVisible();
-  await expect(canvas.getByText('0 de 2 checks')).toBeVisible();
+  const activity = await canvas.findByRole('status', { name: 'Actividad actual' });
+  await waitFor(() => expect(activity).toBeVisible());
+  await waitFor(() => expect(canvas.getByText('0 de 2 checks')).toBeVisible());
   await toggleDetails(canvasElement, 'Ejecutando encargo');
 } };
 export const EncargoPhantomBloqueada = { render: () => <RunExample kind="blocked" width={720} />, play: async ({ canvasElement }) => {
@@ -187,8 +189,9 @@ export const PasosEjecutor = { render: () => <Panel><div className="pc" style={{
   <Message message={FEW_STEPS_MESSAGE} label="Claude" provider="claude" model="claude-code/sonnet" api={runApi('running')} workspaceId="ws-sintetico" onOpenPanel={noop} />
 </div></Panel>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('Consulta a Phantom')).toBeVisible();
-  await expect(canvas.getByText('Creación en Phantom')).toBeVisible();
+  const query = await canvas.findByText('Consulta a Phantom');
+  await waitFor(() => expect(query).toBeVisible());
+  await waitFor(() => expect(canvas.getByText('Creación en Phantom')).toBeVisible());
   await expect(canvas.getAllByLabelText('Herramientas usadas').length).toBeGreaterThanOrEqual(2);
 } };
 
@@ -202,8 +205,9 @@ export const HiloRazonamiento = { render: () => <Thread>{say(turn('razon-1', [
   { type: 'text', text: 'El razonamiento queda plegado sobre la respuesta.' },
 ]))}</Thread>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('Razonamiento')).toBeVisible();
-  await expect(canvas.getByText('El razonamiento queda plegado sobre la respuesta.')).toBeVisible();
+  const reasoning = await canvas.findByText('Razonamiento');
+  await waitFor(() => expect(reasoning).toBeVisible());
+  await waitFor(() => expect(canvas.getByText('El razonamiento queda plegado sobre la respuesta.')).toBeVisible());
 } };
 
 const agentPart = (id, status, detail, agent, extra = {}) => ({ type: 'tool', id, name: 'Task', status, detail, agent: { type: 'Explore', model: 'claude-code/sonnet', startedAt: '2026-11-26T10:00:00.000Z', ...agent }, ...extra });
@@ -213,9 +217,10 @@ export const HiloSubagentes = { render: () => <Thread>{say(turn('sub-1', [
   agentPart('toolu_sub_3', 'error', 'Ejecutar pruebas del modelo', { total: 1, endedAt: '2026-11-26T10:00:40.000Z', steps: [{ id: 'd', name: 'Bash', detail: 'node --test', status: 'error' }] }, { output: 'Error: prueba sintética fallida' }),
 ]))}</Thread>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('Revisar estilos del hilo')).toBeVisible();
+  const title = await canvas.findByText('Revisar estilos del hilo');
+  await waitFor(() => expect(title).toBeVisible());
   await expect(canvas.getByRole('status', { name: 'Actividad actual' })).toHaveTextContent('Editando');
-  await expect(canvas.getByText('Ejecutar pruebas del modelo')).toBeVisible();
+  await waitFor(() => expect(canvas.getByText('Ejecutar pruebas del modelo')).toBeVisible());
 } };
 
 const QUESTION = { type: 'question', id: 'pregunta-1', status: 'pending', questions: [{ header: 'Alcance', question: '¿Aplico el cambio también al dock?', multiSelect: false, options: [{ label: 'Sí, a ambos', description: 'Chat lateral y dock.' }, { label: 'Solo al chat', description: 'El dock queda igual.' }] }] };
@@ -224,8 +229,9 @@ export const HiloPreguntaPendiente = { render: () => <Panel><div className="pc" 
   <div className="pc-dock"><QuestionCard part={QUESTION} onReply={noop} /></div>
 </div></Panel>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('¿Aplico el cambio también al dock?')).toBeVisible();
-  await expect(canvas.getByText('Solo al chat')).toBeVisible();
+  const question = await canvas.findByText('¿Aplico el cambio también al dock?');
+  await waitFor(() => expect(question).toBeVisible());
+  await waitFor(() => expect(canvas.getByText('Solo al chat')).toBeVisible());
 } };
 
 const QUOTA_NOTES = [
@@ -239,9 +245,10 @@ export const HiloNotasDeSistema = { render: () => <Thread>
   <QuotaNotes notes={QUOTA_NOTES} />
 </Thread>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('El turno falló')).toBeVisible();
-  await expect(canvas.getByText('Respuesta detenida')).toBeVisible();
-  for (const title of ['Cambió de motor', 'Espera cuota', 'Reanudó']) await expect(canvas.getByText(title)).toBeVisible();
+  const failed = await canvas.findByText('El turno falló');
+  await waitFor(() => expect(failed).toBeVisible());
+  await waitFor(() => expect(canvas.getByText('Respuesta detenida')).toBeVisible());
+  for (const title of ['Cambió de motor', 'Espera cuota', 'Reanudó']) await waitFor(() => expect(canvas.getByText(title)).toBeVisible());
 } };
 
 export const EncargoPhantomCierre = { render: () => <div style={{ display: 'grid', gap: 24 }}>
@@ -249,8 +256,10 @@ export const EncargoPhantomCierre = { render: () => <div style={{ display: 'grid
   <RunExample kind="completed" width={720} integration={{ status: 'merged' }} />
 </div>, play: async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('Integración sin enviar')).toBeVisible();
-  await expect(await canvas.findByText('Integrada en main')).toBeVisible();
+  const unsent = await canvas.findByText('Integración sin enviar');
+  await waitFor(() => expect(unsent).toBeVisible());
+  const merged = await canvas.findByText('Integrada en main');
+  await waitFor(() => expect(merged).toBeVisible());
 } };
 
 // Header de terminal: misma estructura que CanvasNode para que apliquen las reglas de .canvas-node[data-type=terminal] > .node-header.
