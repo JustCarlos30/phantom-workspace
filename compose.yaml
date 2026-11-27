@@ -1,4 +1,19 @@
 services:
+  code-preview-test:
+    build:
+      context: .
+      dockerfile: Dockerfile.composer-test
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - /workspace/node_modules
+    network_mode: none
+    restart: "no"
+    command: ["node", "--test", "test/code-preview-browser.test.mjs"]
+    x-phantom:
+      lifecycle: ephemeral
+      purpose: "Prueba del editor de código con Chromium"
+      card: "preview-code-repair"
   composer-test:
     build:
       context: .

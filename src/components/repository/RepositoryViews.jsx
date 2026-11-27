@@ -4,6 +4,7 @@ import { ErrorNotice, useResource } from '../PluginPrimitives';
 import { commitsText, filesText, plural } from '../../hooks/branches-model.mjs';
 import { buildFileTree, pruneToChanged, visibleRows } from '../../hooks/file-tree.mjs';
 import { diffStats, parseDiff, parseRefs } from '../../hooks/repo-graph.mjs';
+import { languageForPath, normalizeTheme, positionAt, THEME_KEY, tokenize } from '../../hooks/code-preview.mjs';
 import EmptyState from '../EmptyState.jsx';
 import { FileRow, GroupedFiles, MixBar, fileDir, fileName, statusLetter } from './RepositoryParts.jsx';
 
@@ -12,18 +13,35 @@ const fullDate = value => { const date = new Date(value); return Number.isNaN(da
 
 // ---------------------------------------------------------------- Diff & editor tabs
 
+function usePreviewTheme() {
+  const [theme, setTheme] = useState(() => { try { return normalizeTheme(localStorage.getItem(THEME_KEY)); } catch { return 'dark'; } });
+  const change = value => { const next = normalizeTheme(value); setTheme(next); try { localStorage.setItem(THEME_KEY, next); } catch {} };
+  return [theme, change];
+}
+
+function ThemeSelector({ theme, onChange }) {
+  return <label className="rp-theme-label">Tema <select aria-label="Tema del código" value={theme} onChange={event => onChange(event.target.value)}><option value="dark">Oscuro</option><option value="light">Claro</option><option value="contrast">Alto contraste</option></select></label>;
+}
+
+function CodeTokens({ text, language }) {
+  return tokenize(text, language).map((token, index) => token.type === 'plain' ? token.text : <span className={`rp-token-${token.type}`} key={index}>{token.text}</span>);
+}
+
 export function DiffView({ tab, api, workspace, onEdit }) {
+  const [theme, setTheme] = usePreviewTheme();
+  const language = languageForPath(tab.path);
   const payload = tab.oid ? { workspaceId: workspace.id, oid: tab.oid, path: tab.path, ...(tab.originalPath ? { originalPath: tab.originalPath } : {}) } : { workspaceId: workspace.id, tree: tab.tree, path: tab.path, ...(tab.against ? { against: tab.against } : {}), ...(tab.against && tab.originalPath ? { originalPath: tab.originalPath } : {}) };
   const resource = useResource(api, 'repo.diff', payload);
   const rows = useMemo(() => parseDiff(resource.data?.text || ''), [resource.data]);
   const stats = useMemo(() => diffStats(rows), [rows]);
   const body = rows.filter(row => row.kind !== 'meta');
-  return <div className="rp-file">
+  return <div className="rp-file rp-preview" data-theme={theme}>
     <div className="rp-file-bar">
       <FileDiff size={14} aria-hidden="true" /><span className="rp-file-path" title={tab.path}>{fileDir(tab.path) && <span className="rp-quiet">{fileDir(tab.path)}/</span>}{fileName(tab.path)}</span>
       {tab.originalPath && <span className="rp-quiet">desde {tab.originalPath}</span>}
       <span className="rp-stat is-add">+{stats.added}</span><span className="rp-stat is-del">−{stats.removed}</span>
       <span className="rp-spacer" />
+      <ThemeSelector theme={theme} onChange={setTheme} />
       <span className="rp-quiet">{tab.oid ? `Commit ${tab.oid.slice(0, 7)}` : tab.against ? `Todo contra ${tab.baseName || 'la base'}` : 'Contra lo último guardado'}</span>
       <button type="button" className="rp-icon" title="Releer" aria-label="Releer diff" onClick={resource.reload}><RefreshCw size={13} className={resource.loading ? 'spinning' : ''} /></button>
       {tab.tree && tab.status !== 'D' && <button type="button" className="rp-button" onClick={onEdit}><Pencil size={13} aria-hidden="true" />Editar</button>}
@@ -35,15 +53,35 @@ export function DiffView({ tab, api, workspace, onEdit }) {
       {body.map((row, index) => <div role="row" key={index} className={`rp-diff-row is-${row.kind}`}>
         <span className="rp-ln" role="cell">{row.old ?? ''}</span><span className="rp-ln" role="cell">{row.new ?? ''}</span>
         <span className="rp-mark" role="cell">{row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ''}</span>
-        <span className="rp-code" role="cell">{row.text || ' '}</span>
+        <span className="rp-code" role="cell">{row.kind === 'hunk' || row.kind === 'note' ? row.text : <CodeTokens text={row.text || ''} language={resource.data?.text?.length > 200000 ? 'Texto' : language} />}</span>
       </div>)}
     </div>
   </div>;
 }
 
 export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
+  const [theme, setTheme] = usePreviewTheme();
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [file, setFile] = useState(null), [content, setContent] = useState(''), [error, setError] = useState(null), [busy, setBusy] = useState(false);
-  const area = useRef(null), gutter = useRef(null);
+  const area = useRef(null), gutter = useRef(null), viewport = useRef(null), highlight = useRef(null);
+  const sync = useCallback(() => {
+    const el = area.current;
+    if (!el || !viewport.current || !highlight.current || !gutter.current) return;
+    viewport.current.style.width = `${el.clientWidth}px`;
+    viewport.current.style.height = `${el.clientHeight}px`;
+    highlight.current.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
+    gutter.current.style.transform = `translateY(${-el.scrollTop}px)`;
+  }, []);
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    sync();
+    const observer = new ResizeObserver(sync); observer.observe(el);
+    document.fonts?.ready.then(sync);
+    return () => observer.disconnect();
+  }, [file?.editable, sync]);
+  useEffect(() => { sync(); }, [content, sync]);
+  const updateCursor = el => setCursor(positionAt(el.value, el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd));
   const load = useCallback(async () => {
     setError(null); setBusy(true);
     try { const value = await api('repo.file.read', { workspaceId: workspace.id, tree: tab.tree, path: tab.path }); setFile(value); setContent(value.content ?? ''); onDirty(false); }
@@ -68,14 +106,16 @@ export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
       event.preventDefault();
       const el = event.currentTarget, start = el.selectionStart, end = el.selectionEnd;
       const next = content.slice(0, start) + indent + content.slice(end);
-      setContent(next); requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = start + indent.length; });
+      setContent(next); requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = start + indent.length; updateCursor(el); sync(); });
     }
   };
-  return <div className="rp-file">
+  const language = languageForPath(tab.path);
+  return <div className="rp-file rp-preview" data-theme={theme}>
     <div className="rp-file-bar">
       <FileCode2 size={14} aria-hidden="true" /><span className="rp-file-path" title={tab.path}>{fileDir(tab.path) && <span className="rp-quiet">{fileDir(tab.path)}/</span>}{fileName(tab.path)}</span>
       {dirty && <span className="rp-dirty-dot" title="Cambios sin guardar en el editor" />}
       <span className="rp-spacer" />
+      <ThemeSelector theme={theme} onChange={setTheme} />
       <span className="rp-quiet" title={tab.tree}>{tab.treeTitle}</span>
       <button type="button" className="rp-icon" title="Recargar desde disco" aria-label="Recargar desde disco" disabled={busy} onClick={() => { if (!dirty || window.confirm('Se descartarán los cambios del editor. ¿Recargar desde disco?')) load(); }}><RotateCcw size={13} /></button>
       <button type="button" className="rp-button is-primary" disabled={!dirty || busy} onClick={save}><Save size={13} aria-hidden="true" />Guardar <kbd>{MOD} S</kbd></button>
@@ -84,11 +124,14 @@ export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
     {file && !file.editable && <p className="rp-warning rp-pad">{file.reason}</p>}
     {!file && busy && <p className="rp-quiet rp-pad" role="status">Abriendo {tab.path}…</p>}
     {file?.editable && <div className="rp-editor">
-      <pre className="rp-gutter" ref={gutter} aria-hidden="true">{Array.from({ length: lines }, (_, i) => i + 1).join('\n')}</pre>
-      <textarea ref={area} className="rp-textarea" value={content} spellCheck={false} wrap="off" aria-label={`Editar ${tab.path}`}
-        onChange={event => setContent(event.target.value)} onKeyDown={keydown}
-        onScroll={event => { if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }} />
+      <div className="rp-gutter-viewport" aria-hidden="true"><pre className="rp-gutter" ref={gutter}>{Array.from({ length: lines }, (_, i) => i + 1).join('\n')}</pre></div>
+      <div className="rp-editor-surface">
+        <div className="rp-highlight-viewport" ref={viewport} aria-hidden="true"><pre className="rp-highlight" ref={highlight}><CodeTokens text={content} language={language} />{'\n'}</pre></div>
+        <textarea ref={area} className="rp-textarea" value={content} spellCheck={false} wrap="off" aria-label={`Editar ${tab.path}`}
+          onChange={event => { setContent(event.target.value); updateCursor(event.currentTarget); }} onSelect={event => updateCursor(event.currentTarget)} onKeyDown={keydown} onScroll={sync} />
+      </div>
     </div>}
+    {file?.editable && <div className="rp-editor-status"><span>{language}</span><span>Línea {cursor.line}, columna {cursor.column}</span></div>}
   </div>;
 }
 
