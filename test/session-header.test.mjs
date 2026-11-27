@@ -89,6 +89,36 @@ test('la marca solo respira en working y nunca con prefers-reduced-motion', () =
   assert.match(canvasCss, /@media \(prefers-reduced-motion: reduce\) \{ [^{]*\.panel-state-mark \{ animation: none; \} \}/);
 });
 
+const journeySrc = read('src/components/TerminalJourney.jsx');
+
+test('TerminalCard no renderiza AgentState ni pt-state en la identidad', () => {
+  const identity = card.match(/<div className="pt-card-identity">[\s\S]*?\n    <\/div>/)?.[0];
+  assert.ok(identity);
+  assert.doesNotMatch(identity, /<AgentState|pt-state/);
+});
+
+test('TerminalJourney implementa hideStatus y TerminalCard y TerminalPanel la pasan', () => {
+  assert.match(journeySrc, /TerminalJourney\(\{[^}]*hideStatus = false[^}]*\}\)/);
+  assert.match(journeySrc, /shown && !hideStatus \? 'tj-status' : 'tj-status tj-sr'/);
+  assert.match(card, /<TerminalJourney[^>]*\bhideStatus\b/);
+  assert.match(panel, /<TerminalJourney[^>]*\bhideStatus\b/);
+});
+
+test('CanvasNode pasa onSummary y solo pinta acción en working/attention', () => {
+  assert.match(node, /const onSummary = useCallback\(/);
+  assert.match(node, /<TerminalCard[^>]*onSummary=\{onSummary\}/);
+  assert.match(node, /<TerminalPanel[^>]*onSummary=\{onSummary\}/);
+  assert.match(node, /const live = state === 'working' \|\| state === 'attention';/);
+  assert.match(node, /live && journeySummary \?/);
+  assert.match(card, /useEffect\(\(\) => \{ onSummary\?\.\(/);
+});
+
+test('el título del header de terminal conserva 96 px y la acción cede antes', () => {
+  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px;/);
+  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.panel-now \{ flex-shrink: 1000; \}/);
+  assert.match(canvasCss, /@container terminal-header \([^)]*\) \{ [^{]*\.panel-age \{ display: none; \} \}/);
+});
+
 test('Terminó sin verificación es tinta', () => {
   assert.match(node, /finished: sessionState\(\{ run: \{ phase: 'completed' \} \}\)/);
   assert.doesNotMatch(canvasCss, /\.panel-state\[data-state="finished"\] \{ color: var\(--success\)/);

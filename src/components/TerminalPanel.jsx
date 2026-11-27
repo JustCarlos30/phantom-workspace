@@ -12,7 +12,7 @@ import AgentIdentity from './AgentIdentity';
 import PlanPhases from './PlanPhases';
 import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
 import { planSummary } from '../hooks/plan-view.mjs';
-import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useTerminalJourney } from './TerminalCard';
+import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useJourneySummary, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { ModeSwitch } from './ChatCard';
 
@@ -39,7 +39,7 @@ const webglSupported = typeof WebGL2RenderingContext !== 'undefined';
 // desktop suites assert on. Opt in with localStorage 'phantom.terminalRenderer' = 'webgl'.
 const webglPreferred = () => { try { return localStorage.getItem('phantom.terminalRenderer') === 'webgl'; } catch { return false; } };
 
-export default function TerminalPanel({ node, workspace, api, active, overview = false, magnified = false, inputBlocked = false, onRelaunch, onChange, notify, refresh, flush, onOpenPanel, onEnlarge, connected = true, focusRequested = false }) {
+export default function TerminalPanel({ node, workspace, api, active, overview = false, magnified = false, inputBlocked = false, onRelaunch, onChange, notify, refresh, flush, onOpenPanel, onEnlarge, connected = true, focusRequested = false, onSummary }) {
   const host = useRef(null), terminal = useRef(null), streamRef = useRef(null);
   const resizeRef = useRef(null);
   const cancelAnchorRef = useRef(null);
@@ -202,6 +202,7 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const { tail } = useTerminalTail({ sessionId, api, lines: 1, enabled: status === 'running', connected });
   const journey = useTerminalJourney({ node, tail, connected, enabled: !overview });
   const showJourney = !overview && journeyVisible(journey);
+  useJourneySummary(journey, onSummary);
   const plan = planSummary(node.data?.plan);
   const provider = providerOf(node, tail?.foreground);
   const { branch, where } = locationOf(node, workspace);
@@ -227,7 +228,7 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
     </div>
     <AgentIdentity node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
     {(showJourney || (!overview && agent.run)) && <div className="pt-journey" data-tone={journey.tone}>
-      {showJourney && <TerminalJourney view={{ ...journey, blocker: null }} />}
+      {showJourney && <TerminalJourney view={{ ...journey, blocker: null }} hideStatus />}
       {agent.run && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
     </div>}
     {plan && <details className="plan-phases-toggle pt-plan"><summary>Plan<small className="plan-phases-progress" aria-label={`${plan.done} de ${plan.total} fases hechas`}>{plan.done}/{plan.total}</small></summary><PlanPhases plan={node.data.plan} /></details>}

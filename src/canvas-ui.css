@@ -412,6 +412,11 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-node > .node-header > .panel-now { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); font: var(--t-support); white-space: nowrap; text-overflow: ellipsis; }
 .canvas-node > .node-header > .panel-age { flex: none; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .canvas-node:is(.overview, .compact) > .node-header > :is(.panel-now, .panel-age) { display: none; }
+/* Terminal: el título conserva 96 px; cede primero la acción (elipsis), luego la antigüedad; el estado nunca se trunca. */
+.canvas-node[data-type="terminal"] > header.node-header { container: terminal-header / inline-size; }
+.canvas-node[data-type="terminal"] > .node-header > .node-title { min-width: 96px; flex-shrink: 1; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-now { flex-shrink: 1000; }
+@container terminal-header (max-width: 340px) { .canvas-node[data-type="terminal"] > .node-header > .panel-age { display: none; } }
 .canvas-node[data-type="terminal"]:not(.overview) > .node-header { height: 48px; min-height: 48px; }
 .canvas-node.is-dragging { box-shadow: var(--shadow-float); border-color: var(--hairline); z-index: 6; }
 .canvas-node.focused { border-radius: var(--r-obj); outline: 0; box-shadow: var(--shadow-float); }

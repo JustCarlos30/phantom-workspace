@@ -30,7 +30,7 @@ function statusText(statusLabel, phases, blocker) {
   return label.startsWith(`${current} · `) ? label.slice(current.length + 3) : label;
 }
 
-export default function TerminalJourney({ view, compact = false }) {
+export default function TerminalJourney({ view, compact = false, hideStatus = false }) {
   const [open, setOpen] = React.useState(false);
   const bodyId = React.useId();
   if (!view) return null;
@@ -46,7 +46,7 @@ export default function TerminalJourney({ view, compact = false }) {
   if (technical) rows.push(['Técnico', technical, true]);
   return <section className="tj" data-tone={tone} data-compact={compact ? 'true' : undefined} aria-label="Recorrido de la terminal">
     <div className="tj-line">
-      <strong className={shown ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown || statusLabel}</strong>
+      <strong className={shown && !hideStatus ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown || statusLabel}</strong>
       {phases.length > 0 && <ol className="tj-strip" aria-label="Fases">
         {phases.map(phase => <li key={phase.key} className="tj-phase" data-status={phase.status} data-kind={phase.kind} aria-current={phase.current ? 'step' : undefined} title={phase.detail ? `${phase.label} · ${phase.detail}` : phase.label}>
           <PhaseMark phase={phase} />
