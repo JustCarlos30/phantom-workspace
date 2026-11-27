@@ -17,6 +17,27 @@ test('ChatTools takes its step vocabulary from session-state instead of its own 
   assert.match(tools, /stepVerb\('agent', part\.status\)/);
 });
 
+test('ChatCard reads session signals and hands quota and integration to terminalJourney', () => {
+  assert.match(card, /import \{ useSessionSignals \} from '\.\.\/hooks\/useSessionSignals'/);
+  assert.match(card, /useSessionSignals\(\{ workspaceId: workspace\.id, nodeId: node\.id, taskIds:/);
+  assert.match(card, /terminalJourney\(\{[^}]*quota: quotaView, integration: signals\.integration \}\)/);
+});
+
+test('PhantomRunCard says its closure through session-state closure()', () => {
+  assert.match(tools, /import \{[^}]*closure[^}]*\} from '\.\.\/\.\.\/hooks\/session-state\.mjs'/);
+  const run = fn(tools, 'PhantomRunCard');
+  assert.match(run, /closure\(\{ execution: true, acceptance: true, integration: integration\?\.status \|\| 'not_recorded' \}\)/);
+  assert.match(run, /view\.tone === 'done'/);
+});
+
+test('quota notes are system notes in ink, never alerts or danger', () => {
+  const notes = fn(card, 'QuotaNotes');
+  assert.match(notes, /className="pc-note pc-quota-note"/);
+  assert.doesNotMatch(notes, /role="alert"|is-error|danger/);
+  assert.ok(rules('.pc-quota-note').length > 0);
+  for (const body of rules('.pc-quota-note')) assert.doesNotMatch(body, /--danger/);
+});
+
 test('live mark and shining verb reach the summary row of an expandable running step', () => {
   assert.doesNotMatch(chat, /:is\(\.pc-tool-row, details > \.pc-tool-row\)/);
   const rules = [...chat.matchAll(/([^{}]*)\{[^}]*animation: (pc-live|pc-shine) [^}]*\}/g)];

@@ -450,7 +450,7 @@ Precedencia de `sessionState` (la primera que aplica gana):
 
 Alto 48 px: motor que responde, título, rol, marca de 6 px y palabra de estado en su tono, acción actual y tiempo, controles. El recorrido (segunda línea, 32 px) aparece solo con run o plan: fases con un único juego de iconos; la fase actual lleva su dato (ronda, checks pasados, hijos hechos/total); Integración es siempre la última fase; a la derecha el presupuesto consumido, en ámbar desde 75 %. Modelo, permisos, rama y contexto siguen en el compositor.
 
-Entregado (fase 3a): una sola función construye la franja para plan y run; cada fase lleva estado y, si es la actual, su dato (repair «ronda N», hijos «hechos de total»; checks y juez sin dato porque el run no lo trae). Integración se añade al final solo cuando llega su estado (en cola, integrando, hecha, conflicto, rechazada); hoy nadie la envía. Bajo 480 px de contenedor las fases hechas muestran solo su marca. Pendiente: el presupuesto, porque el dato de consumo no llega al renderer (fase 4).
+Entregado (fase 3a): una sola función construye la franja para plan y run; cada fase lleva estado y, si es la actual, su dato (repair «ronda N», hijos «hechos de total»; checks y juez sin dato porque el run no lo trae). Integración se añade al final solo cuando llega su estado (en cola, integrando, hecha, conflicto, rechazada); desde la fase 4b la envían ChatCard, TerminalCard y TerminalPanel. Bajo 480 px de contenedor las fases hechas muestran solo su marca. Pendiente: el presupuesto, porque el dato de consumo no llega al renderer (fase 4).
 
 Entregado (fase 3b): `.node-header` de todo nodo terminal mide 48 px (una sola regla en `canvas-ui.css`; la regla `:has()` de 56 px de `chat.css` se retiró). El glifo es el del proveedor del chat o el de terminal, con «Responde <motor>». El estado sale de `sessionState`: el chat envía por `onPulse` un resumen de su `journey` (palabra, acción, antigüedad) y la terminal sin chat traduce su pulso (Te necesita, Trabajando, Terminó en tinta, Falló, En reposo); el pulso decide el tono para no contradecir el borde vivo. La marca de 6 px respira solo en working y nunca con movimiento reducido. En overview/compact se ocultan acción y tiempo antes que el título. En foco, la terminal sin chat tiene una sola fila de herramientas (`.pt-bar` con `.pt-context` dentro) sin `AgentState`; el estado de sesión solo aparece cuando no está en ejecución, en tinta.
 
@@ -471,6 +471,8 @@ Uno solo, fijo sobre el compositor, para permiso, pregunta, presupuesto y bloque
 ### Nota de sistema
 
 Línea entre hairlines dentro del hilo para cambio de motor, espera de cuota, compactación, error de turno, detenido y cierre en tres partes (Ejecución, Aceptación, Integración).
+
+Entregado (fase 4b): `useSessionSignals` escucha `quota.queue` una sola vez para todas las terminales y recibe de `useActivity` el último `merge.status`. La nota de sistema de cuota («Cambió de motor», «Espera cuota», «Reanudó») va al final del hilo en orden temporal, con su hora en `--ink-3`, en tinta y sin rol de alerta. El cierre en tres partes aparece bajo un encargo completado: check en `--success`, reloj en `--ink-3`, x en `--danger`; sin integración registrada dice «Integración sin enviar». La fase Integración del recorrido se pinta en ChatCard, TerminalCard y TerminalPanel cuando el nodo tiene una solicitud en la cola. Sigue pendiente el medidor de presupuesto: el consumo del run no llega al renderer.
 
 ### Movimiento
 

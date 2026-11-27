@@ -296,6 +296,13 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-note strong { color: var(--ink); font-weight: 500; }
 .pc-note > svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 1px; color: var(--muted); }
 .pc-note.is-error > svg { color: var(--danger); }
+/* Notas de sistema de cuota y cierre: tinta; solo la marca del cierre cambia de color. */
+.pc-quota-note > time { flex-shrink: 0; margin-left: auto; color: var(--ink-3); }
+.pc-closure { flex-wrap: wrap; gap: var(--s-2) var(--s-3); color: var(--ink); white-space: normal; }
+.pc-closure-part { display: inline-flex; align-items: center; gap: var(--s-1); }
+.pc-closure-part > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--ink-3); }
+.pc-closure-part.is-success > svg { color: var(--success); }
+.pc-closure-part.is-error > svg { color: var(--danger); }
 /* The live line: one at the end of a streaming turn, a 6 px square mark, the word and the elapsed time. */
 .pc-working { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--row-px) var(--s-3); min-height: 32px; color: var(--muted); font: var(--t-support); }
 .pc-working-mark { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; margin-inline: 13px 7px; background: var(--working); }

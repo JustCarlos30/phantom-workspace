@@ -14,6 +14,7 @@ import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
 import { planSummary } from '../hooks/plan-view.mjs';
 import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useJourneySummary, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
+import { useSessionSignals } from '../hooks/useSessionSignals';
 import { ModeSwitch } from './ChatCard';
 
 // Phantom engine theme: the well matches the card plane and the caret and
@@ -200,7 +201,8 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const changeFontSize = value => onChange(node.id, { data: { ...node.data, fontSize: value } });
   const agent = node.data?.agent || {};
   const { tail } = useTerminalTail({ sessionId, api, lines: 1, enabled: status === 'running', connected });
-  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview });
+  const signals = useSessionSignals({ workspaceId: workspace?.id, nodeId: node.id });
+  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview, integration: signals.integration });
   const showJourney = !overview && journeyVisible(journey);
   useJourneySummary(journey, onSummary);
   const plan = planSummary(node.data?.plan);

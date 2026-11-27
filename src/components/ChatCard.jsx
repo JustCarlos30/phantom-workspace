@@ -2,7 +2,8 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom';
 import { useComposerSize } from '../hooks/useComposerSize';
 import { AgentOpenContext } from '../hooks/useAgentTraces';
-import { AlertCircle, ArrowUp, Brain, ChevronRight, Folder, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
+import { useSessionSignals } from '../hooks/useSessionSignals';
+import { AlertCircle, ArrowUp, Brain, ChevronRight, Clock, Folder, Play, Shuffle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
@@ -73,10 +74,19 @@ function groupParts(parts) {
 const clock = iso => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); };
 
 // `docked`: the host draws pending permissions and questions in its decision dock; the thread keeps an attention row.
-export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false }) {
+export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false, integration }) {
   if (message.role === 'user') return <blockquote className="pc-message is-user"><Markdown source={message.parts.map(part => part.text).join('\n')} /></blockquote>;
-  return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} />;
+  return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} integration={integration} />;
 });
+
+const QUOTA_ICONS = { rerouted: Shuffle, waiting: Clock, resumed: Play };
+// Notas de cuota: hechos del sistema en tinta, no errores.
+function QuotaNotes({ notes }) {
+  return notes.map((note, index) => {
+    const Icon = QUOTA_ICONS[note.kind] || Clock;
+    return <p key={`${note.at}-${index}`} className="pc-note pc-quota-note"><Icon size={14} aria-hidden="true" /><span><strong>{note.title}</strong> {note.text}</span><time className="pc-num" dateTime={new Date(note.at).toISOString()}>{clock(note.at)}</time></p>;
+  });
+}
 
 // The full command of a Phantom call, with the same well, mono face, own scroll and copy button as a tool's output.
 function PhantomCommand({ part }) {
@@ -89,7 +99,7 @@ function PhantomCommand({ part }) {
   </details>;
 }
 
-function AgentMessage({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked }) {
+function AgentMessage({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked, integration }) {
   const streaming = message.status === 'streaming', usage = message.usage;
   const elapsed = useElapsed(message.createdAt, streaming);
   const waiting = message.parts.some(part => ['permission', 'question'].includes(part.type) && part.status === 'pending');
@@ -124,7 +134,7 @@ function AgentMessage({ message, label, provider, model, onAnswer, onReply, api,
       : group.type === 'thinking'
         ? <details key={i} className="pc-thinking"><summary><Brain size={14} aria-hidden="true" />Razonamiento<ChevronRight className="pc-tool-caret" size={14} aria-hidden="true" /></summary><p>{group.text}</p></details>
         : <Markdown key={i} source={group.text} streaming={streaming && i === groups.length - 1} />)}
-    {runIds.length > 0 && <div className="pc-phantom-final" role="group" aria-label="Estado actual en Phantom">{runIds.map(id => <PhantomRunCard key={id} id={id} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onTone={reportRun} />)}</div>}
+    {runIds.length > 0 && <div className="pc-phantom-final" role="group" aria-label="Estado actual en Phantom">{runIds.map(id => <PhantomRunCard key={id} id={id} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onTone={reportRun} integration={integration} />)}</div>}
     {streaming && !waiting && <p className="pc-working" role="status"><i className="pc-working-mark" aria-hidden="true" />{message.parts.length ? sessionState({ delegating: Boolean(delegated) && !busyTool, running: true }).label : 'Pensando'}<span className="pc-working-time pc-num">{formatElapsed(elapsed)}</span>{delegated && <span className="pc-working-agents"> · {delegated}</span>}</p>}
     {message.status === 'stopped' && <p className="pc-note"><Square size={14} aria-hidden="true" /><span><strong>Respuesta detenida</strong> Lo que llegó antes de detenerla se conserva.</span></p>}
     {message.error && <p className="pc-note is-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span><strong>El turno falló</strong> {message.error}</span></p>}
@@ -372,7 +382,10 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const delegatingLabel = progress ? `${progress.label}${progress.activity ? ` · ${progress.activity}` : ''}` : healthView.line;
   // Recorrido del run o plan con los datos que ya llegan. Solo se pinta si hay fases o bloqueo: permisos, preguntas,
   // «Trabajando» y delegaciones ya tienen su sitio en el hilo y el dock.
-  const journey = terminalJourney({ node, connected, messages, running });
+  const lastReply = messages.findLast(message => message.role !== 'user');
+  const signals = useSessionSignals({ workspaceId: workspace.id, nodeId: node.id, taskIds: [node.data?.agent?.run?.taskId, ...(lastReply ? turnRunIds(lastReply.parts) : [])] });
+  const quotaView = signals.quota ? { ...signals.quota, notBefore: signals.quota.notBefore ? clock(signals.quota.notBefore) : '' } : undefined;
+  const journey = terminalJourney({ node, connected, messages, running, quota: quotaView, integration: signals.integration });
   const showJourney = journey.phases.length > 0 || !!journey.blocker;
   // Una decisión humana (permiso, pregunta, bloqueo humano o declarado) nunca queda en reposo ni se apaga por «visto».
   // Recuperación automática, espera de dependencia y causa desconocida no se marcan como decisión humana.
@@ -442,7 +455,8 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
           <section className="pc-session-section"><h3>Interfaz</h3><ModeSwitch node={node} workspace={workspace} api={api} notify={notify} disabled={running} /></section>
           {context}
         </div>}
-        {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} docked />)}
+        {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} docked integration={signals.integration} />)}
+        <QuotaNotes notes={signals.quotaNotes} />
         {delegating && !running && !waiting && (!progress || healthView.warning) && <p className="pc-working pc-run-health" data-level={healthView.level}>{!progress && <span className="pc-run-health-line">{delegatingLabel}</span>}{healthView.warning && <span className="pc-run-health-warning" role="status">{healthView.warning}</span>}</p>}
       </div>
     </div>

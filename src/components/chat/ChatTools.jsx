@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ChevronRight, Cpu, FileText, Globe, ListChecks, LoaderCircle, MessageCircleQuestion, Pencil, Search, SquareTerminal, Wrench, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronRight, Clock, Cpu, FileText, Globe, ListChecks, LoaderCircle, MessageCircleQuestion, Pencil, Search, SquareTerminal, Wrench, X } from 'lucide-react';
 import ToolOutput from '../ToolOutput';
 import { PhantomGlyph } from '../Glyphs';
 import { phantomCallKind, PHANTOM_CALL_LABEL, phantomCallSummary, summarizePhantomRun, summarizePhantomActivity } from '../../hooks/phantom-run-link.mjs';
 import { itemsOf } from '../../hooks/plugin-model.mjs';
 import { livePollDelay } from '../../hooks/poll-schedule.mjs';
 import { delegateView } from '../../hooks/delegation-model.mjs';
-import { stepState, stepVerb } from '../../hooks/session-state.mjs';
+import { closure, stepState, stepVerb } from '../../hooks/session-state.mjs';
 import { Decision } from './ChatPermissions';
 
 const TOOL_KINDS = [[/^(read|view|cat|notebookread)/, FileText, 'read'], [/^(edit|multiedit|write|patch|apply|notebookedit)/, Pencil, 'edit'], [/^(bash|shell|exec|run)/, SquareTerminal, 'shell'], [/^(grep|glob|search|list|ls|find|toolsearch)/, Search, 'search'], [/^(web|fetch)/, Globe, 'web'], [/^(task|agent)/, Cpu, 'agent'], [/^(check|verify)$/, ListChecks, 'check'], [/^todo/, ListChecks, 'todo']];
@@ -94,7 +94,7 @@ function Facts({ rows }) {
   return <dl className="pc-delegate-facts">{rows.map(([name, value, title]) => <React.Fragment key={name}><dt>{name}</dt><dd title={title}>{value}</dd></React.Fragment>)}</dl>;
 }
 
-export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone }) {
+export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, integration }) {
   const [state, setState] = useState(null);
   const [chosen, setChosen] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -172,7 +172,8 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone }) {
   const checked = state.total > 0 ? state.live ? `${state.passed} de ${state.total} checks` : results ? `${state.passed} de ${state.total} checks pasados` : `${state.total} ${state.total === 1 ? 'check sin resultado' : 'checks sin resultado'}` : '';
   const verified = !state.live && results && state.total > 0 && state.passed === state.total;
   const verb = view.tone === 'live' ? 'Ejecutando encargo' : view.tone === 'done' ? 'Completó encargo' : view.tone === 'error' || state.blocker ? 'Encargo bloqueado' : view.tone === 'unknown' ? 'Encargo' : 'Encargo en pausa';
-  return <Delegate view={view} glyph={<PhantomGlyph size={16} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open}
+  const parts = view.tone === 'done' && !state.blocker ? closure({ execution: true, acceptance: true, integration: integration?.status || 'not_recorded' }) : null;
+  return <><Delegate view={view} glyph={<PhantomGlyph size={16} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open}
     meta={checked && <span className={`pc-phantom-summary pc-num${verified ? ' is-verified' : ''}`}>{checked}</span>}
     onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}
     sections={sections}
@@ -180,8 +181,14 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone }) {
     actions={onOpenPanel ? [
       state.blocker && <button key="resolve" type="button" className="pc-phantom-open" onClick={() => open_({ resolve: true })}>Resolver bloqueo</button>,
       <button key="open" type="button" className="pc-phantom-open" onClick={() => open_({})}>{view.tone === 'done' ? 'Ver resultado' : 'Abrir en Phantom'}</button>,
-    ] : []} />;
+    ] : []} />
+    {parts && <div className="pc-note pc-closure" role="group" aria-label="Cierre del encargo">{parts.map(part => {
+      const Icon = CLOSURE_ICONS[part.tone];
+      return <span key={part.key} className={`pc-closure-part is-${part.tone}`}><Icon size={14} aria-hidden="true" />{part.label}</span>;
+    })}</div>}
+  </>;
 }
+const CLOSURE_ICONS = { success: Check, idle: Clock, error: X };
 
 // Each kind is a segment: a figure and a noun ("3 comandos", "1 archivo leído").
 const count = (n, one, many) => [n, n === 1 ? one : many];

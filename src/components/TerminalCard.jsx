@@ -3,6 +3,7 @@ import { ArrowUpRight, GitBranch, Folder, RotateCcw } from 'lucide-react';
 import { ProviderTile, providerKey } from './Glyphs';
 import { AGENT_LABELS } from './AgentIdentity';
 import { useTerminalTail } from '../hooks/useTerminalTail';
+import { useSessionSignals } from '../hooks/useSessionSignals';
 import { useNow } from '../hooks/terminalPulse.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
@@ -67,11 +68,11 @@ const HM = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' })
 const hm = iso => { const t = Date.parse(iso); return Number.isFinite(t) ? HM.format(t) : ''; };
 
 // Recorrido de la terminal (node.data + tail.screenState/connected). Los datos viven en node; un socket futuro solo cambia las props.
-export function useTerminalJourney({ node, tail, connected = true, enabled = true }) {
+export function useTerminalJourney({ node, tail, connected = true, enabled = true, integration = null }) {
   const agent = node.data?.agent || {};
   const live = !!agent.run && !['completed', 'blocked', 'cancelled'].includes(agent.run.phase);
   const now = useNow(enabled && (live || !!agent.step || !!agent.run), live ? 5000 : 15000);
-  return useMemo(() => terminalJourney({ node, screenState: tail?.screenState, connected, now }), [node, tail?.screenState, connected, now]);
+  return useMemo(() => terminalJourney({ node, screenState: tail?.screenState, connected, now, integration }), [node, tail?.screenState, connected, now, integration]);
 }
 
 // Sube al header del nodo la actividad del recorrido; informa solo cuando cambia el contenido.
@@ -148,7 +149,8 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   const agent = node.data?.agent || {};
   const provider = providerOf(node, tail?.foreground);
   const state = effectiveStatus(agent, tail?.screenState);
-  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview });
+  const signals = useSessionSignals({ workspaceId: workspace?.id, nodeId: node.id });
+  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview, integration: signals.integration });
   const showJourney = !overview && journeyVisible(journey);
   useJourneySummary(journey, onSummary);
   const preparing = !sessionId && node.data?.launchState === 'creating';
