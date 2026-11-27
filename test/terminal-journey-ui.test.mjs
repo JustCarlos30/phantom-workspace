@@ -91,13 +91,15 @@ test('en reparación la línea ocupa una sola fila de ≤ 32 px a 880 px', async
   assert.ok(pad.every(value => value <= 8), `padding vertical ${pad}`);
   const labels = await page.locator('.tj-phase').allInnerTexts();
   assert.equal(labels.length, 4);
-  assert.match(labels[2], /Reparación · 1 ronda/);
+  assert.match(labels[2], /Reparación · ronda 1/);
   assert.equal(await page.locator('.tj-phase[data-status="done"]').count(), 2);
   assert.equal(await page.locator('ol[aria-label="Fases"] [aria-current="step"]').count(), 1);
+  assert.equal(await page.locator('.tj-status').innerText(), 'Reparando');
+  assert.equal(await page.locator('.tj').getAttribute('data-tone'), 'working');
   await page.screenshot({ path: `${artifacts}/reparacion-880.png` });
   page.check();
   await page.close();
-  results.push('Reparación a 880 px: una línea de ≤ 32 px, Desarrollo y Checks hechos, «Reparación · 1 ronda»');
+  results.push('Reparación a 880 px: una línea de ≤ 32 px, Desarrollo y Checks hechos, «Reparando» y «Reparación · ronda 1»');
 });
 
 test('los pasos son contiguos y arrancan en el mismo borde izquierdo que el estado', async () => {
@@ -197,6 +199,10 @@ test('sin overflow horizontal a 260, 320 y 880 px', async () => {
     });
     measurements.push({ scenario, width, overflow });
     assert.equal(overflow, 0, `${scenario} a ${width} px`);
+    if (width < 480) {
+      const doneHidden = await page.locator('.tj-phase[data-status="done"] .tj-phase-label').evaluateAll(list => list.every(el => getComputedStyle(el).display === 'none'));
+      assert.ok(doneHidden, 'bajo 480 px las fases hechas muestran solo su marca');
+    }
     if (width === 260) {
       const hidden = await page.locator('.tj-phase:not([aria-current]) .tj-phase-label').evaluateAll(list => list.every(el => getComputedStyle(el).display === 'none'));
       assert.ok(hidden, 'bajo 320 px solo el paso actual conserva etiqueta');

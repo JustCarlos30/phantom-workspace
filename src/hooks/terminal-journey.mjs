@@ -2,10 +2,11 @@
 // Solo consume datos ya existentes (node.data.plan, node.data.agent[.run], mensajes del chat, controllers);
 // no abre transportes ni inventa eventos: un socket futuro solo cambia los argumentos y se vuelve a calcular.
 //
-// terminalJourney({ node, screenState, connected = true, messages = [], running = false, controllers = [], now = Date.now() })
+// terminalJourney({ node, screenState, connected = true, messages = [], running = false, controllers = [], now = Date.now(), quota, integration })
 // → {
-//   tone:           'attention' | 'working' | 'idle' | 'review' | 'error' | 'unknown',
-//   statusLabel:    string,                     // una frase corta; nunca vacía
+//   tone:           uno de TONES (session-state): 'working' | 'attention' | 'error' | 'success' | 'idle',
+//   statusLabel:    string,                     // label de sessionState, más « · detail» si lo hay; nunca vacía
+//   state, detail:  resultado completo de sessionState y su detail
 //   needsAttention: boolean,                    // true solo si espera una decisión de la persona
 //   activity:       null | { label, detail, source: 'request'|'tool'|'run'|'step', status, at, age, warning },
 //                   //   label: propósito cotidiano; detail: texto técnico original (comando, ruta);
@@ -17,31 +18,31 @@
 //   blocker:        null | { kind: 'decision'|'human'|'recovery'|'wait'|'unknown', title, summary, remedy, commands, retryAt, autonomy },
 //   lastEventAt:    string ISO | null,          // la señal más reciente conocida; null si no hay ninguna
 // }
-// Precedencia del estado: petición pendiente (permiso > pregunta > turno del usuario) > bloqueo del run >
-// fin de run > run vivo > trabajo declarado > reposo > desconocido. Sin conexión no se deduce nada vivo.
+// El estado sale de sessionState(); este módulo solo traduce mensajes, pantalla y run a sus entradas.
 import { runProgressView, formatDuration } from './run-progress-view.mjs';
 import { phaseState } from './plan-view.mjs';
 import { phantomCallKind, PHANTOM_CALL_LABEL } from './phantom-run-link.mjs';
+import { sessionState, stepVerb, stepState, childState } from './session-state.mjs';
 
 const list = value => Array.isArray(value) ? value : [];
 const when = value => { const t = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(t) ? t : null; };
 const clean = (value, max = 240) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 const ageOf = (at, now) => at == null ? '' : formatDuration(Math.max(0, now - at));
 
-const TOOL_VERBS = [
-  [/^(read|view|cat|notebookread)/, 'Leyendo', 'Leyó'], [/^(edit|multiedit|write|patch|apply|notebookedit)/, 'Editando', 'Editó'],
-  [/^(bash|shell|exec|run)/, 'Ejecutando un comando', 'Ejecutó un comando'], [/^(grep|glob|search|list|ls|find|toolsearch)/, 'Buscando', 'Buscó'],
-  [/^(web|fetch)/, 'Consultando la web', 'Consultó la web'], [/^(task|agent)/, 'Delegando', 'Delegó'],
-  [/^(check|verify)$/, 'Verificando', 'Verificó'], [/^todo/, 'Actualizando el plan', 'Actualizó el plan'],
+const TOOL_KINDS = [
+  [/^(read|view|cat|notebookread)/, 'read'], [/^(edit|multiedit|write|patch|apply|notebookedit)/, 'edit'],
+  [/^(bash|shell|exec|run)/, 'shell'], [/^(grep|glob|search|list|ls|find|toolsearch)/, 'search'],
+  [/^(web|fetch)/, 'web'], [/^(task|agent)/, 'agent'], [/^todo/, 'todo'],
 ];
-// Las llamadas a Phantom se nombran con el mismo vocabulario que la fila de herramienta del chat (phantom-run-link).
+export const toolKind = name => TOOL_KINDS.find(([pattern]) => pattern.test(clean(name, 120).toLowerCase()))?.[1] || 'other';
+// Mismo verbo que la fila del hilo (stepVerb); las llamadas a Phantom conservan el vocabulario de phantom-run-link.
 function describe(name, detail, live) {
-  const tool = clean(name, 120), tech = clean(detail), lower = tool.toLowerCase();
+  const tool = clean(name, 120), tech = clean(detail);
   const call = phantomCallKind({ type: 'tool', name: tool, input: tech || undefined, detail: tech });
   if (call) return { label: PHANTOM_CALL_LABEL[call], detail: tech || tool, phantom: true };
-  const known = TOOL_VERBS.find(([pattern]) => pattern.test(lower));
-  if (known) return { label: known[live ? 1 : 2], detail: tech, phantom: false };
-  return { label: tool ? `${live ? 'Usando' : 'Usó'} ${tool}` : '', detail: tech, phantom: false };
+  if (!tool) return { label: '', detail: tech, phantom: false };
+  const kind = toolKind(tool), verb = stepVerb(kind, live ? 'running' : 'done');
+  return { label: kind === 'other' ? `${verb} ${tool}` : verb, detail: tech, phantom: false };
 }
 
 const TOOL_STATUS = { running: 'running', done: 'done', completed: 'done', error: 'error', failed: 'error', stopped: 'stopped' };
@@ -95,9 +96,9 @@ function activityOf({ requests, tools, run, agent, now }) {
   return best && best.label ? { label: best.label, detail: best.detail, source: best.source, status: best.status, at: best.at, age: ageOf(best.at, now), warning: '' } : null;
 }
 
-const PLAN_STATUS = { done: 'done', running: 'current', blocked: 'blocked', pending: 'pending' };
+export const PLAN_STATUS = { done: 'done', running: 'current', blocked: 'blocked', pending: 'pending' };
 const KINDS = [[/discover|descubr|explor|investig/, 'discovery'], [/plan/, 'planning'], [/check/, 'checks'], [/judge|juez|review|revis/, 'judge'], [/repair|repar/, 'repair'], [/integra|merge/, 'integration'], [/develop|desarrol|implement/, 'develop']];
-const kindOf = phase => { const text = `${phase.kind || ''} ${phase.key || ''} ${phase.title || ''}`.toLowerCase(); return KINDS.find(([pattern]) => pattern.test(text))?.[1] || 'step'; };
+export const kindOf = phase => { const text = `${phase.kind || ''} ${phase.key || ''} ${phase.title || ''}`.toLowerCase(); return KINDS.find(([pattern]) => pattern.test(text))?.[1] || 'step'; };
 
 function planPhases(plan, view) {
   const phases = list(plan?.phases);
@@ -108,7 +109,7 @@ function planPhases(plan, view) {
     const live = index === focus && view && !view.terminal && phase.taskId && phase.taskId === view.taskId;
     return {
       key: String(phase.key ?? index), label: clean(phase.title, 80) || `Fase ${index + 1}`, kind: kindOf(phase), status,
-      detail: live ? view.label : status === 'blocked' && phase.note ? clean(phase.note) : PLAN_STATUS[phase.status] ? phaseState(phase) : '',
+      detail: live ? sessionState({ run: { phase: view.phase } }).label : status === 'blocked' && phase.note ? clean(phase.note) : PLAN_STATUS[phase.status] ? phaseState(phase) : '',
       current: index === focus, taskId: phase.taskId ? String(phase.taskId) : '',
     };
   });
@@ -118,7 +119,7 @@ function planPhases(plan, view) {
 // (en repair, Desarrollo y Checks; en judge, además Reparación si round > 0). En estado terminal se conserva el camino:
 // Desarrollo hecho, Checks hecho si round > 0 o si el log del run lo menciona, Reparación con sus rondas si round > 0 y, al final,
 // Bloqueado/Terminado/Cancelado. Juez y demás fases sin dato no se inventan como hechas.
-function runPhases(run, view) {
+function runPhases(run, view, integrated = false) {
   const item = (key, label, kind, status, detail = '') => ({ key, label, kind, status, detail, current: status === 'current' || status === 'blocked', taskId: '' });
   const out = [], round = Math.max(0, Number(run.round) || 0), phase = view.phase;
   const rounds = `${Math.max(1, round)} ${Math.max(1, round) === 1 ? 'ronda' : 'rondas'}`;
@@ -128,7 +129,7 @@ function runPhases(run, view) {
     const state = key => at < 0 ? 'pending' : order.indexOf(key) < at ? 'done' : order.indexOf(key) === at ? 'current' : 'pending';
     out.push(item('agent', 'Desarrollo', 'develop', state('agent')));
     out.push(item('checks', 'Checks', 'checks', state('checks')));
-    if (phase === 'repair' || round > 0) out.push(item('repair', 'Reparación', 'repair', phase === 'repair' ? 'current' : 'done', rounds));
+    if (phase === 'repair' || round > 0) out.push(item('repair', 'Reparación', 'repair', phase === 'repair' ? 'current' : 'done', phase === 'repair' ? `ronda ${Math.max(1, round)}` : rounds));
     out.push(item('judge', 'Juez', 'judge', state('judge')));
     if (phase === 'children' || view.children.total > 0) out.push(item('children', 'Hijos', 'children', phase === 'children' ? 'current' : 'pending', view.children.total ? `${view.children.done} de ${view.children.total}` : ''));
     return out;
@@ -137,25 +138,43 @@ function runPhases(run, view) {
   if (round > 0 || list(run.log).some(entry => /check/i.test(String(entry?.text || '')))) out.push(item('checks', 'Checks', 'checks', 'done'));
   if (round > 0) out.push(item('repair', 'Reparación', 'repair', 'done', rounds));
   if (view.children.total > 0) out.push(item('children', 'Hijos', 'children', 'pending', `${view.children.done} de ${view.children.total}`));
-  if (phase === 'completed') out.push(item('completed', 'Terminado', 'end', 'done', 'Sin datos de integración'));
+  if (phase === 'completed') out.push(item('completed', 'Terminado', 'end', 'done', integrated ? '' : 'Sin datos de integración'));
   else if (phase === 'blocked') out.push(item('blocked', 'Bloqueado', 'end', 'blocked'));
   else out.push(item('cancelled', 'Cancelado', 'end', 'stopped'));
   return out;
 }
 
-const DELEGATE_STATUS = { running: ['running', 'En curso'], starting: ['running', 'En curso'], done: ['done', 'Listo'], completed: ['done', 'Listo'], error: ['error', 'Falló'], failed: ['error', 'Falló'], lost: ['error', 'Perdido'], stopped: ['stopped', 'Detenido'], cancelled: ['stopped', 'Cancelado'], blocked: ['blocked', 'Bloqueado'], pending: ['pending', 'Pendiente'], waiting: ['pending', 'Pendiente'] };
-const statusOf = value => DELEGATE_STATUS[value] || ['unknown', 'Sin estado'];
+const INTEGRATION = { queued: ['current', 'en cola'], merging: ['current', 'integrando'], merged: ['done', 'hecha'], conflict: ['blocked', 'conflicto'], rejected: ['blocked', 'rechazada'] };
+
+// Única franja para plan y run; Integración solo se añade cuando llega su estado.
+function phasesOf({ plan, run, view, integration }) {
+  const status = integration && typeof integration === 'object' ? integration.status : '';
+  const phases = planPhases(plan, view) || (run && view ? runPhases(run, view, !!status) : []);
+  if (status) {
+    const [phaseStatus, detail] = INTEGRATION[status] || ['unknown', ''];
+    phases.push({ key: 'integration', label: 'Integración', kind: 'integration', status: phaseStatus, detail, current: phaseStatus === 'current' || phaseStatus === 'blocked', taskId: '' });
+  }
+  return phases;
+}
+
+const DELEGATE_STATUS = { running: 'running', starting: 'running', done: 'done', completed: 'done', error: 'error', failed: 'error', lost: 'error', stopped: 'stopped', cancelled: 'stopped', blocked: 'blocked', pending: 'pending', waiting: 'pending' };
+// Tono y palabra del vocabulario de sesión; «Perdido» y «Detenida» conservan lo que childState no nombra.
+function delegateState(raw) {
+  if (raw === 'lost') return { tone: 'error', label: 'Perdido' };
+  if (raw === 'stopped') { const step = stepState('stopped'); return { tone: step.tone, label: step.word }; }
+  return childState(raw === 'starting' ? 'running' : raw === 'waiting' ? 'pending' : raw);
+}
 
 function delegatesOf({ nodeId, messages, run, controllers }) {
   const byKey = new Map();
   // Misma identidad = una sola fila; la observación más reciente (última en el orden recibido) prevalece.
-  const add = item => { const [status, statusLabel] = statusOf(item.raw); byKey.set(item.key, { key: item.key, id: item.id, source: item.source, type: item.type || '', label: item.label, status, statusLabel, activity: item.activity || '' }); };
+  const add = item => { const { tone, label } = item.reused ? childState(item.raw, { reused: true }) : delegateState(item.raw); byKey.set(item.key, { key: item.key, id: item.id, source: item.source, type: item.type || '', label: item.label, status: DELEGATE_STATUS[item.raw] || 'unknown', statusLabel: label, tone, activity: item.activity || '' }); };
   for (const message of list(messages)) for (const part of list(message?.parts)) {
     if (part?.type !== 'tool' || !part.agent || typeof part.agent !== 'object' || Array.isArray(part.agent) || part.id == null || part.id === '') continue;
     const steps = list(part.agent.steps), step = part.status === 'running' ? steps.findLast(entry => entry.status === 'running') || steps.at(-1) : null;
     add({ key: `subagent:${part.id}`, id: String(part.id), source: 'subagent', type: typeof part.agent.type === 'string' ? part.agent.type : '', label: clean(part.detail || part.name, 160), raw: part.status, activity: step ? clean(`${step.name || ''} ${step.detail || ''}`) : '' });
   }
-  for (const child of list(run?.children?.items)) if (child?.key != null) add({ key: `child:${child.key}`, id: String(child.key), source: 'child', label: clean(String(child.key), 160), raw: child.status, activity: clean(child.activity) });
+  for (const child of list(run?.children?.items)) if (child?.key != null) add({ key: `child:${child.key}`, id: String(child.key), source: 'child', label: clean(String(child.key), 160), raw: child.status, reused: !!child.reused, activity: clean(child.activity) });
   for (const controller of list(controllers)) {
     if (!controller || typeof nodeId !== 'string' || !nodeId || controller.origin?.nodeId !== nodeId || (run?.taskId && controller.taskId === run.taskId)) continue;
     const id = String(controller.taskId || controller.id || '');
@@ -166,9 +185,7 @@ function delegatesOf({ nodeId, messages, run, controllers }) {
 }
 
 const BLOCKER_KIND = { ask_user: 'decision', human: 'human', auto: 'recovery', orchestrator: 'wait' };
-const WAITING = { auto: 'Se recupera sola', orchestrator: 'Espera al orquestador' };
-
-export function terminalJourney({ node, screenState, connected = true, messages = [], running = false, controllers = [], now = Date.now() } = {}) {
+export function terminalJourney({ node, screenState, connected = true, messages = [], running = false, controllers = [], now = Date.now(), quota, integration } = {}) {
   const data = node?.data || {}, agent = data.agent || {}, run = agent.run && typeof agent.run === 'object' ? agent.run : null;
   const view = run ? runProgressView(run, now) : null;
   const requests = requestsOf(messages), tools = toolsOf(messages);
@@ -178,34 +195,25 @@ export function terminalJourney({ node, screenState, connected = true, messages 
   } : null;
   const screen = connected ? screenState : undefined;
   const declared = agent.status;
-  let tone, statusLabel, needsAttention = false;
-  if (requests.permission || screen === 'awaiting_approval') { tone = 'attention'; statusLabel = 'Pide permiso'; needsAttention = true; }
-  else if (requests.question) { tone = 'attention'; statusLabel = 'Hace una pregunta'; needsAttention = true; }
-  else if (screen === 'awaiting_input' && declared !== 'blocked') { tone = 'attention'; statusLabel = 'Terminó · tu turno'; needsAttention = true; }
-  else if (blocker) {
-    if (blocker.kind === 'decision') { tone = 'attention'; statusLabel = `Necesita tu decisión · ${blocker.title}`; needsAttention = true; }
-    else if (blocker.kind === 'human' || blocker.kind === 'unknown') { tone = 'error'; statusLabel = `Bloqueado · ${blocker.title}`; }
-    else { tone = 'idle'; statusLabel = `${WAITING[blocker.autonomy]}${blocker.retryAt ? ` · reintento ${blocker.retryAt}` : ''}`; }
-  } else if (view?.terminal) {
-    if (view.phase === 'completed') { tone = 'review'; statusLabel = 'Terminó'; }
-    else if (view.phase === 'cancelled') { tone = 'idle'; statusLabel = 'Cancelado'; }
-    else { tone = 'error'; statusLabel = 'Bloqueado'; }
-  } else if (!connected) { tone = 'unknown'; statusLabel = 'Sin conexión'; }
-  else if (view) { tone = view.tone === 'error' ? 'error' : view.tone === 'idle' ? 'idle' : 'working'; statusLabel = view.phase === 'waiting' ? 'Espera eventos' : view.phase === 'children' ? 'Hijos en curso' : view.label; }
-  else if (running || screen === 'working' || declared === 'working') { tone = 'working'; statusLabel = 'Trabajando'; }
-  else if (declared === 'blocked') { tone = 'attention'; statusLabel = 'Declaró un bloqueo'; needsAttention = true; }
-  else if (declared === 'review') { tone = 'review'; statusLabel = 'Lista para revisar'; }
-  else if (declared === 'idle' || screen === 'awaiting_input') { tone = 'idle'; statusLabel = 'En reposo'; }
-  else { tone = 'unknown'; statusLabel = 'Sin datos'; }
+  const delegates = delegatesOf({ nodeId: node?.id, messages, run, controllers });
+  const streaming = list(messages).some(message => message?.status === 'streaming');
+  const state = sessionState({
+    permission: !!requests.permission || screen === 'awaiting_approval', question: !!requests.question,
+    turn: screen === 'awaiting_input' && declared !== 'blocked', running: running || screen === 'working',
+    delegating: delegates.running > 0 && !streaming, run: { phase: view?.phase },
+    blocker: view?.blocker ? { category: view.blocker.category, autonomy: view.blocker.autonomy, title: view.blocker.title, retryAt: view.blocker.retryAt } : null,
+    connected, declared, quota, integration,
+  });
+  const detail = state.detail;
 
   const activity = activityOf({ requests, tools, run, agent, now });
   if (activity && view?.warning) activity.warning = view.warning;
-  const phases = planPhases(data.plan, view) || (run && view ? runPhases(run, view) : []);
+  const phases = phasesOf({ plan: data.plan, run, view, integration });
   const stamps = [when(run?.lastEventAt), when(agent.updatedAt), activity?.at ?? null, ...list(messages).map(message => when(message?.createdAt))].filter(value => value != null);
   return {
-    tone, statusLabel, needsAttention,
+    tone: state.tone, statusLabel: detail ? `${state.label} · ${detail}` : state.label, needsAttention: state.needsYou, state, detail,
     activity: activity || (view?.warning ? { label: view.warning, detail: '', source: 'run', status: '', at: null, age: '', warning: view.warning } : null),
-    phases, delegates: delegatesOf({ nodeId: node?.id, messages, run, controllers }), blocker,
+    phases, delegates, blocker,
     lastEventAt: stamps.length ? new Date(Math.max(...stamps)).toISOString() : null,
   };
 }

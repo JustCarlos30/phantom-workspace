@@ -400,14 +400,32 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-node[data-panel-state="attention"]::after { background: var(--attention-ring); }
 .canvas-node.map-flash::after { animation: map-flash var(--map-flash-duration) var(--ease-settle); }
 @keyframes map-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-.canvas-node > .node-header > .panel-state { flex: none; color: var(--muted); font: var(--t-support); white-space: nowrap; }
-.canvas-node > .node-header > .panel-state[data-state="working"] { color: var(--working); }
-.canvas-node > .node-header > .panel-state[data-state="finished"] { color: var(--success); }
-.canvas-node > .node-header > .panel-state[data-state="attention"] { color: var(--attention); }
-.canvas-node > .node-header > .panel-state[data-state="error"] { color: var(--danger); }
+.canvas-node > .node-header > .panel-state { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: var(--t-support); white-space: nowrap; }
+.canvas-node > .node-header > .panel-state[data-tone="working"] { color: var(--working); }
+.canvas-node > .node-header > .panel-state[data-tone="success"] { color: var(--success); }
+.canvas-node > .node-header > .panel-state[data-tone="attention"] { color: var(--attention); }
+.canvas-node > .node-header > .panel-state[data-tone="error"] { color: var(--danger); }
+.canvas-node > .node-header > .panel-state > .panel-state-mark { flex: none; width: 6px; height: 6px; background: currentColor; }
+.canvas-node > .node-header > .panel-state[data-tone="working"] > .panel-state-mark { animation: panel-state-breathe 1.6s ease-in-out infinite alternate; }
+@keyframes panel-state-breathe { from { opacity: 1; } to { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .canvas-node > .node-header > .panel-state > .panel-state-mark { animation: none; } }
+.canvas-node > .node-header > .panel-now { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); font: var(--t-support); white-space: nowrap; text-overflow: ellipsis; }
+.canvas-node > .node-header > .panel-age { flex: none; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.canvas-node:is(.overview, .compact) > .node-header > :is(.panel-now, .panel-age) { display: none; }
+/* Orden de cesión: 1º la acción (base 0, solo usa lo que sobra), 2º el título hasta 96 px (peso 100000), 3º el texto del estado (la palabra salta a una línea recortada); los controles nunca se recortan. */
+.canvas-node[data-type="terminal"] > header.node-header { container: terminal-header / inline-size; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-now { flex: 1 1 0; min-width: 0; }
+.canvas-node[data-type="terminal"] > .node-header > .node-title { flex: 0 100000 auto; min-width: 96px; }
+@container terminal-header (max-width: 340px) { .canvas-node[data-type="terminal"] > .node-header > .panel-age { display: none; } }
+.canvas-node[data-type="terminal"] > .node-header > .icon-button { flex: none; }
+.canvas-node[data-type="terminal"] > .node-header > button.icon-button:first-of-type { margin-left: auto; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-state { flex: 0 1 max-content; min-width: 6px; flex-wrap: wrap; align-content: flex-start; row-gap: 16px; height: 16px; overflow: hidden; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-mark { margin: 5px 0; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-word { white-space: nowrap; }
+.canvas-node[data-type="terminal"]:not(.overview) > .node-header { height: 48px; min-height: 48px; }
 .canvas-node.is-dragging { box-shadow: var(--shadow-float); border-color: var(--hairline); z-index: 6; }
 .canvas-node.focused { border-radius: var(--r-obj); outline: 0; box-shadow: var(--shadow-float); }
-.node-header { height: 40px; min-height: 40px; padding: 0 8px 0 16px; gap: 8px; background: transparent; border-bottom: 1px solid transparent; }
+.node-header { padding: 0 8px 0 16px; gap: 8px; background: transparent; border-bottom: 1px solid transparent; }
 .node-header .title-button { font-weight: 600; letter-spacing: -.01em; }
 .node-header .icon-button { border-radius: var(--r-ctl); opacity: .7; transition: opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
 .canvas-node:hover .node-header .icon-button, .canvas-node.selected .node-header .icon-button, .node-header .icon-button:focus-visible { opacity: 1; }

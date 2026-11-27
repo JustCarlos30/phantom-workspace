@@ -86,8 +86,8 @@
 
 .oh-dock { flex: none; display: flex; flex-direction: column; min-width: 0; background: var(--well); }
 .oh-sent { width: 100%; max-width: var(--composer-max); margin-inline: auto; display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; min-width: 0; padding: 12px 24px 0; }
-.oh-msg { display: flex; flex-direction: column; gap: 2px; align-self: flex-end; max-width: 90%; min-width: 0; padding: 8px 12px; border-radius: var(--r-row); background: var(--surface-2); }
-.oh-msg[data-status="error"] { box-shadow: inset 0 0 0 1px var(--danger); }
+/* Sent log: the thread's user quote (left bar, no bubble); an error is told in text and icon. */
+.oh-msg { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding-left: var(--quote-inset); border-left: var(--quote-width) solid var(--on); color: var(--ink); }
 .oh-msg[data-status="sending"] { opacity: .7; }
 .oh-msg-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font: var(--t-micro); color: var(--muted); min-width: 0; }
 .oh-msg-to { overflow-wrap: anywhere; min-width: 0; }
@@ -103,7 +103,9 @@
 .oh-thread-count, .oh-thread-state { font: var(--t-support); color: var(--ink-3); }
 .oh-thread > .pc-thread { flex: 1 1 auto; min-height: 160px; max-width: none; }
 .oh-thread .pc-column { min-height: 0; padding-inline: 0; }
-.oh-thread .pc-dock { padding-inline: 0; }
+/* Decision dock: fixed between the thread and the composer; the thread yields height while it waits. */
+.oh .oh-decisions { max-width: none; padding: 8px max(24px, calc((100% - var(--composer-max)) / 2)); }
+.oh:has(.oh-decisions) .oh-thread > .pc-thread { min-height: 80px; }
 .oh-thread > .pc-error { flex: none; }
 .oh-thread-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; max-width: var(--composer-max); margin-inline: auto; width: 100%; padding: 8px 24px; font: var(--t-support); color: var(--muted); overflow-wrap: anywhere; }
 .oh-thread-line > p { flex: 1 1 200px; min-width: 0; margin: 0; }
@@ -147,6 +149,8 @@
   .oh-body { padding: 4px 12px 12px; }
   .oh-composer { padding: 0 12px 12px; }
   .oh-thread { max-height: 240px; padding-inline: 12px; }
+  .oh:has(.oh-decisions) .oh-thread { max-height: 160px; }
+  .oh .oh-decisions { padding-inline: 12px; }
   .oh-thread-line { padding-inline: 12px; }
   .oh-action { flex: 1 1 100%; }
 }

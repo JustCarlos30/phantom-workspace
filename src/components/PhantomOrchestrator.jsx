@@ -39,14 +39,17 @@ const taskView = ({ id = '', goal, status }) => delegateView({
 const subagentView = sub => delegateView({ type: 'tool', id: sub.id, detail: sub.description, status: 'running', agent: { type: sub.type } });
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
+// The thread's single row: same classes and the same tone map (working lime, attention amber, error red, done in ink).
+const ROW_STATUS = { live: 'running', attention: 'pending', error: 'error', done: 'done' };
 function DelegateRow({ view, label = view.label, Glyph, children }) {
-  return <details className="pd-del-details">
-    <summary className="pd-del-row" data-tone={view.tone}>
-      <span className="pd-del-mark" aria-hidden="true"><Glyph size={16} /></span>
-      <span className="pd-del-label">{label}</span>
-      <span className="pd-del-title" title={view.title}>{view.title}</span>
-      <span className="pd-del-state"><span>{view.stateLabel}</span>{view.duration && <span className="pd-del-time">· {view.duration}</span>}</span>
-      <ChevronRight className="pd-del-caret" size={14} aria-hidden="true" />
+  const status = ROW_STATUS[view.tone] || 'done';
+  return <details className={`pc-tool is-${status}`}>
+    <summary className="pc-tool-row" data-tone={view.tone}>
+      <span className="pc-tool-mark" aria-hidden="true"><Glyph size={16} /></span>
+      <span className="pc-tool-label">{label}</span>
+      <span className="pc-tool-detail" title={view.title}>{view.title}</span>
+      <span className={`pc-tool-state is-${status}`}><span>{view.stateLabel}</span>{view.duration && <span className="pc-num">· {view.duration}</span>}</span>
+      <ChevronRight className="pc-tool-caret" size={14} aria-hidden="true" />
     </summary>
     <div className="pd-del-body">
       {view.attention && <p><span className="pd-del-attn">{view.attention.label}</span> {view.attention.meaning}</p>}

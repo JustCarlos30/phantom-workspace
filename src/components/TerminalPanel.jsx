@@ -12,8 +12,9 @@ import AgentIdentity from './AgentIdentity';
 import PlanPhases from './PlanPhases';
 import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
 import { planSummary } from '../hooks/plan-view.mjs';
-import { AgentState, ProviderBadge, RunProgress, effectiveStatus, journeyVisible, locationOf, providerOf, sessionLabel, useTerminalJourney } from './TerminalCard';
+import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useJourneySummary, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
+import { useSessionSignals } from '../hooks/useSessionSignals';
 import { ModeSwitch } from './ChatCard';
 
 // Phantom engine theme: the well matches the card plane and the caret and
@@ -39,7 +40,7 @@ const webglSupported = typeof WebGL2RenderingContext !== 'undefined';
 // desktop suites assert on. Opt in with localStorage 'phantom.terminalRenderer' = 'webgl'.
 const webglPreferred = () => { try { return localStorage.getItem('phantom.terminalRenderer') === 'webgl'; } catch { return false; } };
 
-export default function TerminalPanel({ node, workspace, api, active, overview = false, magnified = false, inputBlocked = false, onRelaunch, onChange, notify, refresh, flush, onOpenPanel, onEnlarge, connected = true, focusRequested = false }) {
+export default function TerminalPanel({ node, workspace, api, active, overview = false, magnified = false, inputBlocked = false, onRelaunch, onChange, notify, refresh, flush, onOpenPanel, onEnlarge, connected = true, focusRequested = false, onSummary }) {
   const host = useRef(null), terminal = useRef(null), streamRef = useRef(null);
   const resizeRef = useRef(null);
   const cancelAnchorRef = useRef(null);
@@ -200,8 +201,10 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const changeFontSize = value => onChange(node.id, { data: { ...node.data, fontSize: value } });
   const agent = node.data?.agent || {};
   const { tail } = useTerminalTail({ sessionId, api, lines: 1, enabled: status === 'running', connected });
-  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview });
+  const signals = useSessionSignals({ workspaceId: workspace?.id, nodeId: node.id });
+  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview, integration: signals.integration });
   const showJourney = !overview && journeyVisible(journey);
+  useJourneySummary(journey, onSummary);
   const plan = planSummary(node.data?.plan);
   const provider = providerOf(node, tail?.foreground);
   const { branch, where } = locationOf(node, workspace);
@@ -210,7 +213,10 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
       <div className="pt-bar-identity">
         <ModeSwitch node={node} workspace={workspace} api={api} notify={notify} />
         {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
-        {effectiveStatus(agent, tail?.screenState) && <AgentState agent={agent} status={effectiveStatus(agent, tail?.screenState)} />}
+        <div className="pt-context" aria-label="Contexto de la terminal">
+          <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={13} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={13} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
+          {status !== 'running' && <span className="pt-session" role="status"><i className={`status-dot ${status}`} aria-hidden="true" />{statusLabel}</span>}
+        </div>
       </div>
       <div className="pt-bar-tools">
         <button type="button" title="Dictar en esta terminal · Ctrl/Cmd + Shift + M" aria-label="Dictar en esta terminal" disabled={!connected || status !== 'running'} onClick={() => openDictation(destination.current)}><Mic size={15} strokeWidth={1.75} /></button>
@@ -222,13 +228,9 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
         {status === 'running' && <button type="button" className="pt-stop" title="Terminar proceso" aria-label="Terminar proceso" onClick={() => api('terminal.stop', { sessionId }).catch(e => notify(e.message, 'error'))}><Square size={11} strokeWidth={1.75} /></button>}
       </div>
     </div>
-    <div className="pt-context" aria-label="Contexto de la terminal">
-      <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={13} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={13} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
-      <span className="pt-session" role="status"><i className={`status-dot ${status}`} aria-hidden="true" />{statusLabel}</span>
-    </div>
     <AgentIdentity node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
     {(showJourney || (!overview && agent.run)) && <div className="pt-journey" data-tone={journey.tone}>
-      {showJourney && <TerminalJourney view={{ ...journey, blocker: null }} />}
+      {showJourney && <TerminalJourney view={{ ...journey, blocker: null }} hideStatus />}
       {agent.run && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
     </div>}
     {plan && <details className="plan-phases-toggle pt-plan"><summary>Plan<small className="plan-phases-progress" aria-label={`${plan.done} de ${plan.total} fases hechas`}>{plan.done}/{plan.total}</small></summary><PlanPhases plan={node.data.plan} /></details>}

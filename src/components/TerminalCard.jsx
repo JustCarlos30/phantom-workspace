@@ -3,6 +3,7 @@ import { ArrowUpRight, GitBranch, Folder, RotateCcw } from 'lucide-react';
 import { ProviderTile, providerKey } from './Glyphs';
 import { AGENT_LABELS } from './AgentIdentity';
 import { useTerminalTail } from '../hooks/useTerminalTail';
+import { useSessionSignals } from '../hooks/useSessionSignals';
 import { useNow } from '../hooks/terminalPulse.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
@@ -67,15 +68,24 @@ const HM = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' })
 const hm = iso => { const t = Date.parse(iso); return Number.isFinite(t) ? HM.format(t) : ''; };
 
 // Recorrido de la terminal (node.data + tail.screenState/connected). Los datos viven en node; un socket futuro solo cambia las props.
-export function useTerminalJourney({ node, tail, connected = true, enabled = true }) {
+export function useTerminalJourney({ node, tail, connected = true, enabled = true, integration = null }) {
   const agent = node.data?.agent || {};
   const live = !!agent.run && !['completed', 'blocked', 'cancelled'].includes(agent.run.phase);
   const now = useNow(enabled && (live || !!agent.step || !!agent.run), live ? 5000 : 15000);
-  return useMemo(() => terminalJourney({ node, screenState: tail?.screenState, connected, now }), [node, tail?.screenState, connected, now]);
+  return useMemo(() => terminalJourney({ node, screenState: tail?.screenState, connected, now, integration }), [node, tail?.screenState, connected, now, integration]);
+}
+
+// Sube al header del nodo la actividad del recorrido; informa solo cuando cambia el contenido.
+export function useJourneySummary(journey, onSummary) {
+  const activity = journey?.activity;
+  const now = activity?.label || '';
+  const nowDetail = activity?.detail && activity.detail !== activity.label ? activity.detail : '';
+  const age = activity?.age || '';
+  useEffect(() => { onSummary?.(now ? { now, nowDetail, age } : null); }, [onSummary, now, nowDetail, age]);
 }
 
 // Una terminal sin nada que contar (sin plan, run ni actividad) no pinta franja.
-export const journeyVisible = view => !!view && (view.needsAttention || !!view.activity || view.phases.length > 0 || !!view.blocker || ['working', 'error', 'review'].includes(view.tone));
+export const journeyVisible = view => !!view && (view.needsAttention || !!view.activity || view.phases.length > 0 || !!view.blocker || ['working', 'error'].includes(view.tone));
 
 // El detalle del bloqueo (con sus acciones) y el registro viven aquí; el resto del progreso lo muestra TerminalJourney.
 export function RunProgress({ run, workspaceId, api, notify }) {
@@ -124,7 +134,7 @@ export function RunProgress({ run, workspaceId, api, notify }) {
   </section>;
 }
 
-export default function TerminalCard({ node, workspace, api, notify, overview = false, connected = true, enabled = true, reviewOnly = false, onOpen, onRelaunch }) {
+export default function TerminalCard({ node, workspace, api, notify, overview = false, connected = true, enabled = true, reviewOnly = false, onOpen, onRelaunch, onSummary }) {
   const card = useRef(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -139,8 +149,10 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   const agent = node.data?.agent || {};
   const provider = providerOf(node, tail?.foreground);
   const state = effectiveStatus(agent, tail?.screenState);
-  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview });
+  const signals = useSessionSignals({ workspaceId: workspace?.id, nodeId: node.id });
+  const journey = useTerminalJourney({ node, tail, connected, enabled: !overview, integration: signals.integration });
   const showJourney = !overview && journeyVisible(journey);
+  useJourneySummary(journey, onSummary);
   const preparing = !sessionId && node.data?.launchState === 'creating';
   const status = !connected ? 'disconnected' : !sessionId ? 'lost' : tail?.status || 'connecting';
   const { cwd, branch, where } = locationOf(node, workspace);
@@ -165,10 +177,9 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
     <div className="pt-card-identity">
       {!overview && <ModeSwitch node={node} workspace={workspace} api={api} notify={notify} />}
       {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
-      {state && <AgentState agent={agent} status={state} reason={tail?.screenReason} />}
       {overview && <span className="pt-card-session"><i className={`status-dot ${status}`} aria-hidden="true" />{sessionLabel(status, preparing)}</span>}
       {overview && agent.step && <p className="pt-card-step" title={agent.step}>{agent.step}</p>}
-      {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={{ ...journey, blocker: null }} compact /></div>}
+      {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={{ ...journey, blocker: null }} compact hideStatus /></div>}
       {!overview && agent.run && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
       {overview && <PlanPhases plan={node.data?.plan} compact />}
     </div>

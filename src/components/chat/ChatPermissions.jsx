@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, MessageSquarePlus, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react';
+import { ChevronRight, MessageCircleQuestion, MessageSquarePlus, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react';
 import { ProviderGlyph } from '../Glyphs';
 import { executionPolicy } from '../../../shared/execution-policy.mjs';
 
@@ -87,26 +87,47 @@ export function PermissionSwitch({ mode, provider, descriptions = AUTO_APPROVE, 
 }
 const PERMISSION_STATUS = { allowed: 'Aprobado', always: 'Aprobado siempre', denied: 'Rechazado', cancelled: 'Sin respuesta' };
 
-// A permission the agent is waiting on, answered in place.
-export function PermissionRow({ part, onAnswer }) {
+// The one decision block: permission and question share it in the dock over the composer.
+export function Decision({ as: Tag = 'div', className = '', icon, label, counter, children, ...rest }) {
+  return <Tag className={`pc-decision ${className}`.trim()} {...rest}>
+    <header className="pc-decision-head"><span className="pc-decision-label">{icon}{label}</span>{counter?.total > 1 && <span className="pc-decision-count pc-num">{counter.index} de {counter.total}</span>}</header>
+    {children}
+  </Tag>;
+}
+
+// While a decision waits in the dock, the thread keeps an attention row where it happened.
+export function PendingRow({ part }) {
+  const permission = part.type === 'permission';
+  const object = permission ? part.tool : part.questions?.map(q => q.header || q.question).join(' · ');
+  return <div className="pc-tool is-pending pc-pending-row"><div className="pc-tool-row">
+    <span className="pc-tool-mark" aria-hidden="true">{permission ? <ShieldAlert size={16} /> : <MessageCircleQuestion size={16} />}</span>
+    <span className="pc-tool-label">{permission ? 'Quiere usar' : 'Hace una pregunta'}</span>
+    {object && <span className={`pc-tool-detail${permission ? ' is-code' : ''}`} title={object}>{object}</span>}
+  </div></div>;
+}
+
+// A permission the agent is waiting on: the decision block while pending, an ink row once answered.
+export function PermissionRow({ part, onAnswer, counter }) {
   const [busy, setBusy] = useState(false);
   const pending = part.status === 'pending';
   const answer = async decision => { setBusy(true); try { await onAnswer?.(part.id, decision); } catch { setBusy(false); } };
-  return <div className={`pc-ask is-${part.status}${part.danger ? ' is-danger' : ''}`} role={pending ? 'group' : undefined} aria-label={pending ? `${part.tool} pide permiso` : undefined}>
-    <span className="pc-ask-icon" aria-hidden="true"><ShieldAlert size={14} /></span>
-    <div className="pc-ask-body">
-      {part.danger && <span className="pc-ask-flag"><ShieldAlert size={12} aria-hidden="true" />Puede romper algo</span>}
-      <p><strong>{part.tool}</strong> <span>{part.reason}</span></p>
-      {part.detail && <code title={part.detail}>{part.detail}</code>}
+  if (!pending) return <div className={`pc-tool is-done pc-ask is-${part.status}`}><div className="pc-tool-row">
+    <span className="pc-tool-mark" aria-hidden="true"><ShieldCheck size={16} /></span>
+    <span className="pc-tool-label">Pidió usar</span>
+    <span className="pc-tool-detail is-code" title={part.detail || part.tool}>{part.tool}</span>
+    <span className="pc-tool-state pc-ask-state">{PERMISSION_STATUS[part.status] || part.status}</span>
+  </div></div>;
+  return <Decision className={`pc-ask is-pending${part.danger ? ' is-danger' : ''}`} role="group" aria-label={`${part.tool} pide permiso`} icon={<ShieldAlert size={14} aria-hidden="true" />} label={`Permiso · ${part.tool}`} counter={counter}>
+    {part.danger && <span className="pc-ask-flag"><ShieldAlert size={14} aria-hidden="true" />Puede romper algo</span>}
+    <p className="pc-decision-question">¿Dejas que use {part.tool}?</p>
+    {part.reason && <p className="pc-decision-reason">{part.reason}</p>}
+    {part.detail && <pre className="pc-decision-object" title={part.detail}>{part.detail}</pre>}
+    <div className="pc-decision-actions">
+      <button type="button" className="is-primary" disabled={busy} onClick={() => answer('allow')}>Sí, esta vez</button>
+      {!part.danger && <button type="button" disabled={busy} title={`No volver a preguntar en esta conversación: ${part.key}`} onClick={() => answer('always')}>Sí, y no volver a preguntar en esta conversación</button>}
+      <button type="button" disabled={busy} onClick={() => answer('deny')}>No</button>
     </div>
-    {pending
-      ? <div className="pc-ask-actions">
-        <button type="button" disabled={busy} onClick={() => answer('deny')}>Rechazar</button>
-        {!part.danger && <button type="button" disabled={busy} title={`No volver a preguntar en esta conversación: ${part.key}`} onClick={() => answer('always')}>Siempre</button>}
-        <button type="button" className="is-primary" disabled={busy} onClick={() => answer('allow')}>Aprobar</button>
-      </div>
-      : <span className="pc-ask-state">{PERMISSION_STATUS[part.status] || part.status}</span>}
-  </div>;
+  </Decision>;
 }
 
 // Who answers in this card: shared by the segmented switch and the compact one.

@@ -4,8 +4,15 @@ import { PhantomFace } from './Glyphs.jsx';
 import EmptyState from './EmptyState.jsx';
 import { STUCK_STEPS, ago, excerptLines, freshness, leadNeed, waiting } from '../hooks/activityModel.mjs';
 import { useTerminalTail } from '../hooks/useTerminalTail';
+import { TONES } from '../hooks/session-state.mjs';
 
-export function TerminalActivityStatus({ session, compact = false, panelState }) {
+// Con `summary` (vocabulario de session-state) pinta palabra + acción + tiempo; sin él conserva la salida anterior.
+export function TerminalActivityStatus({ session, compact = false, panelState, summary }) {
+  if (summary) return <>
+    <span className="panel-state" data-state={panelState} data-tone={TONES.includes(summary.tone) ? summary.tone : 'idle'} title={summary.label}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{summary.label}</span></span>
+    {summary.now && <span className="panel-now" title={summary.nowDetail || summary.now}>{summary.now}</span>}
+    {summary.age && <span className="panel-age">{summary.age}</span>}
+  </>;
   if (panelState) return <span className="panel-state" data-state={panelState}>{({ attention: 'Te necesita', working: 'Trabajando', finished: 'Terminó', error: 'Error', rest: 'En reposo' })[panelState]}</span>;
   const label = session?.label || 'Sin datos';
   return <span className={`terminal-activity-status ${session?.tone || 'unknown'} ${compact ? 'compact' : ''}`} title={label}><i />{label}</span>;

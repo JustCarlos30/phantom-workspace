@@ -2,7 +2,8 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom';
 import { useComposerSize } from '../hooks/useComposerSize';
 import { AgentOpenContext } from '../hooks/useAgentTraces';
-import { AlertCircle, ArrowUp, Brain, ChevronRight, Folder, LoaderCircle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
+import { useSessionSignals } from '../hooks/useSessionSignals';
+import { AlertCircle, ArrowUp, Brain, ChevronRight, Clock, Folder, Play, Shuffle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
@@ -29,7 +30,8 @@ import { terminalJourney } from '../hooks/terminal-journey.mjs';
 import TerminalJourney from './TerminalJourney';
 import { plainMarkdown } from '../hooks/markdownTable.mjs';
 import { compactionBlocked } from '../hooks/context-view.mjs';
-import { AGENT_MODES, AgentChoices, ModeSwitch, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
+import { AGENT_MODES, AgentChoices, ModeSwitch, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
+import { sessionState } from '../hooks/session-state.mjs';
 import { ContextMeter, ContextNudge, ModelPicker, ReasoningPicker } from './chat/ChatPickers';
 import { PhantomRunCard, QuestionCard, SubagentCard, ToolGroup } from './chat/ChatTools';
 
@@ -71,10 +73,20 @@ function groupParts(parts) {
 }
 const clock = iso => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); };
 
-export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent }) {
+// `docked`: the host draws pending permissions and questions in its decision dock; the thread keeps an attention row.
+export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false, integration }) {
   if (message.role === 'user') return <blockquote className="pc-message is-user"><Markdown source={message.parts.map(part => part.text).join('\n')} /></blockquote>;
-  return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} />;
+  return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} integration={integration} />;
 });
+
+const QUOTA_ICONS = { rerouted: Shuffle, waiting: Clock, resumed: Play };
+// Notas de cuota: hechos del sistema en tinta, no errores.
+export function QuotaNotes({ notes }) {
+  return notes.map((note, index) => {
+    const Icon = QUOTA_ICONS[note.kind] || Clock;
+    return <p key={`${note.at}-${index}`} className="pc-note pc-quota-note"><Icon size={14} aria-hidden="true" /><span><strong>{note.title}</strong> {note.text}</span><time className="pc-num" dateTime={new Date(note.at).toISOString()}>{clock(note.at)}</time></p>;
+  });
+}
 
 // The full command of a Phantom call, with the same well, mono face, own scroll and copy button as a tool's output.
 function PhantomCommand({ part }) {
@@ -87,12 +99,14 @@ function PhantomCommand({ part }) {
   </details>;
 }
 
-function AgentMessage({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent }) {
+function AgentMessage({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked, integration }) {
   const streaming = message.status === 'streaming', usage = message.usage;
   const elapsed = useElapsed(message.createdAt, streaming);
   const waiting = message.parts.some(part => ['permission', 'question'].includes(part.type) && part.status === 'pending');
   const text = message.parts.filter(part => part.type === 'text').map(part => part.text).join('\n\n');
-  const groups = groupParts(message.parts.filter(part => !(part.type === 'permission' && part.status === 'pending')));
+  const groups = groupParts(message.parts.filter(part => docked || !(part.type === 'permission' && part.status === 'pending')));
+  // The live line's word comes from the shared vocabulary: «Esperando» when only delegations are moving.
+  const busyTool = message.parts.some(part => part.type === 'tool' && part.status === 'running' && !part.agent);
   const runIds = turnRunIds(message.parts);
   // Assignments report their own tone once Phantom answers; only those working count in the "Trabajando" line.
   const [runViews, setRunViews] = useState({});
@@ -111,6 +125,8 @@ function AgentMessage({ message, label, provider, model, onAnswer, onReply, api,
         ? <div key={group.part.id} className="pc-phantom-link"><ToolGroup items={[group.part]} /><PhantomCommand part={group.part} /></div>
       : group.type === 'subagent'
         ? <SubagentCard key={group.part.id} part={group.part} onOpenAgent={onOpenAgent} />
+      : docked && (group.type === 'permission' || group.type === 'question') && group.status === 'pending'
+        ? <PendingRow key={group.id} part={group} />
       : group.type === 'permission'
         ? <PermissionRow key={group.id} part={group} onAnswer={onAnswer} />
       : group.type === 'question'
@@ -118,10 +134,10 @@ function AgentMessage({ message, label, provider, model, onAnswer, onReply, api,
       : group.type === 'thinking'
         ? <details key={i} className="pc-thinking"><summary><Brain size={14} aria-hidden="true" />Razonamiento<ChevronRight className="pc-tool-caret" size={14} aria-hidden="true" /></summary><p>{group.text}</p></details>
         : <Markdown key={i} source={group.text} streaming={streaming && i === groups.length - 1} />)}
-    {runIds.length > 0 && <div className="pc-phantom-final" role="group" aria-label="Estado actual en Phantom">{runIds.map(id => <PhantomRunCard key={id} id={id} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onTone={reportRun} />)}</div>}
-    {streaming && !waiting && <p className="pc-working" role="status"><span className="pc-tool-mark" aria-hidden="true"><LoaderCircle size={16} /></span>{message.parts.length ? 'Trabajando' : 'Pensando'}{delegated && <span className="pc-working-agents"> · {delegated}</span>}</p>}
-    {message.status === 'stopped' && <p className="pc-note">Respuesta detenida.</p>}
-    {message.error && <p className="pc-note is-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{message.error}</span></p>}
+    {runIds.length > 0 && <div className="pc-phantom-final" role="group" aria-label="Estado actual en Phantom">{runIds.map(id => <PhantomRunCard key={id} id={id} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onTone={reportRun} integration={integration} />)}</div>}
+    {streaming && !waiting && <p className="pc-working" role="status"><i className="pc-working-mark" aria-hidden="true" />{message.parts.length ? sessionState({ delegating: Boolean(delegated) && !busyTool, running: true }).label : 'Pensando'}<span className="pc-working-time pc-num">{formatElapsed(elapsed)}</span>{delegated && <span className="pc-working-agents"> · {delegated}</span>}</p>}
+    {message.status === 'stopped' && <p className="pc-note"><Square size={14} aria-hidden="true" /><span><strong>Respuesta detenida</strong> Lo que llegó antes de detenerla se conserva.</span></p>}
+    {message.error && <p className="pc-note is-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span><strong>El turno falló</strong> {message.error}</span></p>}
     {(stamp || text) && <footer className="pc-turn-foot">{!streaming && text && <CopyButton text={text} label="Copiar respuesta" />}<time className="pc-num" dateTime={message.createdAt}>{stamp}</time></footer>}
   </article>;
 }
@@ -321,7 +337,9 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const permissionMode = chosen ?? (provider === 'claude' && node.data.worktree ? 'auto' : 'ask');
   const waitingOn = messages.flatMap(message => message.parts || []).find(part => (part.type === 'permission' || part.type === 'question') && part.status === 'pending');
   const waiting = waitingOn ? (waitingOn.type === 'question' ? 'Espera tu respuesta' : 'Espera tu permiso') : '';
-  const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => part.type === 'permission' && part.status === 'pending'));
+  // Permissions and questions waiting on the user: one decision block in the dock, «1 de N» when there are more.
+  const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => (part.type === 'permission' || part.type === 'question') && part.status === 'pending'));
+  const decision = pendingAsks[0], counter = { index: 1, total: pendingAsks.length };
   // Announce transitions only, never the state found on mount.
   const [announcement, setAnnouncement] = useState('');
   const turnPhase = waiting ? 'waiting' : running ? 'running' : 'idle', seenPhase = useRef(null);
@@ -364,7 +382,10 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const delegatingLabel = progress ? `${progress.label}${progress.activity ? ` · ${progress.activity}` : ''}` : healthView.line;
   // Recorrido del run o plan con los datos que ya llegan. Solo se pinta si hay fases o bloqueo: permisos, preguntas,
   // «Trabajando» y delegaciones ya tienen su sitio en el hilo y el dock.
-  const journey = terminalJourney({ node, connected, messages, running });
+  const lastReply = messages.findLast(message => message.role !== 'user');
+  const signals = useSessionSignals({ workspaceId: workspace.id, nodeId: node.id, taskIds: [node.data?.agent?.run?.taskId, ...(lastReply ? turnRunIds(lastReply.parts) : [])] });
+  const quotaView = signals.quota ? { ...signals.quota, notBefore: signals.quota.notBefore ? clock(signals.quota.notBefore) : '' } : undefined;
+  const journey = terminalJourney({ node, connected, messages, running, quota: quotaView, integration: signals.integration });
   const showJourney = journey.phases.length > 0 || !!journey.blocker;
   // Una decisión humana (permiso, pregunta, bloqueo humano o declarado) nunca queda en reposo ni se apaga por «visto».
   // Recuperación automática, espera de dependencia y causa desconocida no se marcan como decisión humana.
@@ -380,7 +401,9 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const failing = journey.tone === 'error';
   const pulse = !chat || needsYou || running || delegating ? basePulse : finishedRun && ackedRun !== finishedRun.id ? 'pulse-attention' : failing && !basePulse ? 'pulse-error' : basePulse;
   const panelState = needsYou ? 'attention' : running || delegating ? 'working' : error || failing || last?.status === 'error' || finishedRun ? 'error' : last?.role === 'assistant' && last.status === 'done' || delegation.outcome === 'turn' ? 'finished' : 'rest';
-  useEffect(() => { onPulse?.(node.id, pulse, panelState); }, [onPulse, node.id, pulse, panelState]);
+  const summary = { tone: journey.tone, label: journey.state.label, detail: journey.detail, now: journey.activity?.label || '', nowDetail: journey.activity?.detail || '', age: journey.activity?.age || '' };
+  const summaryKey = JSON.stringify(summary);
+  useEffect(() => { onPulse?.(node.id, pulse, panelState, JSON.parse(summaryKey)); }, [onPulse, node.id, pulse, panelState, summaryKey]);
   useEffect(() => () => onPulse?.(node.id, ''), [onPulse, node.id]);
   // Follow the reply while the reader is at the end; never yank them back up.
   useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, overview, focused, pendingAsks.length]);
@@ -432,12 +455,15 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
           <section className="pc-session-section"><h3>Interfaz</h3><ModeSwitch node={node} workspace={workspace} api={api} notify={notify} disabled={running} /></section>
           {context}
         </div>}
-        {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} />)}
+        {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} docked integration={signals.integration} />)}
+        <QuotaNotes notes={signals.quotaNotes} />
         {delegating && !running && !waiting && (!progress || healthView.warning) && <p className="pc-working pc-run-health" data-level={healthView.level}>{!progress && <span className="pc-run-health-line">{delegatingLabel}</span>}{healthView.warning && <span className="pc-run-health-warning" role="status">{healthView.warning}</span>}</p>}
       </div>
     </div>
     {error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
-    {pendingAsks.length > 0 && <div className="pc-dock">{pendingAsks.map(part => <PermissionRow key={part.id} part={part} onAnswer={answer} />)}</div>}
+    {decision && <div className="pc-dock">{decision.type === 'question'
+      ? <QuestionCard key={decision.id} part={decision} onReply={reply} counter={counter} />
+      : <PermissionRow key={decision.id} part={decision} onAnswer={answer} counter={counter} />}</div>}
     <form className="pc-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
       <ContextNudge key={`${node.id}.${chat?.messages?.[0]?.id || 'empty'}`} nodeId={node.id} firstMessageId={chat?.messages?.[0]?.id || 'empty'} meta={meta} onReveal={() => setReveal(n => n + 1)} />
       <QueuedMessages queue={chat?.queue} running={running} connected={connected} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />

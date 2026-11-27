@@ -1,4 +1,6 @@
 // Vista pura de node.data.agent.run: fase, tono, relojes y bloqueo para la tarjeta.
+import { childState } from './session-state.mjs';
+
 const TERMINAL = new Set(['completed', 'blocked', 'cancelled']);
 const PHASES = {
   waiting: ['Esperando eventos', 'idle'],
@@ -21,7 +23,10 @@ const CATEGORIES = {
   policy: 'Política bloqueante',
   unknown: 'Bloqueo sin clasificar',
 };
-const CHILD_STATUS = { done: 'Listo', completed: 'Listo', running: 'En curso', blocked: 'Bloqueado', failed: 'Falló', pending: 'Pendiente', waiting: 'Pendiente', cancelled: 'Cancelado' };
+// Palabras del hijo desde childState (session-state); waiting se nombra como pending.
+const CHILD_STATUS = Object.fromEntries(['done', 'completed', 'running', 'blocked', 'failed', 'pending', 'cancelled', 'skipped'].map(status => [status, childState(status).label]));
+CHILD_STATUS.waiting = CHILD_STATUS.pending;
+const childLabel = item => item.reused ? childState(item.status, { reused: true }).label : CHILD_STATUS[item.status] || String(item.status || '');
 
 export function formatDuration(ms) {
   const seconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
@@ -50,7 +55,7 @@ export function runProgressView(run, now = Date.now()) {
   const warning = looping ? 'Posible bucle de actividad' : stalled ? 'Sin actividad reciente: puede estar atorado' : '';
   const children = run.children || {};
   const items = (Array.isArray(children.items) ? children.items : []).slice(0, 16).map(item => ({
-    key: String(item.key), status: item.status, statusLabel: CHILD_STATUS[item.status] || String(item.status || ''), activity: item.activity || '',
+    key: String(item.key), status: item.status, statusLabel: childLabel(item), activity: item.activity || '',
   }));
   const total = Number(children.total) || 0;
   const lines = (Array.isArray(run.log) ? run.log : []).slice(-20).map((entry, index) => ({ key: `${index}:${entry.at}`, at: entry.at, text: String(entry.text || '') }));

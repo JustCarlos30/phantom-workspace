@@ -39,6 +39,33 @@ test('motivo saneado: sin control ni saltos y recortado a 600', () => {
   assert.ok(quoted.startsWith('a b c [31m'));
 });
 
+const TIMINGS = '{ "name": "preparation", "startMs": 0, "endMs": 12 }';
+
+test('cuota en task.reason con volcado de tiempos en controller.error: rate_limit y flujo de cuota', async () => {
+  const reason = "claude_code_error: success You've hit your 5-hour limit · resets 2pm (America/Mexico_City)";
+  const task = { status: 'blocked', reason };
+  const text = wakeMessage({ taskId: 'task_q', controller: { status: 'failed', error: TIMINGS }, task });
+  assert.ok(text.includes('categoría rate_limit') && text.includes('Reintento posible desde'));
+  const queued = [];
+  let seen;
+  const flow = createQuotaFlow({
+    decide: ({ blocker }) => { seen = blocker; return { action: 'wait', notBefore: '2030-01-01T00:00:00.000Z', inhibit: false }; },
+    queue: { list: () => [], enqueue: item => queued.push(item) }, inhibitor: { release() {}, hold() {} },
+    limits: { read: async () => ({}) }, enabledEngines: () => [], emit() {}, fetchTask: async () => task,
+    setTimer: () => ({ unref() {} }), clearTimer() {},
+  });
+  assert.equal(await flow.accept({ id: 'd1', taskId: 'task_q', workspaceId: 'w', nodeId: 'n' }, { error: TIMINGS }), true);
+  assert.equal(seen.category, 'rate_limit');
+  assert.ok(seen.retryAt);
+  assert.equal(queued.length, 1);
+});
+
+test('judge_rejected en la tarea no queda tapado por controller.error', () => {
+  const text = wakeMessage({ taskId: 'task_j', controller: { status: 'failed', error: TIMINGS }, task: { status: 'blocked', blockedReason: 'judge_rejected: requisitos sin acreditar: goal' } });
+  assert.ok(text.includes('«judge_rejected: requisitos sin acreditar: goal»'));
+  assert.equal(text.includes('preparation'), false);
+});
+
 test('limitador: tope por nodo y reinicio', () => {
   const limit = createWakeLimit(4);
   assert.deepEqual([1, 2, 3, 4, 5].map(() => limit.allow('n')), [true, true, true, true, false]);

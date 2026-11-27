@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowUp, ChevronDown, ChevronRight, ClipboardList, GitMerge, Inbox, LoaderCircle, Mic, RefreshCw, SquareTerminal, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, ChevronDown, ChevronRight, ClipboardList, GitMerge, Inbox, Mic, RefreshCw, SquareTerminal, X } from 'lucide-react';
 import { Message, PermissionRow } from './ChatCard';
+import { QuestionCard } from './chat/ChatTools';
 import { useChat } from '../hooks/useChat';
 import { orchestratorNode } from '../hooks/phantom-dock.mjs';
 import { useComposerSize } from '../hooks/useComposerSize';
@@ -119,9 +120,11 @@ function Thread({ name, workspaceId, node, chat, error, connected, answer, reply
   const thread = useRef(null), pinned = useRef(true);
   const messages = chat?.messages || [];
   const shown = messages.slice(-THREAD_LIMIT);
-  const asks = shown.flatMap(message => (message.parts || []).filter(part => part.type === 'permission' && part.status === 'pending'));
+  const waiting = shown.some(message => (message.parts || []).some(part => ['permission', 'question'].includes(part.type) && part.status === 'pending'));
+  // Message draws its own live line while a turn streams; this one covers a run with no streaming turn.
+  const live = chat?.running && !waiting && !shown.some(message => message.status === 'streaming');
   const expanded = choice ?? messages.length > 0;
-  useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, asks.length, expanded]);
+  useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, expanded]);
   const bodyId = `oh-thread-${workspaceId}`;
   return <section className="oh-thread" aria-label={`Conversación con el orquestador de ${name}`}>
     <button type="button" className="oh-thread-toggle" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setChoice(!expanded)}>
@@ -132,9 +135,8 @@ function Thread({ name, workspaceId, node, chat, error, connected, answer, reply
     {expanded && <div id={bodyId} ref={thread} className="pc-thread phantom-chat-thread" role="log" aria-label={`Mensajes del orquestador de ${name}`} aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
         {!messages.length && !error && <p className="oh-muted" role="status">{chat ? 'Aún no hay mensajes. Escribe abajo para empezar.' : connected ? 'Cargando la conversación…' : 'Sin conexión con el host'}</p>}
-        {shown.map(message => <Message key={message.id} message={message} label="Orquestador" provider={chat.provider} onAnswer={answer} onReply={reply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} />)}
-        {chat?.running && <p className="pc-working" role="status"><LoaderCircle size={16} aria-hidden="true" />Trabajando…</p>}
-        {asks.length > 0 && <div className="pc-dock">{asks.map(part => <PermissionRow key={part.id} part={part} onAnswer={answer} />)}</div>}
+        {shown.map(message => <Message key={message.id} message={message} label="Orquestador" provider={chat.provider} onAnswer={answer} onReply={reply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} docked />)}
+        {live && <p className="pc-working" role="status"><i className="pc-working-mark" aria-hidden="true" />Trabajando</p>}
       </div>
     </div>}
     {error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
@@ -206,7 +208,7 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify })
       {log.map(item => <div key={item.id} className="oh-msg" data-status={item.status}>
         <p className="oh-msg-meta"><span className="oh-msg-to">Para {item.project}</span><time dateTime={item.at}>{clock(item.at)}</time><span className="oh-msg-state">{item.status === 'sending' ? 'Enviando…' : item.status === 'sent' ? 'Enviado' : 'No se envió'}</span></p>
         <p className="oh-msg-text">{item.text}</p>
-        {item.status === 'error' && <p className="oh-msg-error">{item.error}<button type="button" className="oh-link" disabled={sending || !connected} onClick={() => retry(item)}>Reintentar</button></p>}
+        {item.status === 'error' && <p className="oh-msg-error"><AlertCircle size={13} aria-hidden="true" />{item.error}<button type="button" className="oh-link" disabled={sending || !connected} onClick={() => retry(item)}>Reintentar</button></p>}
       </div>)}
     </div>}
     <form className="oh-composer" aria-label="Hablar con el orquestador" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
@@ -248,6 +250,9 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
   const last = useRef({ key: '', chat: null });
   if (thread.chat) last.current = { key: threadKey, chat: thread.chat };
   const chat = thread.chat || (last.current.key === threadKey ? last.current.chat : null);
+  // Permissions and questions waiting on the user: one decision block in the dock over the composer, «1 de N» when there are more.
+  const pendingAsks = provider ? (chat?.messages || []).slice(-THREAD_LIMIT).flatMap(message => (message.parts || []).filter(part => (part.type === 'permission' || part.type === 'question') && part.status === 'pending')) : [];
+  const decision = pendingAsks[0], counter = { index: 1, total: pendingAsks.length };
   const now = inbox.updatedAt ? Date.parse(inbox.updatedAt) : Date.now();
   const handlers = { onOpenPanel, onSelectWorkspace };
   const projects = inbox.projects;
@@ -282,6 +287,9 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
     {target.workspaceId && (provider
       ? <Thread key={threadKey} name={targetName} workspaceId={target.workspaceId} node={node} chat={chat} error={connected ? thread.error : ''} connected={connected} answer={thread.answer} reply={thread.reply} api={api} onOpenPanel={onOpenPanel} onSelectWorkspace={onSelectWorkspace} />
       : <ThreadLine name={targetName} workspaceId={target.workspaceId} node={node} onSelectWorkspace={onSelectWorkspace} />)}
+    {decision && <div className="pc-dock oh-decisions" aria-label={`Decisiones pendientes del orquestador de ${targetName}`} role="region">{decision.type === 'question'
+      ? <QuestionCard key={decision.id} part={decision} onReply={thread.reply} counter={counter} />
+      : <PermissionRow key={decision.id} part={decision} onAnswer={thread.answer} counter={counter} />}</div>}
     <Composer inbox={inbox} target={target} name={targetName} onPick={setPicked} send={provider ? thread.send : null} api={api} connected={connected} notify={notify} />
   </section>;
 }
