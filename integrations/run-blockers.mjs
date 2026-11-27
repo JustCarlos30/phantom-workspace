@@ -36,8 +36,9 @@ export function parseRetryAt(text, now = Date.now()) {
 }
 
 const RULES = [
-  { test: /PHANTOM_GATE_REFUSED[^\n]*presupuesto|presupuesto|budget (?:exceeded|exhausted)|max_?(?:tokens|turns)|maxTokens|maxTurns|límite de (?:tokens|turnos|tiempo)|tiempo (?:agotado|excedido)/i, category: 'budget' },
+  { test: /PHANTOM_GATE_REFUSED[^\n]*presupuesto|presupuesto|budget (?:exceeded|exhausted)|max_?(?:tokens|turns|tools)|maxTokens|maxTurns|maxTools|límite de (?:tokens|turnos|tiempo)|tiempo (?:agotado|excedido)/i, category: 'budget' },
   { test: /5-hour limit|hit your .{0,30}limit|rate.?limit|usage limit|too many requests/i, category: 'rate_limit' },
+  { test: /judge_(?:rejected|invalid_verdict|failed|required|modified_workspace)/i, category: 'judge' },
   { test: /PHANTOM_GATE_REFUSED|policy_changed|git_dirty|\bdirty\b|fuera de(?:l)? alcance|rutas? protegid|protected path/i, category: 'policy' },
   { test: /pruebas suficientes|minNewPassedTests|EISDIR|directorios? en (?:el )?scope|\bsnapshot\b|Los checks modificaron|regresi[oó]n previa/i, category: 'contract' },
   { test: /verificaci[oó]n fallida|margen de reparaci[oó]n|reparaciones? agotad/i, category: 'verification' },
@@ -57,9 +58,14 @@ export function classifyBlocker(reason, task, now = Date.now()) {
     const kind = budgetKind(text);
     if (kind === 'time') return { ...out({ autonomy: 'orchestrator', summary: 'El run agotó su presupuesto de tiempo.',
       remedy: 'amend no admite el tiempo: crea un contrato nuevo con más timeoutMs y cancela el encargo bloqueado.', commands: inspect }), category: 'contract' };
-    if (kind === 'turns') return out({ autonomy: 'ask_user', summary: 'El run agotó su presupuesto de turnos.',
-      remedy: 'Pregunta al usuario si autoriza ampliar los turnos; si acepta, ejecuta amend con el motivo y relanza. No amplíes sin su respuesta.',
-      commands: id ? [`phantom amend ${id} --max-turns ${amendedMaxTurns(budget?.maxTurns)} --reason "presupuesto de turnos ampliado con aprobación del usuario"`, `agent.mjs run ${id}`] : [] });
+    const perChild = /por hijo|\bhijos?\b|\bchild(?:ren)?\b/i.test(text);
+    if (/max_?tools|herramientas|\btools\b/i.test(text) && !/tokens/i.test(text)) return out({ autonomy: 'orchestrator', summary: 'El run agotó su presupuesto de herramientas.',
+      remedy: 'amend no admite herramientas: crea un contrato nuevo con más maxTools (y turnos si hace falta) SIN subir maxTokens y cancela el encargo bloqueado.', commands: inspect });
+    if (kind === 'turns' && perChild) return out({ autonomy: 'orchestrator', summary: 'Un hijo agotó su presupuesto de turnos.',
+      remedy: 'amend solo amplía el padre: crea un contrato nuevo con más maxTurns para ese hijo SIN subir maxTokens y cancela el encargo bloqueado.', commands: inspect });
+    if (kind === 'turns') return out({ autonomy: 'orchestrator', summary: 'El run agotó su presupuesto de turnos.',
+      remedy: 'Amplía los turnos con amend (sin subir maxTokens) y relanza; no requiere preguntar al usuario.',
+      commands: id ? [`phantom amend ${id} --max-turns ${amendedMaxTurns(budget?.maxTurns)} --reason "presupuesto de turnos agotado; ampliado sin subir maxTokens"`, `agent.mjs run ${id}`] : [] });
     const next = amendedMaxTokens(budget?.maxTokens);
     return out({ autonomy: 'ask_user', summary: 'El run agotó su presupuesto (tokens, turnos o tiempo).',
       remedy: 'Pregunta al usuario si autoriza ampliar el presupuesto; si acepta, ejecuta amend con el motivo y relanza. No amplíes sin su respuesta.',
@@ -67,11 +73,13 @@ export function classifyBlocker(reason, task, now = Date.now()) {
   }
   if (category === 'rate_limit') {
     const retryAt = parseRetryAt(text, now);
-    return out({ autonomy: 'orchestrator', summary: 'El motor alcanzó su límite de uso.', retryAt,
-      remedy: retryAt ? `Espera hasta ${retryAt} y relanza el encargo; informa al usuario del retraso.` : 'Espera a que se restablezca el límite y relanza el encargo; informa al usuario del retraso.', commands: inspect.slice(0, 1) });
+    return out({ autonomy: retryAt ? 'auto' : 'orchestrator', summary: 'El motor alcanzó su límite de uso.', retryAt,
+      remedy: retryAt ? `Reintenta el mismo contrato tras ${retryAt} (sin contrato nuevo); informa al usuario del retraso.` : 'Espera a que se restablezca el límite y relanza el encargo; informa al usuario del retraso.', commands: inspect.slice(0, 1) });
   }
   if (category === 'contract') return out({ autonomy: 'orchestrator', summary: 'El contrato o sus checks no son ejecutables o no acreditan el cambio.', remedy: 'Lee la evidencia, crea un contrato nuevo corregido (checks, scope o pruebas) y cancela el encargo bloqueado.', commands: inspect });
   if (category === 'verification') return out({ autonomy: 'orchestrator', summary: 'La verificación falló y se agotó el margen de reparación.', remedy: 'Lee la evidencia con show y events; crea un contrato nuevo con más maxRepairs o checks corregidos.', commands: inspect });
+  if (category === 'judge') return out({ autonomy: 'orchestrator', summary: 'El juez rechazó el resultado o no pudo emitir un veredicto válido.',
+    remedy: 'Lee el veredicto (judge.json / judge-response.txt de los artefactos); si señala un defecto real, corrígelo con un contrato nuevo; si un requisito quedó «unverifiable» porque el juez no pudo ver el parche completo, conviértelo en un check automático en el contrato nuevo; nunca quites un requisito sin sustituirlo.', commands: inspect });
   if (category === 'no_change') return out({ autonomy: 'orchestrator', summary: 'El run terminó sin un cambio atribuible.', remedy: 'Revisa qué hizo el agente; reformula el objetivo o el scope en un contrato nuevo.', commands: inspect });
   if (category === 'engine') return out({ autonomy: 'human', summary: 'El motor o modelo no está soportado.', remedy: 'No intentes desbloquearlo: informa al usuario para que elija un modelo o motor válido.', commands: inspect.slice(0, 1) });
   if (category === 'policy') return out({ autonomy: 'human', summary: 'Una guarda o política del harness detuvo el run.', remedy: 'No te saltes la guarda ni modifiques el harness: informa al usuario del bloqueo.', commands: inspect.slice(0, 1) });

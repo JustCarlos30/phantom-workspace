@@ -35,11 +35,40 @@ test('el log no antepone la hora al texto (la UI la muestra una vez)', () => {
 });
 
 test('detects a repeated action loop', () => {
-  const events = [event(0, 'run.started')];
-  for (let i = 0; i < LOOP_THRESHOLD; i++) events.push(event(i + 1, 'action.intended', { callID: `a${i}`, tool: 'read', args: { filePath: 'same.mjs' } }));
+  const events = running();
+  for (let i = 0; i < LOOP_THRESHOLD; i++) events.push(act(i + 2, 'bash', { command: 'npm test' }));
   const result = summarizeRunHealth(events, start + 10_000);
   assert.equal(result.looping, true);
   assert.match(result.reason, /loop/);
+});
+
+const running = () => [event(0, 'run.started'), event(1, 'task.running')];
+const act = (s, tool, args) => event(s, 'action.intended', { callID: `c${s}`, tool, args });
+const loops = events => summarizeRunHealth(events, start + 20_000).looping;
+
+test('tres Read del mismo archivo no son bucle', () => {
+  assert.equal(loops([...running(), act(2, 'Read', { filePath: 'a.mjs' }), act(3, 'Read', { filePath: 'a.mjs' }), act(4, 'Read', { filePath: 'a.mjs' })]), false);
+});
+
+test('dos Grep distintos no son bucle', () => {
+  assert.equal(loops([...running(), act(2, 'Grep', { pattern: 'foo' }), act(3, 'Grep', { pattern: 'bar' })]), false);
+});
+
+test('tres comandos de shell idénticos son bucle', () => {
+  assert.equal(loops([...running(), ...[2, 3, 4].map(s => act(s, 'bash', { command: 'make' }))]), true);
+});
+
+test('una edición intercalada reinicia el recuento', () => {
+  assert.equal(loops([...running(), act(2, 'bash', { command: 'make' }), act(3, 'bash', { command: 'make' }), act(4, 'Edit', { filePath: 'a.mjs' }), act(5, 'bash', { command: 'make' })]), false);
+});
+
+test('mayúsculas y minúsculas del nombre se tratan igual', () => {
+  assert.equal(loops([...running(), act(2, 'Bash', { command: 'make' }), act(3, 'bash', { command: 'make' }), act(4, 'BASH', { command: 'make' })]), true);
+  assert.equal(loops([...running(), act(2, 'GREP', { pattern: 'x' }), act(3, 'grep', { pattern: 'x' }), act(4, 'Grep', { pattern: 'x' })]), false);
+});
+
+test('nada es bucle durante el arranque', () => {
+  assert.equal(loops([event(0, 'run.started'), ...[1, 2, 3].map(s => act(s, 'bash', { command: 'make' })), event(4, 'task.running')]), false);
 });
 
 test('counts children once and records terminal children', () => {
