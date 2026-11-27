@@ -15,9 +15,29 @@ export function emptyMessage(tab, query) {
 
 export function compactionBlocked(chat, connected = true) {
   if (!connected || !chat) return 'Conecta con el host para consultar la compactación.';
+  if (terminalDestination(chat)) return 'La conversación de origen quedó en solo lectura.';
   if (!['opencode', 'codex'].includes(chat.provider)) return 'Compactación explícita no integrada para este proveedor; el historial se conserva.';
-  if (chat.running) return 'Espera a que termine la operación en curso.';
+  if (chat.running || chat.operation) return 'Espera a que termine la operación en curso.';
   if (chat.queue?.length) return 'Resuelve la cola antes de compactar o abrir otra sesión.';
   if (!chat.sessionId) return 'Primero inicia una conversación con este proveedor.';
+  return '';
+}
+
+export const TERMINAL_SUMMARY_LIMIT = 32768;
+
+export function validTerminalSummary(summary) {
+  return typeof summary === 'string' && summary.length <= TERMINAL_SUMMARY_LIMIT && !!summary.trim();
+}
+
+export function terminalDestination(chat) {
+  const destination = chat?.terminalContinuation ?? chat?.meta?.terminalContinuation;
+  return destination?.status === 'done' ? destination : null;
+}
+
+export function terminalContinuationBlocked(chat, connected, busy = false) {
+  if (!connected || !chat) return 'Conecta con el host para continuar en otra terminal.';
+  if (terminalDestination(chat)) return 'La conversación de origen quedó en solo lectura.';
+  if (chat.running || chat.operation || busy) return 'Espera a que termine la operación en curso.';
+  if (chat.queue?.length) return 'Resuelve la cola antes de continuar en otra terminal.';
   return '';
 }

@@ -20,6 +20,7 @@ export const HOST_METHODS = new Set([
   // Observabilidad de agentes: el operador lee historial y supervisor; terminal.agent.trace[s] es API de agentes y no entra aquí.
   'agent.traces.list', 'agent.traces.detail', 'supervisor.read', 'supervisor.configure', 'supervisor.refresh',
   'chat.get', 'chat.configure', 'chat.send', 'chat.stop', 'chat.clear', 'chat.compaction.capabilities', 'chat.compact', 'chat.continue', 'chat.queue.remove', 'chat.queue.send', 'chat.models', 'chat.permission.answer', 'chat.question.answer',
+  'chat.terminal.prepare', 'chat.terminal.continue',
   'task.create', 'task.update', 'task.remove', 'mission.create', 'mission.update', 'mission.remove',
   'workflow.save', 'workflow.remove', 'context.pin', 'context.unpin', 'context.scan', 'context.read', 'skills.catalog', 'skills.read',
   'orchestrator.send',

@@ -29,7 +29,7 @@ import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
 import TerminalJourney from './TerminalJourney';
 import { plainMarkdown } from '../hooks/markdownTable.mjs';
-import { compactionBlocked } from '../hooks/context-view.mjs';
+import { compactionBlocked, terminalContinuationBlocked, terminalDestination, TERMINAL_SUMMARY_LIMIT, validTerminalSummary } from '../hooks/context-view.mjs';
 import { AGENT_MODES, AgentChoices, ModeSwitch, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
 import { sessionState } from '../hooks/session-state.mjs';
 import { ContextMeter, ContextNudge, ModelPicker, ReasoningPicker } from './chat/ChatPickers';
@@ -204,15 +204,77 @@ export function SessionContext({ node, workspace, api, notify, provider, label, 
   </section>;
 }
 
-// Compaction for the composer: props for the meter in the island, one status
-// line above it only while something real happens, and Codex's continuation form.
-export function useCompaction({ chat, connected, capabilities, compact, continueSession }) {
+export function ContinuationForms({ terminal, capability, codex }) {
+  if (terminal) {
+    const { source, summary, error, phase, blocked, prepare, confirm, edit, cancel, focusDraft } = terminal;
+    const busy = !!phase;
+    return <section className="pc-continuation pc-terminal-continuation" aria-label="Revisar continuidad en terminal" aria-busy={busy}>
+      {phase && <p role="status">{phase === 'prepare' ? 'Preparando el borrador…' : 'Abriendo la terminal…'}</p>}
+      {error && <p className="pc-note is-error" role="alert">{error}</p>}
+      {source && <>
+        <label>Resumen para la terminal nueva<textarea ref={focusDraft} rows={4} value={summary} disabled={busy} onChange={event => edit(event.target.value)} maxLength={TERMINAL_SUMMARY_LIMIT} /></label>
+        <p>Se usará la misma carpeta{source.branch ? <> y rama (<b>{source.branch}</b>)</> : null}. El historial de origen seguirá disponible en solo lectura.</p>
+        <p title={source.cwd}>{source.cwd}</p>
+      </>}
+      {blocked && !busy && <p role="status">{blocked}</p>}
+      <div className="pc-continuation-actions">
+        {source ? <button type="button" className="button primary" disabled={busy || !!blocked || !validTerminalSummary(summary)} onClick={confirm}>Confirmar y abrir terminal</button>
+          : !busy && <button type="button" className="button" disabled={!!blocked} onClick={prepare}>Reintentar preparación</button>}
+        <button type="button" className="button" disabled={busy} onClick={cancel}>Cancelar</button>
+      </div>
+    </section>;
+  }
+  if (capability?.kind !== 'continuation') return null;
+  const { summary, busy, blocked, edit, proceed, cancel } = codex;
+  return <section className="pc-continuation" aria-label="Continuar Codex con resumen">
+    <p>{capability.reason}</p>
+    <label>Resumen para la sesión nueva (revísalo antes de enviar)<textarea value={summary} disabled={busy} onChange={event => edit(event.target.value)} maxLength={32768} /></label>
+    <p>Se enviará este resumen a una sesión nueva con los mismos permisos y modelo. El historial anterior seguirá visible.</p>
+    <button type="button" disabled={!!blocked || busy || !summary.trim()} onClick={proceed}>Crear sesión nueva y enviar resumen</button>
+    <button type="button" disabled={busy} onClick={cancel}>Cancelar</button>
+  </section>;
+}
+
+export function terminalReviewActions({ current, identity, workspaceId, nodeId, blocked, pending, setReview, prepareTerminal, continueTerminal, closeCodex }) {
+  const prepare = async () => {
+    if (!prepareTerminal || blocked || pending.current || current?.source) return;
+    pending.current = true;
+    closeCodex();
+    setReview({ identity, phase: 'prepare' });
+    try {
+      const value = await prepareTerminal();
+      if (value?.blocked) throw new Error(value.blocked);
+      if (!value?.source || value.source.workspaceId !== workspaceId || value.source.nodeId !== nodeId || typeof value.summary !== 'string' || value.summary.length > TERMINAL_SUMMARY_LIMIT) throw new Error('El host no devolvió un borrador válido.');
+      setReview({ identity, source: value.source, summary: value.summary });
+    } catch (error) { setReview({ identity, error: error?.message || 'No se pudo preparar la continuidad.' }); }
+    finally { pending.current = false; }
+  };
+  const confirm = async () => {
+    if (blocked || pending.current || !current?.source || !validTerminalSummary(current.summary)) return;
+    pending.current = true;
+    setReview({ ...current, phase: 'continue', error: '' });
+    try { await continueTerminal(current.summary); setReview(null); }
+    catch (error) { setReview({ ...current, error: error?.message || 'No se pudo abrir la terminal.' }); }
+    finally { pending.current = false; }
+  };
+  return { prepare, confirm, edit: summary => setReview({ ...current, summary }), cancel: () => setReview(null) };
+}
+
+export function useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal, continueTerminal, workspace, nodeId, onOpenPanel, composerBusy }) {
   const [busy, setBusy] = useState(false), [capability, setCapability] = useState(null), [summary, setSummary] = useState('');
   const pending = useRef(false);
+  const [review, setReview] = useState(null);
+  const identity = JSON.stringify([workspace?.id, nodeId, chat?.provider, chat?.sessionId]);
+  const destination = terminalDestination(chat);
+  const current = !destination && review?.identity === identity ? review : null;
+  const terminalBlocked = terminalContinuationBlocked(chat, connected, composerBusy || busy);
+  const locked = !!destination || !!current?.source || !!current?.phase;
   useEffect(() => { setCapability(null); setSummary(''); }, [chat?.provider, chat?.sessionId]);
+  const focusDraft = useCallback(input => input?.focus({ preventScroll: true }), []);
+  const actions = terminalReviewActions({ current, identity, workspaceId: workspace?.id, nodeId, blocked: terminalBlocked, pending, setReview, prepareTerminal, continueTerminal, closeCodex: () => setCapability(null) });
   const blocked = compactionBlocked(chat, connected), latest = chat?.compactions?.at(-1), continuation = chat?.continuations?.at(-1);
   const act = async () => {
-    if (blocked || pending.current) return;
+    if (blocked || locked || pending.current) return;
     pending.current = true; setBusy(true);
     try {
       const value = await capabilities(); setCapability(value);
@@ -221,7 +283,7 @@ export function useCompaction({ chat, connected, capabilities, compact, continue
     finally { pending.current = false; setBusy(false); }
   };
   const proceed = async () => {
-    if (blocked || pending.current || !summary.trim()) return;
+    if (blocked || locked || pending.current || !summary.trim()) return;
     pending.current = true; setBusy(true);
     try { await continueSession(summary); setCapability(null); setSummary(''); }
     catch { /* Keep the reviewed summary for retry. */ }
@@ -232,16 +294,25 @@ export function useCompaction({ chat, connected, capabilities, compact, continue
     latest && (latest.status === 'done' ? 'Compactación nativa verificada. La medición se actualizará con la próxima petición; no se calcula ahorro.' : latest.status === 'running' ? 'Compactación en curso.' : `Compactación sin verificar (${latest.status}): ${latest.error || ''}`),
     continuation && (continuation.status === 'done' ? 'Sesión nueva de Codex confirmada; resumen e historial preservados.' : `Continuidad de Codex: ${continuation.status}${continuation.error ? ` · ${continuation.error}` : ''}`),
   ].filter(Boolean).join(' · ');
+  const target = workspace?.nodes?.find(node => node.id === destination?.nodeId && node.type === 'terminal');
+  const terminalAction = prepareTerminal && !destination && {
+    onPrepare: actions.prepare,
+    blocked: current?.phase ? (current.phase === 'prepare' ? 'Preparando el borrador…' : 'Abriendo la terminal…') : current?.source ? 'Hay un borrador pendiente de revisión.' : terminalBlocked,
+  };
   return {
-    meter: { running: !!chat?.running || !!chat?.operation || busy, blocked, onCompact: act },
-    status: status ? <p className="pc-status-line" role="status">{status}</p> : null,
-    form: capability?.kind === 'continuation' ? <section className="pc-continuation" aria-label="Continuar Codex con resumen">
-      <p>{capability.reason}</p>
-      <label>Resumen para la sesión nueva (revísalo antes de enviar)<textarea value={summary} disabled={busy} onChange={event => setSummary(event.target.value)} maxLength={32768} /></label>
-      <p>Se enviará este resumen a una sesión nueva con los mismos permisos y modelo. El historial anterior seguirá visible.</p>
-      <button type="button" disabled={!!blocked || busy || !summary.trim()} onClick={proceed}>Crear sesión nueva y enviar resumen</button>
-      <button type="button" disabled={busy} onClick={() => setCapability(null)}>Cancelar</button>
-    </section> : null,
+    locked,
+    readOnly: !!destination,
+    terminalAction,
+    meter: { running: !!chat?.running || !!chat?.operation || busy, blocked: blocked || (locked ? 'Revisa o cancela el borrador primero.' : ''), onCompact: act, terminalAction },
+    status: <>
+      {status && <p className="pc-status-line" role="status">{status}</p>}
+      {destination && <div className="pc-continuation pc-terminal-continuation">
+        <p role="status">Continuación abierta en <strong>{target?.title || destination.nodeId}</strong>. Este historial queda en solo lectura.</p>
+        {target && onOpenPanel ? <button type="button" className="button" onClick={() => onOpenPanel('terminal', { focusNodeId: target.id })}>Ir a la terminal</button> : <p>Busca la terminal en la lista de paneles del proyecto.</p>}
+      </div>}
+    </>,
+    form: <ContinuationForms capability={capability} terminal={current && { ...current, ...actions, blocked: terminalBlocked, focusDraft }}
+      codex={{ summary, busy, blocked, edit: setSummary, proceed, cancel: () => setCapability(null) }} />,
   };
 }
 
@@ -301,7 +372,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const onOpenAgent = useCallback(id => { if (openAgentProp) openAgentProp(id); else openAgentContext?.({ workspaceId, nodeId, id }); }, [openAgentProp, openAgentContext, workspaceId, nodeId]);
   const hasOpenAgent = Boolean(openAgentProp || openAgentContext);
   const provider = node.data.chat.provider, label = AGENT_MODES.find(mode => mode.id === provider)?.label || provider;
-  const { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession } = useChat({ workspaceId: workspace.id, nodeId: node.id, provider, api, connected });
+  const { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession, prepareTerminal, continueTerminal } = useChat({ workspaceId: workspace.id, nodeId: node.id, provider, api, connected });
   const [reveal, setReveal] = useState(0);
   const [draft, setDraft] = useVoiceDraft(`${workspace.id}:${node.id}`);
   const [sending, setSending] = useState(false);
@@ -311,7 +382,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const arm = value => { armedRef.current = value; setArmed(value); };
   const thread = useRef(null), input = useRef(null), pinned = useRef(true);
   const changesCanvas = useContext(ChangesCanvasContext);
-  const recorderVoice = useVoiceRecorder({ api, workspaceId: workspace.id, scopeId: `${node.id}:${provider}`, enabled: connected && !overview,
+  const recorderVoice = useVoiceRecorder({ api, workspaceId: workspace.id, scopeId: `${node.id}:${provider}`, enabled: connected,
     onText: text => {
       const merged = mergeDictation(draftRef.current, text), pendingSend = armedRef.current;
       arm(false); draftRef.current = merged; setDraft(merged);
@@ -329,7 +400,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     changesCanvas?.close(node.id);
     requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
   };
-  useLayoutEffect(() => { if (voice.status === 'idle' || !connected || overview) arm(false); }, [voice.status, connected, overview]);
+  useLayoutEffect(() => { if (voice.status === 'idle' || !connected) arm(false); }, [voice.status, connected]);
   useLayoutEffect(() => { arm(false); }, [workspace.id, node.id, provider]);
   const running = !!chat?.running, messages = chat?.messages || [], meta = chat?.meta || {};
   // Mirrors the host: inside its own worktree the card works on its own by default.
@@ -411,8 +482,9 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   useEffect(() => { if (focused) input.current?.focus({ preventScroll: true }); }, [focused, provider]);
   const preview = dictationPreview(voice, draft);
   useComposerSize(input, preview, !overview);
+  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal: node.data.role === 'orchestrator' ? undefined : prepareTerminal, continueTerminal, workspace, nodeId: node.id, onOpenPanel, composerBusy: sending || voice.status !== 'idle' });
   const submit = async (value = draftRef.current, fromVoice = false) => {
-    if (sending || !connected) return;
+    if (sending || !connected || compaction.locked) return;
     if (!fromVoice) {
       const action = sendAction({ status: voice.status, draft: value, armed: armedRef.current });
       if (action === 'none') return;
@@ -427,7 +499,6 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   };
   submitRef.current = submit;
   const model = meta.model;
-  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession });
   const startNew = () => clear().catch(() => {});
   const context =<SessionContext node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} model={model} permissionMode={permissionMode} running={running} ready={!!chat} />;
   if (overview) {
@@ -435,7 +506,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     return <div className="pt-card pc is-overview" data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
       <div className="pt-card-identity">
         <span className="pt-provider is-agent"><ProviderTile provider={provider} /><span>{label}</span></span>
-        {(running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
+        {!waiting && dictating ? <span className="pt-state is-turn"><i aria-hidden="true" />{listening ? 'Grabando' : 'Transcribiendo'}</span> : (running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
         {lastText && <p className="pt-card-step">{plainMarkdown(lastText).slice(-240)}</p>}
         {showJourney ? <TerminalJourney view={journey} compact /> : <PlanPhases plan={node.data?.plan} compact />}
       </div>
@@ -465,25 +536,25 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
       ? <QuestionCard key={decision.id} part={decision} onReply={reply} counter={counter} />
       : <PermissionRow key={decision.id} part={decision} onAnswer={answer} counter={counter} />}</div>}
     <form className="pc-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
-      <ContextNudge key={`${node.id}.${chat?.messages?.[0]?.id || 'empty'}`} nodeId={node.id} firstMessageId={chat?.messages?.[0]?.id || 'empty'} meta={meta} onReveal={() => setReveal(n => n + 1)} />
-      <QueuedMessages queue={chat?.queue} running={running} connected={connected} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />
+      {!compaction.readOnly && <ContextNudge key={`${node.id}.${chat?.messages?.[0]?.id || 'empty'}`} nodeId={node.id} firstMessageId={chat?.messages?.[0]?.id || 'empty'} meta={meta} terminalAction={compaction.terminalAction} onReveal={() => setReveal(n => n + 1)} />}
+      <QueuedMessages queue={chat?.queue} running={running} connected={connected && !compaction.locked} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />
       {compaction.status}
       <div className="pc-field" onPointerDown={e => { e.stopPropagation(); if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
         {voice.error && <p className="voice-inline-error" role="alert">{voice.error}</p>}
         <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}>
           <VoiceTranscript voice={voice} draft={draft} />
-          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${label}`} placeholder={running ? `${label} está respondiendo · lo que envíes queda en espera` : `Escribe a ${label}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || compaction.locked} aria-label={`Mensaje para ${label}`} placeholder={compaction.readOnly ? 'Historial de solo lectura' : running ? `${label} está respondiendo · lo que envíes queda en espera` : `Escribe a ${label}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
         </div>
         <ComposerControls voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" selectors={<>
           <SessionChip cwd={locationOf(node, workspace).cwd} branch={locationOf(node, workspace).branch} workspaceName={workspace.name}>{context}</SessionChip>
-          <PermissionSwitch mode={permissionMode} provider={provider} disabled={!chat} onChange={configurePermission(api, workspace, node, notify)} />
-          <ModelPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} observed={model} disabled={!chat || running} />
-          <ReasoningPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} observed={model} disabled={!chat || running} />
-        </>} leading={<><button type="button" className="pc-icon pc-new-conversation" title="Conversación nueva" aria-label="Empezar una conversación nueva" disabled={running || !messages.length || voice.status !== 'idle'} onClick={startNew}><MessageSquarePlus size={18} /></button><TouchedFiles node={node} workspace={workspace} api={api} enabled={connected} onComment={connected && voice.status === 'idle' ? commentOnChanges : undefined} /></>}
-          meter={<ContextMeter meta={meta} {...compaction.meter} reveal={reveal} onNew={messages.length ? startNew : undefined} />}>
-          {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : `Dictar a ${label}`} aria-label={`Dictar a ${label}`} onClick={voice.start}><Mic size={18} /></button>}
+          <PermissionSwitch mode={permissionMode} provider={provider} disabled={!chat || compaction.locked} onChange={configurePermission(api, workspace, node, notify)} />
+          <ModelPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} observed={model} disabled={!chat || running || compaction.locked} />
+          <ReasoningPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} observed={model} disabled={!chat || running || compaction.locked} />
+        </>} leading={<><button type="button" className="pc-icon pc-new-conversation" title="Conversación nueva" aria-label="Empezar una conversación nueva" disabled={running || compaction.locked || !messages.length || voice.status !== 'idle'} onClick={startNew}><MessageSquarePlus size={18} /></button><TouchedFiles node={node} workspace={workspace} api={api} enabled={connected} onComment={connected && !compaction.locked && voice.status === 'idle' ? commentOnChanges : undefined} /></>}
+          meter={<ContextMeter meta={meta} {...compaction.meter} reveal={reveal} onNew={messages.length && !compaction.locked ? startNew : undefined} />}>
+          {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || compaction.locked || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : `Dictar a ${label}`} aria-label={`Dictar a ${label}`} onClick={voice.start}><Mic size={18} /></button>}
           {running && <button type="button" className="pc-send is-stop" title="Detener respuesta" aria-label="Detener respuesta" onClick={() => stop().catch(() => {})}><Square size={14} /></button>}
-          {(!running || draft.trim() || dictating || armed) && <button type="submit" className="pc-send" title={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar · Enter' : running ? 'Poner en espera · ↵' : 'Enviar · ↵ enviar · ⇧↵ línea'} aria-label={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar' : running ? 'Poner mensaje en espera' : 'Enviar mensaje'} aria-busy={armed} disabled={!canSubmit({ status: voice.status, draft, armed, sending, connected })}><ArrowUp size={18} /></button>}
+          {(!running || draft.trim() || dictating || armed) && <button type="submit" className="pc-send" title={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar · Enter' : running ? 'Poner en espera · ↵' : 'Enviar · ↵ enviar · ⇧↵ línea'} aria-label={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar' : running ? 'Poner mensaje en espera' : 'Enviar mensaje'} aria-busy={armed} disabled={compaction.locked || !canSubmit({ status: voice.status, draft, armed, sending, connected })}><ArrowUp size={18} /></button>}
         </ComposerControls>
       </div>
       {compaction.form}
