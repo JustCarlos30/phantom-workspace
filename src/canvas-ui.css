@@ -414,12 +414,13 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-node:is(.overview, .compact) > .node-header > :is(.panel-now, .panel-age) { display: none; }
 /* Terminal: el título conserva 96 px; cede primero la acción (elipsis), luego la antigüedad; el estado nunca se trunca. */
 .canvas-node[data-type="terminal"] > header.node-header { container: terminal-header / inline-size; }
-.canvas-node[data-type="terminal"] > .node-header > .node-title { min-width: 96px; flex-shrink: 1; }
+.canvas-node[data-type="terminal"] > .node-header > .node-title { min-width: calc(96px * var(--map-label-scale, 1)); flex-shrink: 100; }
 .canvas-node[data-type="terminal"] > .node-header > .panel-now { flex-shrink: 1000; }
 @container terminal-header (max-width: 340px) { .canvas-node[data-type="terminal"] > .node-header > .panel-age { display: none; } }
 .canvas-node[data-type="terminal"] > .node-header > .icon-button { flex: none; }
-/* 300 px = título 96 + marca 6 + 4 botones de 36 + 5 huecos de 10 */
-@container terminal-header (max-width: 300px) { .canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-word { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; } }
+/* El estado cede el texto sin umbral: si no cabe marca + palabra, la palabra salta a una segunda línea recortada. */
+.canvas-node[data-type="terminal"] > .node-header > .panel-state { flex: 0 1 auto; min-width: 6px; flex-wrap: wrap; align-content: flex-start; height: 16px; overflow: hidden; }
+.canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-word { white-space: nowrap; }
 .canvas-node[data-type="terminal"]:not(.overview) > .node-header { height: 48px; min-height: 48px; }
 .canvas-node.is-dragging { box-shadow: var(--shadow-float); border-color: var(--hairline); z-index: 6; }
 .canvas-node.focused { border-radius: var(--r-obj); outline: 0; box-shadow: var(--shadow-float); }

@@ -29,11 +29,16 @@ test('los icon-button del header de terminal no se encogen', () => {
   assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.icon-button \{ flex: none; \}/);
 });
 
-test('el contenedor estrecho oculta la palabra de estado visualmente y el componente la envuelve', () => {
-  const rule = canvasCss.match(/@container terminal-header \(max-width: 300px\) \{[^\n]*panel-state-word \{([^}]*)\}/);
-  assert.ok(rule, 'regla @container con panel-state-word');
-  assert.match(rule[1], /clip: rect\(0 0 0 0\)/);
-  assert.doesNotMatch(rule[1], /display: none/);
+test('el estado cede su texto por wrap + altura fija + overflow, sin umbral de 300 px', () => {
+  assert.doesNotMatch(canvasCss, /@container terminal-header \(max-width: 300px\)/);
+  const state = canvasCss.match(/data-type="terminal"\] > \.node-header > \.panel-state \{([^}]*)\}/);
+  assert.ok(state, 'regla de .panel-state en terminal');
+  assert.match(state[1], /flex-wrap: wrap/);
+  assert.match(state[1], /height: 16px/);
+  assert.match(state[1], /overflow: hidden/);
+  assert.match(state[1], /flex: 0 1 auto/);
+  assert.match(canvasCss, /\.panel-state > \.panel-state-word \{ white-space: nowrap; \}/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ min-width: calc\(96px \* var\(--map-label-scale, 1\)\); flex-shrink: 100; \}/);
   assert.match(notch, /<span className="panel-state-word">\{summary\.label\}<\/span>/);
 });
 
@@ -126,7 +131,7 @@ test('CanvasNode pasa onSummary y solo pinta acción en working/attention', () =
 });
 
 test('el título del header de terminal conserva 96 px y la acción cede antes', () => {
-  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px;/);
+  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ min-width: calc\(96px \* var\(--map-label-scale, 1\)\);/);
   assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.panel-now \{ flex-shrink: 1000; \}/);
   assert.match(canvasCss, /@container terminal-header \([^)]*\) \{ [^{]*\.panel-age \{ display: none; \} \}/);
 });
