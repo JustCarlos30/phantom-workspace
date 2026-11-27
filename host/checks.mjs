@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { lowerPriority } from './process-priority.mjs';
 import { hostGitEnv } from './merge-guard.mjs';
 
 // Integration checks: the command that must pass in the project checkout after a
@@ -43,6 +44,7 @@ function runChecksNow(cwd, command, { timeout = CHECKS_TIMEOUT } = {}) {
   return new Promise(resolve => {
     let output = '', timedOut = false;
     const child = spawn('sh', ['-c', command], { cwd, env: hostGitEnv({ CI: '1', FORCE_COLOR: '0' }), detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    lowerPriority(child.pid);
     const keep = chunk => { output = (output + chunk).slice(-OUTPUT_TAIL * 2); };
     child.stdout.setEncoding('utf8').on('data', keep); child.stderr.setEncoding('utf8').on('data', keep);
     const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, 'SIGKILL'); } catch { /* Already gone. */ } }, timeout);
