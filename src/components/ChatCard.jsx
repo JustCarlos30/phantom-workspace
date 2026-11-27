@@ -311,7 +311,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const arm = value => { armedRef.current = value; setArmed(value); };
   const thread = useRef(null), input = useRef(null), pinned = useRef(true);
   const changesCanvas = useContext(ChangesCanvasContext);
-  const recorderVoice = useVoiceRecorder({ api, workspaceId: workspace.id, scopeId: `${node.id}:${provider}`, enabled: connected && !overview,
+  const recorderVoice = useVoiceRecorder({ api, workspaceId: workspace.id, scopeId: `${node.id}:${provider}`, enabled: connected,
     onText: text => {
       const merged = mergeDictation(draftRef.current, text), pendingSend = armedRef.current;
       arm(false); draftRef.current = merged; setDraft(merged);
@@ -329,7 +329,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     changesCanvas?.close(node.id);
     requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
   };
-  useLayoutEffect(() => { if (voice.status === 'idle' || !connected || overview) arm(false); }, [voice.status, connected, overview]);
+  useLayoutEffect(() => { if (voice.status === 'idle' || !connected) arm(false); }, [voice.status, connected]);
   useLayoutEffect(() => { arm(false); }, [workspace.id, node.id, provider]);
   const running = !!chat?.running, messages = chat?.messages || [], meta = chat?.meta || {};
   // Mirrors the host: inside its own worktree the card works on its own by default.
@@ -435,7 +435,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     return <div className="pt-card pc is-overview" data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
       <div className="pt-card-identity">
         <span className="pt-provider is-agent"><ProviderTile provider={provider} /><span>{label}</span></span>
-        {(running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
+        {!waiting && dictating ? <span className="pt-state is-turn"><i aria-hidden="true" />{listening ? 'Grabando' : 'Transcribiendo'}</span> : (running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
         {lastText && <p className="pt-card-step">{plainMarkdown(lastText).slice(-240)}</p>}
         {showJourney ? <TerminalJourney view={journey} compact /> : <PlanPhases plan={node.data?.plan} compact />}
       </div>
