@@ -83,7 +83,7 @@ test('isMaterial: worker', () => {
   const m = (o) => isMaterial(ev(o), W);
   for (const status of ['blocked', 'review', 'completed', 'failed', 'cancelled']) assert.equal(m({ status }), true, status);
   assert.equal(m({ status: 'working' }), false);
-  assert.equal(m({ status: 'working', phase: 'repair' }), true);
+  assert.equal(m({ status: 'working', phase: 'repair' }), false);
   assert.equal(m({ status: 'working', phase: 'agent' }), false);
   assert.equal(m({ status: undefined, alert: 'stalled' }), true);
   assert.equal(m({ status: undefined, alert: 'unattended' }), false);
@@ -92,6 +92,15 @@ test('isMaterial: worker', () => {
   assert.equal(m({ kind: 'integration', status: 'conflict', ownerNodeId: 't1' }), true);
   assert.equal(m({ kind: 'integration', status: 'conflict', ownerNodeId: 'otro', audience: 'workspace' }), false);
   assert.equal(m({ kind: 'terminal', entityId: 't1', status: 'blocked' }), false);
+});
+
+test('isMaterial: card hija solo blocked, failed y stalled', () => {
+  const m = (o) => isMaterial(ev({ parentId: 'p', ...o }), W);
+  for (const status of ['blocked', 'failed']) assert.equal(m({ status }), true, status);
+  for (const status of ['review', 'completed', 'cancelled']) assert.equal(m({ status }), false, status);
+  assert.equal(m({ status: 'working', phase: 'repair' }), false);
+  assert.equal(m({ status: undefined, alert: 'stalled' }), true);
+  assert.equal(m({ status: 'blocked', ownerNodeId: 'otro', audience: 'workspace' }), false);
 });
 
 test('isMaterial: worker con card raíz de audiencia workspace propia y ajena', () => {

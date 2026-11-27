@@ -4,6 +4,7 @@ export const LOOP_THRESHOLD = 3;
 
 const LOG_MAX = 20;
 const QUIET_TOOLS = new Set(['read', 'grep', 'glob', 'list', 'ls']);
+const EDIT_TOOLS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'patch']);
 const DONE_CHILD = ['completed', 'done', 'failed', 'cancelled', 'blocked', 'settled', 'delivery_accepted'];
 
 const relevantType = type => /^(?:process|child|action|task|run|verification|judge)\./.test(type ?? '');
@@ -13,18 +14,6 @@ const oneLine = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007
 function actionTarget(data) {
   const args = data.args ?? {};
   return args.filePath ?? args.path ?? args.pattern ?? args.command ?? args.url ?? args.description ?? '';
-}
-
-const stable = value => Array.isArray(value) ? value.map(stable)
-  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
-
-// Stable hash of the call arguments; empty when the event carries none (keeps the old signature).
-function argsFingerprint(args) {
-  if (args === undefined || args === null) return '';
-  const text = JSON.stringify(stable(args)) ?? '';
-  let hash = 5381;
-  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
-  return `${text.length}:${hash.toString(36)}`;
 }
 
 export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
@@ -87,9 +76,19 @@ export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
   const ended = ['completed', 'blocked', 'cancelled'].includes(phase);
   const elapsedMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(first));
   const idleMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(last));
-  const signatures = selected.filter(event => event.type === 'action.intended' && timestamp(event) >= clock - loopWindowMs).map(event => `${event.data?.tool ?? ''}\0${actionTarget(event.data ?? {})}\0${argsFingerprint(event.data?.args)}`);
   const counts = new Map();
-  for (const signature of signatures) counts.set(signature, (counts.get(signature) ?? 0) + 1);
+  let started = false;
+  for (const event of selected) {
+    if (event.type === 'task.running') { started = true; counts.clear(); continue; }
+    if (event.type === 'task.verifying' || event.type === 'verification.recorded') { counts.clear(); continue; }
+    if (event.type !== 'action.intended' || !started) continue;
+    const tool = String(event.data?.tool ?? '').toLowerCase();
+    if (EDIT_TOOLS.has(tool)) { counts.clear(); continue; }
+    const target = oneLine(actionTarget(event.data ?? {}), 240);
+    if (QUIET_TOOLS.has(tool) || !target || timestamp(event) < clock - loopWindowMs) continue;
+    const signature = `${tool}\0${target}`;
+    counts.set(signature, (counts.get(signature) ?? 0) + 1);
+  }
   const looping = !ended && [...counts.values()].some(count => count >= loopThreshold);
   const open = [...children.values()].filter(done => !done).length;
   const stalled = !ended && open === 0 && idleMs >= stallMs;

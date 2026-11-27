@@ -103,7 +103,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const send=(socket,message)=>outputs.get(socket)?.(message);
   const broadcast=event=>{for(const c of clients)send(c,{event});};
   // The renderer feed also feeds the supervisor's local feed: the same events, no second source.
-  const hostEvents=createHostEvents({dataDir,broadcast:event=>{broadcast(event);if(event.type==='workspace.event')feedSupervisor(event.event);}});
+  const hostEvents=createHostEvents({dataDir,...deliveryOptions?.events,broadcast:event=>{broadcast(event);if(event.type==='workspace.event')feedSupervisor(event.event);}});
   function feedSupervisor(event){try{if(supervisor&&!closingPromise)supervisor.ingest({...event,...(event.kind==='card'&&event.entityId?{taskId:event.entityId}:{})});}catch{}}
   // --- Task activity: harness stream (phantom mcp) -> registry -> projection -> bus. One client per project root. ---
   // The stream knows tasks, not nodes: the registry maps taskId -> owner; an unknown task is workspace-audience only.
@@ -113,7 +113,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(closingPromise||goalTried.has(taskId)||registry.get(taskId)?.goal)return;
     if(goalTried.size>=5000)goalTried.clear();
     goalTried.add(taskId);
-    routeIntegration('phantom.detail',{workspaceId,topic:'tasks',id:taskId}).then(a=>{const goal=a?.handled?a.result?.contract?.goal:undefined;if(typeof goal==='string'&&goal&&!closingPromise)registry.remember({taskId,workspaceId:registry.get(taskId)?.workspaceId??workspaceId,goal:goal.slice(0,240)});}).catch(()=>{});
+    routeIntegration('phantom.detail',{workspaceId,topic:'tasks',id:taskId}).then(a=>{const goal=a?.handled?a.result?.contract?.goal:undefined;if(typeof goal==='string'&&goal&&!closingPromise)registry.remember({taskId,workspaceId:registry.get(taskId)?.workspaceId??workspaceId,goal:goal.slice(0,240)});else goalTried.delete(taskId);}).catch(()=>{goalTried.delete(taskId);});
   };
   const registerTask=entry=>{try{if(registry.remember(entry))learnGoal(entry.taskId,entry.workspaceId);}catch{}};
   const activityHandler=workspaceId=>async ev=>{
@@ -325,7 +325,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const eventDelivery=createEventDelivery({
     file:path.join(dataDir,'event-delivery.json'),
     // Card status events without alert are covered by the legacy notice unless the activity stream is live.
-    subscribe:(filter,listener)=>hostEvents.subscribe(filter,ev=>{if(ev?.kind==='card'&&!ev.alert&&!streaming(ev.workspaceId))return;listener(ev);}),
+    subscribe:(filter,listener)=>hostEvents.subscribe(filter,ev=>{if(ev?.kind==='card'&&!ev.alert&&!streaming(ev.workspaceId))return;if(ev?.kind==='card'&&ev.alert==='stalled'&&runWatch.tracks(ev.entityId))return;listener(ev);}),
     render:({sub,events})=>renderNotice({sub,events,lookup:id=>registry.get(id)}),
     ready:async sub=>{try{return deliveryReady(sub);}catch{return false;}},
     deliver:async({sub,message})=>{
@@ -368,7 +368,11 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if(eventDelivery.addSubscriber(sub))deliverySubs.set(id,signature);
     }
   }
-  const runWatch=createRunWatch({fetchHealth,fetchTask:async target=>{const a=await routeIntegration('phantom.detail',{workspaceId:target.workspaceId,topic:'tasks',id:target.taskId});return a?.handled?a.result:undefined;},apply:applyLive,notify:(target,kind,message)=>streaming(target.workspaceId)?{}:deliverNotice(target,kind,message),limit:noticeLimit,onTick:()=>runWake.flush()});
+  const lastEventByTask=new Map();
+  const runWatch=createRunWatch({fetchHealth,fetchTask:async target=>{const a=await routeIntegration('phantom.detail',{workspaceId:target.workspaceId,topic:'tasks',id:target.taskId});return a?.handled?a.result:undefined;},apply:applyLive,notify:(target,kind,message)=>streaming(target.workspaceId)&&(kind==='repair'||kind==='blocked')?{}:deliverNotice(target,kind,message),limit:noticeLimit,onTick:()=>runWake.flush(),onHealth:(target,{run})=>{
+    const at=Date.parse(run.lastEventAt),prev=lastEventByTask.get(target.taskId);
+    if(Number.isFinite(at)){lastEventByTask.set(target.taskId,at);if(prev!==undefined&&at>prev)hostEvents.activity({workspaceId:target.workspaceId,kind:'card',entityId:target.taskId});}
+  },...deliveryOptions?.watch});
   runWatch.start();
   // The run ended: the card always gets its final state, whatever happens to the notice or its recipient.
   const finishCard=async(target,controller)=>{

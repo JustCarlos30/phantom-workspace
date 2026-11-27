@@ -6,6 +6,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { createHost } from '../host/server.mjs';
+import { createNoticeLimit } from '../host/run-watch.mjs';
 
 // Host real (socket, PTY /bin/sh, stores en dataDir temporal) con un proceso `phantom mcp` falso inyectado.
 // El primer plano y lo escrito/enviado se simulan con deliveryOptions: no se lanza ningún CLI de agente.
@@ -58,13 +59,17 @@ function fakeHarness({ extension = true } = {}) {
   return { spawn, procs, push: (...events) => { for (const p of procs) if (p.streaming) for (const e of events) p.out(frame(e)); } };
 }
 
-async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400 } = {}) {
+async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, health, events, watch, detail } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-delivery-'));
   const dataDir = path.join(root, 'state');
   const foreground = new Set(), writes = [], chatSends = [];
   const start = (h) => createHost({
     dataDir,
-    handleIntegration: async () => ({ handled: false }),
+    handleIntegration: async (method, payload) => {
+      if (method === 'phantom.events' && health) return { handled: true, result: health(payload.id) };
+      const goal = method === 'phantom.detail' && detail ? detail(payload.id) : undefined;
+      return goal ? { handled: true, result: { contract: { goal } } } : { handled: false };
+    },
     supervisorOptions: { summarize: async () => ({ summary: 'Sin novedades', proposals: [] }) },
     activityOptions: { spawn: h.spawn, launch: async (w) => ({ command: 'fake-phantom', args: ['mcp'], root: w.canonicalPath }), client: { backoff: { baseMs: 5, maxMs: 20 } } },
     deliveryOptions: {
@@ -72,6 +77,8 @@ async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400 } = {
       write: (id, data) => { writes.push({ id, data }); },
       chatSend: (sub, message) => { chatSends.push({ id: sub.id, message }); },
       delivery: { windowMs: 20, retryMs: 40, escalateAfterMs },
+      events,
+      watch,
     },
   });
   let host = await start(harness);
@@ -154,6 +161,35 @@ test('una tarea raíz bloqueada llega a su terminal dueña con la categoría del
   const [sent] = await until(() => { const found = sentTo(f, sessionId, P); return found.length && found; });
   assert.match(sent.data, /blocked/);
   assert.match(sent.data, /budget/i);
+});
+
+test('una hija que termina no avisa; una hija bloqueada sí y nombra a la card padre', async (t) => {
+  const f = await fixture(t);
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  owned(f, node, P);
+  f.harness.push({ id: 'h1', taskId: C, parentTaskId: P, type: 'task.completed', payload: {} });
+  f.harness.push({ id: 'h2', taskId: U, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+  const [sent] = await until(() => { const found = sentTo(f, sessionId, U); return found.length && found; });
+  assert.match(sent.data, new RegExp(`subtarea de la card ${P}`));
+  assert.equal(sentTo(f, sessionId, C).length, 0, 'la hija terminada no avisa');
+});
+
+test('tras aprender el goal un evento posterior de la hija lo lleva como título', async (t) => {
+  const detail = new Map();
+  const f = await fixture(t, { detail: (id) => detail.get(id) });
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  owned(f, node, P);
+  detail.set(U, 'Meta de la hija');
+  f.harness.push({ id: 'g1', taskId: U, parentTaskId: P, type: 'task.started', payload: {} });
+  await pause(150);
+  f.harness.push({ id: 'g2', taskId: U, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+  const [sent] = await until(() => { const found = sentTo(f, sessionId, U); return found.length && found; });
+  assert.match(sent.data, /«Meta de la hija»/);
+  assert.doesNotMatch(sent.data, new RegExp(`${U} «${U}»`));
 });
 
 test('sin agente en primer plano escala al orquestador y luego al chat principal', async (t) => {
@@ -277,13 +313,13 @@ test('aviso de fin de tarea para un dueño ocupado queda en cola y se entrega un
   const { node, sessionId } = await session(f);
   await f.streaming();
   f.host.emit({ type: 'tool.status', workspaceId: f.workspace.id, id: `ctl-${P}`, status: 'running', result: { source: 'phantom', action: 'create', taskId: P, title: 'Tarea', origin: { nodeId: node.id } } });
-  f.harness.push({ id: 'e1', taskId: C, parentTaskId: P, type: 'task.completed', payload: {} });
+  f.harness.push({ id: 'e1', taskId: P, type: 'task.completed', payload: {} });
   await until(() => subscriber(f, node.id)?.queued >= 1);
   assert.equal(f.writes.length + f.chatSends.length, 0);
   f.foreground.add(sessionId);
-  await until(() => sentTo(f, sessionId, C).length);
+  await until(() => sentTo(f, sessionId, P).length);
   await pause(300);
-  assert.equal(sentTo(f, sessionId, C).length, 1);
+  assert.equal(sentTo(f, sessionId, P).length, 1);
   assert.equal(subscriber(f, node.id).queued, 0);
 });
 
@@ -318,4 +354,50 @@ test('workspace.events.status incluye delivery filtrado a los workspaces visible
   const bySession = await f.host.invoke('workspace.events.status', { sessionId: a.sessionId });
   assert.ok(bySession.delivery.subscribers.every((s) => s.workspaceId === f.workspace.id));
   assert.ok(!JSON.stringify(bySession.delivery).includes(b.node.id));
+});
+
+// run-watch + bus: la salud del run se inyecta con handleIntegration('phantom.events'); los intervalos, con deliveryOptions.events/watch.
+const startRun = (f, node, taskId, runId = `run-${taskId}`) => f.host.emit({ type: 'tool.status', workspaceId: f.workspace.id, id: runId, status: 'running', result: { source: 'phantom', action: 'run', id: runId, taskId, origin: { nodeId: node.id, via: 'terminal' }, createdAt: new Date().toISOString() } });
+const running = (f, taskId, id) => f.harness.push({ id, taskId, parentTaskId: null, type: 'task.running', payload: {} });
+const stalledAlerts = async (f, sessionId, taskId) => (await f.host.invoke('workspace.events', { sessionId })).events.filter((e) => e.alert === 'stalled' && e.entityId === taskId);
+const fast = { events: { stallMs: 150, tickMs: 20 }, watch: { intervalMs: 20 } };
+
+test('con streaming activo un aviso looping de run-watch se entrega y uno repair no', async (t) => {
+  const f = await fixture(t, { ...fast, watch: { intervalMs: 20, limit: createNoticeLimit({ gapMs: 0 }) }, health: () => ({ phase: 'running', stage: 'agent', activity: 'Grep repetido', looping: true, round: 1, lastEventAt: new Date().toISOString() }) });
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  startRun(f, node, P);
+  await until(() => sentTo(f, sessionId, 'en bucle').length);
+  await pause(300);
+  assert.equal(sentTo(f, sessionId, 'en bucle').length, 1);
+  assert.equal(sentTo(f, sessionId, 'reparación').length, 0, 'repair lo cubre el bus');
+});
+
+test('una tarea seguida por run-watch cuyo lastEventAt avanza no produce alerta stalled del bus', async (t) => {
+  const f = await fixture(t, { ...fast, health: () => ({ phase: 'running', stage: 'agent', activity: 'trabajando', lastEventAt: new Date().toISOString() }) });
+  const { node, sessionId } = await session(f);
+  await f.streaming();
+  owned(f, node, P);
+  running(f, P, 'w1');
+  startRun(f, node, P);
+  await pause(600);
+  assert.equal((await stalledAlerts(f, sessionId, P)).length, 0);
+});
+
+test('la alerta stalled del bus no llega a la cola si run-watch sigue la tarea y sí si no la sigue', async (t) => {
+  const at = new Date(Date.now() - 600000).toISOString();
+  const f = await fixture(t, { ...fast, health: () => ({ phase: 'running', stage: 'agent', activity: 'quieto', lastEventAt: at }) });
+  const { node, sessionId } = await session(f);
+  f.foreground.add(sessionId);
+  await f.streaming();
+  owned(f, node, P);
+  owned(f, node, U);
+  running(f, P, 'w1');
+  running(f, U, 'w2');
+  startRun(f, node, P);
+  const stalled = (id) => sentTo(f, sessionId, id).filter((w) => w.data.includes('alerta stalled'));
+  await until(() => stalled(U).length);
+  await pause(300);
+  assert.equal(stalled(P).length, 0);
 });

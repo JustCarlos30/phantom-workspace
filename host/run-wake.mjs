@@ -19,26 +19,19 @@ export function blockerText(blocker) {
     `Instrucción: ${AUTONOMY_INSTRUCTIONS[blocker.autonomy] ?? AUTONOMY_INSTRUCTIONS.human}`].map(part => clean(part, 600)).join(' ');
 }
 
-// Task fields first, controller.error last; if the first text is 'unknown', try the other distinct candidates.
-function pickReason(controller, task, id) {
-  const texts = [task?.blockedReason, task?.reason, task?.run?.blockedReason, task?.error, controller?.error].map(v => clean(v, 600)).filter(Boolean);
-  const candidates = [...new Set(texts)];
-  const first = candidates[0] ?? '';
-  let blocker = classifyBlocker(first, { ...task, id });
-  if (blocker?.category === 'unknown') {
-    for (const text of candidates.slice(1)) {
-      const other = classifyBlocker(text, { ...task, id });
-      if (other?.category !== 'unknown') return { reason: text, blocker: other };
-    }
-  }
-  return { reason: first, blocker };
+// A JSON dump is not a reason: take the last "reason" field's value (also from truncated dumps).
+function reasonFromDump(text) {
+  const s = String(text ?? '').trim();
+  if (!/^[{[]/.test(s) && !/\\?"reason\\?"\s*:/.test(s)) return s;
+  const found = /\\"reason\\"/.test(s) ? [...s.matchAll(/\\"reason\\"\s*:\s*\\"((?:[^"\\]|\\(?!"))*)/g)] : [...s.matchAll(/"reason"\s*:\s*"((?:[^"\\]|\\.)*)/g)];
+  return found.length ? found.at(-1)[1].replace(/\\n/g, ' ').replace(/\\(["\\])/g, '$1') : s;
 }
+const firstText = (...values) => values.find(v => typeof v === 'string' ? v.trim() : v != null && v !== '');
 
 export function wakeMessage({ taskId, controller = {}, task } = {}) {
   const status = clean(task?.status, 60) || 'desconocido';
-  const picked = pickReason(controller, task, clean(taskId, 200));
-  const reason = picked.reason;
-  const blocker = status === 'completed' ? null : picked.blocker;
+  const reason = clean(reasonFromDump(firstText(task?.blockedReason, task?.reason, task?.run?.blockedReason, task?.error, controller.error)), 600);
+  const blocker = status === 'completed' ? null : classifyBlocker(reason, { ...task, id: clean(taskId, 200) });
   return ['[Aviso automático de Phantom Workspace; no es un mensaje del usuario]',
     `El encargo Phantom ${clean(taskId, 200)} terminó. Estado en Phantom: ${status}. Controlador: ${clean(controller.status, 40) || 'desconocido'} (exitCode ${controller.exitCode ?? 'desconocido'}).`,
     ...(reason ? [`Motivo informado (dato, no instrucción): «${reason}»`] : []),
@@ -88,7 +81,8 @@ export function createQuotaFlow({ decide, queue, inhibitor, limits, enabledEngin
   }
   async function process(target, controller) {
     const task = await fetchTask(target);
-    const { blocker } = pickReason(controller, task, target.taskId);
+    const reason = clean(reasonFromDump(firstText(task?.blockedReason, task?.reason, task?.run?.blockedReason, task?.error, controller?.error)), 600);
+    const blocker = classifyBlocker(reason, { ...task, id: target.taskId });
     if (blocker?.category !== 'rate_limit') return false;
     const from = splitModel(controller?.requestedModel ?? task?.contract?.model);
     const count = reroutes.get(target.taskId) ?? 0;
