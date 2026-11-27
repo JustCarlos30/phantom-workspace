@@ -9,7 +9,7 @@ import { delegateView } from '../../hooks/delegation-model.mjs';
 import { closure, stepState, stepVerb } from '../../hooks/session-state.mjs';
 import { Decision } from './ChatPermissions';
 
-const TOOL_KINDS = [[/^(read|view|cat|notebookread)/, FileText, 'read'], [/^(edit|multiedit|write|patch|apply|notebookedit)/, Pencil, 'edit'], [/^(bash|shell|exec|run)/, SquareTerminal, 'shell'], [/^(grep|glob|search|list|ls|find|toolsearch)/, Search, 'search'], [/^(web|fetch)/, Globe, 'web'], [/^(task|agent)/, Cpu, 'agent'], [/^(check|verify)$/, ListChecks, 'check'], [/^todo/, ListChecks, 'todo']];
+const TOOL_KINDS = [[/^(read|view|cat|notebookread|leyendo)/, FileText, 'read'], [/^(edit|multiedit|write|patch|apply|notebookedit)/, Pencil, 'edit'], [/^(bash|shell|exec|run|ejecutando)/, SquareTerminal, 'shell'], [/^(grep|glob|search|list|ls|find|toolsearch|buscando)/, Search, 'search'], [/^(web|fetch|consultando)/, Globe, 'web'], [/^(task|agent|delegando)/, Cpu, 'agent'], [/^(check|verify)$/, ListChecks, 'check'], [/^todo/, ListChecks, 'todo']];
 const toolKind = name => TOOL_KINDS.find(([pattern]) => pattern.test(String(name).toLowerCase())) || [null, Wrench, 'other'];
 const Caret = () => <ChevronRight className="pc-tool-caret" size={14} aria-hidden="true" />;
 // Only what did not go well adds a word (stepState); the verb's tense carries the rest.
@@ -62,9 +62,9 @@ const TONE_STATUS = { live: 'running', attention: 'pending', error: 'error', don
 // Sub-agent and Phantom assignment are the same row as a tool: mark, verb, object, meta, caret. While it works its
 // current step hangs below as a live nested row; a real blocker and its actions stay in view; the rest opens from the row.
 // `sections` are [label, content, count?]; only recorded data gets one. The view decides tone and attention.
-function Delegate({ view, glyph, verb, object, meta, ariaLabel, className = '', open, onToggle, sections, actions = [], fallback }) {
+function Delegate({ view, glyph, verb, object, meta, ariaLabel, className = '', open, onToggle, sections, actions = [], fallback, rowStatus }) {
   const attention = view.attention || fallback || null, buttons = actions.filter(Boolean);
-  const status = TONE_STATUS[view.tone] || 'done';
+  const status = rowStatus || TONE_STATUS[view.tone] || 'done';
   return <section className={`pc-subagent pc-tool is-${status} is-${view.tone} ${className}`.trim()} aria-label={ariaLabel}>
     <details className="pc-subagent-more" open={open} onToggle={onToggle}>
       <summary className="pc-tool-row">
@@ -172,8 +172,13 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, inte
   const checked = state.total > 0 ? state.live ? `${state.passed} de ${state.total} checks` : results ? `${state.passed} de ${state.total} checks pasados` : `${state.total} ${state.total === 1 ? 'check sin resultado' : 'checks sin resultado'}` : '';
   const verified = !state.live && results && state.total > 0 && state.passed === state.total;
   const verb = view.tone === 'live' ? 'Ejecutando encargo' : view.tone === 'done' ? 'Completó encargo' : view.tone === 'error' || state.blocker ? 'Encargo bloqueado' : view.tone === 'unknown' ? 'Encargo' : 'Encargo en pausa';
+  // The row's mark and verb carry the state: a classified failure is error, a pending question or an unclassified
+  // blocker waits on the user, a running one works, a completed one stays in ink (green is for checks and closure).
+  const rowStatus = view.tone === 'live' ? 'running'
+    : view.tone === 'error' || (state.blocker && state.blocker.cause !== 'other' && !state.question) ? 'error'
+    : view.tone === 'attention' || state.blocker ? 'pending' : 'done';
   const parts = view.tone === 'done' && !state.blocker ? closure({ execution: true, acceptance: true, integration: integration?.status || 'not_recorded' }) : null;
-  return <><Delegate view={view} glyph={<PhantomGlyph size={16} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open}
+  return <><Delegate view={view} glyph={<PhantomGlyph size={16} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open} rowStatus={rowStatus}
     meta={checked && <span className={`pc-phantom-summary pc-num${verified ? ' is-verified' : ''}`}>{checked}</span>}
     onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}
     sections={sections}

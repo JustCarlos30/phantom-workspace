@@ -143,6 +143,28 @@ test('one live line: square mark, shared word, elapsed time, no invented stop hi
   assert.match(chat, /\.pc-working-mark\s*\{[^}]*width: 6px; height: 6px;[^}]*background: var\(--working\)/);
 });
 
+test('the current activity of a delegation reads with stepVerb, keeping unknown tools as they are', () => {
+  const model = read('src/hooks/delegation-model.mjs');
+  assert.match(model, /import \{ stepVerb \} from '\.\/session-state\.mjs'/);
+  assert.match(model, /import \{ toolKind \} from '\.\/terminal-journey\.mjs'/);
+  assert.match(model, /kind === 'other' \? text : stepVerb\(kind, 'running'\)/);
+  assert.match(model, /label: nowLabel\(step\.name\)/);
+  assert.match(model, /label: nowLabel\(current\.label, current\.kind\)/);
+});
+
+test('the Phantom assignment row takes the state tone on its mark and verb; completed stays in ink', () => {
+  const run = fn(tools, 'PhantomRunCard');
+  assert.match(run, /rowStatus=\{rowStatus\}/);
+  assert.match(run, /view\.tone === 'live' \? 'running'/);
+  assert.match(run, /\? 'error'/);
+  assert.match(run, /\? 'pending' : 'done'/);
+  assert.match(fn(tools, 'Delegate'), /const status = rowStatus \|\| TONE_STATUS\[view\.tone\]/);
+  assert.match(chat, /\.pc-phantom-run\.is-error > details > \.pc-tool-row > :is\(\.pc-tool-mark, \.pc-tool-label\) \{ color: var\(--danger\); \}/);
+  assert.match(chat, /\.pc-phantom-run\.is-pending > details > \.pc-tool-row > :is\(\.pc-tool-mark, \.pc-tool-label\) \{ color: var\(--attention\); \}/);
+  assert.match(chat, /\.pc-phantom-run\.is-done > details > \.pc-tool-row > :is\(\.pc-tool-mark, \.pc-tool-label\) \{ color: var\(--ink\); \}/);
+  assert.doesNotMatch(chat, /\.pc-phantom-run\.is-done[^{]*\{[^}]*--success/);
+});
+
 test('a folded group names up to three objects besides counting', () => {
   const group = tools.slice(tools.indexOf('export const ToolGroup'), tools.indexOf('export const SubagentCard'));
   assert.match(group, /\.slice\(0, 3\)/);

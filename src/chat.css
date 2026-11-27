@@ -278,6 +278,10 @@ pre.pc-phantom-reason { font: var(--t-code); }
 /* Checks are said as text in the row's meta; green only when every check passed (verified success). */
 .pc-phantom-run .pc-phantom-summary { flex-shrink: 0; color: var(--ink-3); font: var(--t-micro); white-space: nowrap; }
 .pc-phantom-run .pc-phantom-summary.is-verified { color: var(--success); }
+/* The assignment row's mark and verb take the state's tone; completed stays in ink. */
+.pc-phantom-run.is-error > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--danger); }
+.pc-phantom-run.is-pending > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--attention); }
+.pc-phantom-run.is-done > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--ink); }
 .pc-phantom-run .pc-phantom-open:focus-visible, .pc-subagent .pc-phantom-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Recorrido del run o plan arriba del hilo (solo con fases o bloqueo). */
 .pc-journey { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; min-width: 0; max-height: 40vh; overflow: auto; padding: 4px 24px; }

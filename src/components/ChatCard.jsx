@@ -81,7 +81,7 @@ export const Message = React.memo(function Message({ message, label, provider, m
 
 const QUOTA_ICONS = { rerouted: Shuffle, waiting: Clock, resumed: Play };
 // Notas de cuota: hechos del sistema en tinta, no errores.
-function QuotaNotes({ notes }) {
+export function QuotaNotes({ notes }) {
   return notes.map((note, index) => {
     const Icon = QUOTA_ICONS[note.kind] || Clock;
     return <p key={`${note.at}-${index}`} className="pc-note pc-quota-note"><Icon size={14} aria-hidden="true" /><span><strong>{note.title}</strong> {note.text}</span><time className="pc-num" dateTime={new Date(note.at).toISOString()}>{clock(note.at)}</time></p>;

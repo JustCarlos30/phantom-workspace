@@ -36,7 +36,9 @@ test('el estado cede su texto por wrap + altura fija + overflow, sin umbral de 3
   assert.match(state[1], /flex-wrap: wrap/);
   assert.match(state[1], /height: 16px/);
   assert.match(state[1], /overflow: hidden/);
-  assert.match(state[1], /flex: 0 1 auto/);
+  assert.match(state[1], /flex: 0 100 auto/);
+  assert.match(state[1], /flex-basis: max-content/);
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ flex: 1 1 auto; \}/);
   assert.match(canvasCss, /\.panel-state > \.panel-state-word \{ white-space: nowrap; \}/);
   assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ min-width: 96px; \}/);
   assert.match(state[1], /row-gap: 16px/);

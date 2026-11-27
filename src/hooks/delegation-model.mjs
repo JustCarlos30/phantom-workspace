@@ -1,5 +1,7 @@
 import { childrenOf } from './card-view.mjs';
 import { duration } from './phantom-desk.mjs';
+import { stepVerb } from './session-state.mjs';
+import { toolKind } from './terminal-journey.mjs';
 
 // ---- Agent traces: what agent.traces.list / agent.traces.detail returned, nothing more ----
 // Ownership comes only from the explicit parentId / taskId / runId / actorId the host recorded;
@@ -165,6 +167,8 @@ export function traceResult(agent, events) {
 const short = value => { const text = flat(value, 120); return text ? text.split('/').at(-1) : null; };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const questionOf = value => flat(typeof value === 'string' ? value : value?.question, 240);
+// The current activity reads with the same verb as the thread rows; an unrecognised tool keeps its text.
+const nowLabel = (value, tool) => { const text = flat(value, 120), kind = toolKind(flat(tool, 120) || text); return kind === 'other' ? text : stepVerb(kind, 'running'); };
 const SUBAGENT_STATE = { running: ['Trabajando', 'live'], done: ['Terminó', 'done'], error: ['Falló', 'error'], stopped: ['Detenido', 'stopped'] };
 
 function subagentView(part, now) {
@@ -173,7 +177,7 @@ function subagentView(part, now) {
   const [stateLabel, baseTone] = SUBAGENT_STATE[part.status] || ['Estado no disponible', 'unknown'];
   const question = baseTone === 'live' ? questionOf(part.question ?? agent.question) : '';
   const step = baseTone === 'live' ? steps.findLast(item => item?.status === 'running') || steps.at(-1) : null;
-  const doing = step ? { label: flat(step.name, 120), detail: flat(step.detail) } : null;
+  const doing = step ? { label: nowLabel(step.name), detail: flat(step.detail) } : null;
   const type = flat(agent.type, 80);
   return {
     kind: 'subagent', id: part.id == null ? '' : String(part.id), label: 'Subagente',
@@ -208,7 +212,7 @@ function runView(run) {
   const known = status !== 'unknown' && typeof summary.label === 'string' && summary.label;
   const tone = status === 'failed' ? 'error' : attention ? 'attention' : working ? 'live' : status === 'completed' ? 'done' : status === 'cancelled' || status === 'ready' ? 'stopped' : 'unknown';
   const current = working ? activity?.current : null, line = working ? flat(summary.line) : '';
-  const doing = current?.label ? { label: flat(current.label, 120), detail: flat(current.detail) } : line ? { label: 'Salida', detail: line } : null;
+  const doing = current?.label ? { label: nowLabel(current.label, current.kind), detail: flat(current.detail) } : line ? { label: 'Salida', detail: line } : null;
   const results = checks.some(check => check?.result && check.result !== 'Sin resultado');
   const activityTotal = finite(activity?.total) ?? 0;
   return {
