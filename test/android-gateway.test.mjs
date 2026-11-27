@@ -380,3 +380,41 @@ lanTest('el error de un subcomando incluye stderr y utiliza timeout de 10 s', as
   await assert.rejects(f.gateway.pairing(), /vinculación sintética fallida/);
   assert.match((await f.gateway.status()).lastError, /vinculación sintética fallida/);
 });
+
+test('reintentar approve y permissions limpia solo su error, también tras errores de status', async t => {
+  const f = fixture(t); await start(f.gateway);
+  const execute = f.gateway.execFile, failing = new Set();
+  f.gateway.execFile = (bin, args, options, callback) => {
+    if (failing.has(args[1])) return callback(new Error(`falló ${args[1]}`), '', `falló ${args[1]}`);
+    return execute(bin, args, options, callback);
+  };
+  const grants = [{ workspaceId: WORKSPACE, nodeId: SESSION, capabilities: ['read'] }];
+  for (const [state, command] of [['pending', 'approve'], ['approved', 'permissions']]) {
+    f.save({ devices: [{ id: DEVICE, state, sas: '123456', grants: [] }] });
+    failing.add(command);
+    await assert.rejects(f.gateway.approve({ id: DEVICE, grants }), new RegExp(`falló ${command}`));
+    assert.match((await f.gateway.status()).lastError, new RegExp(`falló ${command}`));
+    failing.add('status');
+    assert.match((await f.gateway.status()).lastError, /falló status/);
+    failing.delete('status');
+    assert.match((await f.gateway.status()).lastError, new RegExp(`falló ${command}`));
+    failing.delete(command);
+    await f.gateway.approve({ id: DEVICE, grants });
+    assert.equal((await f.gateway.status()).lastError, null);
+  }
+});
+
+test('éxito de otro comando no oculta error vigente y reintento del mismo lo limpia', async t => {
+  const f = fixture(t); await start(f.gateway);
+  const execute = f.gateway.execFile;
+  let fail = true;
+  f.gateway.execFile = (bin, args, options, callback) => {
+    if (fail && args[1] === 'pairing') return callback(new Error('pairing falló'), '', 'pairing falló');
+    return execute(bin, args, options, callback);
+  };
+  await assert.rejects(f.gateway.pairing(), /pairing falló/);
+  await f.gateway.bootstrap();
+  assert.match((await f.gateway.status()).lastError, /pairing falló/);
+  fail = false; await f.gateway.pairing();
+  assert.equal((await f.gateway.status()).lastError, null);
+});

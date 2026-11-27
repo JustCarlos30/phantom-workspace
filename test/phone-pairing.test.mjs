@@ -227,6 +227,44 @@ test('status obsoleto y fallo de refresco no confirman edición', async () => {
   assert.match(h.text(), /Permisos sin confirmar/); assert.doesNotMatch(h.text(), /Permisos confirmados/);
 });
 
+test('confirmación previa se invalida en polling ante permisos distintos, pending, ausencia o estado no fresco', async () => {
+  for (const scenario of ['partial', 'pending', 'missing', 'lastError', 'disabled', 'failure']) {
+    const h = await permissionsHarness(status([phone]));
+    await toggle(h, 'Shell: leer');
+    await h.submit();
+    const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+    const approved = { ...phone, grants: sent };
+    h.setRemote(status([approved])); await h.poll();
+    assert.match(h.text(), /Permisos confirmados en el gateway/, scenario);
+    h.setRemote(status([{ ...approved, grants: [...sent].reverse().map(g => ({ ...g, capabilities: [...g.capabilities].reverse() })) }])); await h.poll();
+    assert.match(h.text(), /Permisos confirmados en el gateway/, scenario);
+    const next = {
+      partial: status([{ ...approved, grants: sent.slice(0, 1) }]),
+      pending: status([{ ...approved, state: 'pending', sas: '123456' }]),
+      missing: status([]),
+      lastError: { ...status([approved]), lastError: 'estado obsoleto' },
+      disabled: { ...status([approved]), enabled: false },
+      failure: new Error('refresco fallido'),
+    }[scenario];
+    h.setRemote(next); await h.poll();
+    assert.doesNotMatch(h.text(), /Permisos confirmados en el gateway/, scenario);
+    h.setRemote(status([approved])); await h.poll();
+    assert.doesNotMatch(h.text(), /Permisos confirmados en el gateway/, `${scenario}: confirmación no debe reaparecer sola`);
+  }
+});
+
+test('confirmación de aprobación rápida desaparece si un polling posterior recorta grants', async () => {
+  const pending = { ...phone, state: 'pending', sas: '123456', grants: [] };
+  const h = await permissionsHarness(status([pending]));
+  await h.click('Permitir');
+  const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+  const approved = { ...pending, state: 'approved', grants: sent };
+  h.setRemote(status([approved])); await h.poll();
+  assert.match(h.text(), /Permisos confirmados en el gateway/);
+  h.setRemote(status([{ ...approved, grants: sent.slice(1) }])); await h.poll();
+  assert.doesNotMatch(h.text(), /Permisos confirmados en el gateway/);
+});
+
 test('rechazo de API al eliminar dispositivo conserva recuperación sin éxito', async () => {
   const h = await permissionsHarness(status([phone]), { approve: () => { throw new Error('Dispositivo no disponible'); } });
   await toggle(h, 'Shell: leer'); await h.submit();

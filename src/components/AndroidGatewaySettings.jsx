@@ -80,12 +80,16 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       interfaces: Array.isArray(result?.interfaces) ? result.interfaces : [],
     };
     setStatus(result);
+    setConfirmed(previous => Object.fromEntries(Object.entries(previous).filter(([id, grants]) => {
+      const device = result.devices.find(item => item.id === id);
+      return !result.lastError && result.enabled && device?.state === 'approved' && sameGrants(device.grants, grants);
+    })));
     for (const device of result.devices.filter(item => item.state === 'revoked')) setRemoved(previous => ({ ...previous, [device.id]: true }));
     for (const [id, intent] of Object.entries(intentsRef.current)) {
       const device = result.devices.find(item => item.id === id);
       if (device?.state === 'revoked') updateIntent(id, null);
-      else if (!result.lastError && intent.sent && intent.submitted && device?.state === 'approved' && sameGrants(device.grants, intent.sent)) {
-          updateIntent(id, null); setConfirmed(previous => ({ ...previous, [id]: true }));
+      else if (!result.lastError && result.enabled && intent.sent && intent.submitted && device?.state === 'approved' && sameGrants(device.grants, intent.sent)) {
+          updateIntent(id, null); setConfirmed(previous => ({ ...previous, [id]: intent.sent }));
       }
     }
     if (!result.repoValid || !result.node.compatible) setAdvanced(true);
@@ -101,7 +105,7 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       const current = generation.current;
       if (!lock.current) {
         try { const result = await api('android.status', {}); if (!cancelled && !lock.current && current === generation.current) acceptStatus(result); }
-        catch (e) { if (!cancelled && current === generation.current) setError(e.message); }
+        catch (e) { if (!cancelled && current === generation.current) { setConfirmed({}); setError(e.message); } }
       }
       if (!cancelled) timer = setTimeout(read, 3000);
     };
@@ -117,7 +121,7 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       await action();
       const result = await api('android.status', {});
       if (mounted.current) return { status: acceptStatus(result) };
-    } catch (e) { if (mounted.current) setError(e.message); return { error: e }; }
+    } catch (e) { if (mounted.current) { setConfirmed({}); setError(e.message); } return { error: e }; }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   };
   const submit = async (device, selection, selectedProjects = []) => {
@@ -161,7 +165,7 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       <Row label="Dispositivo"><div className="st-actions">{(device.state === 'pending' || intents?.[device.id]?.sent) && <button className="st-btn is-primary" disabled={changing || !status.workspacesAvailable || (device.state === 'pending' && !validSas(device))} onClick={() => submit(device, intents?.[device.id]?.selection ?? { grants: standardGrants(status.workspaces), acknowledgeAgentAuthority: true }, intents?.[device.id]?.selectedProjects)}>Permitir</button>}
       <button className="st-btn is-danger" disabled={changing} onClick={() => { updateIntent(device.id, null); setConfirmed(previous => ({ ...previous, [device.id]: false })); setRemoved(previous => ({ ...previous, [device.id]: true })); run(() => api('android.revoke', { id: device.id })); }}>{device.state === 'pending' ? 'Rechazar' : 'Quitar'}</button></div></Row>
       {intents?.[device.id]?.sent && <Row label="Permisos sin confirmar" hint={intents[device.id].error}><button className="st-btn" disabled={changing} onClick={() => run(async () => {})}>Reintentar comprobación</button></Row>}
-    </Group><details className="st-details"><summary>{device.state === 'pending' ? 'Personalizar permisos' : 'Permisos'}</summary><DevicePermissions device={device} workspaces={status.workspaces} workspacesAvailable={status.workspacesAvailable} busy={changing} intent={intents?.[device.id]} updateIntent={updateIntent} submit={submit} confirmed={confirmed?.[device.id]} /></details></div>)}
+    </Group><details className="st-details"><summary>{device.state === 'pending' ? 'Personalizar permisos' : 'Permisos'}</summary><DevicePermissions device={device} workspaces={status.workspaces} workspacesAvailable={status.workspacesAvailable} busy={changing} intent={intents?.[device.id]} updateIntent={updateIntent} submit={submit} confirmed={!status.lastError && status.enabled && device.state === 'approved' && confirmed?.[device.id] && sameGrants(device.grants, confirmed[device.id])} /></details></div>)}
     {Object.entries(intents || {}).filter(([id]) => !status?.devices.some(device => device.id === id)).map(([id, intent]) => <div className="st-device" key={id}><Group title={`${intent.device.name || 'Teléfono Android'} · No disponible`}>
       <p className="st-error" role="alert">Permisos sin confirmar. El dispositivo no está disponible; se conserva el borrador. {intent.error}</p>
       <p className="st-note">Borrador: {intent.selection.grants.length} permisos en {new Set(intent.selection.grants.map(grant => grant.workspaceId)).size} proyectos; reconocimiento {intent.selection.acknowledgeAgentAuthority ? 'activado' : 'pendiente'}.</p>
