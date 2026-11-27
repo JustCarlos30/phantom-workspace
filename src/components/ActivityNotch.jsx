@@ -9,7 +9,7 @@ import { TONES } from '../hooks/session-state.mjs';
 // Con `summary` (vocabulario de session-state) pinta palabra + acción + tiempo; sin él conserva la salida anterior.
 export function TerminalActivityStatus({ session, compact = false, panelState, summary }) {
   if (summary) return <>
-    <span className="panel-state" data-state={panelState} data-tone={TONES.includes(summary.tone) ? summary.tone : 'idle'}><i className="panel-state-mark" aria-hidden="true" />{summary.label}</span>
+    <span className="panel-state" data-state={panelState} data-tone={TONES.includes(summary.tone) ? summary.tone : 'idle'} title={summary.label}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{summary.label}</span></span>
     {summary.now && <span className="panel-now" title={summary.nowDetail || summary.now}>{summary.now}</span>}
     {summary.age && <span className="panel-age">{summary.age}</span>}
   </>;

@@ -25,6 +25,18 @@ test('chat.css ya no sube el header a 56 px con :has()', () => {
   assert.doesNotMatch(chatCss, /\.node-header\s*\{[^}]*panel-header-session/);
 });
 
+test('los icon-button del header de terminal no se encogen', () => {
+  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.icon-button \{ flex: none; \}/);
+});
+
+test('el contenedor estrecho oculta la palabra de estado visualmente y el componente la envuelve', () => {
+  const rule = canvasCss.match(/@container terminal-header \(max-width: 300px\) \{[^\n]*panel-state-word \{([^}]*)\}/);
+  assert.ok(rule, 'regla @container con panel-state-word');
+  assert.match(rule[1], /clip: rect\(0 0 0 0\)/);
+  assert.doesNotMatch(rule[1], /display: none/);
+  assert.match(notch, /<span className="panel-state-word">\{summary\.label\}<\/span>/);
+});
+
 test('CanvasNode y TerminalActivityStatus usan session-state', () => {
   assert.match(node, /from '\.\.\/\.\.\/hooks\/session-state\.mjs'/);
   assert.match(node, /sessionState\(/);
