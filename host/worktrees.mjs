@@ -52,3 +52,63 @@ export async function prepareTerminalDirectory(store, workspace, node) {
   await git(source, ['worktree', 'add', '-b', branch, cwd, 'HEAD']);
   return { cwd: canonicalFolder(cwd), worktree: { path: cwd, branch, source, createdAt: new Date().toISOString() }, worktreeReason: null };
 }
+
+function realOrResolved(target) {
+  try { return fs.realpathSync(target); } catch { return path.resolve(target); }
+}
+
+// Frees a closed terminal's worktree only when nothing would be lost: clean, merged, unlocked.
+export async function releaseTerminalWorktree(store, workspace, worktree) {
+  const branch = worktree?.branch || null;
+  const parent = realOrResolved(path.join(store.dir, 'worktrees', workspace.id));
+  const target = worktree?.path ? path.join(realOrResolved(path.dirname(path.resolve(worktree.path))), path.basename(worktree.path)) : '';
+  const result = (status, reason, extra = {}) => ({ status, reason, path: target || worktree?.path || null, branch, ...extra });
+  const relative = target ? path.relative(parent, target) : '';
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return result('kept', 'foreign');
+  try {
+    const source = canonicalFolder(worktree.source || workspace.canonicalPath || workspace.path);
+    if (!fs.existsSync(target)) {
+      await git(source, ['worktree', 'prune']);
+    } else {
+      if (await git(target, ['status', '--porcelain'])) return result('kept', 'changes');
+      if (branch && Number(await git(source, ['rev-list', '--count', `HEAD..refs/heads/${branch}`])) > 0) return result('kept', 'unmerged');
+      const list = await git(source, ['worktree', 'list', '--porcelain']);
+      const entry = list.split(/\n\n+/).find(block => { const line = block.split('\n').find(l => l.startsWith('worktree ')); return line && realOrResolved(line.slice(9)) === realOrResolved(target); });
+      if (entry && entry.split('\n').some(l => l === 'locked' || l.startsWith('locked '))) return result('kept', 'locked');
+      await git(source, ['worktree', 'remove', target]);
+    }
+    if (branch) {
+      try { await git(source, ['branch', '-d', branch]); }
+      catch (error) { return result('removed', 'branch-kept', { message: String(error.stderr || error.message || error).trim() }); }
+    }
+    return result('removed', 'released');
+  } catch (error) {
+    return result('kept', 'error', { message: String(error.stderr || error.message || error).trim() });
+  }
+}
+
+export async function sweepTerminalWorktrees(store, workspace) {
+  const parent = path.join(store.dir, 'worktrees', workspace.id);
+  let names;
+  try { names = fs.readdirSync(parent, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); }
+  catch { return []; }
+  const source = canonicalFolder(workspace.canonicalPath || workspace.path);
+  let list;
+  try { list = await git(source, ['worktree', 'list', '--porcelain']); }
+  catch { return []; }
+  const branches = new Map();
+  for (const block of list.split(/\n\n+/)) {
+    const lines = block.split('\n'), wt = lines.find(l => l.startsWith('worktree ')), br = lines.find(l => l.startsWith('branch '));
+    if (wt) branches.set(realOrResolved(wt.slice(9)), br ? br.slice(7).replace(/^refs\/heads\//, '') : null);
+  }
+  const nodes = workspace.nodes || [];
+  const ids = new Set(nodes.map(n => n.id));
+  const used = new Set(nodes.map(n => n.data?.worktree?.path).filter(Boolean).map(p => realOrResolved(p)));
+  const results = [];
+  for (const name of names) {
+    const full = path.join(parent, name);
+    if (ids.has(name) || used.has(realOrResolved(full))) continue;
+    results.push(await releaseTerminalWorktree(store, workspace, { path: full, branch: branches.get(realOrResolved(full)) ?? null, source }));
+  }
+  return results;
+}
