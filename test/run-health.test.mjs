@@ -42,6 +42,18 @@ test('detects a repeated action loop', () => {
   assert.match(result.reason, /loop/);
 });
 
+test('tres Edit al mismo archivo con args distintos no son bucle', () => {
+  const events = [event(0, 'run.started')];
+  for (let i = 0; i < LOOP_THRESHOLD; i++) events.push(event(i + 1, 'action.intended', { callID: `e${i}`, tool: 'edit', args: { filePath: 'same.mjs', old_string: `a${i}`, new_string: 'b' } }));
+  assert.equal(summarizeRunHealth(events, start + 10_000).looping, false);
+});
+
+test('tres llamadas idénticas (claves en otro orden) sí son bucle', () => {
+  const events = [event(0, 'run.started')];
+  for (let i = 0; i < LOOP_THRESHOLD; i++) events.push(event(i + 1, 'action.intended', { callID: `e${i}`, tool: 'edit', args: i % 2 ? { filePath: 'same.mjs', old_string: 'a' } : { old_string: 'a', filePath: 'same.mjs' } }));
+  assert.equal(summarizeRunHealth(events, start + 10_000).looping, true);
+});
+
 test('counts children once and records terminal children', () => {
   const result = summarizeRunHealth([event(0, 'run.started'), event(1, 'child.started', { id: 'one' }), event(2, 'child.completed', { id: 'one' }), event(3, 'child.started', { id: 'two' })], start + 4_000);
   assert.deepEqual(result.children, { done: 1, total: 2 });

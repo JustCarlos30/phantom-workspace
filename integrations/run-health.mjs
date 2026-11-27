@@ -15,6 +15,18 @@ function actionTarget(data) {
   return args.filePath ?? args.path ?? args.pattern ?? args.command ?? args.url ?? args.description ?? '';
 }
 
+const stable = value => Array.isArray(value) ? value.map(stable)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
+
+// Stable hash of the call arguments; empty when the event carries none (keeps the old signature).
+function argsFingerprint(args) {
+  if (args === undefined || args === null) return '';
+  const text = JSON.stringify(stable(args)) ?? '';
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${text.length}:${hash.toString(36)}`;
+}
+
 export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
   const stallMs = opts.stallMs ?? STALL_THRESHOLD_MS;
   const loopWindowMs = opts.loopWindowMs ?? LOOP_WINDOW_MS;
@@ -75,7 +87,7 @@ export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
   const ended = ['completed', 'blocked', 'cancelled'].includes(phase);
   const elapsedMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(first));
   const idleMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(last));
-  const signatures = selected.filter(event => event.type === 'action.intended' && timestamp(event) >= clock - loopWindowMs).map(event => `${event.data?.tool ?? ''}\0${actionTarget(event.data ?? {})}`);
+  const signatures = selected.filter(event => event.type === 'action.intended' && timestamp(event) >= clock - loopWindowMs).map(event => `${event.data?.tool ?? ''}\0${actionTarget(event.data ?? {})}\0${argsFingerprint(event.data?.args)}`);
   const counts = new Map();
   for (const signature of signatures) counts.set(signature, (counts.get(signature) ?? 0) + 1);
   const looping = !ended && [...counts.values()].some(count => count >= loopThreshold);
