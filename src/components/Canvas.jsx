@@ -674,7 +674,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     menu: (...args) => latest.current.onMenu(...args),
     focus: id => latest.current.onFocus(id),
     watchAudio: node => latest.current.watchAudio(node),
-    chatPulse: (id, pulse, state = 'rest') => setChatPulses(current => current[id]?.pulse === pulse && current[id]?.state === state ? current : { ...current, [id]: { pulse, state } }),
+    chatPulse: (id, pulse, state = 'rest', summary = null) => setChatPulses(current => current[id]?.pulse === pulse && current[id]?.state === state && JSON.stringify(current[id]?.summary ?? null) === JSON.stringify(summary) ? current : { ...current, [id]: { pulse, state, summary } }),
     select: ids => latest.current.onSelect(ids),
     press: (...args) => latest.current.press(...args),
     click: (...args) => latest.current.click(...args),

@@ -75,7 +75,7 @@ export function useTerminalJourney({ node, tail, connected = true, enabled = tru
 }
 
 // Una terminal sin nada que contar (sin plan, run ni actividad) no pinta franja.
-export const journeyVisible = view => !!view && (view.needsAttention || !!view.activity || view.phases.length > 0 || !!view.blocker || ['working', 'error', 'review'].includes(view.tone));
+export const journeyVisible = view => !!view && (view.needsAttention || !!view.activity || view.phases.length > 0 || !!view.blocker || ['working', 'error'].includes(view.tone));
 
 // El detalle del bloqueo (con sus acciones) y el registro viven aquí; el resto del progreso lo muestra TerminalJourney.
 export function RunProgress({ run, workspaceId, api, notify }) {

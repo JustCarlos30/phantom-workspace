@@ -388,7 +388,9 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const failing = journey.tone === 'error';
   const pulse = !chat || needsYou || running || delegating ? basePulse : finishedRun && ackedRun !== finishedRun.id ? 'pulse-attention' : failing && !basePulse ? 'pulse-error' : basePulse;
   const panelState = needsYou ? 'attention' : running || delegating ? 'working' : error || failing || last?.status === 'error' || finishedRun ? 'error' : last?.role === 'assistant' && last.status === 'done' || delegation.outcome === 'turn' ? 'finished' : 'rest';
-  useEffect(() => { onPulse?.(node.id, pulse, panelState); }, [onPulse, node.id, pulse, panelState]);
+  const summary = { tone: journey.tone, label: journey.state.label, detail: journey.detail, now: journey.activity?.label || '', nowDetail: journey.activity?.detail || '', age: journey.activity?.age || '' };
+  const summaryKey = JSON.stringify(summary);
+  useEffect(() => { onPulse?.(node.id, pulse, panelState, JSON.parse(summaryKey)); }, [onPulse, node.id, pulse, panelState, summaryKey]);
   useEffect(() => () => onPulse?.(node.id, ''), [onPulse, node.id]);
   // Follow the reply while the reader is at the end; never yank them back up.
   useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, overview, focused, pendingAsks.length]);

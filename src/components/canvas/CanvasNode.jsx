@@ -10,6 +10,8 @@ import { ToolPanel as ToolPanelContent } from '../ToolPanels';
 import { TerminalActivityStatus } from '../ActivityNotch';
 import { PANEL_ICONS } from '../PanelIcons';
 import { pulseState } from '../../hooks/terminalBorderState.mjs';
+import { sessionState, stepState } from '../../hooks/session-state.mjs';
+import { ProviderGlyph, providerKey } from '../Glyphs';
 import { useSessionAlerts } from '../../hooks/useSessionAlerts';
 import { useChat } from '../../hooks/useChat';
 import ReferencePanelContent from '../References';
@@ -32,6 +34,21 @@ const ReferencePanel = React.memo(function ReviewReference(props) {
 });
 export const ReviewContext = React.createContext(null);
 const NO_ACTIVITY = {};
+const ENGINES = { claude: 'Claude', opencode: 'OpenCode', codex: 'Codex', agent: 'el agente' };
+// Palabra y tono del header desde el pulso, con el vocabulario de sessionState.
+const PANEL_WORDS = {
+  attention: sessionState({ turn: true }),
+  working: sessionState({ running: true }),
+  finished: sessionState({ run: { phase: 'completed' } }),
+  error: { tone: 'error', label: stepState('error').word },
+  rest: sessionState({}),
+};
+// El resumen del chat aporta palabra y acción; el pulso decide el tono para no contradecir el borde vivo.
+function headerSummary(panelState, chat) {
+  const base = PANEL_WORDS[panelState] || PANEL_WORDS.rest;
+  const own = chat && chat.tone === base.tone && panelState !== 'finished';
+  return { tone: base.tone, label: own ? chat.label || base.label : base.label, now: chat?.now || '', nowDetail: chat?.nowDetail || '', age: chat?.age || '' };
+}
 
 export function ChatAlertWatcher({ node, workspaceId, api, connected, notify }) {
   const { chat } = useChat({ workspaceId, nodeId: node.id, provider: node.data.chat.provider, api, connected });
@@ -61,13 +78,16 @@ const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive
   const titleRef = useCallback(element => handlers.titleButton(node.id, element), [handlers, node.id]);
   const enlarge = useCallback(() => handlers.focus(node.id), [handlers, node.id]);
   const pulse = pulseState(node, activity, chatPulse?.pulse);
-  const state = node.data?.chat?.provider ? chatPulse?.state || 'rest' : ({ 'pulse-attention': 'attention', 'pulse-turn': 'attention', 'pulse-working': 'working', 'pulse-success': 'finished', 'pulse-error': 'error' }[pulse] || 'rest');
+  const provider = node.data?.chat?.provider;
+  const state = provider ? chatPulse?.state || 'rest' : ({ 'pulse-attention': 'attention', 'pulse-turn': 'attention', 'pulse-working': 'working', 'pulse-success': 'finished', 'pulse-error': 'error' }[pulse] || 'rest');
+  const summary = node.type === 'terminal' ? headerSummary(state, provider ? chatPulse?.summary : null) : null;
+  const engine = provider ? ENGINES[providerKey(provider, 'agent')] || provider : 'la terminal';
   return <article ref={panel} data-node-id={node.id} data-type={node.type} data-panel-state={state} aria-current={selected || undefined} data-role={node.data?.role || undefined} className={`canvas-node ${selected ? 'selected' : ''} ${flash ? 'map-flash' : ''} ${isFocused ? 'focused' : ''} ${small ? 'overview' : ''} ${compact ? 'compact' : ''} ${preview ? 'is-dragging' : ''} ${pulse}`} style={{ left: geometry.x, top: geometry.y, width: geometry.width, height: geometry.height, display: anyFocused && !isFocused ? 'none' : undefined }} onPointerDownCapture={e => handlers.press(e, node.id)} onClick={e => handlers.click(e, node.id)} onContextMenu={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; e.preventDefault(); e.stopPropagation(); handlers.menu(node.id, e.clientX, e.clientY); }}>
     {state === 'working' && <ActivityTrace state="pulse-working" />}
     <header className="node-header" onPointerDown={e => { if (!e.target.closest('button,input') && !anyFocused) handlers.begin(e, 'move', node); }} onDoubleClick={e => { if (!e.target.closest('button,input')) handlers.focus(isFocused ? null : node.id); }}>
-      <span className="node-glyph" data-type={node.type} aria-hidden="true"><Icon size={14} /></span><div className="node-title">{editing ? <><input ref={handlers.renameInput} className="inline-name-input" aria-label="Nombre del panel" aria-invalid={!!editing.error} aria-describedby={editing.error ? `name-error-${node.id}` : undefined} value={editing.value} readOnly={editing.saving} onChange={e => handlers.renameChange(e.target.value)} onPointerDown={e => e.stopPropagation()} onBlur={() => handlers.renameCommit(false)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); handlers.renameCommit(true); } if (e.key === 'Escape') { e.preventDefault(); handlers.renameCancel(); } }} />{editing.error && <span className="inline-name-error" id={`name-error-${node.id}`} role="alert">{editing.error}</span>}</> : <button ref={titleRef} className="title-button" title="Renombrar panel" onClick={() => handlers.renameStart(node)}>{node.title}</button>}{node.data?.role === 'orchestrator' && !editing && <span className="node-role" title="Sesión orquestadora: ordena e incorpora el trabajo de las terminales">Orquestador</span>}</div>
+      {node.type === 'terminal' ? <span className="node-glyph" data-type={node.type} data-provider={provider ? providerKey(provider, 'agent') : undefined} role="img" aria-label={`Responde ${engine}`} title={`Responde ${engine}`}>{provider ? <ProviderGlyph provider={providerKey(provider, 'agent')} /> : <Icon size={14} />}</span> : <span className="node-glyph" data-type={node.type} aria-hidden="true"><Icon size={14} /></span>}<div className="node-title">{editing ? <><input ref={handlers.renameInput} className="inline-name-input" aria-label="Nombre del panel" aria-invalid={!!editing.error} aria-describedby={editing.error ? `name-error-${node.id}` : undefined} value={editing.value} readOnly={editing.saving} onChange={e => handlers.renameChange(e.target.value)} onPointerDown={e => e.stopPropagation()} onBlur={() => handlers.renameCommit(false)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); handlers.renameCommit(true); } if (e.key === 'Escape') { e.preventDefault(); handlers.renameCancel(); } }} />{editing.error && <span className="inline-name-error" id={`name-error-${node.id}`} role="alert">{editing.error}</span>}</> : <button ref={titleRef} className="title-button" title="Renombrar panel" onClick={() => handlers.renameStart(node)}>{node.title}</button>}{node.data?.role === 'orchestrator' && !editing && <span className="node-role" title="Sesión orquestadora: ordena e incorpora el trabajo de las terminales">Orquestador</span>}</div>
       {node.groupId && <span className="mission-chip" title={missionTitle}>{missionTitle || 'Misión'}</span>}
-      <TerminalActivityStatus session={activity} panelState={state} />
+      <TerminalActivityStatus session={activity} panelState={state} summary={summary} />
       {node.type === 'terminal' && <button type="button" className="icon-button session-watch" aria-label="Vigilar sesión" aria-pressed={!!node.data?.watchAlerts} title={node.data?.watchAlerts ? 'Desactivar avisos de esta sesión' : 'Activar avisos de esta sesión'} onClick={() => { handlers.watchAudio(node); onChange(node.id, { data: { ...node.data, watchAlerts: !node.data?.watchAlerts } }); }}><Bell size={14} aria-hidden="true" /></button>}
       <button className="icon-button" aria-label={isFocused ? 'Volver al mapa' : 'Enfocar panel'} title={isFocused ? 'Volver al mapa' : 'Enfocar panel'} onClick={() => handlers.focus(isFocused ? null : node.id)}>{isFocused ? <ArrowLeft size={14} /> : <Maximize2 size={14} />}</button>
       <button className="icon-button" aria-label="Opciones del panel" title="Opciones del panel" onClick={e => handlers.menu(node.id, e.clientX, e.clientY)}><MoreHorizontal size={16} /></button>

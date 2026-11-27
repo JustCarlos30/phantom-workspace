@@ -473,9 +473,9 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   for (const state of ['working', 'error', 'success']) assert.match(canvas, new RegExp(`\\.canvas-node\\.pulse-${state}\\s*\\{\\s*--pulse:`));
   for (const name of ['canvas-ui', 'terminal', 'chat', 'phantom-chat', 'sidebar', 'studio']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
-    // The thread's live mark and verb shine are the only loops allowed, and only in chat.css.
+    // The thread's live mark and verb shine (chat.css) and the header's working mark (canvas-ui.css) are the only loops allowed.
     const loops = [...css.matchAll(/animation\s*:\s*([\w-]+)[^;}]*\binfinite\b/g)].map(match => match[1]);
-    assert.deepEqual(loops.filter(loop => !(name === 'chat' && ['pc-live', 'pc-shine'].includes(loop))), [], `${name}: no continuous material/status animation`);
+    assert.deepEqual(loops.filter(loop => !(name === 'chat' && ['pc-live', 'pc-shine'].includes(loop)) && !(name === 'canvas-ui' && loop === 'panel-state-breathe')), [], `${name}: no continuous material/status animation`);
   }
 });
 

@@ -12,7 +12,6 @@
   --pc-add: var(--success); --pc-del: var(--danger); --pc-caution: var(--attention);
   --pc-solid: var(--on); --pc-solid-ink: var(--on-ink); }
 .pc[data-provider="opencode"] { --pc-hue: var(--hue-opencode); }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .node-header { height: var(--panel-header-session); min-height: var(--panel-header-session); }
 .canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace { --trace-duration: 7s; }
 .canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(1) { --L: 14px !important; }
 .canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(2) { --L: 10px !important; }

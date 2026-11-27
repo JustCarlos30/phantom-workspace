@@ -38,8 +38,8 @@
 .pt-state.is-idle { background: none; padding: 0; }
 /* Static state dots keep real status visible without a repaint loop. */
 .pt-focus .status-dot, .pt-card .status-dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--muted); flex-shrink: 0; }
-.pt-focus .status-dot.running, .pt-card .status-dot.running { background: var(--success); }
-.pt-focus .status-dot.connecting, .pt-card .status-dot.connecting { background: var(--warning); }
+.pt-focus .status-dot.running, .pt-card .status-dot.running { background: var(--muted); }
+.pt-focus .status-dot.connecting, .pt-card .status-dot.connecting { background: var(--ink-3); }
 .pt-focus .status-dot.disconnected, .pt-card .status-dot.disconnected { background: var(--danger); }
 
 /* Header joins the identity block for terminal nodes. */
@@ -65,11 +65,9 @@
 .pt-run { --run-tone: var(--ink-3); flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2) var(--s-4); border-radius: var(--r-row); background: var(--surface-2); font-size: 12px; color: var(--muted); }
 .pt-run[data-tone="working"] { --run-tone: var(--working); }
 .pt-run[data-tone="attention"] { --run-tone: var(--attention); }
-.pt-run[data-tone="review"] { --run-tone: var(--success); }
 .pt-run[data-tone="error"] { --run-tone: var(--danger); }
-/* El estado del bloque es una marca compacta en su tinta (terminado = verde), nunca un fondo teñido. */
+/* El estado del bloque es una marca compacta en su tinta (terminado sin verificar = tinta), nunca un fondo teñido. */
 .pt-run-toggle::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: var(--s-2); border-radius: var(--r-pill); vertical-align: middle; color: var(--run-tone); background: currentColor; }
-.pt-run[data-tone="review"] .pt-run-toggle { color: var(--run-tone); }
 .pt-run-blocker { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
 .pt-run-blocker > strong { color: var(--danger); }
 .pt-run-blocker p { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
@@ -145,9 +143,9 @@
 .terminal-panel.pt-focus { background: var(--terminal-bg); padding: 0; color: var(--ink); container-type: inline-size; }
 .pt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-4); background: var(--surface); flex-shrink: 0; }
 .pt-bar-identity { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); flex: 1; min-width: 0; font-size: 12px; }
-.pt-context { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 40px; padding: 0 var(--s-4) var(--s-2); background: var(--surface); color: var(--muted); font-size: 12px; flex-shrink: 0; }
+.pt-context { display: flex; flex: 1; align-items: center; gap: var(--s-3); min-width: 0; color: var(--muted); font-size: 12px; }
 .pt-context .pt-chip { display: inline-flex; flex: 1; min-width: 0; max-width: none; padding: 0; background: transparent; }
-.pt-context .pt-session { display: inline-flex; padding: 0; }
+.pt-context .pt-session { display: inline-flex; padding: 0; color: var(--ink); }
 .pt-bar-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .pt-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 260px; padding: 0 10px; border-radius: var(--r-pill); background: var(--fill); color: var(--muted); font-size: 12px; }
 .pt-chip > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

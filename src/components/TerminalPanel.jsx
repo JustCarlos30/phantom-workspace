@@ -12,7 +12,7 @@ import AgentIdentity from './AgentIdentity';
 import PlanPhases from './PlanPhases';
 import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
 import { planSummary } from '../hooks/plan-view.mjs';
-import { AgentState, ProviderBadge, RunProgress, effectiveStatus, journeyVisible, locationOf, providerOf, sessionLabel, useTerminalJourney } from './TerminalCard';
+import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { ModeSwitch } from './ChatCard';
 
@@ -210,7 +210,10 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
       <div className="pt-bar-identity">
         <ModeSwitch node={node} workspace={workspace} api={api} notify={notify} />
         {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
-        {effectiveStatus(agent, tail?.screenState) && <AgentState agent={agent} status={effectiveStatus(agent, tail?.screenState)} />}
+        <div className="pt-context" aria-label="Contexto de la terminal">
+          <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={13} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={13} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
+          {status !== 'running' && <span className="pt-session" role="status"><i className={`status-dot ${status}`} aria-hidden="true" />{statusLabel}</span>}
+        </div>
       </div>
       <div className="pt-bar-tools">
         <button type="button" title="Dictar en esta terminal · Ctrl/Cmd + Shift + M" aria-label="Dictar en esta terminal" disabled={!connected || status !== 'running'} onClick={() => openDictation(destination.current)}><Mic size={15} strokeWidth={1.75} /></button>
@@ -221,10 +224,6 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
         </div>
         {status === 'running' && <button type="button" className="pt-stop" title="Terminar proceso" aria-label="Terminar proceso" onClick={() => api('terminal.stop', { sessionId }).catch(e => notify(e.message, 'error'))}><Square size={11} strokeWidth={1.75} /></button>}
       </div>
-    </div>
-    <div className="pt-context" aria-label="Contexto de la terminal">
-      <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={13} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={13} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
-      <span className="pt-session" role="status"><i className={`status-dot ${status}`} aria-hidden="true" />{statusLabel}</span>
     </div>
     <AgentIdentity node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
     {(showJourney || (!overview && agent.run)) && <div className="pt-journey" data-tone={journey.tone}>
