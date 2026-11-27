@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildAppPairingPayload, parseAppPairingPayload, buildBrowserPairingUrl, readBrowserPairingCode, qrMatrix } from '../src/phone-pairing.mjs';
-import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement } from '../src/phone-permissions.mjs';
+import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants } from '../src/phone-permissions.mjs';
+import { AndroidGateway } from '../host/android-gateway.mjs';
 
 async function payload(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-qr-'));
@@ -72,7 +73,7 @@ test('UI pasa expiry ISO/numérico, oculta QR inválido y ofrece recuperación s
     let index = 0;
     const states = [{ enabled: true, pairingExpiresAt: expiresAt, devices: [], interfaces: [], node: {}, repoValid: true }, '', '', '0', fixed.bootstrap, { code: fixed.code, expiresAt: expiry }, true, false, '', false, now];
     const effects = [];
-    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), (...args) => effects.push(args), 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement);
+    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'projectActions', 'chatActions', 'profileGrants', 'sameGrants', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), (...args) => effects.push(args), 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants);
     const tree = component({ workspace: { id: 'test', name: 'Test' }, api: () => {} });
     const nodes = [];
     const visit = node => { if (Array.isArray(node)) return node.forEach(visit); if (node && typeof node === 'object') { nodes.push(node); visit(node.children); } };
@@ -104,7 +105,7 @@ test('UI pendiente muestra SAS y bloquea Permitir sin SAS válido', async () => 
     let index = 0;
     const device = { id: 'd1', name: 'Tel', state: 'pending', keyFingerprint: 'a'.repeat(64), ...(sas === undefined ? {} : { sas }) };
     const states = [{ enabled: true, workspacesAvailable: true, workspaces: [], devices: [device], interfaces: [], node: { compatible: true }, repoValid: true }, '', '', '0', null, null, false, false, '', false, Date.now()];
-    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), () => {}, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement);
+    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'projectActions', 'chatActions', 'profileGrants', 'sameGrants', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), () => {}, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants);
     const tree = component({ workspace: { id: 'w', name: 'W' }, api: () => {} });
     const nodes = [];
     const visit = node => { if (Array.isArray(node)) return node.forEach(visit); if (node && typeof node === 'object') { nodes.push(node); visit(node.children); } };
@@ -115,6 +116,209 @@ test('UI pendiente muestra SAS y bloquea Permitir sin SAS válido', async () => 
     assert.equal(allow.props.disabled, sas !== '123456');
     assert.equal(shown.children.join(''), sas === '123456' ? '123 456' : '—');
   }
+});
+
+async function permissionsHarness(initial, { approve } = {}) {
+  const { transformWithEsbuild } = await import('vite');
+  const source = fs.readFileSync(new URL('../src/components/AndroidGatewaySettings.jsx', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '').replace('export default function', 'function');
+  const { code } = await transformWithEsbuild(source, 'AndroidGatewaySettings.jsx', { loader: 'jsx', jsx: 'transform' });
+  const slots = new Map(), effects = [], timers = [], calls = [];
+  let current, index, remote = initial, tree;
+  const React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }), Fragment: 'fragment' };
+  const useState = initialValue => {
+    const state = current, i = index++;
+    if (!(i in state)) state[i] = typeof initialValue === 'function' ? initialValue() : initialValue;
+    return [state[i], value => { state[i] = typeof value === 'function' ? value(state[i]) : value; }];
+  };
+  const useRef = value => { const state = current, i = index++; return state[i] ||= { current: value }; };
+  const useEffect = (fn, deps) => {
+    const state = current, i = index++, previous = state[i];
+    if (!previous || !deps || deps.some((v, n) => v !== previous.deps?.[n])) {
+      effects.push(() => { previous?.cleanup?.(); state[i] = { deps, cleanup: fn() }; });
+    }
+  };
+  const api = async (method, params) => {
+    calls.push({ method, params });
+    if (method === 'android.status') { if (remote instanceof Error) throw remote; return remote; }
+    if (method === 'android.approve' && approve) return approve(params);
+    return {};
+  };
+  const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'projectActions', 'chatActions', 'profileGrants', 'sameGrants', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'document', code + '\nreturn AndroidGatewaySettings;')(
+    React, useState, useRef, useEffect, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants,
+    fn => { timers.push(fn); return fn; }, () => {}, () => 1, () => {}, { hidden: false, addEventListener() {}, removeEventListener() {} });
+  const render = () => {
+    const visited = new Set();
+    const walk = (node, key) => {
+      if (Array.isArray(node)) return node.map((child, i) => walk(child, `${key}/${i}`));
+      if (!node || typeof node !== 'object') return node;
+      if (typeof node.type === 'function') {
+        const id = `${key}:${node.type.name}`; visited.add(id);
+        if (!slots.has(id)) slots.set(id, []);
+        current = slots.get(id); index = 0;
+        return walk(node.type(node.props), id);
+      }
+      return { ...node, children: walk(node.children, key) };
+    };
+    tree = walk({ type: component, props: { workspace: {}, api }, children: [] }, 'root');
+    for (const key of slots.keys()) if (!visited.has(key)) slots.delete(key);
+    while (effects.length) effects.shift()();
+    return tree;
+  };
+  const settle = async () => { for (let i = 0; i < 5; i++) { await Promise.resolve(); render(); } };
+  const nodes = () => { const all = []; const walk = n => { if (Array.isArray(n)) n.forEach(walk); else if (n && typeof n === 'object') { all.push(n); walk(n.children); } }; walk(tree); return all; };
+  const text = n => typeof n === 'string' || typeof n === 'number' ? String(n) : Array.isArray(n) ? n.map(text).join('') : n && typeof n === 'object' ? (n.type === 'Group' ? n.props.title || '' : '') + text(n.children) : '';
+  const button = label => nodes().find(n => n.type === 'button' && text(n) === label);
+  const click = async label => { const node = button(label); assert.ok(node, `Falta botón ${label}`); assert.ok(!node.props.disabled); await node.props.onClick(); await settle(); };
+  render(); await settle();
+  return { calls, nodes, text: () => text(tree), button, click, settle, setRemote: value => { remote = value; }, poll: async () => { const timer = timers.shift(); assert.ok(timer); await timer(); await settle(); }, submit: async () => { const form = nodes().find(n => n.type === 'form' && nodesIn(n).some(x => x.type === 'button' && ['Actualizar permisos', 'Aprobar'].includes(text(x)))); assert.ok(form); await form.props.onSubmit({ preventDefault() {} }); await settle(); } };
+}
+
+function nodesIn(node) { const out = []; const walk = n => { if (Array.isArray(n)) n.forEach(walk); else if (n && typeof n === 'object') { out.push(n); walk(n.children); } }; walk(node); return out; }
+
+const projectA = '11111111-1111-4111-8111-111111111111', projectB = '22222222-2222-4222-8222-222222222222';
+const catalog = [{ id: projectA, name: 'Uno', nodes: [{ id: 'term', type: 'terminal', title: 'Shell' }] }, { id: projectB, name: 'Dos', nodes: [{ id: 'note', type: 'note', title: 'Nota' }] }];
+const phone = { id: 'device', name: 'Tel', state: 'approved', keyFingerprint: 'a'.repeat(64), grants: [{ workspaceId: projectB, nodeId: 'note', capabilities: ['read', 'notes.list'] }] };
+const status = devices => ({ enabled: true, workspaces: catalog, devices, interfaces: [], node: { compatible: true }, repoValid: true });
+const toggle = async (h, label, value = true) => { const control = h.nodes().find(n => n.type === 'Switch' && n.props.label === label); assert.ok(control, label); control.props.onChange(value); await h.settle(); };
+
+test('edición sobrevive ausencia, polling, comprobación y reenvío explícito hasta coincidencia exacta', async () => {
+  const h = await permissionsHarness(status([phone]));
+  await toggle(h, 'Seleccionar Uno'); await h.click('Aplicar perfil'); await toggle(h, 'Entiendo que el teléfono actuará con la autoridad del agente');
+  h.setRemote(status([])); await h.submit();
+  const sent = h.calls.filter(c => c.method === 'android.approve').at(-1).params.grants;
+  assert.deepEqual(sent.find(g => g.nodeId === 'note'), phone.grants[0]);
+  assert.match(h.text(), /No disponible/); assert.match(h.text(), /Permisos sin confirmar/);
+  await h.poll(); assert.match(h.text(), /Borrador:/);
+  h.setRemote(status([{ ...phone, grants: phone.grants }])); await h.click('Reintentar comprobación');
+  assert.match(h.text(), /Permisos sin confirmar/); assert.ok(h.button('Permitir'));
+  assert.equal(h.nodes().find(n => n.type === 'Switch' && n.props.label === 'Shell: escribir en la terminal').props.checked, true);
+  h.setRemote(status([{ ...phone, grants: [...sent].reverse().map(g => ({ ...g, capabilities: [...g.capabilities].reverse() })) }]));
+  await h.submit(); assert.equal(h.calls.filter(c => c.method === 'android.approve').length, 2);
+  assert.match(h.text(), /Permisos confirmados en el gateway/); assert.doesNotMatch(h.text(), /Permisos sin confirmar/);
+});
+
+test('revocación explícita durante recuperación elimina borrador y no resucita', async () => {
+  const h = await permissionsHarness(status([phone]));
+  await toggle(h, 'Seleccionar Uno'); await h.click('Aplicar perfil'); await toggle(h, 'Entiendo que el teléfono actuará con la autoridad del agente');
+  h.setRemote(status([])); await h.submit();
+  h.setRemote(status([{ ...phone, state: 'revoked' }])); await h.poll();
+  assert.doesNotMatch(h.text(), /Permisos sin confirmar|Borrador:|No disponible/);
+  h.setRemote(status([])); await h.poll(); assert.doesNotMatch(h.text(), /No disponible/);
+  assert.equal(h.calls.filter(c => c.method === 'android.approve').length, 1);
+});
+
+test('aprobación rápida no confirma estado pendiente ni grants parciales en polling', async () => {
+  const pending = { ...phone, state: 'pending', sas: '123456', grants: [] };
+  const h = await permissionsHarness(status([pending]));
+  await h.click('Permitir'); assert.match(h.text(), /Permisos sin confirmar/);
+  const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+  h.setRemote(status([{ ...pending, state: 'approved', grants: sent.slice(0, 1) }])); await h.poll();
+  assert.match(h.text(), /Permisos sin confirmar/); assert.ok(h.button('Permitir'));
+  h.setRemote(status([{ ...pending, state: 'approved', grants: sent }])); await h.click('Reintentar comprobación');
+  assert.match(h.text(), /Permisos confirmados en el gateway/);
+});
+
+test('status obsoleto y fallo de refresco no confirman edición', async () => {
+  const h = await permissionsHarness(status([phone]));
+  await toggle(h, 'Shell: leer');
+  h.setRemote(new Error('red caída')); await h.submit(); assert.match(h.text(), /red caída/);
+  const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+  h.setRemote({ ...status([{ ...phone, grants: sent }]), lastError: 'estado obsoleto' }); await h.poll();
+  assert.match(h.text(), /Permisos sin confirmar/); assert.doesNotMatch(h.text(), /Permisos confirmados/);
+});
+
+test('confirmación previa se invalida en polling ante permisos distintos, pending, ausencia o estado no fresco', async () => {
+  for (const scenario of ['partial', 'pending', 'missing', 'lastError', 'disabled', 'failure']) {
+    const h = await permissionsHarness(status([phone]));
+    await toggle(h, 'Shell: leer');
+    await h.submit();
+    const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+    const approved = { ...phone, grants: sent };
+    h.setRemote(status([approved])); await h.poll();
+    assert.match(h.text(), /Permisos confirmados en el gateway/, scenario);
+    h.setRemote(status([{ ...approved, grants: [...sent].reverse().map(g => ({ ...g, capabilities: [...g.capabilities].reverse() })) }])); await h.poll();
+    assert.match(h.text(), /Permisos confirmados en el gateway/, scenario);
+    const next = {
+      partial: status([{ ...approved, grants: sent.slice(0, 1) }]),
+      pending: status([{ ...approved, state: 'pending', sas: '123456' }]),
+      missing: status([]),
+      lastError: { ...status([approved]), lastError: 'estado obsoleto' },
+      disabled: { ...status([approved]), enabled: false },
+      failure: new Error('refresco fallido'),
+    }[scenario];
+    h.setRemote(next); await h.poll();
+    assert.doesNotMatch(h.text(), /Permisos confirmados en el gateway/, scenario);
+    h.setRemote(status([approved])); await h.poll();
+    assert.doesNotMatch(h.text(), /Permisos confirmados en el gateway/, `${scenario}: confirmación no debe reaparecer sola`);
+  }
+});
+
+test('confirmación de aprobación rápida desaparece si un polling posterior recorta grants', async () => {
+  const pending = { ...phone, state: 'pending', sas: '123456', grants: [] };
+  const h = await permissionsHarness(status([pending]));
+  await h.click('Permitir');
+  const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+  const approved = { ...pending, state: 'approved', grants: sent };
+  h.setRemote(status([approved])); await h.poll();
+  assert.match(h.text(), /Permisos confirmados en el gateway/);
+  h.setRemote(status([{ ...approved, grants: sent.slice(1) }])); await h.poll();
+  assert.doesNotMatch(h.text(), /Permisos confirmados en el gateway/);
+});
+
+test('rechazo de API al eliminar dispositivo conserva recuperación sin éxito', async () => {
+  const h = await permissionsHarness(status([phone]), { approve: () => { throw new Error('Dispositivo no disponible'); } });
+  await toggle(h, 'Shell: leer'); await h.submit();
+  assert.match(h.text(), /vuelve a vincular/); assert.doesNotMatch(h.text(), /Permisos confirmados/);
+  h.setRemote(status([])); await h.poll(); assert.match(h.text(), /No disponible/);
+});
+
+test('Quitar descarta intención y no la recrea en ausencia', async () => {
+  const h = await permissionsHarness(status([phone]));
+  await toggle(h, 'Shell: leer'); await h.submit();
+  h.setRemote(status([])); await h.click('Quitar');
+  assert.doesNotMatch(h.text(), /No disponible|Permisos sin confirmar/);
+});
+
+test('aprobación rápida ausente conserva intención y comprobar no vuelve a aprobar', async () => {
+  const pending = { ...phone, state: 'pending', sas: '123456', grants: [] };
+  const h = await permissionsHarness(status([pending]));
+  h.setRemote(status([])); await h.click('Permitir');
+  assert.match(h.text(), /No disponible/); assert.match(h.text(), /Permisos sin confirmar/);
+  await h.poll(); await h.click('Reintentar comprobación');
+  assert.equal(h.calls.filter(c => c.method === 'android.approve').length, 1);
+  const sent = h.calls.find(c => c.method === 'android.approve').params.grants;
+  h.setRemote(status([{ ...pending, state: 'approved', grants: sent }])); await h.poll();
+  assert.match(h.text(), /Permisos confirmados en el gateway/);
+});
+
+test('revocación parcial de grants no se anuncia como confirmada', async () => {
+  const h = await permissionsHarness(status([phone]));
+  await toggle(h, 'Nota: leer', false);
+  await h.submit();
+  assert.deepEqual(h.calls.find(c => c.method === 'android.approve').params.grants, []);
+  assert.match(h.text(), /Permisos sin confirmar/); assert.doesNotMatch(h.text(), /Permisos confirmados/);
+  await h.poll(); assert.match(h.text(), /Permisos sin confirmar/);
+  h.setRemote(status([{ ...phone, grants: [] }])); await h.poll();
+  assert.match(h.text(), /Permisos confirmados en el gateway/);
+});
+
+test('perfil selecciona varios proyectos y conserva grants ajenos sin wildcard', () => {
+  const third = { id: 'tercero', nodes: [{ id: 'other', type: 'note' }] };
+  const existing = { grants: [{ workspaceId: third.id, nodeId: 'other', capabilities: ['read', 'notes.list'] }] };
+  const result = profileGrants(existing, [...catalog, third], [projectA, projectB]);
+  assert.deepEqual(result.grants[0], existing.grants[0]);
+  assert.ok(result.grants.some(g => g.nodeId === 'term' && g.capabilities.includes('terminal.write')));
+  assert.ok(result.grants.some(g => g.workspaceId === projectB && g.nodeId === `phantom:${projectB}` && g.capabilities.includes('chat.permission.answer')));
+  assert.ok(result.grants.every(g => !g.capabilities.includes('*')));
+});
+
+test('status real incluye nodo opaco sin secretos y su grant llega intacto al submit', async () => {
+  const gateway = new AndroidGateway({ hostDataDir: '/phantom-controls-sin-datos', gatewayDataDir: '/phantom-controls-gateway', repoPath: '/phantom-controls-sin-repo', listWorkspaces: () => catalog.map(w => ({ ...w, nodes: w.nodes.map(n => ({ ...n, data: { secret: 'oculto' } })) })), execFile: (bin, args, options, callback) => callback(null, 'v26.0.0', '') });
+  const fromHost = await gateway.status();
+  assert.ok(fromHost.workspaces[1].nodes.some(n => n.id === 'note')); assert.doesNotMatch(JSON.stringify(fromHost.workspaces), /oculto|secret/);
+  const h = await permissionsHarness({ ...status([phone]), workspaces: fromHost.workspaces });
+  await toggle(h, 'Seleccionar Uno'); await h.click('Aplicar perfil'); await toggle(h, 'Entiendo que el teléfono actuará con la autoridad del agente'); await h.submit();
+  assert.deepEqual(h.calls.find(c => c.method === 'android.approve').params.grants.find(g => g.nodeId === 'note'), phone.grants[0]);
 });
 
 test('matriz QR es cuadrada, booleana y admite un bootstrap realista', async t => {

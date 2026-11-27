@@ -54,6 +54,22 @@ export const environment = {
     { id: 'session-copy', nodeId: 'terminal-demo', workspaceId: 'storybook-project', status: 'running', name: 'Copia de catálogo', worktree: true, cwd: '/synthetic/catalogo', createdAt: date, setup: { status: 'failed', error: 'npm install terminó con el código 1', output: 'npm ERR! network request failed', updatedAt: date } },
   ],
   checks: { available: true, checks: { configured: true, command: 'npm test' } },
+  events: {
+    delivery: {
+      subscribers: [
+        { id: 'node-dev', role: 'terminal', workspaceId: workspace.id, queued: 0, inflight: 0, delivered: 12, retried: 0, coalesced: 1, escalated: 0, dropped: 0, throttled: false, lastDeliveredAt: '2026-01-01T10:00:00.000Z', oldestQueuedAt: null },
+        { id: 'terminal-demo', role: 'terminal', workspaceId: workspace.id, queued: 2, inflight: 0, delivered: 5, retried: 1, coalesced: 0, escalated: 0, dropped: 0, throttled: false, lastDeliveredAt: '2026-01-01T09:30:00.000Z', oldestQueuedAt: Date.now() - 8 * 60000 },
+        { id: `phantom:${workspace.id}`, role: 'chat', workspaceId: workspace.id, queued: 0, inflight: 0, delivered: 7, retried: 0, coalesced: 0, escalated: 1, dropped: 0, throttled: false, lastDeliveredAt: '2026-01-01T09:45:00.000Z', oldestQueuedAt: null },
+      ],
+      totals: { delivered: 24, queued: 2, retried: 1, escalated: 1, dropped: 0 },
+    },
+    workspaces: [{
+      workspaceId: workspace.id,
+      client: { state: 'streaming', cursor: 'c-120', lastEventAt: '2026-01-01T10:00:00.000Z', reconnects: 1, delivered: 120, duplicates: 2 },
+      mapping: { applied: 118, activityOnly: 4, unknown: 0, rejected: 0, unknownTypes: [] },
+      bus: { seq: 120, entities: [], subscribers: 3 },
+    }],
+  },
 };
 export const appearance ={ background: 'plain', accent: 'ivory', intensity: 35, gengar: true, gengarIntensity: 60, pulse: false, concentration: false, grid: true, image: '' };
 export const need = { key: 'permission-demo', need: 'permission', headline: '¿Permitir la lectura de ejemplo?', title: 'Sesión de ejemplo', context: 'Catálogo sintético', at: Date.parse(date), code: 'Leer src/example.jsx', chatId: chatNode.id, requestId: 'permission-demo', target: 'terminal', nodeId: chatNode.id };

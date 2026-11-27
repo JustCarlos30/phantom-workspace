@@ -3,16 +3,14 @@ import { Group, Row, TextRow, Switch } from './PluginPrimitives.jsx';
 import PhoneQr from './PhoneQr.jsx';
 import MobileSettings from './MobileSettings.jsx';
 import { buildAppPairingPayload } from '../phone-pairing.mjs';
-import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions } from '../phone-permissions.mjs';
+import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants } from '../phone-permissions.mjs';
 
 const validSas = device => typeof device?.sas === 'string' && /^\d{6}$/.test(device.sas) ? device.sas : '';
 
-function DevicePermissions({ device, workspaces, workspacesAvailable, busy, run, api }) {
-  const [selection, setSelection] = useState(() => selectionFromGrants(device, workspaces));
-  const [dirty, setDirty] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState(null);
-  // El reconocimiento ya dado se conserva aunque el gateway no lo devuelva en el estado del dispositivo.
-  useEffect(() => { if (!dirty) setSelection(prev => { const next = selectionFromGrants(device, workspaces); return { ...next, acknowledgeAgentAuthority: next.acknowledgeAgentAuthority || prev.acknowledgeAgentAuthority }; }); }, [device, workspaces, dirty]);
-  const edit = next => { setSelection(next); setDirty(true); setSaved(null); setError(''); };
+function DevicePermissions({ device, workspaces, workspacesAvailable, busy, intent, updateIntent, submit, confirmed }) {
+  const selection = intent?.selection ?? selectionFromGrants(device, workspaces);
+  const selectedProjects = intent?.selectedProjects ?? [];
+  const edit = next => updateIntent(device.id, { ...intent, device, selection: next, selectedProjects, error: '', sent: null });
   const checkbox = (workspaceId, nodeId, capability, label) => {
     const capabilities = selection.grants.find(grant => grant.workspaceId === workspaceId && grant.nodeId === nodeId)?.capabilities ?? [];
     const read = nodeId === null ? 'workspace.read' : 'read';
@@ -24,20 +22,17 @@ function DevicePermissions({ device, workspaces, workspacesAvailable, busy, run,
   const noSas = device.state === 'pending' && !validSas(device);
   const blocked = needsAcknowledgement(selection, workspaces) && !selection.acknowledgeAgentAuthority;
   return <form onSubmit={async e => {
-    e.preventDefault(); setError('');
+    e.preventDefault();
     if (!workspacesAvailable || noSas) return;
-    const result = await run(() => api('android.approve', { id: device.id, grants: grantsFromSelection(selection, workspaces), acknowledgeAgentAuthority: selection.acknowledgeAgentAuthority }));
-    if (result?.error) setError(result.error.message);
-    if (result?.status) {
-      const updated = result.status.devices.find(item => item.id === device.id);
-      if (updated) {
-        const next = selectionFromGrants(updated, result.status.workspaces);
-        next.acknowledgeAgentAuthority = next.acknowledgeAgentAuthority || selection.acknowledgeAgentAuthority;
-        setSelection(next); setDirty(false); setSaved(new Set(next.grants.map(grant => grant.workspaceId)).size);
-      } else setError('El dispositivo ya no está disponible.');
-    }
+    await submit(device, selection, selectedProjects);
   }}>
     <Group><Row label="Todos los proyectos" hint="Chat principal: leer, enviar mensajes y parar turnos; herramientas: leer."><button className="st-btn" type="button" disabled={busy} onClick={() => edit({ ...selection, grants: standardGrants(workspaces) })}>Aplicar estándar</button></Row></Group>
+    <Group title="Perfil conjunto de terminales y chat">
+      <p className="st-note">En los proyectos seleccionados permite leer, crear y operar terminales, transferir sesiones, consultar límites y usar todas las acciones de chat con la autoridad del agente. Conserva los demás permisos existentes.</p>
+      <Row label="Seleccionar todos los proyectos existentes"><button className="st-btn" type="button" disabled={busy} onClick={() => updateIntent(device.id, { ...intent, device, selection, selectedProjects: workspaces.map(w => w.id) })}>Seleccionar todos</button></Row>
+      {workspaces.map(w => <Row key={w.id} label={w.name}><Switch label={`Seleccionar ${w.name}`} checked={selectedProjects.includes(w.id)} disabled={busy} onChange={value => updateIntent(device.id, { ...intent, device, selection, selectedProjects: value ? [...selectedProjects, w.id] : selectedProjects.filter(id => id !== w.id) })} /></Row>)}
+      <Row label="Aplicar perfil a la selección"><button className="st-btn" type="button" disabled={busy || !selectedProjects.length} onClick={() => edit(profileGrants(selection, workspaces, selectedProjects))}>Aplicar perfil</button></Row>
+    </Group>
     {workspaces.map(workspace => <details className="st-details" key={workspace.id}><summary>{workspace.name}</summary><Group>
       {checkbox(workspace.id, `phantom:${workspace.id}`, 'read', 'Chat principal: leer')}
       {chatActions().map(action => checkbox(workspace.id, `phantom:${workspace.id}`, action.capability, `Chat principal: ${action.label}`))}
@@ -52,9 +47,9 @@ function DevicePermissions({ device, workspaces, workspacesAvailable, busy, run,
       {needsAcknowledgement(selection, workspaces) && <div className="st-row is-attention"><div className="st-row-text"><span>Entiendo que el teléfono actuará con la autoridad del agente</span><small>Obligatorio para el chat principal o un orquestador.</small></div><div className="st-row-control"><Switch label="Entiendo que el teléfono actuará con la autoridad del agente" checked={selection.acknowledgeAgentAuthority} disabled={busy} onChange={value => edit({ ...selection, acknowledgeAgentAuthority: value })} /></div></div>}
       <Row label="Permisos" hint={noSas ? 'Falta el código de seis dígitos del teléfono; no se puede aprobar.' : blocked ? 'Reconoce la autoridad del agente para aplicar estos permisos.' : 'Actualizar reemplaza todos los permisos anteriores.'}><button className="st-btn" disabled={busy || blocked || noSas || !workspacesAvailable} type="submit">{device.state === 'pending' ? 'Aprobar' : 'Actualizar permisos'}</button></Row>
     </Group>
-    {dirty && <p className="st-note" role="status">Cambios sin aplicar</p>}
-    {saved !== null && <p className="st-note" role="status">Permisos aplicados · {saved} proyectos</p>}
-    {error && <p className="st-error" role="alert">{error}</p>}
+    {intent && <p className="st-note" role="status">{intent.sent ? 'Permisos sin confirmar' : 'Cambios sin aplicar'}</p>}
+    {confirmed && !intent && <p className="st-note" role="status">Permisos confirmados en el gateway. Recepción en Android no comprobada.</p>}
+    {intent?.error && <p className="st-error" role="alert">{intent.error}</p>}
   </form>;
 }
 
@@ -66,6 +61,15 @@ export default function AndroidGatewaySettings({ workspace, api }) {
   const networkEdited = useRef(false);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [time, setTime] = useState(Date.now());
   const lock = useRef(false), mounted = useRef(true), repoEdited = useRef(false), generation = useRef(0);
+  const [intents, setIntents] = useState({}), [confirmed, setConfirmed] = useState({});
+  const [removed, setRemoved] = useState({});
+  const intentsRef = useRef({});
+  const updateIntent = (id, intent) => {
+    const next = { ...intentsRef.current };
+    if (intent) next[id] = intent; else delete next[id];
+    intentsRef.current = next; setIntents(next);
+    if (intent) setConfirmed(previous => ({ ...previous, [id]: false }));
+  };
   const acceptStatus = result => {
     result = {
       ...result,
@@ -76,6 +80,18 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       interfaces: Array.isArray(result?.interfaces) ? result.interfaces : [],
     };
     setStatus(result);
+    setConfirmed(previous => Object.fromEntries(Object.entries(previous).filter(([id, grants]) => {
+      const device = result.devices.find(item => item.id === id);
+      return !result.lastError && result.enabled && device?.state === 'approved' && sameGrants(device.grants, grants);
+    })));
+    for (const device of result.devices.filter(item => item.state === 'revoked')) setRemoved(previous => ({ ...previous, [device.id]: true }));
+    for (const [id, intent] of Object.entries(intentsRef.current)) {
+      const device = result.devices.find(item => item.id === id);
+      if (device?.state === 'revoked') updateIntent(id, null);
+      else if (!result.lastError && result.enabled && intent.sent && intent.submitted && device?.state === 'approved' && sameGrants(device.grants, intent.sent)) {
+          updateIntent(id, null); setConfirmed(previous => ({ ...previous, [id]: intent.sent }));
+      }
+    }
     if (!result.repoValid || !result.node.compatible) setAdvanced(true);
     if (result.devices.some(device => device.state === 'pending')) { setLinking(false); setPairing(null); }
     setAddress(previous => result.interfaces.some(item => item.address === previous) ? previous : result.interfaces[0]?.address || '');
@@ -89,7 +105,7 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       const current = generation.current;
       if (!lock.current) {
         try { const result = await api('android.status', {}); if (!cancelled && !lock.current && current === generation.current) acceptStatus(result); }
-        catch (e) { if (!cancelled && current === generation.current) setError(e.message); }
+        catch (e) { if (!cancelled && current === generation.current) { setConfirmed({}); setError(e.message); } }
       }
       if (!cancelled) timer = setTimeout(read, 3000);
     };
@@ -105,8 +121,17 @@ export default function AndroidGatewaySettings({ workspace, api }) {
       await action();
       const result = await api('android.status', {});
       if (mounted.current) return { status: acceptStatus(result) };
-    } catch (e) { if (mounted.current) setError(e.message); return { error: e }; }
+    } catch (e) { if (mounted.current) { setConfirmed({}); setError(e.message); } return { error: e }; }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
+  };
+  const submit = async (device, selection, selectedProjects = []) => {
+    const grants = grantsFromSelection(selection, status.workspaces);
+    updateIntent(device.id, { device, selection, selectedProjects, sent: grants, submitted: false, error: 'Permisos sin confirmar. Comprueba el estado o vuelve a enviar.' });
+    const result = await run(async () => {
+      await api('android.approve', { id: device.id, grants, acknowledgeAgentAuthority: selection.acknowledgeAgentAuthority });
+      if (intentsRef.current[device.id]) updateIntent(device.id, { ...intentsRef.current[device.id], submitted: true });
+    });
+    if (result?.error && intentsRef.current[device.id]) updateIntent(device.id, { ...intentsRef.current[device.id], error: `${result.error.message}. Permisos sin confirmar; comprueba el estado o vuelve a vincular si el dispositivo fue eliminado.` });
   };
   const link = () => run(async () => {
     const result = await api('android.link', { ...(networkEdited.current ? { address, port: Number(port) } : {}) });
@@ -130,16 +155,22 @@ export default function AndroidGatewaySettings({ workspace, api }) {
     {error && <p className="st-error" role="alert">{error}</p>}
     {status && !status.workspacesAvailable && <p className="st-error" role="alert">El servicio de Phantom está desactualizado. Cierra y vuelve a abrir Phantom para vincular el teléfono.</p>}
     {status?.lastError && status.lastError !== error && <p className="st-error" role="alert">{status.lastError}</p>}
-    {status && !linking && status.repoValid && status.node.compatible && !status.devices.some(device => device.state === 'pending') && <Row label="App Android"><button className="st-btn is-primary" disabled={changing || !validPort} onClick={link}>{status.devices.some(device => device.state === 'approved') ? 'Vincular otro teléfono' : 'Vincular teléfono'}</button></Row>}
+    {status && !linking && status.repoValid && status.node.compatible && !status.devices.some(device => !removed?.[device.id] && device.state === 'pending') && <Row label="App Android"><button className="st-btn is-primary" disabled={changing || !validPort} onClick={link}>{status.devices.some(device => !removed?.[device.id] && device.state === 'approved') ? 'Vincular otro teléfono' : 'Vincular teléfono'}</button></Row>}
     </Group>
     {linking && pairing && <div className="st-phone-link">{qrText && <><PhoneQr text={qrText} /><p className="st-note">Escanea el código con la app Phantom en tu Android. El teléfono debe estar en la misma red.</p><p className="st-note" role="status">Caduca en {Math.max(0, Math.ceil((expiresAt - time) / 1000))} s</p></>}{payloadError && <p className="st-error" role="alert">{payloadError}</p>}<div className="st-actions">{payloadError && <button className="st-btn" disabled={changing} onClick={link}>Reintentar</button>}<button className="st-btn" disabled={changing} onClick={() => { setLinking(false); setPairing(null); }}>Cancelar</button></div></div>}
-    {status?.devices.filter(device => device.state === 'pending' || device.state === 'approved').sort((a, b) => Number(b.state === 'pending') - Number(a.state === 'pending')).map(device => <div className="st-device" key={device.id}><Group title={device.state === 'pending' ? `${device.name || 'Teléfono Android'} quiere conectarse` : `${device.name || 'Teléfono Android'} · ${device.connected ? 'Conectado' : 'Aprobado'}`}>
+    {status?.devices.filter(device => !removed?.[device.id] && (device.state === 'pending' || device.state === 'approved')).sort((a, b) => Number(b.state === 'pending') - Number(a.state === 'pending')).map(device => <div className="st-device" key={device.id}><Group title={device.state === 'pending' ? `${device.name || 'Teléfono Android'} quiere conectarse` : `${device.name || 'Teléfono Android'} · ${device.connected ? 'Conectado' : 'Aprobado'}`}>
       <Row label="Huella del dispositivo"><span className="st-fingerprint" title={device.keyFingerprint}>{device.keyFingerprint?.slice(0, 8)}…{device.keyFingerprint?.slice(-8)}</span></Row>
       {device.state === 'pending' && <Row label="Código de verificación" hint={validSas(device) ? 'Compáralo con el que muestra el teléfono. Si no coincide, pulsa Rechazar. No es la huella del dispositivo.' : 'El teléfono aún no ha enviado un código válido; no se puede aprobar.'}><span className="st-sas" role="status" aria-label="Código de verificación">{validSas(device) ? `${validSas(device).slice(0, 3)} ${validSas(device).slice(3)}` : '—'}</span></Row>}
       {device.state === 'pending' && <Row label="Permitir en todos tus proyectos" hint="Podrá leer el chat principal, enviar mensajes y parar turnos con la autoridad del agente, y leer las herramientas en todos tus proyectos." />}
-      <Row label="Dispositivo"><div className="st-actions">{device.state === 'pending' && <button className="st-btn is-primary" disabled={changing || !status.workspacesAvailable || !validSas(device)} onClick={() => status.workspacesAvailable && validSas(device) && run(() => api('android.approve', { id: device.id, grants: standardGrants(status.workspaces), acknowledgeAgentAuthority: true }))}>Permitir</button>}
-      <button className="st-btn is-danger" disabled={changing} onClick={() => run(() => api('android.revoke', { id: device.id }))}>{device.state === 'pending' ? 'Rechazar' : 'Quitar'}</button></div></Row>
-    </Group><details className="st-details"><summary>{device.state === 'pending' ? 'Personalizar permisos' : 'Permisos'}</summary><DevicePermissions device={device} workspaces={status.workspaces} workspacesAvailable={status.workspacesAvailable} busy={changing} run={run} api={api} /></details></div>)}
+      <Row label="Dispositivo"><div className="st-actions">{(device.state === 'pending' || intents?.[device.id]?.sent) && <button className="st-btn is-primary" disabled={changing || !status.workspacesAvailable || (device.state === 'pending' && !validSas(device))} onClick={() => submit(device, intents?.[device.id]?.selection ?? { grants: standardGrants(status.workspaces), acknowledgeAgentAuthority: true }, intents?.[device.id]?.selectedProjects)}>Permitir</button>}
+      <button className="st-btn is-danger" disabled={changing} onClick={() => { updateIntent(device.id, null); setConfirmed(previous => ({ ...previous, [device.id]: false })); setRemoved(previous => ({ ...previous, [device.id]: true })); run(() => api('android.revoke', { id: device.id })); }}>{device.state === 'pending' ? 'Rechazar' : 'Quitar'}</button></div></Row>
+      {intents?.[device.id]?.sent && <Row label="Permisos sin confirmar" hint={intents[device.id].error}><button className="st-btn" disabled={changing} onClick={() => run(async () => {})}>Reintentar comprobación</button></Row>}
+    </Group><details className="st-details"><summary>{device.state === 'pending' ? 'Personalizar permisos' : 'Permisos'}</summary><DevicePermissions device={device} workspaces={status.workspaces} workspacesAvailable={status.workspacesAvailable} busy={changing} intent={intents?.[device.id]} updateIntent={updateIntent} submit={submit} confirmed={!status.lastError && status.enabled && device.state === 'approved' && confirmed?.[device.id] && sameGrants(device.grants, confirmed[device.id])} /></details></div>)}
+    {Object.entries(intents || {}).filter(([id]) => !status?.devices.some(device => device.id === id)).map(([id, intent]) => <div className="st-device" key={id}><Group title={`${intent.device.name || 'Teléfono Android'} · No disponible`}>
+      <p className="st-error" role="alert">Permisos sin confirmar. El dispositivo no está disponible; se conserva el borrador. {intent.error}</p>
+      <p className="st-note">Borrador: {intent.selection.grants.length} permisos en {new Set(intent.selection.grants.map(grant => grant.workspaceId)).size} proyectos; reconocimiento {intent.selection.acknowledgeAgentAuthority ? 'activado' : 'pendiente'}.</p>
+      <Row label="Recuperación"><div className="st-actions"><button className="st-btn" disabled={changing} onClick={() => run(async () => {})}>Reintentar comprobación</button><button className="st-btn" disabled={changing} onClick={() => updateIntent(id, null)}>Descartar</button></div></Row>
+    </Group></div>)}
     <details className="st-details" open={advanced} onToggle={e => setAdvanced(e.currentTarget.open)}><summary>Opciones avanzadas</summary>
     <form onSubmit={e => { e.preventDefault(); run(async () => {
       const result = await api('android.configure', { repoPath });

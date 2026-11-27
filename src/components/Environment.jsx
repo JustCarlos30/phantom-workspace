@@ -4,6 +4,7 @@ import '../tools.css';
 import '../environment.css';
 import EmptyState from './EmptyState.jsx';
 import { Button, DataView, ErrorNotice, Field, OperationState, ResourceState, useOperation, useResource } from './PluginPrimitives';
+import { eventsHealthView } from '../hooks/events-health-view.mjs';
 import { checksView, envLead, healthView, operatorProcess, processesView, scriptRunning, setupView } from '../hooks/processes-view.mjs';
 
 const PROBE_EVERY = 15000;
@@ -35,15 +36,16 @@ export default function Environment({ workspace, api, refresh, notify, onOpenPan
   const board = useResource(api, 'services.list', { workspaceId, probe: true, scripts: true });
   const sessions = useResource(api, 'terminal.list', { workspaceId });
   const merge = useResource(api, 'merge.status', { workspaceId });
+  const events = useResource(api, 'workspace.events.status', { workspaceId });
   const op = useOperation(notify);
   const [url, setUrl] = useState(''), [title, setTitle] = useState('');
-  const reloadBoard = board.reload, reloadSessions = sessions.reload;
-  const reload = useCallback(() => { reloadBoard(); reloadSessions(); }, [reloadBoard, reloadSessions]);
+  const reloadBoard = board.reload, reloadSessions = sessions.reload, reloadEvents = events.reload;
+  const reload = useCallback(() => { reloadBoard(); reloadSessions(); reloadEvents(); }, [reloadBoard, reloadSessions, reloadEvents]);
   // Health is probed on a slow cadence while the panel is visible, never per render.
   useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden) reloadBoard(); }, PROBE_EVERY);
+    const timer = setInterval(() => { if (!document.hidden) { reloadBoard(); reloadEvents(); } }, PROBE_EVERY);
     return () => clearInterval(timer);
-  }, [reloadBoard]);
+  }, [reloadBoard, reloadEvents]);
   useEffect(() => window.phantom?.onEvent?.(event => {
     if (event.workspaceId === workspaceId && ['terminal.exit', 'terminal.setup'].includes(event.type)) reloadSessions();
   }), [workspaceId, reloadSessions]);
@@ -55,6 +57,9 @@ export default function Environment({ workspace, api, refresh, notify, onOpenPan
   const setup = setupView(list);
   const checks = merge.data?.available === false ? null : checksView(merge.data?.checks);
   const lead = envLead({ setup, rows, ports, scripts });
+  const notices = eventsHealthView(events.data, workspaceId, workspace.nodes);
+  const eventsEntry = (Array.isArray(events.data?.workspaces) ? events.data.workspaces : []).find(item => item?.workspaceId === workspaceId);
+  const when = value => { const t = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(t) && t !== 0 ? new Date(t).toLocaleString() : 'nunca'; };
 
   const stopSession = async sessionId => {
     await api('terminal.stop', { sessionId });
@@ -118,6 +123,26 @@ export default function Environment({ workspace, api, refresh, notify, onOpenPan
         <Output api={api} sessionId={row.sessionId} />
         <DataView label="Detalles" value={{ processId: row.processId, nodeId: row.nodeId, sessionId: row.sessionId, carpeta: row.cwd, origen: row.from, createdAt: row.createdAt }} />
       </article>)}
+    </Section>
+
+    <Section title="Avisos a los agentes" hint="Lo que el host avisa a cada agente cuando una tarea termina, se bloquea o necesita atención.">
+      <ResourceState resource={events} empty="" />
+      {events.data && <>
+        <div className={`env-lead env-${notices.lead.tone}`} role="status"><strong>{notices.lead.text}</strong>{notices.lead.why && <span>{notices.lead.why}</span>}</div>
+        <div className="tw-row">
+          <Badge tone={notices.source.tone}>{notices.source.label}</Badge>
+          <small>Entregados: {notices.counts.delivered} · En espera: {notices.counts.queued} · Escalados: {notices.counts.escalated} · Descartados: {notices.counts.dropped}</small>
+        </div>
+        {notices.source.detail && <small className="tw-muted">{notices.source.detail}</small>}
+        {!notices.rows.length && <EmptyState className="tw-empty" title="Aún no hay agentes suscritos" description="Cuando una sesión o el chat principal empiecen a recibir avisos, aparecerán aquí." />}
+        {notices.rows.map(row => <article className="tw-item" key={row.id}>
+          <div className="tw-heading"><strong>{row.name}</strong><Badge tone={row.tone}>{row.label}</Badge></div>
+          <small>Entregados: {row.delivered} · Último aviso: {when(row.lastDeliveredAt)}</small>
+          {(row.tone === 'bad' || row.tone === 'warn') && <Help what={row.throttled ? 'Este agente recibió demasiados avisos seguidos y se pausó el envío.' : 'Hay avisos esperando a que este agente pueda recibirlos.'} todo="El estado real sigue en las tarjetas. Los avisos pendientes se entregan cuando haya un agente en primer plano o el chat quede libre." />}
+          <DataView label="Detalles" value={row} />
+        </article>)}
+        <DataView label="Detalles técnicos" value={{ client: eventsEntry?.client ?? null, mapping: eventsEntry?.mapping ?? null, seq: eventsEntry?.bus?.seq ?? null }} />
+      </>}
     </Section>
 
     <PortsAndSites {...{ workspace, api, refresh, op, board, onOpenPanel, url, setUrl, title, setTitle }} />

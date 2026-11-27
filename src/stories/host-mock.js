@@ -109,6 +109,7 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'repo.diff': () => ({ available: true, text: 'diff --git a/example b/example\n--- a/example\n+++ b/example\n@@ -1 +1 @@\n-anterior\n+nuevo', files: [] }),
     'git.inspect': () => ({ available: true, branch: 'main', branches: ['main'], changes: [], worktrees: [] }),
     'merge.status': () => scenario === 'environment' ? { ...merge, checks: environment.checks.checks } : merge,
+    'workspace.events.status': () => scenario === 'environment' ? environment.events : { delivery: { subscribers: [], totals: {} }, workspaces: [] },
     'terminal.setup.retry': () => ({ ok: true }),
     'terminal.stop': () => ({ ok: true }),
     'services.list': () => scenario === 'environment' ? { ...items(environment.ports), scripts: environment.scripts } : items([{ id: 'site-demo', name: 'Storybook sintético', title: 'Storybook sintético', url: 'http://127.0.0.1:6006', status: 'running', source: 'compose' }]),
