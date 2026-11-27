@@ -113,6 +113,21 @@ test('integración ready/conflict/integrated según rol', () => {
   assert.match(done, /sin borrar nada/);
 });
 
+test('integración sin etiqueta repetida cuando el título es la rama', () => {
+  const out = render({ workspaceId: 'w', kind: 'integration', entityId: 'int_1', status: 'ready', branch: 'feat/x', title: 'feat/x' }, orch);
+  assert.doesNotMatch(out, /«feat\/x»/);
+  assert.match(out, /\(rama feat\/x\)/);
+});
+
+test('integración queued/merging es informativa y sin línea de cierre', () => {
+  for (const status of ['queued', 'merging']) {
+    const out = render({ workspaceId: 'w', kind: 'integration', entityId: 'int_1', status, branch: 'feat/x', title: 'feat/x' });
+    assert.match(out, /En cola; no hace falta actuar/);
+    assert.doesNotMatch(out, /Cierre:/);
+  }
+  assert.match(render(card({ status: 'review' })), /Cierre:/);
+});
+
 test('evento escalado nombra el nodo de origen', () => {
   const out = render(card({ status: 'blocked', escalated: true, from: { nodeId: 'nodo-origen' } }), orch);
   assert.match(out, /dueño no pudo atenderlo/);
