@@ -107,14 +107,14 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-tool-label { flex-shrink: 0; color: color-mix(in srgb, var(--ink) 78%, var(--muted)); font: 500 13px/20px var(--sans); white-space: nowrap; }
 .pc-tool.is-pending > .pc-tool-row > .pc-tool-label { color: var(--attention); }
 /* Only two loops: the live mark and the shine of the verb in progress. */
-.pc-tool.is-running > :is(.pc-tool-row, details > .pc-tool-row) > .pc-tool-mark, .pc-working-mark { animation: pc-live 1.6s ease-in-out infinite; }
-.pc-tool.is-running > :is(.pc-tool-row, details > .pc-tool-row) > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.4s linear infinite; }
+.pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: pc-live 1.6s ease-in-out infinite; }
+.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.4s linear infinite; }
 @keyframes pc-live { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 @keyframes pc-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .pc-tool { transition: none; }
-  .pc-tool.is-running > :is(.pc-tool-row, details > .pc-tool-row) > .pc-tool-mark, .pc-working-mark { animation: none; }
-  .pc-tool.is-running > :is(.pc-tool-row, details > .pc-tool-row) > .pc-tool-label { animation: none; background: none; color: var(--ink); }
+  .pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: none; }
+  .pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { animation: none; background: none; color: var(--ink); }
 }
 /* The object of a step is a quiet code chip; a path keeps its folder muted and its file name in ink. */
 .pc-tool-row > .pc-tool-detail { flex: 0 1 auto; padding: 2px 6px; border-radius: var(--r-mark); background: var(--fill); color: var(--ink); }

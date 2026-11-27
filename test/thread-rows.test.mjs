@@ -17,6 +17,13 @@ test('ChatTools takes its step vocabulary from session-state instead of its own 
   assert.match(tools, /stepVerb\('agent', part\.status\)/);
 });
 
+test('live mark and shining verb reach the summary row of an expandable running step', () => {
+  assert.doesNotMatch(chat, /:is\(\.pc-tool-row, details > \.pc-tool-row\)/);
+  const rules = [...chat.matchAll(/([^{}]*)\{[^}]*animation: (pc-live|pc-shine) [^}]*\}/g)];
+  assert.equal(rules.length, 2);
+  for (const [, selector] of rules) assert.match(selector, /\.pc-tool\.is-running > details > \.pc-tool-row > \.pc-tool-(mark|label)/);
+});
+
 test('the caret is always visible on what opens and turns 90° when open', () => {
   const caret = rules('.pc-tool-caret').join(';');
   assert.ok(caret, '.pc-tool-caret rule exists');
