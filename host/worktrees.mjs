@@ -70,8 +70,13 @@ export async function releaseTerminalWorktree(store, workspace, worktree) {
     if (!fs.existsSync(target)) {
       await git(source, ['worktree', 'prune']);
     } else {
+      for (const name of ['MERGE_HEAD', 'rebase-merge', 'rebase-apply']) {
+        if (fs.existsSync(await git(target, ['rev-parse', '--path-format=absolute', '--git-path', name]))) return result('kept', 'changes');
+      }
       if (await git(target, ['status', '--porcelain'])) return result('kept', 'changes');
       if (branch && Number(await git(source, ['rev-list', '--count', `HEAD..refs/heads/${branch}`])) > 0) return result('kept', 'unmerged');
+      const head = await git(target, ['rev-parse', 'HEAD']);
+      if (Number(await git(source, ['rev-list', '--count', `HEAD..${head}`])) > 0) return result('kept', 'unmerged');
       const list = await git(source, ['worktree', 'list', '--porcelain']);
       const entry = list.split(/\n\n+/).find(block => { const line = block.split('\n').find(l => l.startsWith('worktree ')); return line && realOrResolved(line.slice(9)) === realOrResolved(target); });
       if (entry && entry.split('\n').some(l => l === 'locked' || l.startsWith('locked '))) return result('kept', 'locked');

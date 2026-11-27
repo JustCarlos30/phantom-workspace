@@ -70,6 +70,30 @@ test('an unmerged commit keeps the worktree until the branch is merged, then the
   assert.equal(fs.readFileSync(path.join(repository, 'feature.txt'), 'utf8'), 'feature\n');
 });
 
+test('a detached HEAD with an own commit keeps the worktree as unmerged', async t => {
+  const { host, workspace, create } = await fixture(t, 'phantom-release-detached-');
+  const { node, session } = await create();
+  git(session.cwd, 'checkout', '--detach');
+  fs.writeFileSync(path.join(session.cwd, 'detached.txt'), 'detached\n');
+  git(session.cwd, 'add', 'detached.txt');
+  commit(session.cwd, 'Detached work');
+  const closed = await host.invoke('terminal.close', { workspaceId: workspace.id, nodeId: node.id });
+  assert.deepEqual(closed.worktree, { status: 'kept', reason: 'unmerged' });
+  assert.equal(fs.existsSync(path.join(session.cwd, 'detached.txt')), true);
+});
+
+test('a worktree switched to another branch with an unmerged commit is kept', async t => {
+  const { host, workspace, create } = await fixture(t, 'phantom-release-otherbranch-');
+  const { node, session } = await create();
+  git(session.cwd, 'checkout', '-b', 'other-work');
+  fs.writeFileSync(path.join(session.cwd, 'other.txt'), 'other\n');
+  git(session.cwd, 'add', 'other.txt');
+  commit(session.cwd, 'Other branch work');
+  const closed = await host.invoke('terminal.close', { workspaceId: workspace.id, nodeId: node.id });
+  assert.deepEqual(closed.worktree, { status: 'kept', reason: 'unmerged' });
+  assert.equal(fs.existsSync(session.cwd), true);
+});
+
 test('the sweep never touches live canvas terminals nor paths outside the workspace worktrees folder', async t => {
   const { root, repository, dataDir, host, workspace, create } = await fixture(t, 'phantom-release-sweep-');
   const { session } = await create();
