@@ -25,6 +25,8 @@ export function createNavigation({ getActiveId, select, run }) {
   };
 }
 
+// Solo se avisa de lo que requiere a la persona (permisos); el resto (bloqueos,
+// fallos, atascos, incorporaciones) lo reciben los agentes por el bus de eventos.
 // Decisión de foco: con la ventana enfocada el aviso es un toast interno (la
 // persona ya está mirando Phantom); sin foco (minimizada, oculta o en otra
 // ventana) se envía una notificación nativa, cuyo clic navega al proyecto y
