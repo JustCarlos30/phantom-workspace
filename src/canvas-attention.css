@@ -23,7 +23,7 @@
   height: max(48px, calc(32px * var(--map-label-scale, 1))); min-height: max(48px, calc(32px * var(--map-label-scale, 1)));
 }
 .canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > :is(.icon-button, .mission-chip, .panel-now, .panel-age),
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) :is(.pc-modes, .pt-card-footer) { display: none; }
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) :is(.pc-modes, .pt-card-footer, .tj, .pt-journey) { display: none; }
 .canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .node-title { min-width: calc(96px * var(--map-label-scale, 1)); }
 .canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .panel-state {
   height: calc(16px * var(--map-label-scale, 1)); column-gap: calc(6px * var(--map-label-scale, 1)); row-gap: calc(16px * var(--map-label-scale, 1));

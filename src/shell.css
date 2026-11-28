@@ -34,7 +34,7 @@
 .app-shell .canvas-navigation { height: var(--bar); padding: 0 4px; gap: 2px; border-radius: var(--r-isle); }
 .app-shell .canvas-navigation > button { display: grid; place-items: center; }
 /* Groups are separated by space; a rule would be one more edge in the pill. */
-.app-shell .canvas-navigation > i { width: 8px; height: 0; margin: 0; background: none; }
+.app-shell .canvas-navigation > i { width: 8px; height: 0; margin: 0; background: none; transition: none; }
 /* The tool segment draws no track of its own: it shares the capsule. */
 .app-shell .canvas-navigation .control-segmented { height: var(--control-size); padding: 0 2px; background: none; }
 .app-shell .canvas-navigation .control-segmented > button { height: var(--control-size); border-radius: var(--r-group); }
@@ -112,7 +112,6 @@
 .app-shell .activity-dock[data-fit="tight"] { gap: 6px; }
 .app-shell .activity-dock[data-fit="tight"] .dock-main { gap: 4px; overflow-x: auto; }
 .app-shell .canvas .canvas-view-controls .canvas-navigation:is([data-fit="compact"], [data-fit="tight"]) button:is([aria-label="Alejar"], [aria-label="Acercar"]) { display: none; }
-.app-shell .canvas .canvas-view-controls .canvas-navigation:is([data-fit="compact"], [data-fit="tight"]) > i { width: 4px; }
 .app-shell .canvas .canvas-view-controls .canvas-navigation[data-fit="tight"] button:is([aria-label="Herramienta de mano"], [aria-label="Gestos y atajos del canvas"]),
 .app-shell .canvas .canvas-view-controls .canvas-navigation[data-fit="tight"] > i { display: none; }
 
