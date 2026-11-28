@@ -2,6 +2,7 @@
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 import { classifyBlocker, escalateBlocker } from '../integrations/run-blockers.mjs';
+import { providerMap } from './quota-queue.mjs';
 
 export const AUTONOMY_INSTRUCTIONS = {
   ask_user: 'Pregunta al usuario antes de ampliar nada y documenta el motivo en --reason; no ejecutes estos comandos sin su respuesta.',
@@ -50,7 +51,7 @@ export function createQuotaFlow({ decide, queue, inhibitor, limits, enabledEngin
   const settled = new Map(), reroutes = new Map();
   let timer = null, busy = false;
   const iso = ms => new Date(ms).toISOString();
-  const providersOf = async force => { try { const s = await limits.read(force ? { force: true } : {}); return s?.providers ?? s ?? {}; } catch { return {}; } };
+  const providersOf = async force => { try { return providerMap(await limits.read(force ? { force: true } : {})); } catch { return {}; } };
   const sync = () => {
     const items = queue.list();
     clearTimer(timer); timer = null;

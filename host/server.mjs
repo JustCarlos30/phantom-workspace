@@ -32,6 +32,7 @@ import { setExecutionPolicy, POLICY_HINTS } from './agent-policy.mjs';
 import { createProviders } from './providers.mjs';
 import { wakeMessage, createWakeLimit, createRunWake, createQuotaFlow } from './run-wake.mjs';
 import { decideRoute, createQuotaQueue } from './quota-queue.mjs';
+import { createSessionRelay, relaySettings } from './session-relay.mjs';
 import { createSleepInhibitor } from './sleep-inhibit.mjs';
 import { createTaskRegistry } from './task-registry.mjs';
 import { createTaskActivityClient } from './task-activity-client.mjs';
@@ -264,7 +265,8 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     decide:decideRoute,limits,emit:quotaEvent,fetchTask:quotaTask,
     queue:providerOptions?.quotaQueue??createQuotaQueue({file:path.join(dataDir,'quota-queue.json')}),
     inhibitor:providerOptions?.sleepInhibitor??createSleepInhibitor(),
-    enabledEngines:()=>{const p=policy();return [['claude','claude-code'],['codex','codex'],['opencode','opencode']].filter(([id])=>p?.providers?.[id]?.enabled===true).map(([,engine])=>engine);},
+    // Solo motores del harness: Codex atiende chats y encargos, nunca tareas (docs/provider-engines.md).
+    enabledEngines:()=>{const p=policy();return [['claude','claude-code'],['opencode','opencode']].filter(([id])=>p?.providers?.[id]?.enabled===true).map(([,engine])=>engine);},
     commitWip:async(target,task)=>{
       const dir=task?.contract?.workspace,w=store.getWorkspace(target.workspaceId),node=w.nodes.find(n=>n.type==='terminal'&&n.data?.worktree?.path===dir);
       if(!node?.data.worktree.branch)return;
@@ -281,6 +283,29 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     },
   });
   quota.sync();
+  // Relevo de sesiones por cuota (host/session-relay.mjs): terminales y chats de Claude pasan a otro proveedor habilitado.
+  const relay=createSessionRelay({
+    workspaces:()=>store.state.workspaces.filter(w=>!w.archived),policy,settings:()=>store.state.settings,limits,
+    inspect:(w,node)=>{
+      if(node.data?.chat?.provider)return {thread:chats.nodes[node.id]?.threads?.claude,chatRunning:chats.running(node.id)};
+      const session=terminals.sessions.find(s=>s.nodeId===node.id&&s.workspaceId===w.id&&s.status==='running'&&node.data.sessionId===s.id);
+      if(!session||!terminals.live.has(session.id))return {};
+      const fg=foreground(session.id);
+      if(fg?.agent!=='Claude Code')return {session,foreground:fg};
+      const screen=terminals.tail(session.id,40);
+      return {session,foreground:fg,screenState:screen.screenState,lines:screen.lines};
+    },
+    foreground,write:ptyWrite,
+    configureChat:(w,node,to)=>invoke('chat.configure',{workspaceId:w.id,nodeId:node.id,provider:to}),
+    sendChat:providerOptions?.relaySend??((w,node,message)=>invoke('chat.send',{workspaceId:w.id,nodeId:node.id,text:message})),
+    save:(w,node,record)=>mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);if(current)current.data={...current.data,relay:record};}),
+    notify:(w,title)=>{
+      const at=new Date().toISOString(),item={id:randomUUID(),eventKey:`quota-relay:${randomUUID()}`,title:`Relevo de cuota: ${title}`,source:'terminal',ref:w.id,createdAt:at,observedAt:at};
+      mutate(w.id,()=>pushAttention(store.getWorkspace(w.id),item));broadcast({type:'attention.new',workspaceId:w.id,item});
+    },
+    emit:event=>broadcast(event),
+    ...providerOptions?.relay,
+  });
   // End of a run: a terminal card still bound to that task shows review/blocked, whether it was told by chat or by PTY.
   // applyFinish (finishCard) and the wake notice (deliver) run concurrently with no fixed order, and only applyFinish
   // bumps selfRepairs. Whichever runs first records the pre-run count per run id; both then use that same value.
@@ -725,8 +750,9 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       // A non-object `providers` is a legacy settings shape, not the policy; execution still refuses it explicitly.
       const policyPatch=v=>v&&typeof v==='object'&&!Array.isArray(v);
       if(policyPatch(p.patch.providers)||p.patch.executionDefaults!==undefined) executionPolicy({...store.state.settings,...p.patch});
+      if(p.patch.quotaRelay!==undefined) relaySettings(p.patch);
       const result=mutate(null,()=>{Object.assign(store.state.settings,p.patch);return publicSettings(store.state.settings);});
-      publishPolicy();providers.invalidate();return result;
+      publishPolicy();providers.invalidate();if(p.patch.quotaRelay!==undefined)relay.observe().catch(()=>{});return result;
     }
     if(method==='providers.list') return providers.list({force:p.force===true});
     if(method==='providers.models') return providers.models(p.provider,{force:p.force===true});
@@ -753,7 +779,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
        if(node.data.role!==undefined){assert(node.type==='terminal'&&node.data.role==='orchestrator','Invalid terminal role');assert(w.integration?.enabled,'Activa Incorporaciones en este proyecto antes de abrir la sesión orquestadora');assert(!w.nodes.some(n=>n.data?.role==='orchestrator'),'Este proyecto ya tiene una sesión orquestadora');}
        w.nodes.push(node);return node;
     });
-      if(method==='node.update') return mutate(p.workspaceId,()=>{const w=store.getWorkspace(p.workspaceId),n=w.nodes.find(n=>n.id===p.id);assert(n,'Node not found');object(p.patch);for(const key of Object.keys(p.patch)) assert(['title','x','y','width','height','groupId','data'].includes(key),'Unsupported node patch');const patch={...p.patch};if(n.type==='reference'&&patch.data){for(const key of ['file','hash','kind','mime','previousVersion']) assert(patch.data[key]===undefined||patch.data[key]===n.data[key],'La identidad de la referencia es inmutable; importa una nueva versión');patch.data={...patch.data};for(const key of ['file','hash','kind','mime','previousVersion']) if(n.data[key]!==undefined)patch.data[key]=n.data[key];}if(n.type==='terminal'&&patch.data){object(patch.data);patch.data={...patch.data};for(const key of ['agent','handoff','process','chat','role','plan','worktree','cwd','worktreeReason','continuation','terminalContinuation',...(n.data.continuation?['sessionId']:[])]){delete patch.data[key];if(Object.hasOwn(n.data,key))patch.data[key]=n.data[key];}}if(patch.data!==undefined){object(patch.data);patch.data={...patch.data};validatePluginPanel(n.type,patch.data);}Object.assign(n,patch);return n;});
+      if(method==='node.update') return mutate(p.workspaceId,()=>{const w=store.getWorkspace(p.workspaceId),n=w.nodes.find(n=>n.id===p.id);assert(n,'Node not found');object(p.patch);for(const key of Object.keys(p.patch)) assert(['title','x','y','width','height','groupId','data'].includes(key),'Unsupported node patch');const patch={...p.patch};if(n.type==='reference'&&patch.data){for(const key of ['file','hash','kind','mime','previousVersion']) assert(patch.data[key]===undefined||patch.data[key]===n.data[key],'La identidad de la referencia es inmutable; importa una nueva versión');patch.data={...patch.data};for(const key of ['file','hash','kind','mime','previousVersion']) if(n.data[key]!==undefined)patch.data[key]=n.data[key];}if(n.type==='terminal'&&patch.data){object(patch.data);patch.data={...patch.data};for(const key of ['agent','handoff','relay','process','chat','role','plan','worktree','cwd','worktreeReason','continuation','terminalContinuation',...(n.data.continuation?['sessionId']:[])]){delete patch.data[key];if(Object.hasOwn(n.data,key))patch.data[key]=n.data[key];}}if(patch.data!==undefined){object(patch.data);patch.data={...patch.data};validatePluginPanel(n.type,patch.data);}Object.assign(n,patch);return n;});
       if(method==='node.remove') {
         const w=store.getWorkspace(p.workspaceId),node=w.nodes.find(n=>n.id===p.id);assert(node,'Node not found');
         assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
@@ -928,6 +954,14 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     // The approval gate of a running turn proves itself with that turn's token.
     // Plan quotas of the signed-in agent CLIs: percentages only, never tokens.
     if(method==='limits.read') return limits.read({force:p.force===true});
+    // Relevo de sesiones por cuota: lectura del estado y relevo manual en bloque; el automático depende de settings.quotaRelay.
+    if(method==='relay.status'||method==='relay.run') {
+      for(const key of Object.keys(p))assert(['workspaceId',...(method==='relay.run'?['nodeIds','to']:[])].includes(key),`Clave de relevo desconocida: ${key}`);
+      if(p.workspaceId!==undefined)store.getWorkspace(p.workspaceId);
+      if(method==='relay.status')return relay.status({workspaceId:p.workspaceId});
+      if(p.nodeIds!==undefined)assert(Array.isArray(p.nodeIds)&&p.nodeIds.length>=1&&p.nodeIds.length<=200&&p.nodeIds.every(id=>typeof id==='string'&&id.length<=128),'nodeIds debe ser una lista de 1 a 200 identificadores');
+      return relay.run({workspaceId:p.workspaceId,nodeIds:p.nodeIds,to:p.to});
+    }
     if(method==='chat.permission.request') return chats.requestPermission(p);
     if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.compaction.capabilities','chat.compact','chat.continue','chat.terminal.prepare','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.models','chat.permission.answer','chat.question.answer'].includes(method)) {
       const w=store.getWorkspace(p.workspaceId),main=p.nodeId===Chats.mainId(w),node=main?chats.mainNode(w):w.nodes.find(n=>n.id===p.nodeId);
@@ -1024,7 +1058,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   }
   function close() {
     if(closingPromise)return closingPromise;
-    runWatch.stop();runWake.close();quota.close();
+    runWatch.stop();runWake.close();quota.close();relay.close();
     for(const item of activityClients.values()){try{item.client.stop();}catch{}}activityClients.clear();
     eventDelivery.close();hostEvents.close();unsubscribeLimits?.();limits.stop?.();
     // Cancels any summary in flight (its Claude Code process included) and every pending timer.
@@ -1054,7 +1088,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     store=new Store(dataDir);
     // Persistent under dataDir. The supervisor stays disabled per project until the operator enables it; its default
     // summarizer runs Claude Code only under the execution policy, and tests inject their own.
-    unsubscribeLimits=limits.subscribe?.(data=>broadcast({type:'limits.changed',data}));
+    unsubscribeLimits=limits.subscribe?.(data=>{broadcast({type:'limits.changed',data});if(!closingPromise)relay.observe(data).catch(()=>{});});
     traces=createAgentTraceStore({dataDir,now:traceOptions?.now,limits:traceOptions?.limits,onChange:({workspaceId})=>{broadcast({type:'agent.traces.changed',workspaceId});limits.poke?.()?.catch?.(()=>{});scheduleSnapshot(workspaceId);}});
     supervisor=createWorkspaceSupervisor({dataDir,...supervisorOptions,
       summarize:supervisorOptions?.summarize??createSupervisorSummarizer({settings:()=>store.state.settings,workspaceOf:id=>store.state.workspaces.find(w=>w.id===id)}),

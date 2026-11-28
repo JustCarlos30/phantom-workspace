@@ -130,6 +130,57 @@ Todos son `ExecutionPolicyError` (`code: "EXECUTION_POLICY"`), en español y con
 `dónde` indica el origen: `contract`, `payload`, `config`, `contrato`, `juez del contrato`,
 `hijo ID`, `juez del hijo ID/NIETO`, `chat`, `predeterminado de …`.
 
+## Relevo por cuota
+
+Qué pasa cuando Claude se queda sin cuota (una ventana vigente de su plan llega al 100 % en `limits.read`;
+un 429 del endpoint de uso no cuenta). Hay dos mecanismos independientes:
+
+| Qué | Dónde | Por defecto |
+| --- | --- | --- |
+| Encargos del harness (`phantom.control run`) | `host/quota-queue.mjs` + `createQuotaFlow` | Siempre activo: redirige a OpenCode si está habilitado; si no, espera al reseteo y reanuda |
+| Sesiones vivas (terminales y chats) | `host/session-relay.mjs` | **Apagado**: `settings.quotaRelay.auto` |
+
+La cola del harness solo redirige entre motores del harness (Claude Code y OpenCode): Codex atiende chats y
+encargos, nunca tareas. OpenCode no tiene lectura de plan, así que habilitado se considera disponible.
+
+### Sesiones vivas
+
+`settings.quotaRelay` = `{ auto?: boolean, order?: ("codex"|"opencode")[] }`; sin ajuste, `auto:false` y orden
+`codex, opencode`. El destino es el primer proveedor del orden que esté habilitado en la política y sano según
+los límites. Nunca se releva hacia un proveedor deshabilitado.
+
+- **Terminal (PTY)** con Claude Code en primer plano: el host envía Ctrl+C hasta que el shell recupera la
+  terminal y entonces escribe la línea del destino (`codex "…"` u `opencode --prompt "…"`, la misma forma que un
+  encargo). La sesión, el worktree, la rama y la card vinculada no cambian. El agente nuevo lee el campo `relay`
+  de `terminal.agent.context` (`from`, `to`, `cause`, `brief`). Si Claude Code no cede la terminal, el relevo
+  falla y no se escribe nada más.
+- **Chat** con proveedor `claude`: cambia el proveedor del chat (`chat.configure`) y envía como primer mensaje un
+  resumen marcado como relevo. El hilo de Claude se conserva y vuelve al cambiar de proveedor otra vez.
+- El resumen no lo redacta ningún modelo: sale de la card vinculada, el último paso reportado, el plan, la
+  pantalla (terminal) o los extractos del hilo (chat). Es contexto sin verificar y no amplía mandato ni permisos.
+- No se relevan: una terminal donde Claude Code sigue trabajando, un chat que sigue respondiendo (se reintentan en
+  el siguiente barrido), ni una terminal de continuidad (ejecuta Claude Code sin shell).
+
+El **automático** solo actúa mientras Claude siga agotado, sobre sesiones con trabajo interrumpido (card en
+`working`, texto de límite en pantalla, último turno del chat fallido por límite o mensajes en cola), una vez por
+episodio y con un barrido cada 30 s. Las sesiones en reposo solo se relevan a mano.
+
+### `relay.status` `{ workspaceId? }`
+
+`{ settings, claude: { exhausted, resetsAt }, target, targets: [{ client, label, enabled, healthy, reason? }],
+sessions: [{ workspaceId, workspaceName, nodeId, title, kind: "pty"|"chat", eligible, active, reason?, relay? }] }`.
+Sin `workspaceId` cubre todos los proyectos no archivados. Solo lectura.
+
+### `relay.run` `{ workspaceId?, nodeIds?, to? }`
+
+Relevo manual en bloque; funciona con el automático apagado y aunque Claude tenga cuota (`cause: "manual"`).
+`to` fuerza un destino habilitado. Devuelve `{ to, results: [{ workspaceId, nodeId, title, kind,
+outcome: "relayed"|"skipped"|"failed", reason? }] }`, emite `quota.relay` por sesión y deja un aviso por proyecto.
+Sin destino disponible falla con el motivo de cada proveedor.
+
+Volver a Claude es manual: en un chat, cambia el proveedor; en una terminal, cierra el otro agente y ejecuta
+`claude --continue`.
+
 ## Pendiente fuera de este alcance
 
 - `desktop/security.mjs` (lista de métodos permitidos al renderer) y la UI de Configuración > Agentes.
