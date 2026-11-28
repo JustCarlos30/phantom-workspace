@@ -37,7 +37,7 @@ function ServiceRow({ project, service, busy, loading, logs, run, closeLogs, ope
           {service.urls.length ? service.urls.map(url => <div className="sites-url" key={url}>
             <span>{url}</span>
             {onOpenPanel && <button className="sites-link" disabled={!!busy || loading} onClick={() => onOpenPanel('browser', { url }, service.name)}>Abrir aquí</button>}
-            <button className="sites-link" disabled={!!busy || loading} onClick={() => openExternal(url)} aria-label={`Abrir fuera ${url}`}>Abrir fuera <ExternalLink size={13} /></button>
+            <button className="sites-link" disabled={!!busy || loading} onClick={() => openExternal(url)} aria-label={`Abrir fuera ${url}`}>Abrir fuera <ExternalLink size={14} /></button>
           </div>) : <small>Sin URL publicada</small>}
         </div>
       </div>
@@ -113,7 +113,7 @@ export default function GlobalSites({ api, onClose, onOpenPanel, embedded = fals
     <header className="sites-header">
       <div>{!embedded && <h1>Servicios de todos los proyectos</h1>}<p>{summary(services)} · {projects?.length || 0} proyectos</p></div>
       <div className="sites-header-actions">
-        <button className="button" disabled={loading || !!busy} onClick={refresh}><RefreshCw size={15} />{loading ? 'Actualizando…' : 'Actualizar'}</button>
+        <button className="button" disabled={loading || !!busy} onClick={refresh}><RefreshCw size={14} />{loading ? 'Actualizando…' : 'Actualizar'}</button>
         {!embedded && <button className="icon-button" aria-label="Cerrar Sitios" onClick={onClose}><X size={18} /></button>}
       </div>
     </header>

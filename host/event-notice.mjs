@@ -1,7 +1,7 @@
 // Pure wording of agent notices from workspace bus events. Event text is untrusted data: sanitized, trimmed and quoted.
 import { NOTICE_HEAD } from './run-watch.mjs';
 import { blockerText } from './run-wake.mjs';
-import { classifyBlocker } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, escalateBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 
 export const NOTICE_MAX = 1800;
 const SENTENCE_MAX = 700;
@@ -12,7 +12,7 @@ const quote = (value, max) => { const t = text(value, max); return t ? `«${t}»
 
 const CLOSINGS = {
   worker: 'Cierre: actúa sobre tus tareas.',
-  orchestrator: 'Cierre: coordina y destraba el proyecto.',
+  orchestrator: 'Cierre: incorpora lo que esté listo; no destrabes encargos ajenos.',
   assistant: 'Cierre: resume al usuario y pregunta solo lo que requiera su decisión.',
 };
 
@@ -31,7 +31,7 @@ const priority = (event) => (CRITICAL.has(noticeKind(event)) || event?.escalated
 function describe(event, lookup) {
   const id = text(event.entityId, 200) || 'desconocida';
   const info = (event.kind === 'card' && typeof lookup === 'function' ? (() => { try { return lookup(event.entityId) ?? {}; } catch { return {}; } })() : {});
-  const title = text(event.title, 160) === text(event.entityId, 200) ? '' : event.title;
+  const title = [text(event.entityId, 200), event.kind === 'integration' && event.branch ? text(event.branch, 160) : null].includes(text(event.title, 160)) ? '' : event.title;
   const label = quote(event.goal || info.goal || title, 160);
   const state = [text(event.status, 30), event.phase ? `fase ${text(event.phase, 30)}` : '', Number.isInteger(event.round) ? `ronda ${event.round}` : ''].filter(Boolean).join(', ');
   const reason = quote(event.reason, 200);
@@ -45,11 +45,15 @@ function describe(event, lookup) {
   return { id, head, parentId, info };
 }
 
-function action(event, role, d) {
+function action(event, role, d, prior) {
   const kind = noticeKind(event), id = d.id;
   const worker = role === 'worker', orch = role === 'orchestrator';
   if (kind === 'card-blocked' || kind === 'card-failed') {
-    const blocker = classifyBlocker(text(event.reason, 600), { id, goal: text(event.goal || d.info.goal, 240) });
+    let blocker = classifyBlocker(text(event.reason, 600), { id, goal: text(event.goal || d.info.goal, 240) });
+    if (worker && typeof prior === 'function') blocker = escalateBlocker(blocker, prior(event.entityId));
+    const askUser = blocker.autonomy === 'ask_user' || blocker.autonomy === 'human' || event.blocker?.autonomy === 'ask_user' || event.blocker?.autonomy === 'human';
+    if (role === 'assistant' && askUser) return { directive: 'Pregunta al usuario la decisión concreta y devuelve su respuesta a la terminal dueña; no lo corrijas tú.', blocker: blockerText(blocker) };
+    if (orch) return { directive: 'Lo resuelve su terminal dueña; no actúes.', blocker: blockerText(blocker) };
     const target = d.parentId ? d.parentId : id;
     const fix = d.parentId
       ? `Es una subtarea de la card ${target}; la card padre quedará bloqueada. Corrige la CARD ${target} con un contrato nuevo (no integres la hija) en esta misma terminal; no abras otra terminal ni esperes al usuario.`
@@ -81,12 +85,20 @@ function action(event, role, d) {
     return { directive: worker ? 'Trae main a tu rama, resuelve, vuelve a pasar los checks y reenvía con agent.mjs submit.' : 'Su terminal dueña debe resolverla; no actúes sobre su rama.' };
   }
   if (kind === 'integration-integrated') return { directive: 'Ya está integrada: informa y propón limpiar la rama y el worktree sin borrar nada todavía.' };
+  if (kind === 'integration-queued' || kind === 'integration-merging') return { directive: 'En cola; no hace falta actuar.' };
   return { directive: 'Informativo.' };
 }
 
-function sentence(event, role, lookup) {
+const INFORMATIVE = (event, role) => {
+  const kind = noticeKind(event);
+  if (kind === 'card-repair' || kind === 'integration-queued' || kind === 'integration-merging') return true;
+  const known = /^(card-(blocked|failed|review|completed)|alert-|integration-(ready|conflict|failed|rejected|integrated))/.test(kind);
+  return !known && !event.escalated && role !== undefined;
+};
+
+function sentence(event, role, lookup, prior) {
   const d = describe(event, lookup);
-  const a = action(event, role, d);
+  const a = action(event, role, d, prior);
   const escalated = event.escalated ? `El dueño no pudo atenderlo${event.from ? ` (nodo de origen ${text(typeof event.from === 'object' ? event.from.nodeId ?? event.from.id : event.from, 120)})` : ''}. ` : '';
   const base = `${escalated}${d.head} ${a.directive}`;
   if (!a.blocker) return text(base, SENTENCE_MAX);
@@ -94,7 +106,14 @@ function sentence(event, role, lookup) {
   return room > 0 ? `${base} ${text(a.blocker, room)}` : text(base, SENTENCE_MAX);
 }
 
-export function renderNotice({ sub, events, lookup } = {}) {
+export function priorRepairsFor(agent, taskId) {
+  if (!agent || typeof agent !== 'object') return 0;
+  const run = agent.run;
+  if (run && run.taskId === taskId && run.phase === 'blocked') return run.blocker?.autonomy === 'ask_user' ? MAX_SELF_REPAIRS : 0;
+  return Number.isInteger(agent.selfRepairs) && agent.selfRepairs >= 0 ? agent.selfRepairs : 0;
+}
+
+export function renderNotice({ sub, events, lookup, priorSelfRepairs } = {}) {
   const role = CLOSINGS[sub?.role] ? sub.role : 'worker';
   const closing = CLOSINGS[role];
   const list = (Array.isArray(events) ? events : []).filter((e) => e && typeof e === 'object');
@@ -103,12 +122,13 @@ export function renderNotice({ sub, events, lookup } = {}) {
   const parts = [];
   let used = 0;
   for (const event of ordered) {
-    let s = sentence(event, role, lookup);
+    let s = sentence(event, role, lookup, priorSelfRepairs);
     if (!parts.length && s.length > budget) s = s.slice(0, budget);
     if (used + s.length + 1 > budget) break;
     parts.push(s); used += s.length + 1;
   }
   const more = ordered.length - parts.length;
-  const out = [NOTICE_HEAD, ...parts, ...(more > 0 ? [`y ${more} más; léelos con agent.mjs events.`] : []), closing].join(' ');
+  const quiet = ordered.length > 0 && ordered.every((e) => !e.escalated && INFORMATIVE(e, role));
+  const out = [NOTICE_HEAD, ...parts, ...(more > 0 ? [`y ${more} más; léelos con agent.mjs events.`] : []), ...(quiet ? [] : [closing])].join(' ');
   return out.replace(/\p{Cc}/gu, ' ').replace(/[`<>]/g, '').slice(0, NOTICE_MAX);
 }

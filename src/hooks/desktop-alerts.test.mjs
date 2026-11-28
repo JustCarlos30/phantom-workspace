@@ -148,6 +148,23 @@ test('más de 3 avisos se agrupan en uno con el destino del primero', () => {
   assert.deepEqual(planNotifications([], { focused: false }), { toasts: [], native: [] });
 });
 
+const SILENCED = ['session-blocked', 'session-failed', 'stalled', 'unattended', 'merge-conflict', 'merge-checks', 'merge-stale', 'merge-error', 'merge-rejected'];
+const muted = (n = 1) => mk(n).map((f, i) => ({ ...f, kind: SILENCED[i % SILENCED.length], key: `m${i}` }));
+
+test('los tipos silenciados no producen toasts ni nativas, con o sin foco', () => {
+  for (const focused of [true, false]) {
+    assert.deepEqual(planNotifications(muted(SILENCED.length), { focused }), { toasts: [], native: [] });
+  }
+});
+
+test('una mezcla solo notifica los permission y la agrupación cuenta solo notificables', () => {
+  const mixed = [...mk(2), ...muted(5)];
+  const away = planNotifications(mixed, { focused: false });
+  assert.equal(away.native.length, 2);
+  assert.deepEqual(away.native.map(n => n.title), ['Apolo · t0', 'Apolo · t1']);
+  assert.equal(planNotifications(mixed, { focused: true }).toasts.length, 2);
+});
+
 test('pendingCount cuenta los hechos vigentes', () => {
   assert.equal(pendingCount([]), 0);
   assert.equal(pendingCount(mk(4)), 4);

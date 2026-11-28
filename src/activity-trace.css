@@ -1,5 +1,10 @@
-/* Cometa A, on the object's ring. */
+/* Cometa A, on the object's ring. stroke-dashoffset is not compositor
+   accelerated, so a linear animation repaints the whole panel layer every
+   frame (144/s). Measured with 3 panels: linear ~104 % CPU (renderer 30 % +
+   GPU 68 %); steps at 24 fps 35 %; plus own layer 17 %; idle 1.4 %. */
 .canvas-node > .activity-trace {
+  will-change: transform;
+  contain: strict;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -26,7 +31,7 @@
 /* Important, scoped animation shorthands preserve the timeline under the
    studio-wide concentration reset. The separate play-state pauses it. */
 .canvas-node > .activity-trace[data-state="pulse-working"] > rect {
-  animation: trace-orbit var(--trace-duration) linear infinite !important;
+  animation: trace-orbit var(--trace-duration) steps(134) infinite !important;
 }
 .canvas-node > .activity-trace[data-state="pulse-working"] > .activity-trace__head {
   stroke: var(--working-head);

@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { terminalJourney } from './terminal-journey.mjs';
+import { TONES, stepVerb } from './session-state.mjs';
+
+const T0 = Date.parse('2026-11-27T12:00:00Z');
+const base = { taskId: 't1', phase: 'agent', activity: '', startedAt: '2026-11-27T12:00:00Z', lastEventAt: '2026-11-27T12:00:10Z', round: 0, children: { done: 0, total: 0, items: [] }, log: [], blocker: null };
+const node = (agent = {}, extra = {}) => ({ id: 'n1', data: { agent, ...extra } });
+const turn = (parts, status = 'streaming') => ({ role: 'assistant', status, createdAt: '2026-11-27T12:00:05Z', parts });
+const blocked = blocker => ({ ...base, phase: 'blocked', blocker: { summary: 's', remedy: 'r', commands: [], ...blocker } });
+
+test('un permiso pendiente gana a un run en curso', () => {
+  const messages = [turn([{ type: 'permission', id: 'p', tool: 'Bash', detail: 'rm -rf build', status: 'pending' }])];
+  const view = terminalJourney({ node: node({ run: { ...base, phase: 'checks' } }), messages, now: T0 });
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention, view.detail], ['attention', 'Te necesita · Pide permiso', true, 'Pide permiso']);
+  assert.equal(view.state.needsYou, true);
+});
+
+test('una pregunta pendiente pide atención', () => {
+  const messages = [turn([{ type: 'question', id: 'q', status: 'pending', questions: [{ question: '¿Sigo?' }] }], 'done')];
+  const view = terminalJourney({ node: node({ status: 'idle' }), messages, now: T0 });
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['attention', 'Te necesita · Hace una pregunta', true]);
+});
+
+test('el turno del usuario pide atención', () => {
+  const view = terminalJourney({ node: node({ status: 'idle' }), screenState: 'awaiting_input', now: T0 });
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['attention', 'Te necesita · Terminó · tu turno', true]);
+});
+
+test('bloqueo ask_user es atención', () => {
+  const view = terminalJourney({ node: node({ run: blocked({ category: 'budget', autonomy: 'ask_user' }) }), now: T0 });
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention, view.blocker.kind], ['attention', 'Te necesita · Presupuesto agotado', true, 'decision']);
+});
+
+test('bloqueo orchestrator queda en espera en tinta', () => {
+  const view = terminalJourney({ node: node({ run: blocked({ category: 'contract', autonomy: 'orchestrator' }) }), now: T0 });
+  assert.deepEqual([view.tone, view.state.label, view.needsAttention], ['idle', 'En espera', false]);
+});
+
+test('bloqueo human es error', () => {
+  const view = terminalJourney({ node: node({ run: blocked({ category: 'policy', autonomy: 'human' }) }), now: T0 });
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['error', 'Bloqueado · Política bloqueante', false]);
+});
+
+test('cada fase de run da su palabra', () => {
+  const words = { checks: 'Verificando', repair: 'Reparando', judge: 'Juzgando', children: 'Coordinando', agent: 'Trabajando' };
+  for (const [phase, word] of Object.entries(words)) {
+    const view = terminalJourney({ node: node({ run: { ...base, phase, round: 1 } }), now: T0 });
+    assert.deepEqual([view.tone, view.statusLabel], ['working', word], phase);
+  }
+});
+
+test('sin conexión no deduce nada vivo', () => {
+  const view = terminalJourney({ node: node({ status: 'working', run: { ...base, phase: 'checks' } }), connected: false, running: true, now: T0 });
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['idle', 'Sin conexión', false]);
+});
+
+test('los verbos de actividad son los de stepVerb', () => {
+  const cases = [['Bash', 'shell'], ['Read', 'read'], ['Edit', 'edit'], ['Grep', 'search'], ['WebFetch', 'web'], ['TodoWrite', 'todo']];
+  for (const [name, kind] of cases) {
+    const live = terminalJourney({ node: node(), messages: [turn([{ type: 'tool', id: 't', name, detail: 'x', status: 'running' }])], now: T0 });
+    assert.deepEqual([live.activity.label, live.activity.detail], [stepVerb(kind, 'running'), 'x'], name);
+    const done = terminalJourney({ node: node(), messages: [turn([{ type: 'tool', id: 't', name, detail: 'x', status: 'done' }], 'done')], now: T0 });
+    assert.equal(done.activity.label, stepVerb(kind, 'done'), name);
+  }
+  const other = terminalJourney({ node: node(), messages: [turn([{ type: 'tool', id: 't', name: 'Raro', status: 'running' }])], now: T0 });
+  assert.equal(other.activity.label, `${stepVerb('other', 'running')} Raro`);
+  const run = terminalJourney({ node: node({ run: { ...base, activity: 'bash · npm test' } }), now: T0 });
+  assert.deepEqual([run.activity.label, run.activity.detail], ['Ejecutando', 'npm test']);
+});
+
+test('la fase Integración solo aparece con integration', () => {
+  const run = { ...base, phase: 'completed' };
+  assert.equal(terminalJourney({ node: node({ run }), now: T0 }).phases.some(p => p.kind === 'integration'), false);
+  const expected = { queued: ['current', 'en cola'], merging: ['current', 'integrando'], merged: ['done', 'hecha'], conflict: ['blocked', 'conflicto'], rejected: ['blocked', 'rechazada'] };
+  for (const [status, [phaseStatus, detail]] of Object.entries(expected)) {
+    const view = terminalJourney({ node: node({ run }), integration: { status }, now: T0 });
+    const last = view.phases.at(-1);
+    assert.deepEqual([last.kind, last.label, last.status, last.detail], ['integration', 'Integración', phaseStatus, detail], status);
+  }
+  assert.equal(terminalJourney({ node: node({ run }), integration: { status: 'merged' }, now: T0 }).tone, 'success');
+});
+
+test('el tono siempre está dentro de TONES y el objeto conserva sus claves', () => {
+  const inputs = [undefined, { node: node() }, { node: node({ status: 'review' }) }, { node: node({ status: 'blocked' }) }, { node: node({ run: { ...base, phase: 'completed' } }) }, { node: node({ run: { ...base, phase: 'cancelled' } }) }, { node: node({ run: { ...base, phase: 'waiting' } }) }, { node: node({ run: blocked({ autonomy: 'invented' }) }) }, { node: node(), quota: { state: 'waiting' } }];
+  for (const input of inputs) {
+    const view = terminalJourney(input && { ...input, now: T0 });
+    assert.ok(TONES.includes(view.tone), view.tone);
+    for (const key of ['tone', 'statusLabel', 'needsAttention', 'activity', 'phases', 'delegates', 'blocker', 'lastEventAt', 'state', 'detail']) assert.ok(key in view, key);
+  }
+});
+
+test('las fases llevan su dato cuando son la actual', () => {
+  const repair = terminalJourney({ node: node({ run: { ...base, phase: 'repair', round: 3 } }), now: T0 });
+  assert.equal(repair.phases.find(p => p.kind === 'repair').detail, 'ronda 3');
+  const children = terminalJourney({ node: node({ run: { ...base, phase: 'children', children: { done: 1, total: 3, items: [] } } }), now: T0 });
+  assert.equal(children.phases.find(p => p.kind === 'children').detail, '1 de 3');
+  const checks = terminalJourney({ node: node({ run: { ...base, phase: 'checks' } }), now: T0 });
+  assert.equal(checks.phases.find(p => p.kind === 'checks').detail, '');
+});
+
+test('delegaciones usan el vocabulario de childState sin perder información', () => {
+  const run = { ...base, phase: 'children', children: { done: 0, total: 4, items: [{ key: 'a', status: 'skipped' }, { key: 'b', status: 'done', reused: true }, { key: 'c', status: 'lost' }, { key: 'd', status: 'stopped' }] } };
+  const { delegates } = terminalJourney({ node: node({ run }), now: T0 });
+  assert.deepEqual(delegates.items.map(i => [i.key, i.statusLabel, i.tone]), [['child:a', 'Omitido', 'idle'], ['child:b', 'Reutilizado', 'idle'], ['child:c', 'Perdido', 'error'], ['child:d', 'Detenida', 'idle']]);
+});

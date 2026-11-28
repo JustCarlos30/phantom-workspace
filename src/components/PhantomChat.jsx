@@ -6,7 +6,8 @@ import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
 import { VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { useVoiceDraft } from './VoiceProvider';
-import { ComposerControls, ContextMeter, Message, ModelPicker, PermissionRow, PermissionSwitch, ProviderChoices, QueuedMessages, ReasoningPicker, SessionChip, SessionContext, configurePermission, useCompaction, useEnabledProviders, withEdited } from './ChatCard';
+import { ComposerControls, ContextMeter, ContextNudge, Message, ModelPicker, PermissionRow, PermissionSwitch, ProviderChoices, QueuedMessages, ReasoningPicker, SessionChip, SessionContext, configurePermission, useCompaction, useEnabledProviders, withEdited } from './ChatCard';
+import { QuestionCard } from './chat/ChatTools';
 import PhantomOrchestrator from './PhantomOrchestrator';
 
 const PROVIDERS = [{ id: 'claude', label: 'Claude', hint: 'Claude Code en la carpeta del proyecto' }, { id: 'opencode', label: 'OpenCode', hint: 'OpenCode en la carpeta del proyecto' }, { id: 'codex', label: 'Codex', hint: 'Codex en la carpeta del proyecto' }];
@@ -45,6 +46,7 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   draftRef.current = draft;
   const arm = value => { armedRef.current = value; setArmed(value); };
   const [switching, setSwitching] = useState(false);
+  const [reveal, setReveal] = useState(0);
   const thread = useRef(null), input = useRef(null), pinned = useRef(true);
   useEffect(() => { setPending(null); }, [chat?.provider]);
   const running = !!chat?.running, messages = chat?.messages || [], meta = chat?.meta || {};
@@ -53,8 +55,9 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   const label = PROVIDERS.find(p => p.id === active)?.label || active;
   const permissionMode = chat?.permissionMode || (chat?.autoApprove ? 'auto' : 'ask');
   const waiting = messages.some(message => message.parts?.some(part => ['permission', 'question'].includes(part.type) && part.status === 'pending'));
-  // Message hides pending permissions; they are answered in the dock above the composer.
-  const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => part.type === 'permission' && part.status === 'pending'));
+  // Pending permissions and questions: one decision block in the dock above the composer, «1 de N» when there are more.
+  const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => (part.type === 'permission' || part.type === 'question') && part.status === 'pending'));
+  const decision = pendingAsks[0], counter = { index: 1, total: pendingAsks.length };
   const recorderVoice = useVoiceRecorder({
     api, workspaceId: workspace.id, scopeId: `${nodeId}:${active}:${tab}`, enabled: connected && tab === 'chat',
     onText: text => {
@@ -73,15 +76,16 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   useEffect(() => { if (focusRequest && tab === 'chat') input.current?.focus({ preventScroll: true }); }, [focusRequest, tab]);
   const preview = dictationPreview(voice, draft);
   useComposerSize(input, preview, tab === 'chat');
+  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, workspace, nodeId });
   const chooseProvider = async id => {
-    if (id === active || running || switching) return;
+    if (id === active || running || switching || compaction.locked) return;
     setSwitching(true); setPending(id);
     try { await api('chat.configure', { workspaceId: workspace.id, nodeId, provider: id }); }
     catch (e) { setPending(null); notify?.(e.message, 'error'); }
     finally { setSwitching(false); }
   };
   const submit = async (value = draftRef.current, fromVoice = false) => {
-    if (sending || !connected || !chat) return;
+    if (sending || !connected || !chat || compaction.locked) return;
     if (!fromVoice) {
       const action = sendAction({ status: voice.status, draft: value, armed: armedRef.current });
       if (action === 'none') return;
@@ -97,7 +101,6 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   submitRef.current = submit;
   const toggleVoice = () => { voice.clearError(); if (listening) voice.stop(); else voice.start(); };
   const pickerNode = { id: nodeId, data: { chat: { provider: active, models: chat?.models || {}, reasoning: chat?.reasoning || {} } } };
-  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession });
   const context = <SessionContext node={pickerNode} workspace={workspace} api={api} notify={notify} provider={active} label={label} model={meta.model} permissionMode={permissionMode} descriptions={PERMISSIONS} running={running} ready={!!chat} />;
 
   return <aside className="phantom-chat pc" onFocusCapture={() => onFocusOwnership?.(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) onFocusOwnership?.(false); }} data-provider={active} data-agent={running ? 'working' : 'idle'} aria-label="Phantom"
@@ -109,7 +112,7 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
         ? <span className={`phantom-chat-live ${waiting ? 'is-waiting' : ''}`} role="status">{waiting ? 'Te necesita' : 'Respondiendo'}</span>
         : <span className="phantom-chat-where" title={workspace.canonicalPath}>{workspace.name}</span>}
       <span className="pc-bar-space" />
-      {tab === 'chat' && <button type="button" className="pc-icon" title="Conversación nueva" aria-label="Empezar una conversación nueva con Phantom" disabled={running || !messages.length} onClick={() => clear().catch(() => {})}><MessageSquarePlus size={16} /></button>}
+      {tab === 'chat' && <button type="button" className="pc-icon" title="Conversación nueva" aria-label="Empezar una conversación nueva con Phantom" disabled={running || compaction.locked || !messages.length} onClick={() => clear().catch(() => {})}><MessageSquarePlus size={16} /></button>}
       <button type="button" className="pc-icon" title="Cerrar Phantom (Ctrl ⇧ Espacio)" aria-label="Cerrar Phantom" onClick={onClose}><X size={16} /></button>
     </header>
     <div className="pd-tabs control-segmented" role="tablist" aria-label="Vistas de Phantom">
@@ -120,31 +123,34 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
     <div ref={thread} className="pc-thread phantom-chat-thread" role="log" aria-label="Conversación con Phantom" aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
         {!messages.length && (!connected || !chat) && <p role="status">{!connected ? 'Sin conexión con el host' : 'Cargando la conversación…'}</p>}
-        {!messages.length && connected && chat && <div className="pc-session-new"><ProviderChoices active={active} enabled={enabled} disabled={running || switching} onChoose={chooseProvider} />{context}<details className="phantom-chat-starters"><summary>Ideas para empezar</summary><div className="phantom-chat-suggestions">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={running || sending} onClick={() => submit(text)}><Icon size={16} aria-hidden="true" /><span>{text}</span></button>)}</div></details></div>}
-        {messages.map(message => <Message key={message.id} message={message} label="Phantom" provider={active} model={meta.model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={openAgent} />)}
+        {!messages.length && connected && chat && <div className="pc-session-new"><ProviderChoices active={active} enabled={enabled} disabled={running || switching || compaction.locked} onChoose={chooseProvider} />{context}<details className="phantom-chat-starters"><summary>Ideas para empezar</summary><div className="phantom-chat-suggestions">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={running || sending || compaction.locked} onClick={() => submit(text)}><Icon size={16} aria-hidden="true" /><span>{text}</span></button>)}</div></details></div>}
+        {messages.map(message => <Message key={message.id} message={message} label="Phantom" provider={active} model={meta.model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={openAgent} docked />)}
       </div>
     </div>
     {error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
-    {pendingAsks.length > 0 && <div className="pc-dock">{pendingAsks.map(part => <PermissionRow key={part.id} part={part} onAnswer={answer} />)}</div>}
+    {decision && <div className="pc-dock">{decision.type === 'question'
+      ? <QuestionCard key={decision.id} part={decision} onReply={reply} counter={counter} />
+      : <PermissionRow key={decision.id} part={decision} onAnswer={answer} counter={counter} />}</div>}
     {voice.error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="pc-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={14} /></button></p>}
     <form className="pc-composer phantom-chat-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }}>
-      <QueuedMessages queue={chat?.queue} running={running} connected={connected} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />
+      {!compaction.readOnly && <ContextNudge key={`${nodeId}.${messages[0]?.id || 'empty'}`} nodeId={nodeId} firstMessageId={messages[0]?.id || 'empty'} meta={meta} terminalAction={compaction.terminalAction} onReveal={() => setReveal(n => n + 1)} />}
+      <QueuedMessages queue={chat?.queue} running={running} connected={connected && !compaction.locked} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />
       {compaction.status}
       <div className="pc-field" onPointerDown={e => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
         <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}>
           <VoiceTranscript voice={voice} draft={draft} />
-          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label="Mensaje para Phantom" placeholder={running ? 'Phantom está respondiendo · lo que envíes queda en espera' : 'Pregunta o da una instrucción a Phantom…'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || compaction.locked} aria-label="Mensaje para Phantom" placeholder={compaction.readOnly ? 'Historial de solo lectura' : running ? 'Phantom está respondiendo · lo que envíes queda en espera' : 'Pregunta o da una instrucción a Phantom…'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
         </div>
         <ComposerControls voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" selectors={<>
           <SessionChip cwd={workspace.canonicalPath || workspace.name} workspaceName={workspace.name}>{context}</SessionChip>
-          <PermissionSwitch mode={permissionMode} provider={active} descriptions={PERMISSIONS} disabled={!chat} onChange={configurePermission(api, workspace, pickerNode, notify)} />
-          <ModelPicker node={pickerNode} workspace={workspace} api={api} notify={notify} provider={active} label={label} observed={meta.model} disabled={!chat || running} />
-          <ReasoningPicker node={pickerNode} workspace={workspace} api={api} notify={notify} provider={active} observed={meta.model} disabled={!chat || running} />
+          <PermissionSwitch mode={permissionMode} provider={active} descriptions={PERMISSIONS} disabled={!chat || compaction.locked} onChange={configurePermission(api, workspace, pickerNode, notify)} />
+          <ModelPicker node={pickerNode} workspace={workspace} api={api} notify={notify} provider={active} label={label} observed={meta.model} disabled={!chat || running || compaction.locked} />
+          <ReasoningPicker node={pickerNode} workspace={workspace} api={api} notify={notify} provider={active} observed={meta.model} disabled={!chat || running || compaction.locked} />
         </>} leading={onTask && <button type="button" className="pc-icon phantom-chat-task" title="Convertir en tarea" aria-label="Convertir el texto en una tarea" disabled={!draft.trim() || voice.status !== 'idle'} onClick={() => onTask(draft.trim())}><ListPlus size={18} /></button>}
-          meter={<ContextMeter meta={meta} {...compaction.meter} onNew={messages.length ? () => clear().catch(() => {}) : undefined} />}>
-          {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar por voz'} aria-label="Dictar por voz" onClick={toggleVoice}><Mic size={18} /></button>}
+          meter={<ContextMeter meta={meta} {...compaction.meter} reveal={reveal} onNew={messages.length && !compaction.locked ? () => clear().catch(() => {}) : undefined} />}>
+          {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || compaction.locked || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar por voz'} aria-label="Dictar por voz" onClick={toggleVoice}><Mic size={18} /></button>}
           {running && <button type="button" className="pc-send is-stop" title="Detener respuesta" aria-label="Detener respuesta" onClick={() => stop().catch(() => {})}><Square size={14} /></button>}
-          {(!running || draft.trim() || dictating || armed) && <button type="submit" className="pc-send" title={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar · Enter' : running ? 'Poner en espera · ↵' : 'Enviar · ↵ enviar · ⇧↵ línea'} aria-label={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar' : running ? 'Poner mensaje en espera' : 'Enviar mensaje'} aria-busy={armed} disabled={!canSubmit({ status: voice.status, draft, armed, sending, connected, ready: !!chat })}><ArrowUp size={18} /></button>}
+          {(!running || draft.trim() || dictating || armed) && <button type="submit" className="pc-send" title={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar · Enter' : running ? 'Poner en espera · ↵' : 'Enviar · ↵ enviar · ⇧↵ línea'} aria-label={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar' : running ? 'Poner mensaje en espera' : 'Enviar mensaje'} aria-busy={armed} disabled={compaction.locked || !canSubmit({ status: voice.status, draft, armed, sending, connected, ready: !!chat })}><ArrowUp size={18} /></button>}
         </ComposerControls>
       </div>
       {compaction.form}

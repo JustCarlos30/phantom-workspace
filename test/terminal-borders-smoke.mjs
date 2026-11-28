@@ -94,8 +94,8 @@ const assertEdge = async (panel, fixture) => {
   assert.ok(Math.abs(parseFloat(css.ring.padding) - css.overviewScale) < .01, 'One pixel ring, including semantic zoom');
   assert.ok(css.labelVisible, `${fixture.title}: header state remains visible`);
   assert.equal(css.state, state);
-  assert.equal(css.label, ({ attention: 'Te necesita', finished: 'Terminó', working: 'Trabajando', error: 'Error', rest: 'En reposo' })[state]);
-  assert.equal(css.labelColor, css.colors[state === 'attention' ? '--attention' : state === 'error' ? '--danger' : '--muted']);
+  assert.equal(css.label, ({ attention: 'Te necesita', finished: 'Terminó', working: 'Trabajando', error: 'Falló', rest: 'En reposo' })[state]);
+  assert.equal(css.labelColor, css.colors[state === 'attention' ? '--attention' : state === 'error' ? '--danger' : state === 'working' ? '--working' : '--muted']);
   if (state === 'attention') {
     assert.equal(css.ring.background, css.colors['--attention-ring']);
     assert.equal(css.ring.image, 'none');

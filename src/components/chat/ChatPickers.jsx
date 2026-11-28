@@ -146,7 +146,17 @@ const share = ratio => ratio < .01 ? '<1' : String(Math.round(ratio * 100));
 // The meter opens a panel that reads the context against quality/cost bands and
 // offers compaction. `onCompact` is optional: until a provider wires it the
 // action stays visible but disabled, so the recommendation is never a dead end.
-export function ContextMeter({ meta, running = false, onCompact, onNew, reveal = 0, blocked = '' }) {
+export function TerminalContinuationAction({ action, onClose, id }) {
+  if (!action) return null;
+  const { onPrepare, blocked } = action;
+  return <div className="pc-terminal-action">
+    <button type="button" className="pc-context-compact is-primary" disabled={!!blocked} aria-describedby={blocked ? id : undefined}
+      onClick={() => { onClose?.(); return onPrepare(); }}>Continuar en una terminal nueva</button>
+    {blocked && <p id={id} className="pc-context-note">{blocked}</p>}
+  </div>;
+}
+
+export function ContextMeter({ meta, running = false, onCompact, onNew, reveal = 0, blocked = '', terminalAction }) {
   const use = contextUse(meta);
   const [open, setOpen] = useState(false);
   const root = useRef(null), trigger = useRef(null), panel = useRef(null);
@@ -211,18 +221,19 @@ export function ContextMeter({ meta, running = false, onCompact, onNew, reveal =
       </p>}
       <div className="pc-context-advice" role="status">
         <strong>{advice.title}</strong>
-        <p>{advice.hint}</p>
+        <p>{advice.band === 'compact' && terminalAction ? 'Revisa un resumen para seguir en una terminal nueva sin perder este historial.' : advice.hint}</p>
       </div>
       {perTurn != null && <dl className="pc-context-facts">
         <div><dt>Costo acumulado</dt><dd>{formatCost(meta.costUsd)}</dd></div>
         <div><dt>Promedio por turno</dt><dd>{formatCost(perTurn)}</dd></div>
       </dl>}
-      {onCompact && <button type="button" className={`pc-context-compact ${advice.band === 'compact' && !compactBlocked ? 'is-primary' : ''}`} disabled={!!compactBlocked} title={compactBlocked || 'Resumir el historial y liberar la ventana'}
+      {advice.band === 'compact' && <TerminalContinuationAction action={terminalAction} onClose={close} id={`${id}-blocked`} />}
+      {onCompact && <button type="button" className={`pc-context-compact ${advice.band === 'compact' && !compactBlocked && !terminalAction ? 'is-primary' : ''}`} disabled={!!compactBlocked} title={compactBlocked || 'Resumir el historial y liberar la ventana'}
         onClick={() => { close(); onCompact(); }}>
         <FoldVertical size={14} aria-hidden="true" />Compactar…
       </button>}
       {onCompact && compactBlocked && <p className="pc-context-note">{compactBlocked}</p>}
-      {onNew && advice.band !== 'ok' && <button type="button" className={`pc-context-compact ${advice.band === 'compact' && (!onCompact || compactBlocked) ? 'is-primary' : ''}`} disabled={running} title={running ? 'Disponible cuando termine la respuesta' : undefined}
+      {onNew && advice.band !== 'ok' && <button type="button" className={`pc-context-compact ${advice.band === 'compact' && !terminalAction && (!onCompact || compactBlocked) ? 'is-primary' : ''}`} disabled={running} title={running ? 'Disponible cuando termine la respuesta' : undefined}
         onClick={() => { close(); onNew(); }}>
         <MessageSquarePlus size={14} aria-hidden="true" />Empezar conversación nueva
       </button>}
@@ -233,8 +244,9 @@ export function ContextMeter({ meta, running = false, onCompact, onNew, reveal =
 // A friendly, dismissible heads-up when the context crosses into a costlier band.
 // Dismissing silences the current band only; dropping back (after compacting or
 // a new conversation) re-arms it.
-export function ContextNudge({ meta, nodeId, firstMessageId, onReveal }) {
+export function ContextNudge({ meta, nodeId, firstMessageId, onReveal, terminalAction }) {
   const use = contextUse(meta);
+  const actionId = React.useId();
   const key = `phantom.chatNudge.${nodeId}.${firstMessageId}`;
   const [dismissed, setDismissed] = useState(() => {
     try { const value = Number(localStorage.getItem(key)); return [0, 1, 2].includes(value) ? value : 0; } catch { return 0; }
@@ -244,12 +256,14 @@ export function ContextNudge({ meta, nodeId, firstMessageId, onReveal }) {
   useEffect(() => { try { localStorage.setItem(key, String(dismissed)); } catch { /* Memory only. */ } }, [key, dismissed]);
   const nudge = contextNudge(use, dismissed);
   if (!nudge) return null;
+  const action = nudge.band === 'compact' ? terminalAction : null;
   return <section className={`pc-nudge is-${nudge.band}`} role="status" aria-label="Aviso de contexto">
-    <Lightbulb size={15} aria-hidden="true" />
-    <div><strong>{nudge.title}</strong><p>{nudge.body}</p></div>
+    <Lightbulb size={14} aria-hidden="true" />
+    <div><strong>{nudge.title}</strong><p>{action ? 'El contexto es alto. Puedes revisar un resumen y continuar en el mismo directorio.' : nudge.body}</p></div>
     <span className="pc-nudge-actions">
-      <button type="button" onClick={onReveal}>Ver opciones</button>
+      {!action && <button type="button" onClick={onReveal}>Ver opciones</button>}
       <button type="button" className="pc-icon" title="Entendido" aria-label="Ocultar este aviso" onClick={() => setDismissed(nudge.rank)}><X size={14} /></button>
     </span>
+    <TerminalContinuationAction action={action} id={actionId} />
   </section>;
 }

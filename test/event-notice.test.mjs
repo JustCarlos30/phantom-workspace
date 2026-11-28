@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderNotice, noticeKind } from '../host/event-notice.mjs';
+import { renderNotice, noticeKind, priorRepairsFor } from '../host/event-notice.mjs';
+import { MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 import { NOTICE_HEAD } from '../host/run-watch.mjs';
 
 const worker = { role: 'worker', nodeId: 'n1' };
@@ -11,7 +12,7 @@ const render = (events, sub = worker, lookup) => renderNotice({ sub, events: Arr
 const BAD = /[\u0000-\u001f\u007f-\u009f`<>]/;
 
 test('una sola línea que empieza con NOTICE_HEAD y cierra según el rol', () => {
-  for (const [sub, closing] of [[worker, 'actúa sobre tus tareas'], [orch, 'coordina y destraba'], [assistant, 'resume al usuario']]) {
+  for (const [sub, closing] of [[worker, 'actúa sobre tus tareas'], [orch, 'incorpora lo que esté listo; no destrabes encargos ajenos'], [assistant, 'resume al usuario']]) {
     const out = render(card({ status: 'review' }), sub);
     assert.ok(out.startsWith(NOTICE_HEAD));
     assert.ok(out.includes(closing));
@@ -28,6 +29,51 @@ test('card blocked con autonomía orchestrator ordena corregir aquí con contrat
   assert.match(out, /misma terminal con un contrato nuevo/);
   assert.match(out, /cancela el bloqueado/);
   assert.match(out, /no abras otra terminal ni esperes al usuario/);
+});
+
+test('assistant pregunta al usuario y orquestador no actúa ante card blocked', () => {
+  const e = card({ status: 'blocked', reason: 'algo raro', blocker: { category: 'budget', autonomy: 'ask_user' } });
+  assert.match(render(e, assistant), /Pregunta al usuario la decisión concreta y devuelve su respuesta a la terminal dueña/);
+  assert.match(render(e, orch), /Lo resuelve su terminal dueña; no actúes/);
+});
+
+test('worker: priorSelfRepairs 2 escala a informar; 0 o ausente corrige', () => {
+  const e = card({ status: 'blocked', reason: 'Faltan pruebas suficientes (minNewPassedTests)' });
+  const run = (prior) => renderNotice({ sub: worker, events: [e], priorSelfRepairs: prior });
+  assert.match(run(() => 2), /Informa al usuario y no lo destrabes/);
+  assert.doesNotMatch(run(() => 2), /misma terminal con un contrato nuevo/);
+  assert.match(run(() => 0), /misma terminal con un contrato nuevo/);
+  assert.equal(run(undefined), render(e));
+});
+
+test('priorRepairsFor: run bloqueado de la tarea manda el estado registrado', () => {
+  const run = (blocker) => ({ selfRepairs: 2, run: { taskId: 't', phase: 'blocked', blocker } });
+  assert.equal(priorRepairsFor(run({ autonomy: 'ask_user' }), 't'), MAX_SELF_REPAIRS);
+  assert.equal(priorRepairsFor(run({ autonomy: 'orchestrator' }), 't'), 0);
+  assert.equal(priorRepairsFor(run(undefined), 't'), 0);
+});
+
+test('priorRepairsFor: sin cierre aplicado usa selfRepairs válido o 0', () => {
+  assert.equal(priorRepairsFor({ selfRepairs: 2 }, 't'), 2);
+  assert.equal(priorRepairsFor({ selfRepairs: 1, run: { taskId: 'otra', phase: 'blocked', blocker: { autonomy: 'ask_user' } } }, 't'), 1);
+  assert.equal(priorRepairsFor({ selfRepairs: 1, run: { taskId: 't', phase: 'running' } }, 't'), 1);
+  for (const bad of [-1, 1.5, '2', null, undefined]) assert.equal(priorRepairsFor({ selfRepairs: bad }, 't'), 0);
+});
+
+test('priorRepairsFor: agente ausente o no objeto devuelve 0', () => {
+  for (const a of [undefined, null, 'x', 5]) assert.equal(priorRepairsFor(a, 't'), 0);
+});
+
+test('segundo bloqueo ya cerrado: el aviso corrige en vez de preguntar al usuario', () => {
+  const agent = { selfRepairs: 2, run: { taskId: 'task_1', phase: 'blocked', blocker: { category: 'contract', autonomy: 'orchestrator' } } };
+  const e = card({ status: 'blocked', reason: 'Faltan pruebas suficientes (minNewPassedTests)' });
+  const out = renderNotice({ sub: worker, events: [e], priorSelfRepairs: (id) => priorRepairsFor(agent, id) });
+  assert.match(out, /misma terminal con un contrato nuevo/);
+  assert.doesNotMatch(out, /Informa al usuario y no lo destrabes/);
+});
+
+test('cierre del orquestador no destraba encargos ajenos', () => {
+  assert.match(render(card({ status: 'review' }), orch), /Cierre: incorpora lo que esté listo; no destrabes encargos ajenos\./);
 });
 
 test('card failed con autonomía human informa y no destraba', () => {
@@ -111,6 +157,21 @@ test('integración ready/conflict/integrated según rol', () => {
   const done = render(int('integrated'), assistant);
   assert.match(done, /limpiar/);
   assert.match(done, /sin borrar nada/);
+});
+
+test('integración sin etiqueta repetida cuando el título es la rama', () => {
+  const out = render({ workspaceId: 'w', kind: 'integration', entityId: 'int_1', status: 'ready', branch: 'feat/x', title: 'feat/x' }, orch);
+  assert.doesNotMatch(out, /«feat\/x»/);
+  assert.match(out, /\(rama feat\/x\)/);
+});
+
+test('integración queued/merging es informativa y sin línea de cierre', () => {
+  for (const status of ['queued', 'merging']) {
+    const out = render({ workspaceId: 'w', kind: 'integration', entityId: 'int_1', status, branch: 'feat/x', title: 'feat/x' });
+    assert.match(out, /En cola; no hace falta actuar/);
+    assert.doesNotMatch(out, /Cierre:/);
+  }
+  assert.match(render(card({ status: 'review' })), /Cierre:/);
 });
 
 test('evento escalado nombra el nodo de origen', () => {

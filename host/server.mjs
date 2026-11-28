@@ -7,8 +7,11 @@ import { randomUUID, createHash } from 'node:crypto';
 import { Store, assert, object, text, canonicalFolder, validateState, validateSessionDefaults, NODE_TYPES, dataHome, pushAttention } from './store.mjs';
 import { applySubagent, validateSubagentOp } from './subagents.mjs';
 import { Terminals } from './terminals.mjs';
-import { Chats, validateChat, validateModel, permissionPatch, applyPatch, assertNewChatPolicy } from './chats.mjs';
+import { Chats, chatMode, validateChat, validateModel, permissionPatch, applyPatch, assertNewChatPolicy } from './chats.mjs';
+import { continuationDirectory } from './worktrees.mjs';
+import { continuationDraft, continuationSettings, validateSummary } from './continuation.mjs';
 import { Merges } from './merges.mjs';
+import { releaseTerminalWorktree, sweepTerminalWorktrees } from './worktrees.mjs';
 import { Branches } from './branches.mjs';
 import { Repo } from './repo.mjs';
 import { createLimits } from './limits.mjs';
@@ -33,9 +36,9 @@ import { createSleepInhibitor } from './sleep-inhibit.mjs';
 import { createTaskRegistry } from './task-registry.mjs';
 import { createTaskActivityClient } from './task-activity-client.mjs';
 import { createEventDelivery } from './event-delivery.mjs';
-import { renderNotice } from './event-notice.mjs';
+import { renderNotice, priorRepairsFor } from './event-notice.mjs';
 import { createTaskProjection } from '../shared/task-activity.mjs';
-import { classifyBlocker } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 import { createHostEvents, authorize as authorizeEvents, EVENTS_METHOD, TRACE_RENDERER_METHODS, traceParams, publicTraceAgent, authorizeTraceRead, sanitizeTraceRecords } from './workspace-events.mjs';
 import { createAgentTraceStore, isTraceModel, clipTrace } from './agent-traces.mjs';
 import { traceRootId } from './agent-trace-adapters.mjs';
@@ -104,6 +107,9 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const broadcast=event=>{for(const c of clients)send(c,{event});};
   // The renderer feed also feeds the supervisor's local feed: the same events, no second source.
   const hostEvents=createHostEvents({dataDir,...deliveryOptions?.events,broadcast:event=>{broadcast(event);if(event.type==='workspace.event')feedSupervisor(event.event);}});
+  // Best-effort worktree hygiene: never blocks or fails the caller.
+  function sweepWorktrees(workspaceId){if(!store||closingPromise)return;let w;try{w=store.getWorkspace(workspaceId);}catch{return;}sweepTerminalWorktrees(store,w).catch(()=>{});}
+  async function releaseWorktree(w,node){if(node?.type!=='terminal'||!node.data?.worktree)return undefined;try{const r=await releaseTerminalWorktree(store,w,node.data.worktree);return {status:r.status,reason:r.reason};}catch(error){return {status:'kept',reason:'error'};}}
   function feedSupervisor(event){try{if(supervisor&&!closingPromise)supervisor.ingest({...event,...(event.kind==='card'&&event.entityId?{taskId:event.entityId}:{})});}catch{}}
   // --- Task activity: harness stream (phantom mcp) -> registry -> projection -> bus. One client per project root. ---
   // The stream knows tasks, not nodes: the registry maps taskId -> owner; an unknown task is workspace-audience only.
@@ -227,7 +233,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if(closingPromise||recipient.cancelled)return {};
       const node=wakeNode(target),main=target.nodeId.startsWith('phantom:');
       if(!node||(!main&&node!==recipient.node)||JSON.stringify(node.data.chat)!==recipient.chat||node.data.sessionId!==recipient.sessionId||chats.nodes[target.nodeId]?.threads?.[node.data.chat?.provider]!==recipient.thread)return {reason:'El destinatario cambió o se cerró'};
-      const message=wakeMessage({taskId:target.taskId,controller,task});
+      const message=wakeMessage({taskId:target.taskId,controller,task,...(main?{}:{priorSelfRepairs:priorFor(controller,node.data.agent)})});
       if(target.via==='chat'){
         if(!node.data.chat?.provider)return {reason:'El chat ya no tiene agente configurado'};
         if(chats.running(node.id)||chats.turns.size+chats.operations.size>=16||chats.get(node).queue.length)return {retry:true,reason:'El chat sigue ocupado; no se pudo entregar el aviso'};
@@ -276,11 +282,19 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   });
   quota.sync();
   // End of a run: a terminal card still bound to that task shows review/blocked, whether it was told by chat or by PTY.
+  // applyFinish (finishCard) and the wake notice (deliver) run concurrently with no fixed order, and only applyFinish
+  // bumps selfRepairs. Whichever runs first records the pre-run count per run id; both then use that same value.
+  const priorRepairs=new Map();
+  const priorFor=(controller,agent)=>{
+    const key=controller?.id;if(typeof key!=='string')return agent?.selfRepairs??0;
+    if(!priorRepairs.has(key)){if(priorRepairs.size>=200)priorRepairs.delete(priorRepairs.keys().next().value);priorRepairs.set(key,agent?.selfRepairs??0);}
+    return priorRepairs.get(key);
+  };
   const applyFinish=(workspaceId,nodeId,taskId,controller,task)=>{
     if(controller?.action!=='run')return;
     let node;try{node=store.getWorkspace(workspaceId).nodes.find(n=>n.id===nodeId&&n.type==='terminal');}catch{}
     if(!node)return;
-    const patch=finishPatch({agent:node.data.agent,taskId,controller,task});if(!patch)return;
+    const patch=finishPatch({agent:{...node.data.agent,selfRepairs:priorFor(controller,node.data.agent)},taskId,controller,task});if(!patch)return;
     validateAgent(patch);
     mutate(workspaceId,()=>{const current=store.getWorkspace(workspaceId).nodes.find(n=>n.id===nodeId);if(current?.data.agent?.cardId===taskId)current.data.agent={...current.data.agent,...patch};});
   };
@@ -326,7 +340,11 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     file:path.join(dataDir,'event-delivery.json'),
     // Card status events without alert are covered by the legacy notice unless the activity stream is live.
     subscribe:(filter,listener)=>hostEvents.subscribe(filter,ev=>{if(ev?.kind==='card'&&!ev.alert&&!streaming(ev.workspaceId))return;if(ev?.kind==='card'&&ev.alert==='stalled'&&runWatch.tracks(ev.entityId))return;listener(ev);}),
-    render:({sub,events})=>renderNotice({sub,events,lookup:id=>registry.get(id)}),
+    // El conteo es el del nodo al renderizar: el desfase solo puede darse cuando la tarjeta no tiene run registrado.
+    render:({sub,events})=>renderNotice({sub,events,lookup:id=>registry.get(id),priorSelfRepairs:taskId=>{
+      let agent;try{agent=wakeNode(deliveryTarget(sub))?.data?.agent;}catch{}
+      return priorRepairsFor(agent,taskId);
+    }}),
     ready:async sub=>{try{return deliveryReady(sub);}catch{return false;}},
     deliver:async({sub,message})=>{
       if(closingPromise)return {retry:true,reason:'El host se cierra'};
@@ -356,7 +374,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
           const workspaceIds=store.state.workspaces.filter(v=>v.id===w.id||(v.integration?.enabled&&!v.hidden&&!v.archived)).map(v=>v.id);
           want.set(n.id,{id:n.id,role:'orchestrator',workspaceId:w.id,...(assistantId?{parentId:assistantId}:{}),filter:{workspaceIds,ownerNodeIds:[n.id],audiences:['workspace','owner']}});
         }else{
-          const parentId=orchestrator?.id??assistantId;
+          const parentId=assistantId??orchestrator?.id;
           want.set(n.id,{id:n.id,role:'worker',workspaceId:w.id,...(parentId?{parentId}:{}),filter:{workspaceIds:[w.id],ownerNodeIds:[n.id],audiences:['owner','workspace']}});
         }
       }
@@ -443,14 +461,104 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const persist=workspaceId=>{store.persist();markChanged(workspaceId);};
   const mutate=(workspaceId,fn)=>{ const value=store.transaction(fn); merges?.polling.invalidate(); markChanged(workspaceId); return value; };
   let integration=handleIntegration,integrationLoad,shutdownIntegration=shutdownIntegrations;
-  const inFlightIntegrations=new Set();
-  const routeIntegration=async(method,payload,envCwd)=>{
+  const inFlightIntegrations=new Set(), terminalTransfers=new Map(), nativeStarts=new Map();
+  const routeIntegration=async(method,payload,envCwd,uncached=false)=>{
+    const nativeStart=method==='phantom.control'&&payload.action==='run', workspaceId=payload.workspaceId;
+    if(nativeStart){
+      assert(![...terminalTransfers.values()].some(transfer=>transfer.workspaceId===workspaceId),'Espera a que termine la continuación en terminal antes de lanzar una tarea');
+      nativeStarts.set(workspaceId,(nativeStarts.get(workspaceId)??0)+1);
+    }
     const request=(async()=>{
       if(!integration) {const module=await (integrationLoad??=import('../integrations/index.mjs'));integration=module.handleIntegration;shutdownIntegration??=module.shutdownIntegrations;}
       assert(!closingPromise,'Host is shutting down');
-      return integration(method,payload,{dataDir,workspace:payload.workspaceId?store.getWorkspace(payload.workspaceId):undefined,getWorkspace:id=>store.getWorkspace(id),state:store.state,persist:()=>persist(payload.workspaceId),emit,chatRunning:nodeId=>chats?.turns.has(nodeId),sessions:terminals.sessions.map(s=>terminals.descriptor(s)),...(envCwd!==undefined?{envCwd}:{})});
-    })();inFlightIntegrations.add(request);try{return await request;}finally{inFlightIntegrations.delete(request);}
+      return integration(method,payload,{dataDir,workspace:payload.workspaceId?store.getWorkspace(payload.workspaceId):undefined,getWorkspace:id=>store.getWorkspace(id),state:store.state,persist:()=>persist(payload.workspaceId),emit,chatRunning:nodeId=>chats?.turns.has(nodeId),sessions:terminals.sessions.map(s=>terminals.descriptor(s)),...(envCwd!==undefined?{envCwd}:{}),...(uncached?{phantomReadCacheMs:0}:{})});
+    })();inFlightIntegrations.add(request);try{return await request;}finally{
+      inFlightIntegrations.delete(request);
+      if(nativeStart){const count=nativeStarts.get(workspaceId)-1;if(count)nativeStarts.set(workspaceId,count);else nativeStarts.delete(workspaceId);}
+    }
   };
+
+  async function terminalContinuation(method,p,w,node) {
+    const prepare=method==='chat.terminal.prepare';
+    assert(Object.keys(p).every(key=>['workspaceId','nodeId',...(prepare?[]:['summary'])].includes(key)),'Campo desconocido de continuidad');
+    const summary=prepare?undefined:validateSummary(p.summary), workspaceId=w.id, nodeId=node.id;
+    const thread=chats.nodes[nodeId]?.threads?.[node.data.chat?.provider];
+    const archived=node.data.terminalContinuation;
+    const source={workspaceId,nodeId,cwd:archived?.source.cwd??null,branch:archived?.source.branch??null};
+    const draft=prepare?archived?.summary??continuationDraft(thread?.messages):summary;
+    if(archived) return prepare?{summary:draft,source,blocked:'Esta conversación ya se continuó en una terminal'}:
+      {workspaceId,nodeId:archived.nodeId,sessionId:archived.sessionId,continuationId:archived.id};
+    const existing=terminalTransfers.get(nodeId);
+    if(existing&&!prepare) return existing.promise;
+    const worktree=node.data.worktree, canonicalPath=w.canonicalPath, providerSettings=JSON.stringify(node.data.chat), cardId=node.data.agent?.cardId;
+    const liveSessions=()=>terminals.sessions.filter(s=>s.status==='running'&&(s.nodeId===nodeId||worktree?.path===s.cwd));
+    const check=()=>{
+      assert(!closingPromise,'Host is shutting down');
+      assert(!node.data.main&&node.data.role!=='orchestrator','No se admite continuar la conversación principal u orquestadora en una terminal de trabajo');
+      const current=store.getWorkspace(workspaceId);
+      assert(current===w&&w.canonicalPath===canonicalPath&&w.nodes.includes(node)&&node.data.worktree===worktree&&JSON.stringify(node.data.chat)===providerSettings&&node.data.agent?.cardId===cardId&&!node.data.terminalContinuation,'El chat cambió; vuelve a preparar la continuidad');
+      if(prepare) chats.assertWritable(node);
+      chats.assertTerminalIdle(node);
+      assert(!terminals.creating.has(nodeId)&&!terminals.closingNodes.has(nodeId)&&!terminals.setupJobs.has(nodeId),'La terminal de origen todavía está cambiando o preparando dependencias');
+      assert(liveSessions().every(s=>s.nodeId===nodeId&&terminals.idleContinuationShell(s)), 'Detén la terminal activa de este worktree antes de continuar');
+      assert(!worktree||![...chats.turns.values()].some(turn=>turn.cwd===worktree.path),'Hay otro chat activo en el mismo worktree');
+      assert(!nativeStarts.has(workspaceId)&&!w.phantomControllers?.some(run=>run.status==='running'&&(run.origin?.nodeId===nodeId||(cardId&&run.taskId===cardId))), 'Hay una ejecución de Phantom activa');
+      const mode=chatMode(node,node.data.cwd);
+      return continuationSettings(node,thread,mode,store.state.settings,policy());
+    };
+    const active=status=>['running','queued','starting','stopping'].includes(status);
+    const verifyRuns=async()=>{
+      const answer=await routeIntegration('phantom.list',{workspaceId,topic:'tasks'},undefined,true);
+      const agent=check();
+      const catalog=answer?.result;
+      assert(!answer?.handled||catalog?.available||/^Phantom unavailable: Phantom CLI not found\./.test(catalog?.reason??''),'No se pudo comprobar si hay ejecuciones de Phantom activas');
+      const tasks=(catalog?.items??[]).filter(task=>task.location?.path===source.cwd);
+      assert(catalog?.available||!w.phantomControllers?.some(run=>active(run.status)), 'No se pudo comprobar el worktree de una ejecución activa de Phantom');
+      assert(!tasks.some(task=>active(task.status??task.raw?.status))&&!w.phantomControllers?.some(run=>active(run.status)&&tasks.some(task=>task.id===run.taskId)), 'Hay una ejecución de Phantom activa en este worktree');
+      return {agent,tasks};
+    };
+    const run=async()=>{
+      check();
+      const directory=await continuationDirectory(store,w,node);
+      Object.assign(source,{cwd:directory.cwd,branch:directory.worktree.branch});
+      check();
+      const {agent,tasks}=await verifyRuns();
+      if(prepare) {
+        await continuationDirectory(store,w,node);
+        check();
+        return {summary:continuationDraft(chats.nodes[nodeId]?.threads?.[node.data.chat.provider]?.messages),source};
+      }
+      const compatibleBinding=tasks=>cardId&&tasks.find(task=>task.id===cardId&&['task','card'].includes(task.kind)&&['draft','ready','blocked','completed','cancelled'].includes(task.status));
+      let binding=compatibleBinding(tasks);
+      const continuation={id:randomUUID(),from:{...source,title:node.title,provider:agent.provider,providerSessionId:thread?.sessionId??null,...(cardId?{cardId}:{})},summary,createdAt:new Date().toISOString(),agent};
+      const target={id:randomUUID(),type:'terminal',title:`Continuación: ${node.title}`.slice(0,512),...handoffPosition(w),width:640,height:640,groupId:null,data:{...directory,continuation,
+        ...(node.data.spaceId?{spaceId:node.data.spaceId}:{})}};
+      chats.save();
+      const session=await terminals.create(w,target,{cols:120,rows:32},{
+        check:()=>assert(JSON.stringify(check())===JSON.stringify(agent),'La configuración del agente cambió; vuelve a preparar la continuidad'),
+        retire:()=>terminals.retireContinuationShell(liveSessions()[0]),
+        verifyRuns:async()=>{const {tasks}=await verifyRuns();binding=binding&&compatibleBinding(tasks);},
+        commit:session=>mutate(workspaceId,()=>{
+          target.data={...target.data,sessionId:session.id,launchState:'ready',launchError:'',...(binding?{agent:{cardId,cardTitle:node.data.agent?.cardTitle??'',status:'idle'}}:{})};
+          const {worktree:oldWorktree,...data}=node.data;
+          if(cardId){const {cardId:oldCardId,cardTitle,...agent}=data.agent;data.agent=agent;}
+          node.data={...data,terminalContinuation:{id:continuation.id,status:'done',nodeId:target.id,sessionId:session.id,summary,source,mode:agent.mode}};
+          w.nodes.push(target);
+        }),
+      });
+      if(binding) registerTask({taskId:cardId,workspaceId,ownerNodeId:target.id,via:'terminal',goal:target.data.agent.cardTitle});
+      runWake.cancel(nodeId,'La conversación continuó en una terminal');
+      chats.terminalArchived(w,node);
+      return {workspaceId,nodeId:target.id,sessionId:session.id,continuationId:continuation.id};
+    };
+    if(prepare) {
+      try{return await run();}catch(error){return {summary:draft,source,blocked:error.message};}
+    }
+    chats.terminalPending.add(nodeId);
+    const promise=run().finally(()=>{chats.terminalPending.delete(nodeId);terminalTransfers.delete(nodeId);});
+    terminalTransfers.set(nodeId,{workspaceId,promise});
+    return promise;
+  }
   // --- Agent observability: durable traces (host/agent-traces.mjs) and the workspace supervisor ---------------------
   // Ownership is explicit data. A Phantom run is attributed to the node its verified origin names; a chat root is
   // the deterministic root of that node and provider; PTY sub-agents arrive only through their live session.
@@ -637,26 +745,35 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     }
     if(method==='workspace.update') return mutate(p.id,()=>{const w=store.getWorkspace(p.id);object(p.patch);for(const key of Object.keys(p.patch)) assert(['name','camera','spaces','sessionDefaults'].includes(key),'Unsupported workspace patch');const patch={...p.patch};if(Object.hasOwn(patch,'sessionDefaults')&&patch.sessionDefaults!==null)patch.sessionDefaults={...validateSessionDefaults(patch.sessionDefaults)};Object.assign(w,patch,{updatedAt:new Date().toISOString()});if(w.sessionDefaults===null)delete w.sessionDefaults;return w;});
     if(method==='workspace.relocate') return mutate(p.id,()=>{const w=store.getWorkspace(p.id),canonical=canonicalFolder(p.path);assert(!store.state.workspaces.some(v=>v.id!==w.id && v.canonicalPath===canonical),'Folder belongs to another workspace');Object.assign(w,{path:canonical,canonicalPath:canonical,updatedAt:new Date().toISOString()});return w;});
-    if(method==='node.create') return mutate(p.workspaceId,()=>{
-       const w=store.getWorkspace(p.workspaceId); assert(NODE_TYPES.includes(p.type),'Invalid node type'); const node={id:randomUUID(),type:p.type,title:p.title??p.type,x:p.x??0,y:p.y??0,width:p.width??(p.type==='browser'?800:640),height:p.height??(p.type==='terminal'?640:p.type==='browser'?520:400),groupId:null,data:p.data??{}};validatePluginPanel(node.type,node.data);if(node.data.chat!==undefined){assert(node.type==='terminal','Only terminal cards chat');validateChat(node.data.chat);assertNewChatPolicy(node.data.chat,policy());}
+     if(method==='node.create') return mutate(p.workspaceId,()=>{
+        const w=store.getWorkspace(p.workspaceId); assert(NODE_TYPES.includes(p.type),'Invalid node type'); const node={id:randomUUID(),type:p.type,title:p.title??p.type,x:p.x??0,y:p.y??0,width:p.width??(p.type==='browser'?800:640),height:p.height??(p.type==='terminal'?640:p.type==='browser'?520:400),groupId:null,data:p.data??{}};validatePluginPanel(node.type,node.data);if(node.data.chat!==undefined){assert(node.type==='terminal','Only terminal cards chat');validateChat(node.data.chat);assertNewChatPolicy(node.data.chat,policy());}
+        if(node.type==='terminal')for(const key of ['continuation','terminalContinuation'])assert(!Object.hasOwn(node.data,key),`Campo de terminal reservado al host: ${key}`);
        if(node.type==='terminal'&&node.data.chat?.provider&&w.sessionDefaults&&!Object.hasOwn(node.data.chat,'permissionMode')&&!Object.hasOwn(node.data.chat,'autoApprove'))node.data={...node.data,chat:{...node.data.chat,...permissionPatch(w.sessionDefaults)}};
        // One orchestrator session per project.
        if(node.data.role!==undefined){assert(node.type==='terminal'&&node.data.role==='orchestrator','Invalid terminal role');assert(w.integration?.enabled,'Activa Incorporaciones en este proyecto antes de abrir la sesión orquestadora');assert(!w.nodes.some(n=>n.data?.role==='orchestrator'),'Este proyecto ya tiene una sesión orquestadora');}
        w.nodes.push(node);return node;
     });
-     if(method==='node.update') return mutate(p.workspaceId,()=>{const w=store.getWorkspace(p.workspaceId),n=w.nodes.find(n=>n.id===p.id);assert(n,'Node not found');object(p.patch);for(const key of Object.keys(p.patch)) assert(['title','x','y','width','height','groupId','data'].includes(key),'Unsupported node patch');const patch={...p.patch};if(n.type==='reference'&&patch.data){for(const key of ['file','hash','kind','mime','previousVersion']) assert(patch.data[key]===undefined||patch.data[key]===n.data[key],'La identidad de la referencia es inmutable; importa una nueva versión');patch.data={...patch.data};for(const key of ['file','hash','kind','mime','previousVersion']) if(n.data[key]!==undefined)patch.data[key]=n.data[key];}if(n.type==='terminal'&&patch.data){object(patch.data);patch.data={...patch.data};delete patch.data.agent;if(n.data.agent)patch.data.agent=n.data.agent;delete patch.data.handoff;if(n.data.handoff)patch.data.handoff=n.data.handoff;delete patch.data.process;if(n.data.process)patch.data.process=n.data.process;delete patch.data.chat;if(n.data.chat)patch.data.chat=n.data.chat;delete patch.data.role;if(n.data.role)patch.data.role=n.data.role;delete patch.data.plan;if(n.data.plan)patch.data.plan=n.data.plan;}if(patch.data!==undefined){object(patch.data);patch.data={...patch.data};validatePluginPanel(n.type,patch.data);}Object.assign(n,patch);return n;});
-    if(method==='node.remove') { const w=store.getWorkspace(p.workspaceId); assert(w.nodes.some(n=>n.id===p.id),'Node not found');assert(!terminals.sessions.some(s=>s.nodeId===p.id&&s.workspaceId===w.id&&s.status==='running'),'Terminal is running: hide this panel (data.hidden) or stop its session before removing it');chats.removeNode(p.id);await envRelease(w.id,null,p.id);return mutate(w.id,()=>{const current=store.getWorkspace(w.id),node=current.nodes.find(n=>n.id===p.id);forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==p.id);return {ok:true};}); }
+      if(method==='node.update') return mutate(p.workspaceId,()=>{const w=store.getWorkspace(p.workspaceId),n=w.nodes.find(n=>n.id===p.id);assert(n,'Node not found');object(p.patch);for(const key of Object.keys(p.patch)) assert(['title','x','y','width','height','groupId','data'].includes(key),'Unsupported node patch');const patch={...p.patch};if(n.type==='reference'&&patch.data){for(const key of ['file','hash','kind','mime','previousVersion']) assert(patch.data[key]===undefined||patch.data[key]===n.data[key],'La identidad de la referencia es inmutable; importa una nueva versión');patch.data={...patch.data};for(const key of ['file','hash','kind','mime','previousVersion']) if(n.data[key]!==undefined)patch.data[key]=n.data[key];}if(n.type==='terminal'&&patch.data){object(patch.data);patch.data={...patch.data};for(const key of ['agent','handoff','process','chat','role','plan','worktree','cwd','worktreeReason','continuation','terminalContinuation',...(n.data.continuation?['sessionId']:[])]){delete patch.data[key];if(Object.hasOwn(n.data,key))patch.data[key]=n.data[key];}}if(patch.data!==undefined){object(patch.data);patch.data={...patch.data};validatePluginPanel(n.type,patch.data);}Object.assign(n,patch);return n;});
+      if(method==='node.remove') {
+        const w=store.getWorkspace(p.workspaceId),node=w.nodes.find(n=>n.id===p.id);assert(node,'Node not found');
+        assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
+        assert(!terminals.sessions.some(s=>s.nodeId===node.id&&s.workspaceId===w.id&&s.status==='running'),'Terminal is running: hide this panel (data.hidden) or stop its session before removing it');
+        const out=mutate(w.id,()=>{forgetNode(w,node,dataDir);w.nodes=w.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+        chats.removeNode(node.id);await envRelease(w.id,null,node.id);
+        const worktree=await releaseWorktree(w,node);return worktree?{...out,worktree}:out;
+      }
     if(method.startsWith('reference.')||method.startsWith('comment.')) return handleReference(method,p,{store,mutate,dataDir,brief:(w,comment)=>mentionBrief(w,comment,dataDir,CANVAS_CLI),mention:(w,comment,brief)=>chats.send(w,chats.mainNode(w),brief)});
     if(method==='terminal.create') {
       const w=store.getWorkspace(p.workspaceId); let node=p.nodeId?w.nodes.find(n=>n.id===p.nodeId):null; if(p.nodeId) assert(node?.type==='terminal','Terminal node not found');
-      if(!node) node=await invoke('node.create',{workspaceId:w.id,type:'terminal'});
+       if(!node) node=await invoke('node.create',{workspaceId:w.id,type:'terminal'});
+       assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen no puede abrir otra terminal en el worktree de continuidad');
       mutate(w.id,()=>{node.data={...node.data,launchState:'creating',launchError:''};});
       let session;
       try { session=await terminals.create(w,node,p); }
       catch(error) { if(w.nodes.includes(node)) mutate(w.id,()=>{node.data={...node.data,launchState:'failed',launchError:error.message};}); throw error; }
       node=mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);current.data={...current.data,sessionId:session.id,launchState:'ready',launchError:''};return current;});reconcileDelivery(); return {session,node};
     }
-    if(method==='terminal.list') {store.getWorkspace(p.workspaceId);return terminals.sessions.filter(s=>s.workspaceId===p.workspaceId).map(s=>terminals.descriptor(s));}
+     if(method==='terminal.list') {store.getWorkspace(p.workspaceId);return terminals.sessions.filter(s=>s.workspaceId===p.workspaceId).map(s=>terminals.descriptor(s));}
     if(['terminal.agent.launch','terminal.agent.processes','terminal.agent.process.output','terminal.agent.process.stop'].includes(method)) {
       const sender=terminals.get(p.sessionId),w=store.getWorkspace(sender.workspaceId),from=w.nodes.find(n=>n.id===sender.nodeId);
       assert(from?.type==='terminal','No se encuentra el panel emisor del proceso');
@@ -746,15 +863,17 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       for(const key of Object.keys(p))assert(['sessionId','op'].includes(key),`Clave de plan desconocida: ${key}`);
       const session=terminals.get(p.sessionId),w=store.getWorkspace(session.workspaceId),node=w.nodes.find(n=>n.id===session.nodeId);
       assert(node?.type==='terminal','Terminal node not found');
+      assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
       assert(node.data.sessionId===session.id,'El plan requiere la sesión actual del panel');
       object(p.op);const op=structuredClone(p.op);
       applyPlanOp(node.data.plan,op);
       if(['start','task'].includes(op.type)&&op.taskId!==undefined){const result=await routeIntegration('phantom.detail',{workspaceId:w.id,topic:'tasks',id:op.taskId});assert(result.handled&&['task','card'].includes(result.result?.kind),'Expected a Phantom task or card');}
-      return mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);assert(current?.data.sessionId===session.id,'El plan requiere la sesión actual del panel');const plan=applyPlanOp(current.data.plan,op);if(plan)current.data.plan=plan;else delete current.data.plan;return plan;});
+      return mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);assert(current?.data.sessionId===session.id,'El plan requiere la sesión actual del panel');assert(!terminalTransfers.has(node.id)&&!current.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');const plan=applyPlanOp(current.data.plan,op);if(plan)current.data.plan=plan;else delete current.data.plan;return plan;});
     }
     if(method==='terminal.agent.update') {
       const w=store.getWorkspace(p.workspaceId),node=w.nodes.find(n=>n.id===p.nodeId);
       assert(node?.type==='terminal','Terminal node not found');object(p.patch);
+      assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
       for(const key of Object.keys(p.patch)) assert(['name','cardId','providerSessionId','step','status'].includes(key),'Unsupported identity field');
       const patch=structuredClone(p.patch),validated={};
       if(patch.name!==undefined){text(patch.name,'agent name',512);assert(patch.name.trim()&&!/[\x00-\x1f\x7f]/.test(patch.name),'Invalid agent name');}
@@ -778,7 +897,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
         else {validated.providerSessionId='';}
       }
       // Re-resolve after asynchronous catalogs; other clients may have edited/closed the node.
-      const updated=mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===p.nodeId);assert(current?.type==='terminal','Terminal node not found');const changedCard=validated.cardId!==undefined&&validated.cardId!==current.data.agent?.cardId;if(patch.name!==undefined)current.title=patch.name.trim();else if(changedCard&&isDefaultTerminalTitle(current.title)){const named=cardPanelTitle(validated.cardTitle||'');if(named)current.title=named;}current.data.agent={...current.data.agent,...(changedCard?{step:'',status:'idle'}:{}),...validated,...(patch.step!==undefined||patch.status!==undefined||changedCard?{source:'manual',updatedAt:new Date().toISOString()}: {})};return current;});
+      const updated=mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===p.nodeId);assert(current?.type==='terminal','Terminal node not found');assert(!terminalTransfers.has(node.id)&&!current.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');const changedCard=validated.cardId!==undefined&&validated.cardId!==current.data.agent?.cardId;if(patch.name!==undefined)current.title=patch.name.trim();else if(changedCard&&isDefaultTerminalTitle(current.title)){const named=cardPanelTitle(validated.cardTitle||'');if(named)current.title=named;}current.data.agent={...current.data.agent,...(changedCard?{step:'',status:'idle'}:{}),...validated,...(patch.step!==undefined||patch.status!==undefined||changedCard?{source:'manual',updatedAt:new Date().toISOString()}: {})};return current;});
       if(validated.cardId)registerTask({taskId:validated.cardId,workspaceId:w.id,ownerNodeId:node.id,via:'terminal',goal:validated.cardTitle});
       return updated;
     }
@@ -797,9 +916,12 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(method==='terminal.close') {
       const w=store.getWorkspace(p.workspaceId),node=w.nodes.find(n=>n.id===p.nodeId);
       assert(node?.type==='terminal','Terminal node not found');
+      assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');
       runWake.cancel(node.id,'La terminal se cerró');
-      await terminals.closeNode(node.id);chats.removeNode(node.id);await envRelease(w.id,null,node.id);
-      return mutate(w.id,()=>{const current=store.getWorkspace(w.id);forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+       await terminals.closeNode(node.id);
+       const closed=mutate(w.id,()=>{const current=store.getWorkspace(w.id);assert(current.nodes.includes(node),'Terminal node not found');assert(!terminalTransfers.has(node.id)&&!node.data.terminalContinuation,'La conversación de origen se conserva como historial de continuidad');forgetNode(current,node,dataDir);current.nodes=current.nodes.filter(n=>n.id!==node.id);return {ok:true};});
+       chats.removeNode(node.id);await envRelease(w.id,null,node.id);
+      const worktree=await releaseWorktree(w,node);return worktree?{...closed,worktree}:closed;
     }
     // Chat cards: a terminal node whose data.chat.provider selects an agent CLI
     // driven headlessly. data.chat changes only through chat.configure.
@@ -807,9 +929,11 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     // Plan quotas of the signed-in agent CLIs: percentages only, never tokens.
     if(method==='limits.read') return limits.read({force:p.force===true});
     if(method==='chat.permission.request') return chats.requestPermission(p);
-    if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.compaction.capabilities','chat.compact','chat.continue','chat.queue.remove','chat.queue.send','chat.models','chat.permission.answer','chat.question.answer'].includes(method)) {
+    if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.compaction.capabilities','chat.compact','chat.continue','chat.terminal.prepare','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.models','chat.permission.answer','chat.question.answer'].includes(method)) {
       const w=store.getWorkspace(p.workspaceId),main=p.nodeId===Chats.mainId(w),node=main?chats.mainNode(w):w.nodes.find(n=>n.id===p.nodeId);
       assert(node?.type==='terminal','Chat card not found');
+      if(method==='chat.terminal.prepare'||method==='chat.terminal.continue')return terminalContinuation(method,p,w,node);
+      if(method==='chat.configure')chats.assertWritable(node);
       if(['chat.compaction.capabilities','chat.compact','chat.continue'].includes(method)) {
         const keys=method==='chat.continue'?['workspaceId','nodeId','summary']:['workspaceId','nodeId'];
         assert(Object.keys(p).every(key=>keys.includes(key)),'Unknown context operation field');
@@ -846,6 +970,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       data.settings=portableSettings(data.settings);
        if(p.includeHistory) {await terminals.flush();data.terminalHistory=terminals.sessions.map(s=>({...terminals.descriptor(s),seq:s.snapshotSeq??s.seq,status:s.status==='running'?'lost':s.status,pid:null,snapshot:s.snapshot}));}return data; }
     if(method==='storage.import') {
+      assert(!terminalTransfers.size,'Espera a que termine la continuación antes de importar');
       let input=p.data;if(typeof input==='string'){assert(Buffer.byteLength(input)<=16*1024*1024,'Import too large');input=JSON.parse(input);}
       // Old UI snapshots did not carry plugin preferences; absence is not a reset.
       const incoming=structuredClone(object(input));
@@ -934,14 +1059,14 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     supervisor=createWorkspaceSupervisor({dataDir,...supervisorOptions,
       summarize:supervisorOptions?.summarize??createSupervisorSummarizer({settings:()=>store.state.settings,workspaceOf:id=>store.state.workspaces.find(w=>w.id===id)}),
       onChange:({workspaceId})=>broadcast({type:'supervisor.changed',workspaceId})});
-    terminals=new Terminals(store,emit);merges=new Merges({store,terminals,mutate,emit,onTransition:({workspaceId,id,status,branch,ownerNodeId,reason})=>{if(closingPromise)return;hostEvents.ingest({workspaceId,kind:'integration',entityId:id,status:status==='withdrawn'?'rejected':status,title:branch,branch,ownerNodeId,reason:reason??(status==='withdrawn'?'Solicitud retirada':undefined)});}});merges.resume();branches=new Branches({store,terminals,mutate,merges});repo=new Repo({store});terminals.integrationBase=w=>merges.baseName(w);chats=new Chats(store,emit,(w,node)=>node.data.main?{env:{...merges.agentContext(w,node).env,...mainEnv(w)},instructions:phantomInstructions(w)}:merges.agentContext(w,node),{onTrace:record=>traces.record(record)});
+    terminals=new Terminals(store,emit);merges=new Merges({store,terminals,mutate,emit,onTransition:({workspaceId,id,status,branch,ownerNodeId,reason})=>{if(closingPromise)return;hostEvents.ingest({workspaceId,kind:'integration',entityId:id,status:status==='withdrawn'?'rejected':status,title:branch,branch,ownerNodeId,reason:reason??(status==='withdrawn'?'Solicitud retirada':undefined)});if(status==='integrated')sweepWorktrees(workspaceId);}});merges.resume();for(const w of store.state.workspaces)sweepWorktrees(w.id);branches=new Branches({store,terminals,mutate,merges});repo=new Repo({store});terminals.integrationBase=w=>merges.baseName(w);chats=new Chats(store,emit,(w,node)=>node.data.main?{env:{...merges.agentContext(w,node).env,...mainEnv(w)},instructions:phantomInstructions(w)}:merges.agentContext(w,node),{onTrace:record=>traces.record(record)});
     providers=createProviders({...providerOptions,limits,settings:()=>store.state.settings,cwd:()=>{try{return store.getWorkspace(store.state.activeWorkspaceId).canonicalPath;}catch{return dataDir;}}});publishPolicy();limits.start?.();
     mobile=new MobileAccess({...mobileOptions,dataDir,store,terminals,chats});
     android=new AndroidGateway({hostDataDir:dataDir,listWorkspaces:()=>store.state.workspaces});
     server=net.createServer(socket=>{
       if(clients.size>=32){socket.destroy();return;}clients.add(socket);outputs.set(socket,createSocketOutput(socket));socket.setEncoding('utf8');let buffer='',pending=0,pendingBytes=0;
       const queues={control:[],normal:[]},active={control:0,normal:0};
-      const priority=new Set(['terminal.attach','terminal.setup.retry','terminal.write','terminal.stop','terminal.close','terminal.resize','chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.queue.remove','chat.queue.send','chat.permission.answer','chat.question.answer','state.get','system.info','host.shutdown']);
+       const priority=new Set(['terminal.attach','terminal.setup.retry','terminal.write','terminal.stop','terminal.close','terminal.resize','chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.terminal.prepare','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.permission.answer','chat.question.answer','state.get','system.info','host.shutdown']);
       function dispatch(lane) {
         while(!socket.destroyed&&active[lane]<8&&queues[lane].length) {
           const {request,bytes}=queues[lane].shift();active[lane]++;

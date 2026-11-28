@@ -49,7 +49,7 @@ async function render(options = {}) {
   await page.addStyleTag({ content: 'body.app-shell { margin: 0; min-width: 0; display: block; } #fixture { height: 860px; max-width: 100%; position: relative; container-type: inline-size; overflow: hidden; } #fixture .oh-surface { position: absolute; inset: 0; }' });
   await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text });
   await page.evaluate(options => window.mountHub(options), { ...options, width });
-  await page.getByRole('heading', { name: options.ready || /^Se rompió/ }).waitFor();
+  await page.getByRole('heading', { name: options.ready || /^Te necesita/ }).waitFor();
   page.checkFixture = async () => {
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, [], 'Render estrictamente offline');
@@ -60,22 +60,19 @@ async function render(options = {}) {
 async function close(page) { await page.evaluate(() => window.disposeHub()); await page.checkFixture(); await page.close(); }
 const region = (page, name) => page.getByRole('region', { name });
 
-test('agrupa «Se rompió» y «Te necesita» por proyecto arriba, lo que va bien en una línea, y el teclado recorre las acciones', async () => {
+test('«Te necesita» agrupa por repo sin grupo «Se rompió», «Repos» resume cada repo, y el teclado recorre las acciones', async () => {
   const page = await render({ width: 900 });
   const headings = await page.locator('.oh-group-title').allInnerTexts();
-  assert.deepEqual(headings.map(text => text.replace(/\d+/g, '').trim()), ['Se rompió', 'Te necesita', 'Por proyecto']);
-  const broken = await region(page, /^Se rompió/).innerText();
-  assert.match(broken, /Alfa · pagos/);
-  assert.match(broken, /Beta · web/);
-  assert.match(broken, /feat\/landing[\s\S]*Incorporación/);
-  assert.doesNotMatch(broken, /Gamma/);
+  assert.deepEqual(headings.map(text => text.replace(/\d+/g, '').trim()), ['Te necesita', 'Repos']);
+  assert.equal(await page.getByRole('heading', { name: /Se rompió/ }).count(), 0, 'no existe el grupo «Se rompió»');
   const needs = await region(page, /^Te necesita/).innerText();
   assert.match(needs, /Alfa · pagos[\s\S]*Sesión/);
-  assert.doesNotMatch(needs, /Beta|Gamma/);
-  const projects = await region(page, 'Por proyecto').innerText();
-  assert.match(projects, /Gamma · docs[\s\S]*cosa en marcha, nada que revisar/);
+  assert.match(needs, /Migrar el esquema de facturas/);
+  assert.doesNotMatch(needs, /Beta|Gamma|feat\/landing/, 'las filas que se reparan solas no se listan');
+  const projects = await region(page, 'Repos').innerText();
+  assert.match(projects, /Gamma · docs[\s\S]*1 en marcha/);
   // Each row offers exactly one action button.
-  const rows = page.locator('.oh-row');
+  const rows = page.locator('.oh-row:visible');
   for (let index = 0; index < await rows.count(); index++) assert.equal(await rows.nth(index).getByRole('button').count(), 1);
   // Tab reaches the first action; arrows move between actions; Escape closes.
   let focused = '';
@@ -94,12 +91,76 @@ test('agrupa «Se rompió» y «Te necesita» por proyecto arriba, lo que va bie
   assert.equal(await page.evaluate(() => window.hub.closed), 1);
   await page.screenshot({ path: `${artifacts}/orchestrator-hub-900.png` });
   await close(page);
-  results.push('«Se rompió», «Te necesita» y «Por proyecto» en ese orden, agrupados por proyecto, una acción por fila; Tab y flechas recorren acciones con foco visible y Escape llama onClose.');
+  results.push('«Te necesita» y «Repos» en ese orden, sin «Se rompió», agrupados por repo, una acción por fila; Tab y flechas recorren acciones con foco visible y Escape llama onClose.');
+});
+
+test('una fila que se repara sola no está en «Te necesita» y sí en el desplegable cerrado de su repo', async () => {
+  const page = await render({ width: 900 });
+  const beta = region(page, 'Repos').locator('.oh-fine-item', { hasText: 'Beta · web' });
+  const toggle = beta.getByRole('button', { name: /^Reparándose solas \(1\)/ });
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'cerrado por defecto');
+  assert.ok(await toggle.getAttribute('aria-controls'));
+  assert.equal(await beta.getByRole('button', { name: /^Abrir:/ }).count(), 0, 'cerrado oculta las filas');
+  assert.doesNotMatch(await region(page, /^Te necesita/).innerText(), /feat\/landing/);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  const row = beta.locator('.oh-row', { hasText: 'feat/landing' });
+  assert.match(await row.innerText(), /Incorporación/);
+  await row.getByRole('button', { name: /^Abrir:/ }).click();
+  assert.equal((await page.evaluate(() => window.hub.opened)).at(-1).type, 'incorporaciones');
+  assert.equal((await page.evaluate(() => window.hub.selections)).at(-1).workspaceId, 'hub-beta');
+  await close(page);
+  results.push('Una fila owner self queda fuera de «Te necesita»; vive en «Reparándose solas (1)», cerrado (aria-expanded=false) hasta abrirlo, con «Abrir» que navega como las demás.');
+});
+
+test('la fila de repo cuenta en texto lo que te necesita, lo que se repara y lo que está en marcha, o «Todo en orden»', async () => {
+  const page = await render({ width: 900 });
+  const item = name => region(page, 'Repos').locator('.oh-fine-item', { hasText: name }).locator('.oh-fine-text');
+  assert.equal(await item('Alfa · pagos').innerText(), '2 te necesitan');
+  assert.equal(await item('Beta · web').innerText(), '1 reparándose sola');
+  assert.equal(await item('Gamma · docs').innerText(), '1 en marcha');
+  assert.match(await page.locator('.oh-summary').innerText(), /^2 te necesitan · 1 reparándose sola$/);
+  await close(page);
+  const quiet = await render({ width: 900, quiet: true, ready: 'Repos' });
+  assert.equal(await quiet.locator('.oh-fine-text').first().innerText(), 'Todo en orden');
+  assert.equal(await quiet.locator('.oh-summary').innerText(), 'Nada te necesita');
+  await quiet.getByText('Nada te necesita ahora mismo.').waitFor();
+  await close(quiet);
+  results.push('Contadores por repo en texto («2 te necesitan», «1 reparándose sola», «1 en marcha»), «Todo en orden» y «Nada te necesita ahora mismo.» cuando todo es 0.');
+});
+
+test('el botón y el rail anuncian «Bandeja: N te necesitan» con un solo contador', async () => {
+  const page = await render({ width: 900 });
+  const labels = await page.evaluate(() => window.mountAccess());
+  assert.deepEqual(labels, ['Bandeja: 2 te necesitan', 'Bandeja: 2 te necesitan', 'Bandeja: nada pendiente']);
+  assert.equal(await page.locator('.oh-button .oh-count').count(), 1, 'un único contador aunque llegue broken');
+  assert.equal(await page.locator('.oh-button .oh-count').innerText(), '2');
+  await close(page);
+  results.push('Botón y rail anuncian «Bandeja: 2 te necesitan» o «Bandeja: nada pendiente»; broken no pinta contador.');
+});
+
+test('la sección «Por proyecto» ya no existe y cada repo tiene su botón «Ir»', async () => {
+  const page = await render({ width: 900 });
+  assert.equal(await region(page, 'Por proyecto').count(), 0);
+  assert.equal(await page.getByText('Se rompió').count(), 0);
+  const items = await region(page, 'Repos').locator('.oh-fine-item').count();
+  assert.ok(items >= 3);
+  assert.equal(await region(page, 'Repos').getByRole('button', { name: /^Ir\b/ }).count(), items);
+  await close(page);
+  results.push('«Por proyecto» y «Se rompió» desaparecen; cada fila de «Repos» tiene su «Ir».');
+});
+
+test('el botón y el rail no usan ya el nombre «Orquestador» en sus etiquetas', async () => {
+  const page = await render({ width: 900 });
+  const labels = await page.evaluate(() => window.mountAccess());
+  assert.ok(labels.every(l => l.startsWith('Bandeja')));
+  await close(page);
+  results.push('Las etiquetas de acceso empiezan por «Bandeja».');
 });
 
 test('una card sin terminal aparece con su motivo, ubicación y una acción que abre su panel', async () => {
   const page = await render({ width: 900 });
-  const row = region(page, /^Se rompió/).locator('.oh-row', { hasText: 'Migrar el esquema de facturas' });
+  const row = region(page, /^Te necesita/).locator('.oh-row', { hasText: 'Migrar el esquema de facturas' });
   const text = await row.innerText();
   assert.match(text, /Card/);
   assert.match(text, /Bloqueada/);
@@ -118,7 +179,7 @@ test('una card sin terminal aparece con su motivo, ubicación y una acción que 
 
 test('la línea del supervisor muestra su estado real, llamadas y resumen con hora, sin coste', async () => {
   const page = await render({ width: 900 });
-  const projects = region(page, 'Por proyecto');
+  const projects = region(page, 'Repos');
   const alfa = projects.locator('.oh-fine-item', { hasText: 'Alfa · pagos' });
   await alfa.getByText('Una sesión espera permiso para escribir en la base de datos de cobros.').waitFor();
   assert.match(await alfa.innerText(), /Supervisor: Esperando para resumir · 3 de 12 llamadas en la última hora · resumen hace 6 min/);
@@ -131,19 +192,19 @@ test('la línea del supervisor muestra su estado real, llamadas y resumen con ho
     const out = [getComputedStyle(state).color, getComputedStyle(probe).color]; probe.remove(); return out;
   });
   assert.notEqual(limit, attention, 'el límite por hora no usa el color de atención');
-  assert.match(await projects.locator('.oh-fine-item', { hasText: 'Gamma · docs' }).innerText(), /Aún sin resumen\.[\s\S]*Supervisor: Desactivado/);
+  assert.doesNotMatch(await projects.locator('.oh-fine-item', { hasText: 'Gamma · docs' }).innerText(), /Supervisor|Aún sin resumen/, 'sin resumen ni avisos no hay línea del supervisor');
   const all = await page.locator('.oh').innerText();
   assert.doesNotMatch(all, /Coste|coste|USD|\$/);
   assert.doesNotMatch(all, /claude-|modelo/i, 'modelo y límites no se muestran aquí');
   await close(page);
-  results.push('Supervisor por proyecto: «Esperando para resumir» y «Límite por hora alcanzado» con N de M llamadas, resumen como texto principal con hora; sin coste ni modelo.');
+  results.push('Supervisor por repo solo con resumen o avisos: «Esperando para resumir» y «Límite por hora alcanzado» con N de M llamadas, resumen con hora; sin línea si no hay nada; sin coste ni modelo.');
 });
 
 test('cambiar el proyecto seleccionado mueve el destino sin perder el borrador, y se envía a ese proyecto', async () => {
   const page = await render({ width: 900 });
   const target = page.getByRole('combobox', { name: 'Proyecto destino' });
   assert.equal(await target.inputValue(), 'hub-alfa');
-  const box = page.getByRole('textbox', { name: /^Mensaje para el orquestador de/ });
+  const box = page.getByRole('textbox', { name: /^Mensaje para / });
   await box.fill('Prioriza la landing antes del cierre');
   await page.evaluate(() => window.hub.select('hub-beta'));
   await until(async () => (await target.inputValue()) === 'hub-beta');
@@ -155,38 +216,38 @@ test('cambiar el proyecto seleccionado mueve el destino sin perder el borrador, 
   assert.equal(await box.inputValue(), 'Prioriza la landing antes del cierre');
   await box.press('Enter');
   await until(async () => (await box.inputValue()) === '');
-  const sends = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'orchestrator.send').map(call => call.payload));
-  assert.deepEqual(sends, [{ workspaceId: 'hub-beta', text: 'Prioriza la landing antes del cierre' }]);
+  const sends = await page.evaluate(() => window.hub.calls.filter(call => /send$/.test(call.method)).map(call => [call.method, call.payload]));
+  assert.deepEqual(sends, [['chat.send', { workspaceId: 'hub-beta', nodeId: 'phantom:hub-beta', text: 'Prioriza la landing antes del cierre' }]]);
   await close(page);
-  results.push('Borrador global: sobrevive a cambiar el proyecto seleccionado; el destino sigue al seleccionado o al elegido y orchestrator.send recibe { workspaceId, text }.');
+  results.push('Borrador global: sobrevive a cambiar el repo seleccionado; el destino sigue al seleccionado o al elegido y chat.send va a phantom:<workspaceId>, nunca a orchestrator.send.');
 });
 
 test('lecturas con error, entrada malformada y desconexión se muestran sin romper la UI ni perder el borrador', async () => {
   // Every read fails: visible error with retry.
-  let page = await render({ width: 900, scenario: 'error', ready: 'Por proyecto' });
+  let page = await render({ width: 900, scenario: 'error', ready: 'Repos' });
   await page.getByRole('alert').filter({ hasText: /No se pudo leer/ }).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Reintentar' }).isVisible());
   await close(page);
 
   // Unusable shapes from the host: no crash, projects still listed, composer usable.
-  page = await render({ width: 900, malformed: true, ready: 'Por proyecto' });
+  page = await render({ width: 900, malformed: true, ready: 'Repos' });
   assert.equal(await page.locator('.oh-fine-item').count(), 3);
-  assert.ok(await page.getByRole('textbox', { name: /^Mensaje para el orquestador/ }).isEnabled());
+  assert.ok(await page.getByRole('textbox', { name: /^Mensaje para / }).isEnabled());
   await close(page);
 
   // Disconnection keeps the last reading and the draft, and blocks sending.
   page = await render({ width: 900 });
-  const box = page.getByRole('textbox', { name: /^Mensaje para el orquestador/ });
+  const box = page.getByRole('textbox', { name: /^Mensaje para / });
   await box.fill('Borrador que no se pierde');
   await page.evaluate(() => window.hub.connect(false));
   await page.getByText(/Sin conexión con el host/).first().waitFor();
   assert.ok(await box.isDisabled());
   assert.equal(await box.inputValue(), 'Borrador que no se pierde');
-  assert.ok(await page.getByRole('button', { name: /^Enviar al orquestador/ }).isDisabled());
+  assert.ok(await page.getByRole('button', { name: /^Enviar a / }).isDisabled());
   await page.evaluate(() => window.hub.connect(true));
   await until(async () => await box.isEnabled());
   assert.equal(await box.inputValue(), 'Borrador que no se pierde');
-  assert.deepEqual(await page.evaluate(() => window.hub.calls.filter(call => call.method === 'orchestrator.send')), []);
+  assert.deepEqual(await page.evaluate(() => window.hub.calls.filter(call => /send$/.test(call.method))), []);
   await close(page);
   results.push('Error de lectura con «Reintentar», entrada malformada sin fallo de render, y desconexión con aviso, envío bloqueado y borrador intacto.');
 });
@@ -194,18 +255,18 @@ test('lecturas con error, entrada malformada y desconexión se muestran sin romp
 test('sin desborde horizontal a 320 px ni a 1600 px', async () => {
   for (const width of [320, 1600]) {
     const page = await render({ width });
-    await region(page, 'Por proyecto').getByText(/Esperando para resumir/).waitFor();
+    await region(page, 'Repos').getByText(/Esperando para resumir/).waitFor();
     const found = await page.evaluate(() => {
       const fixture = document.getElementById('fixture'), hub = document.querySelector('.oh'), body = document.querySelector('.oh-body');
       return { page: document.documentElement.scrollWidth - window.innerWidth, fixture: fixture.scrollWidth - fixture.clientWidth, hub: hub.scrollWidth - hub.clientWidth, body: body.scrollWidth - body.clientWidth };
     });
     measurements.push({ width, overflow: Math.max(found.page, found.fixture, found.hub, found.body, 0) });
     assert.ok(found.page <= 0 && found.fixture <= 1 && found.hub <= 1 && found.body <= 1, `${width}px: overflow horizontal ${JSON.stringify(found)}`);
-    const box = page.getByRole('textbox', { name: /^Mensaje para el orquestador/ });
+    const box = page.getByRole('textbox', { name: /^Mensaje para / });
     assert.ok(await box.isVisible(), `${width}px: composer visible`);
     await box.fill(`Borrador a ${width}px`);
     assert.equal(await box.inputValue(), `Borrador a ${width}px`, `${width}px: borrador conservado`);
-    await until(async () => await page.getByRole('button', { name: /^Enviar al orquestador/ }).isEnabled());
+    await until(async () => await page.getByRole('button', { name: /^Enviar a / }).isEnabled());
     await page.screenshot({ path: `${artifacts}/orchestrator-hub-${width}.png` });
     await close(page);
   }
@@ -220,14 +281,14 @@ const resolve = (page, token, property = 'color') => page.evaluate(([token, prop
 
 test('filas planas en reposo con disco de 32 px y glifo en el tono del estado', async () => {
   const page = await render({ width: 900 });
-  const rows = page.locator('.oh-row');
-  assert.ok(await rows.count() >= 3);
+  const rows = page.locator('.oh-row:visible');
+  assert.ok(await rows.count() >= 2);
   const transparent = 'rgba(0, 0, 0, 0)';
   for (const state of await rows.evaluateAll(list => list.map(row => { const style = getComputedStyle(row); return { background: style.backgroundColor, padding: style.paddingLeft, shadow: style.boxShadow, border: style.borderTopWidth }; })))
     assert.deepEqual(state, { background: transparent, padding: '0px', shadow: 'none', border: '0px' }, 'fila plana sin caja en reposo');
   assert.equal(await page.locator('.oh-fine-item').first().evaluate(el => getComputedStyle(el).backgroundColor), transparent, 'proyecto plano');
   const fill2 = await resolve(page, '--fill-2', 'backgroundColor');
-  for (const [tone, token] of [['danger', '--danger'], ['attention', '--attention']]) {
+  for (const [tone, token] of [['attention', '--attention']]) {
     const disc = page.locator(`.oh-row[data-tone="${tone}"] .oh-disc`).first();
     const box = await disc.boundingBox();
     assert.deepEqual([Math.round(box.width), Math.round(box.height)], [32, 32]);
@@ -239,12 +300,12 @@ test('filas planas en reposo con disco de 32 px y glifo en el tono del estado', 
   }
   assert.equal(await page.locator('.oh-kind').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'sin píldora de tipo');
   await close(page);
-  results.push('Filas planas sin relleno, borde ni sombra en reposo; disco de 32 px en --fill-2 con glifo Lucide de 18 px (trazo 1,75) en rojo/ámbar según el estado; sin píldora de tipo.');
+  results.push('Filas planas sin relleno, borde ni sombra en reposo; disco de 32 px en --fill-2 con glifo Lucide de 18 px (trazo 1,75) en ámbar (te necesita); sin píldora de tipo.');
 });
 
 test('una sola acción primaria marfil y encabezados de grupo sin color de estado', async () => {
   const page = await render({ width: 900 });
-  const actions = await page.locator('.oh-action').evaluateAll(list => list.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, height: el.getBoundingClientRect().height, shadow: getComputedStyle(el).boxShadow, border: getComputedStyle(el).borderTopWidth })));
+  const actions = await page.locator('.oh-action:visible').evaluateAll(list => list.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, height: el.getBoundingClientRect().height, shadow: getComputedStyle(el).boxShadow, border: getComputedStyle(el).borderTopWidth })));
   const primary = await resolve(page, '--primary', 'backgroundColor'), secondary = await resolve(page, '--control-fill', 'backgroundColor');
   assert.equal(actions.filter(action => action.background === primary).length, 1, 'exactamente una primaria');
   assert.equal(actions[0].background, primary, 'la primera acción del grupo más urgente es la primaria');
@@ -253,17 +314,17 @@ test('una sola acción primaria marfil y encabezados de grupo sin color de estad
   for (const action of actions) { assert.ok(action.height >= 40, 'objetivo mínimo de 40 px'); assert.equal(action.shadow, 'none'); assert.equal(action.border, '0px'); }
   const [danger, attention, ink3] = await Promise.all(['--danger', '--attention', '--ink-3'].map(token => resolve(page, token)));
   const titles = await page.locator('.oh-group-title').evaluateAll(list => list.map(el => getComputedStyle(el).color));
-  assert.equal(titles.length, 3);
+  assert.equal(titles.length, 2);
   for (const color of titles) { assert.equal(color, ink3); assert.notEqual(color, danger); assert.notEqual(color, attention); }
-  assert.ok(await page.getByRole('heading', { name: /^Se rompió/ }).isVisible());
+  assert.ok(await page.getByRole('heading', { name: /^Te necesita/ }).isVisible());
   await close(page);
   results.push('Una única acción primaria marfil (primera del grupo más urgente), el resto en --control-fill, todas ≥ 40 px sin sombra ni borde; encabezados de grupo en --ink-3, sin rojo ni ámbar.');
 });
 
 test('compositor: isla de 720 px centrada, Enviar marfil con borrador y campo de al menos 40 px', async () => {
   const page = await render({ width: 1600 });
-  const field = page.locator('.oh-field'), box = page.getByRole('textbox', { name: /^Mensaje para el orquestador/ });
-  const send = page.getByRole('button', { name: /^Enviar al orquestador/ });
+  const field = page.locator('.oh-field'), box = page.getByRole('textbox', { name: /^Mensaje para / });
+  const send = page.getByRole('button', { name: /^Enviar a / });
   const primary = await resolve(page, '--primary', 'backgroundColor');
   assert.notEqual(await send.evaluate(el => getComputedStyle(el).backgroundColor), primary, 'sin borrador Enviar no es marfil');
   assert.equal(await field.evaluate(el => getComputedStyle(el).backgroundColor), await resolve(page, '--composer-fill', 'backgroundColor'), 'reposo');
@@ -291,9 +352,10 @@ test('compositor: isla de 720 px centrada, Enviar marfil con borrador y campo de
   results.push('Compositor: isla de máx. 720 px centrada con --composer-fill y foco «luz», campo ≥ 40 px, controles circulares de 36 px, selector «Para» nativo dentro de la isla y Enviar marfil solo con borrador.');
 });
 
-const thread = (page, project = 'Alfa') => region(page, new RegExp(`^Conversación con el orquestador de ${project}`));
+const thread = (page, project = 'Alfa') => region(page, new RegExp(`^Conversación de ${project}`));
+const decisions = (page, project = 'Alfa') => region(page, new RegExp(`^Decisiones pendientes de ${project}`));
 
-test('el hilo del orquestador del proyecto destino muestra su respuesta, es colapsable y conserva la última lectura sin conexión', async () => {
+test('el hilo de la conversación principal del repo destino muestra su respuesta, es colapsable y conserva la última lectura sin conexión', async () => {
   const page = await render({ width: 900 });
   const box = thread(page);
   await box.getByText(/La rama choca con main en el esquema de facturas/).waitFor();
@@ -307,7 +369,7 @@ test('el hilo del orquestador del proyecto destino muestra su respuesta, es cola
   await page.getByText(/Sin conexión con el host/).first().waitFor();
   assert.match(await thread(page).innerText(), /La rama choca con main/, 'se conserva la última lectura');
   await page.evaluate(() => window.hub.connect(true));
-  await until(async () => await page.getByRole('textbox', { name: /^Mensaje para el orquestador/ }).isEnabled());
+  await until(async () => await page.getByRole('textbox', { name: /^Mensaje para / }).isEnabled());
   await page.screenshot({ path: `${artifacts}/orchestrator-hub-thread-900.png` });
   await thread(page).getByRole('button', { name: /^Conversación/ }).click();
   assert.equal(await thread(page).getByRole('button', { name: /^Conversación/ }).getAttribute('aria-expanded'), 'false');
@@ -316,52 +378,53 @@ test('el hilo del orquestador del proyecto destino muestra su respuesta, es cola
   results.push('Hilo con la respuesta del orquestador de Alfa sobre pozo opaco y columna de 720 px, botón colapsable con aria-expanded y contador, y última lectura conservada sin conexión.');
 });
 
-test('enviar con un orquestador de chat usa chat.send al nodo y el mensaje aparece en el hilo', async () => {
+test('enviar usa chat.send a la conversación principal del repo, nunca orchestrator.send, y el mensaje aparece en el hilo', async () => {
   const page = await render({ width: 900 });
   await thread(page).getByText(/La rama choca/).waitFor();
-  const box = page.getByRole('textbox', { name: /^Mensaje para el orquestador/ });
+  const box = page.getByRole('textbox', { name: /^Mensaje para / });
   await box.fill('Resuelve primero el conflicto de facturas');
   await box.press('Enter');
   await until(async () => (await box.inputValue()) === '');
   await thread(page).getByText('Resuelve primero el conflicto de facturas', { exact: true }).waitFor();
   await thread(page).getByText(/Recibido: Resuelve primero/).waitFor();
   const calls = await page.evaluate(() => window.hub.calls.filter(call => /send$/.test(call.method)));
-  assert.deepEqual(calls.map(call => [call.method, call.payload]), [['chat.send', { workspaceId: 'hub-alfa', nodeId: 'n-alfa-orch', text: 'Resuelve primero el conflicto de facturas' }]]);
+  assert.deepEqual(calls.map(call => [call.method, call.payload]), [['chat.send', { workspaceId: 'hub-alfa', nodeId: 'phantom:hub-alfa', text: 'Resuelve primero el conflicto de facturas' }]]);
+  assert.equal(await page.evaluate(() => window.hub.calls.filter(call => call.method === 'orchestrator.send').length), 0);
   await close(page);
-  results.push('Con nodo de chat, el compositor envía con chat.send { workspaceId, nodeId, text } (sin orchestrator.send) y el mensaje y la respuesta aparecen en el hilo.');
+  results.push('El compositor envía con chat.send { workspaceId, nodeId: phantom:<workspaceId>, text } (sin orchestrator.send) y el mensaje y la respuesta aparecen en el hilo.');
 });
 
 test('un permiso pendiente del orquestador se responde desde el hub', async () => {
   const page = await render({ width: 900 });
-  const box = thread(page);
-  await box.getByRole('group', { name: /write pide permiso/ }).waitFor();
-  await box.getByRole('button', { name: 'Aprobar' }).click();
-  await until(async () => (await box.getByRole('button', { name: 'Aprobar' }).count()) === 0);
-  await box.getByText('Aprobado').waitFor();
+  const dock = decisions(page);
+  await dock.getByRole('group', { name: /write pide permiso/ }).waitFor();
+  assert.match(await thread(page).innerText(), /Quiere usar[\s\S]*write/, 'el hilo deja una fila de atención');
+  await dock.getByRole('button', { name: 'Sí, esta vez' }).click();
+  await until(async () => (await page.getByRole('button', { name: 'Sí, esta vez' }).count()) === 0);
+  await thread(page).getByText('Aprobado').waitFor();
   const answers = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.permission.answer').map(call => call.payload));
-  assert.deepEqual(answers, [{ workspaceId: 'hub-alfa', nodeId: 'n-alfa-orch', requestId: 'hub-perm', decision: 'allow' }]);
+  assert.deepEqual(answers, [{ workspaceId: 'hub-alfa', nodeId: 'phantom:hub-alfa', requestId: 'hub-perm', decision: 'allow' }]);
   await close(page);
-  results.push('Permiso pendiente en el hilo con Rechazar/Siempre/Aprobar; Aprobar llama chat.permission.answer al nodo y la fila pasa a «Aprobado».');
+  results.push('Permiso pendiente en el dock de decisión con «Sí, esta vez», «Sí, y no volver a preguntar en esta conversación» y «No»; «Sí, esta vez» llama chat.permission.answer al nodo y la fila del hilo pasa a «Aprobado».');
 });
 
-test('cambiar de destino cambia de hilo: terminal con «Abrir sesión», sin orquestador con estado vacío, y el borrador sigue', async () => {
+test('cambiar de destino cambia de hilo: cada repo tiene su conversación principal y el borrador sigue', async () => {
   const page = await render({ width: 900 });
-  const draft = page.getByRole('textbox', { name: /^Mensaje para el orquestador/ });
+  const draft = page.getByRole('textbox', { name: /^Mensaje para / });
   await draft.fill('Borrador entre proyectos');
   await page.evaluate(() => window.hub.select('hub-beta'));
-  await page.getByText('El orquestador de Beta · web corre como terminal').waitFor();
-  assert.equal(await thread(page).count(), 0, 'sin hilo de chat para un PTY');
-  await page.getByRole('button', { name: 'Abrir sesión' }).click();
-  assert.deepEqual(await page.evaluate(() => window.hub.selections.at(-1)), { workspaceId: 'hub-beta', focus: { nodeId: 'n-beta-orch' } });
+  await thread(page, 'Beta').getByRole('button', { name: /^Conversación/ }).waitFor();
+  assert.equal(await thread(page, 'Beta').getByRole('button', { name: /^Conversación/ }).getAttribute('aria-expanded'), 'false', 'sin mensajes el hilo arranca cerrado');
+  assert.equal(await page.getByPlaceholder('Escribe a Beta · web…').count(), 1);
+  assert.equal(await thread(page).count(), 0, 'el hilo de Alfa ya no está');
   await page.evaluate(() => window.hub.select('hub-gamma'));
-  await page.getByText('Aún no hay orquestador en Gamma · docs. Tu primer mensaje lo crea.').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Abrir sesión' }).count(), 0);
+  await thread(page, 'Gamma').waitFor();
   assert.equal(await draft.inputValue(), 'Borrador entre proyectos');
   await page.evaluate(() => window.hub.select('hub-alfa'));
   await thread(page).getByText(/La rama choca/).waitFor();
   assert.equal(await draft.inputValue(), 'Borrador entre proyectos');
   await close(page);
-  results.push('Destino Beta: línea «corre como terminal» con «Abrir sesión» (onSelectWorkspace con nodeId); Gamma: «Aún no hay orquestador… Tu primer mensaje lo crea.»; volver a Alfa recupera el hilo y el borrador nunca se pierde.');
+  results.push('Cambiar de destino cambia de hilo (Beta y Gamma arrancan vacíos, con «Escribe a <repo>…»); volver a Alfa recupera el hilo y el borrador nunca se pierde.');
 });
 
 test('con el hilo abierto no hay desborde horizontal a 320 px y la lista y el compositor siguen a la vista', async () => {
@@ -375,7 +438,7 @@ test('con el hilo abierto no hay desborde horizontal a 320 px y la lista y el co
   assert.ok(found.page <= 0 && found.thread.over <= 1 && found.column.over <= 1 && found.body.over <= 1 && found.hub.over <= 1, `overflow ${JSON.stringify(found)}`);
   assert.ok(found.thread.height <= 241, `el hilo limita su alto (${found.thread.height})`);
   assert.ok(found.body.height >= 200, `la lista conserva espacio (${found.body.height})`);
-  assert.ok(await page.getByRole('textbox', { name: /^Mensaje para el orquestador/ }).isVisible());
+  assert.ok(await page.getByRole('textbox', { name: /^Mensaje para / }).isVisible());
   await page.screenshot({ path: `${artifacts}/orchestrator-hub-thread-320.png` });
   await close(page);
   results.push('A 320 px con el hilo abierto: sin desborde horizontal, hilo limitado a 160 px, lista con espacio propio y compositor visible.');
@@ -397,53 +460,23 @@ test('a 900 px el hilo abre por defecto con mensajes y «Conversación» empieza
   results.push('A 900 px el hilo abre por defecto con mensajes y el botón «Conversación» arranca en la misma x (≤ 1 px) que los encabezados de grupo y la isla del compositor.');
 });
 
-test('a 320 px el permiso pendiente se ve completo con sus tres acciones dentro del hilo', async () => {
+test('a 320 px el permiso pendiente se ve completo con sus tres acciones en el dock de decisión', async () => {
   const page = await render({ width: 320 });
-  const box = thread(page);
-  await box.getByRole('group', { name: /write pide permiso/ }).waitFor();
+  await decisions(page).getByRole('group', { name: /write pide permiso/ }).waitFor();
   const found = await page.evaluate(() => {
-    const log = document.querySelector('.oh-thread .pc-thread').getBoundingClientRect();
-    const group = document.querySelector('.oh-thread [role="group"]');
-    const items = [group, ...group.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top - log.top, bottom: log.bottom - r.bottom, left: r.left, right: window.innerWidth - r.right }; });
-    return { items, count: group.querySelectorAll('button').length, page: document.documentElement.scrollWidth - window.innerWidth, composer: !!document.querySelector('.oh-field') };
+    const dock = document.querySelector('.oh-decisions').getBoundingClientRect(), hub = document.querySelector('.oh').getBoundingClientRect();
+    const group = document.querySelector('.oh-decisions [role="group"]');
+    const items = [group, ...group.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top - dock.top, bottom: dock.bottom - r.bottom, left: r.left, right: window.innerWidth - r.right }; });
+    return { items, count: group.querySelectorAll('button').length, dock: { top: dock.top - hub.top, bottom: hub.bottom - dock.bottom }, page: document.documentElement.scrollWidth - window.innerWidth, composer: !!document.querySelector('.oh-field') };
   });
   assert.equal(found.count, 3, 'tres acciones');
-  for (const item of found.items) assert.ok(item.top >= -1 && item.bottom >= -1 && item.left >= -1 && item.right >= -1, `visible dentro del hilo ${JSON.stringify(item)}`);
+  assert.ok(found.dock.top >= -1 && found.dock.bottom >= -1, `el dock queda dentro del hub ${JSON.stringify(found.dock)}`);
+  for (const item of found.items) assert.ok(item.top >= -1 && item.bottom >= -1 && item.left >= -1 && item.right >= -1, `visible dentro del dock ${JSON.stringify(item)}`);
   assert.ok(found.page <= 0 && found.composer);
-  assert.ok(await page.getByRole('textbox', { name: /^Mensaje para el orquestador/ }).isVisible());
+  assert.ok(await page.getByRole('textbox', { name: /^Mensaje para / }).isVisible());
   await page.screenshot({ path: `${artifacts}/orchestrator-hub-permission-320.png` });
   await close(page);
-  results.push('A 320 px el permiso pendiente con Rechazar/Siempre/Aprobar queda completamente visible dentro del hilo (alto mínimo 160 px), sin desborde horizontal y con el compositor a la vista.');
-});
-
-test('cada proyecto es un grupo colapsable con cuenta, abierto si algo lo necesita, y se pliega con el botón', async () => {
-  const page = await render({ width: 900 });
-  const broken = region(page, /^Se rompió/);
-  const toggle = broken.getByRole('button', { name: /Alfa · pagos/ });
-  assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'abierto por defecto: tiene algo roto');
-  assert.match(await toggle.innerText(), /\d/, 'el botón lleva la cuenta');
-  const before = await broken.locator('.oh-row').count();
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-  assert.ok(await broken.locator('.oh-row').count() < before, 'plegar oculta sus filas');
-  await toggle.click();
-  assert.equal(await broken.locator('.oh-row').count(), before);
-  await close(page);
-  results.push('Cada proyecto de «Se rompió»/«Te necesita» es un botón con aria-expanded y cuenta, abierto por defecto si tiene algo roto o que te necesita; plegarlo oculta sus filas.');
-});
-
-test('los contadores topan en 99+ con el total exacto en title y la lista plegable limita a 6 filas', async () => {
-  const { formatCount, collapseRows } = await import('../src/hooks/attention-levels.mjs');
-  assert.equal(formatCount(150), '99+');
-  assert.equal(formatCount(99), '99');
-  const rows = Array.from({ length: 30 }, (_, index) => index);
-  assert.deepEqual([collapseRows(rows).visible.length, collapseRows(rows).hidden], [6, 24]);
-  assert.equal(collapseRows(rows, { expanded: true }).visible.length, 30);
-  const source = fs.readFileSync('src/components/OrchestratorHub.jsx', 'utf8');
-  assert.match(source, /className="oh-count"[^>]*title=\{plural\(broken[^}]*\}>\{formatCount\(broken\)\}/);
-  assert.match(source, /className="oh-count"[^>]*title=\{plural\(pending[^}]*\}>\{formatCount\(pending\)\}/);
-  assert.match(source, /Mostrar \{hidden\} más/);
-  results.push('Contadores .oh-count con formatCount (99+) y total exacto en title y aria-label; filas por proyecto con collapseRows (6 + «Mostrar N más»).');
+  results.push('A 320 px el permiso pendiente con sus tres acciones queda completamente visible en el dock de decisión entre el hilo y el compositor, sin desborde horizontal y con el compositor a la vista.');
 });
 
 async function until(check, ms = 5000) {

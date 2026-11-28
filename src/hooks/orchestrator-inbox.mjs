@@ -1,6 +1,7 @@
 // Global orchestrator inbox: one pure model over every project. «Te necesitan»
 // semantics come from activityModel (buildActivity); this only regroups them.
 import { ago, buildActivity, classifyTask, integrationGroups, itemsOf, leadNeed, sessionState, taskLinks, timeOf } from './activityModel.mjs';
+import { classifyBlocker } from '../../integrations/run-blockers.mjs';
 import { explainReason, resolutionOf, titleOf } from './phantom-desk.mjs';
 
 const text = value => typeof value === 'string' ? value : '';
@@ -22,10 +23,10 @@ function actionOf(need) {
 function needRow(workspaceId, need) {
   const kind = need.target === 'integration' ? 'integration' : need.target === 'tasks' ? 'task' : 'session';
   const reason = text(need.context) || text(need.code) || text(need.headline);
-  return { id: need.key, workspaceId, kind, title: text(need.headline) || text(need.title) || 'Sin título', state: text(need.label) || 'Te necesita', reason, at: iso(need.at), action: actionOf(need), _broken: kind === 'integration' || BROKEN_NEED.includes(need.need) };
+  return { id: need.key, workspaceId, kind, title: text(need.headline) || text(need.title) || 'Sin título', state: text(need.label) || 'Te necesita', reason, at: iso(need.at), action: actionOf(need), _broken: kind === 'integration' || BROKEN_NEED.includes(need.need), _self: kind === 'integration' && ['conflict', 'checks'].includes(need.need) };
 }
 
-function stuckRows(workspaceId, workspace, sessions, tasks, cards, connected) {
+function stuckRows(workspaceId, workspace, sessions, tasks, cards, connected, now) {
   const nodes = workspace?.nodes || [], seen = new Set(), rows = [];
   for (const raw of [...itemsOf(tasks), ...itemsOf(cards)]) {
     const id = text(raw?.id);
@@ -45,35 +46,49 @@ function stuckRows(workspaceId, workspace, sessions, tasks, cards, connected) {
       reason, at: iso(timeOf(raw)),
       action: status === 'blocked' ? { kind: 'open-card', label: 'Abrir tarea', target: id } : { kind: 'retry', label: 'Reintentar', target: id },
       _broken: true,
+      _self: reasonText.trim() !== '' && ['orchestrator', 'auto'].includes(classifyBlocker(reasonText, raw, now)?.autonomy),
     });
   }
   return rows;
 }
 
 const byUrgency = (a, b) => (b._broken ? 1 : 0) - (a._broken ? 1 : 0) || (ms(a.at) || Infinity) - (ms(b.at) || Infinity) || a.id.localeCompare(b.id);
-const clean = ({ _broken, ...row }) => row;
+const clean = ({ _broken, _self, ...row }) => row;
+
+export const SELF_STALE_MS = 1800000;
+// Owner of a row: 'self' when a terminal repairs it alone, unless it has been stuck too long.
+function withOwner(row, now) {
+  if (!row._self) return { ...row, owner: 'you' };
+  const at = ms(row.at);
+  if (Number.isFinite(at) && now - at > SELF_STALE_MS) return { ...row, owner: 'you', state: 'Atascado', reason: `Lleva más de 30 min sin resolverse sola. ${row.reason}` };
+  return { ...row, owner: 'self' };
+}
 
 export function buildInbox({ workspaces, perWorkspace, connected = true, now = Date.now() } = {}) {
   const per = obj(perWorkspace);
-  let pending = 0, broken = 0;
+  let pending = 0, broken = 0, askTotal = 0, selfTotal = 0;
   const projects = itemsOf(workspaces).filter(w => w && typeof w === 'object' && w.id).map(workspace => {
     const raw = obj(per[workspace.id]);
     const list = v => itemsOf(v).filter(x => x && typeof x === 'object');
     const data = { sessions: list(raw.sessions), tasks: list(raw.tasks), cards: list(raw.cards), chats: list(raw.chats), merges: raw.merges && typeof raw.merges === 'object' ? raw.merges : null };
     const activity = buildActivity({ workspace: { ...workspace, nodes: list(workspace.nodes) }, sessions: data.sessions, tasks: data.tasks, merges: data.merges, chats: data.chats, connected, now });
-    const rows = [...activity.needs.map(n => needRow(workspace.id, n)), ...stuckRows(workspace.id, workspace, data.sessions, data.tasks, data.cards, connected)].sort(byUrgency);
+    const rows = [...activity.needs.map(n => needRow(workspace.id, n)), ...stuckRows(workspace.id, workspace, data.sessions, data.tasks, data.cards, connected, now)].sort(byUrgency);
+    const owned = rows.map(r => withOwner(r, now)).sort(byUrgency);
+    const asks = owned.filter(r => r.owner === 'you').map(clean), selfRepairing = owned.filter(r => r.owner === 'self').map(clean);
+    askTotal += asks.length;
+    selfTotal += selfRepairing.length;
     const brokenRows = rows.filter(r => r._broken).map(clean), needsYou = rows.filter(r => !r._broken).map(clean);
     pending += activity.count;
     broken += brokenRows.length;
     const working = activity.current.length;
     return {
-      workspaceId: workspace.id, name: text(workspace.name) || workspace.id, broken: brokenRows, needsYou,
+      workspaceId: workspace.id, name: text(workspace.name) || workspace.id, broken: brokenRows, needsYou, asks, selfRepairing, working,
       fine: { count: working, line: working ? `${plural(working, 'cosa en marcha', 'cosas en marcha')}, nada que revisar` : 'Todo en orden, nada que revisar' },
     };
   });
   const oldest = p => Math.min(...[...p.broken, ...p.needsYou].map(r => ms(r.at)).filter(Number.isFinite), Infinity);
   projects.sort((a, b) => (b.broken.length > 0) - (a.broken.length > 0) || (b.needsYou.length > 0) - (a.needsYou.length > 0) || oldest(a) - oldest(b) || a.name.localeCompare(b.name));
-  return { projects, pending, broken, updatedAt: iso(now) };
+  return { projects, pending, broken, updatedAt: iso(now), asks: askTotal, selfRepairing: selfTotal };
 }
 
 const SUPERVISOR = {

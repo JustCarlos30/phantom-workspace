@@ -118,6 +118,7 @@ Flujo único en el host: **fuente** (stream `phantom.task.activity` de `phantom 
 - Una tarea que el registro no conoce se publica con el `workspaceId` del cliente, solo en la audiencia `workspace`: nunca se asigna a una terminal o chat por suposición. Un fallo del proceso, `unsupported` o su ausencia no afectan al host.
 - Campos nuevos de las tarjetas: `phase` (`waiting|agent|checks|repair|judge|children`), `round`, `goal`, `blocker {category, autonomy}` (con `classifyBlocker`), `acceptance`, y el estado `cancelled`. Un cambio de `phase` o `round` con el mismo estado también emite. Nueva entidad `integration` (`queued|ready|conflict|rejected|integrated|failed`, `entityId` = id de la solicitud, `branch`, `ownerNodeId`) para cada transición de la cola; una solicitud retirada se publica como `rejected`.
 - `workspace.events.status` (solo lectura; `workspaceId` opcional): por workspace devuelve `client` (`status()` del cliente o `null`), `mapping` (stats de la proyección) y `bus` (snapshot sin entidades de otros workspaces). Con `sessionId` se limita a lo que esa sesión puede ver. Además devuelve `delivery` (`subscribers` con cola, entregados, reintentos, escalados y descartados, y `totals`), filtrado a los workspaces visibles para quien pregunta.
+- Entorno → «Avisos a los agentes» muestra `workspace.events.status` del proyecto: fuente en vivo, y por agente avisos entregados, en espera, escalados y descartados.
 
 ### Entrega a los agentes
 

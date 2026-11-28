@@ -39,14 +39,17 @@ const taskView = ({ id = '', goal, status }) => delegateView({
 const subagentView = sub => delegateView({ type: 'tool', id: sub.id, detail: sub.description, status: 'running', agent: { type: sub.type } });
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
+// The thread's single row: same classes and the same tone map (working lime, attention amber, error red, done in ink).
+const ROW_STATUS = { live: 'running', attention: 'pending', error: 'error', done: 'done' };
 function DelegateRow({ view, label = view.label, Glyph, children }) {
-  return <details className="pd-del-details">
-    <summary className="pd-del-row" data-tone={view.tone}>
-      <span className="pd-del-mark" aria-hidden="true"><Glyph size={16} /></span>
-      <span className="pd-del-label">{label}</span>
-      <span className="pd-del-title" title={view.title}>{view.title}</span>
-      <span className="pd-del-state"><span>{view.stateLabel}</span>{view.duration && <span className="pd-del-time">· {view.duration}</span>}</span>
-      <ChevronRight className="pd-del-caret" size={14} aria-hidden="true" />
+  const status = ROW_STATUS[view.tone] || 'done';
+  return <details className={`pc-tool is-${status}`}>
+    <summary className="pc-tool-row" data-tone={view.tone}>
+      <span className="pc-tool-mark" aria-hidden="true"><Glyph size={16} /></span>
+      <span className="pc-tool-label">{label}</span>
+      <span className="pc-tool-detail" title={view.title}>{view.title}</span>
+      <span className={`pc-tool-state is-${status}`}><span>{view.stateLabel}</span>{view.duration && <span className="pc-num">· {view.duration}</span>}</span>
+      <ChevronRight className="pc-tool-caret" size={14} aria-hidden="true" />
     </summary>
     <div className="pd-del-body">
       {view.attention && <p><span className="pd-del-attn">{view.attention.label}</span> {view.attention.meaning}</p>}
@@ -142,7 +145,7 @@ export default function PhantomOrchestrator({ workspace, api, notify, connected,
       <div className="pd-session-head">
         <span className="pd-dot" aria-hidden="true" />
         <div className="pd-session-title"><strong>{orchestrator.title}</strong><small>{AGENT[orchestrator.agent] || AGENT.idle}{orchestrator.step ? ` · ${orchestrator.step}` : ''}</small></div>
-        <button type="button" className="pd-open-session" onClick={() => onOpenPanel?.('terminal', { focusNodeId: orchestrator.id })}><ArrowUpRight size={15} aria-hidden="true" />Ir a la sesión</button>
+        <button type="button" className="pd-open-session" onClick={() => onOpenPanel?.('terminal', { focusNodeId: orchestrator.id })}><ArrowUpRight size={16} aria-hidden="true" />Ir a la sesión</button>
       </div>
       {orchestrator.chat
         ? <OrchestratorComposer key={orchestrator.id} workspace={workspace} api={api} connected={connected} nodeId={orchestrator.id} title={orchestrator.title} />
@@ -298,7 +301,7 @@ function AgentDetail({ workspace, api, connected, id, tree, onBack, onSelect }) 
   const unavailable = view?.unavailable || (detail.availability?.available === false ? detail.availability.reason || 'El historial de este agente no está disponible.' : '');
   return <section className="pd-agent" aria-label={`Detalle de ${view?.name || 'agente'}`} onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && event.target.tagName !== 'SELECT') { event.preventDefault(); event.stopPropagation(); onBack(); } }}>
     <div className="pd-agent-bar">
-      <button type="button" ref={back} className="inc-button is-quiet" onClick={onBack} title="Volver · Esc"><ArrowLeft size={15} aria-hidden="true" />Volver</button>
+      <button type="button" ref={back} className="inc-button is-quiet" onClick={onBack} title="Volver · Esc"><ArrowLeft size={16} aria-hidden="true" />Volver</button>
       <select className="pd-agent-select" aria-label="Elegir agente" value={id} onChange={event => onSelect(event.target.value)}>
         {!byId.has(id) && <option value={id}>{view?.name || 'Agente'}</option>}
         {tree.rows.map(row => <option key={row.id} value={row.id}>{'– '.repeat(row.depth)}{traceView(row.agent, now).name}</option>)}
@@ -413,8 +416,8 @@ function OrchestratorComposer({ workspace, api, connected, nodeId, title }) {
   };
   submitRef.current = submit;
   return <form className="pd-composer pc-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
-    {error && <p className="pc-error" role="alert"><AlertCircle size={13} aria-hidden="true" /><span>{error}</span></p>}
-    {voice.error && <p className="pc-error" role="alert"><AlertCircle size={13} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="pc-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={13} /></button></p>}
+    {error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
+    {voice.error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="pc-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={14} /></button></p>}
     <div className="pd-field pc-field">
       <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${title}`} placeholder={running ? `${title} está trabajando · lo que envíes queda en espera` : `Indica algo a ${title}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
       <div className="pc-controls"><VoiceActivity voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" />

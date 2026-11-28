@@ -4,7 +4,8 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { classifyBlocker, parseRetryAt, amendedMaxTokens } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, parseRetryAt, amendedMaxTokens, escalateBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
+import { finishPatch } from '../host/run-binding.mjs';
 import { handleIntegration } from '../integrations/index.mjs';
 import { validateAgent, validateRun } from '../host/agents.mjs';
 
@@ -84,6 +85,37 @@ test('el blocker producido cumple el contrato de datos de validateAgent', () => 
   }
   assert.throws(() => validateRun({ taskId: 't', phase: 'nope' }), /phase|Agent run/);
   assert.throws(() => validateAgent({ run: { x: 1 } }), /Agent run/);
+});
+
+test('finishPatch con agent.run válido para validateAgent en toda categoría de classifyBlocker', () => {
+  const now = new Date().toISOString();
+  const reasons = ['Presupuesto agotado', 'rate limit', 'judge_rejected', 'git_dirty', 'pruebas suficientes', 'verificación fallida', 'No hay un cambio atribuible', 'APIError', 'algo raro', 'timeout tiempo agotado'];
+  const seen = new Set();
+  for (const reason of reasons) {
+    const run = { taskId: 't', phase: 'agent', activity: 'x', startedAt: now, lastEventAt: null, elapsedMs: 0, idleMs: 0, round: 0, children: { done: 0, total: 0, items: [] }, stalled: false, looping: false, log: [], blocker: null, observedAt: now };
+    const patch = finishPatch({ agent: { cardId: 't', run }, taskId: 't', controller: {}, task: { status: 'blocked', blockedReason: reason }, now });
+    seen.add(patch.run.blocker.category);
+    assert.doesNotThrow(() => validateAgent(patch), reason);
+  }
+  assert.ok(seen.has('judge') && seen.size >= 8);
+});
+
+test('escalateBlocker: no escala con 0 o 1, escala con 2 y respeta límites', () => {
+  const b = cls('judge_rejected');
+  assert.equal(b.autonomy, 'orchestrator');
+  assert.equal(MAX_SELF_REPAIRS, 2);
+  assert.deepEqual(escalateBlocker(b, 0), b);
+  assert.deepEqual(escalateBlocker(b, 1), b);
+  const e = escalateBlocker(b, 2);
+  assert.equal(e.autonomy, 'ask_user');
+  assert.ok(e.summary.startsWith('2 reparaciones automáticas agotadas. ' + b.summary.slice(0, 20)));
+  assert.ok(e.summary.length <= 300 && e.remedy.length <= 400 && /usuario/.test(e.remedy));
+  assert.deepEqual(e.commands, b.commands);
+  for (const reason of ['Presupuesto agotado', 'APIError', 'git_dirty']) {
+    const o = cls(reason);
+    assert.deepEqual(escalateBlocker(o, 5), o);
+  }
+  assert.equal(escalateBlocker({ ...b, autonomy: 'auto' }, 9).autonomy, 'auto');
 });
 
 async function amendFixture(t, taskOverride = {}) {

@@ -9,7 +9,6 @@ import { invalidatePhantomReadCache } from '../integrations/phantom.mjs';
 
 async function fixture(t, ttl = 5000) {
   const home = await mkdtemp(path.join(tmpdir(), 'phantom-read-cache-'));
-  t.after(() => rm(home, { recursive: true, force: true }));
   invalidatePhantomReadCache();
   t.after(() => invalidatePhantomReadCache());
   const root = path.join(home, 'project');
@@ -17,6 +16,9 @@ async function fixture(t, ttl = 5000) {
   const cli = path.join(home, 'inert.mjs');
   await writeFile(cli, '// Not executed');
   const store = new Store(path.join(home, 'host'));
+  t.after(async () => {
+    try { store.close(); } finally { await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }
+  });
   const workspace = store.transaction(() => store.open(root));
   store.flush();
   const context = { dataDir: store.dir, state: store.state, getWorkspace: id => store.getWorkspace(id), persist: () => store.persist(), phantomReadCacheMs: ttl };

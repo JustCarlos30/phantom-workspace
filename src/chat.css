@@ -12,7 +12,6 @@
   --pc-add: var(--success); --pc-del: var(--danger); --pc-caution: var(--attention);
   --pc-solid: var(--on); --pc-solid-ink: var(--on-ink); }
 .pc[data-provider="opencode"] { --pc-hue: var(--hue-opencode); }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .node-header { height: var(--panel-header-session); min-height: var(--panel-header-session); }
 .canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace { --trace-duration: 7s; }
 .canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(1) { --L: 14px !important; }
 .canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(2) { --L: 10px !important; }
@@ -83,29 +82,39 @@
 /* Actions: every tool call of a turn is one quiet sentence (dot, verb, target). Tool activity stays on the conversation plane; only results need a surface. */
 .pc-tools { position: relative; margin: 0; padding: 0; list-style: none; }
 .pc-tools::before { content: ''; position: absolute; left: 32px; top: 10px; bottom: 18px; width: var(--divider-width); background: var(--divider); }
-.pc-tool { position: relative; border-radius: var(--r-ctl); }
-.pc-tool-row { display: flex; align-items: center; gap: var(--row-gap); min-height: var(--activity-row-height); min-width: 0; padding: var(--activity-row-py) var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); list-style: none; }
+/* One row for every step of the thread (tool, sub-agent, Phantom assignment, nested step): 32 px (28 nested),
+   a 20 px mark, the verb, the object, meta on the right and a caret that is always visible on what opens. */
+.pc-tool { position: relative; border-radius: var(--r-ctl); transition: opacity var(--dur-enter) var(--ease-settle), transform var(--dur-enter) var(--ease-settle); }
+@starting-style { .pc-tool { opacity: 0; transform: translateY(4px); } }
+.pc-tool-row { display: flex; align-items: center; gap: var(--row-gap); min-height: 32px; min-width: 0; padding: var(--s-1) var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); list-style: none; }
+.pc-tool-row.is-nested { min-height: 28px; padding-block: var(--s-1); }
 .pc-tool-row::-webkit-details-marker { display: none; }
 summary.pc-tool-row { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 summary.pc-tool-row:hover { background: var(--row-hover); }
 summary.pc-tool-row:active { background: var(--row-press); }
 summary.pc-tool-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pc-tool-caret { width: 14px; height: 14px; flex-shrink: 0; opacity: 0; transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
-summary:hover > .pc-tool-caret, summary:focus-visible > .pc-tool-caret, details[open] > summary > .pc-tool-caret { opacity: 1; }
+.pc-tool-caret { width: 14px; height: 14px; flex-shrink: 0; margin-left: auto; opacity: .7; transition: transform var(--dur-fast) var(--ease-out); }
+.pc-tool-row > :is(.pc-tool-diff, .pc-tool-state, .pc-delegate-time, .pc-phantom-summary) ~ .pc-tool-caret { margin-left: 0; }
 details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
-/* The mark is the state: neutral when done, lime while it runs, amber while it
-   waits on you, red when it failed. One column of glyphs down the whole turn.
-   Hierarchy per row: label (ink, control) > detail (muted, support) > state (micro). */
-.pc-tool-mark { position: relative; display: grid; place-items: center; width: var(--icon-col); height: var(--s-5); flex-shrink: 0; background: var(--well); color: var(--ink-3); }
-.pc-tool.is-running .pc-tool-mark, .pc-working > .pc-tool-mark { color: var(--working); }
+/* The mark is the state: ink when done, lime while it runs, amber while it
+   waits on you, red when it failed. One column of glyphs down the whole turn. */
+.pc-tool-mark { position: relative; display: grid; place-items: center; width: 20px; height: 20px; margin-inline: 6px; flex-shrink: 0; background: var(--well); color: var(--ink-3); }
+.pc-tool.is-running .pc-tool-mark { color: var(--working); }
 .pc-tool:is(.is-pending, .is-waiting) .pc-tool-mark { color: var(--attention); }
 .pc-tool.is-error .pc-tool-mark { color: var(--danger); }
 .pc-tool.is-done .pc-tool-mark { color: var(--muted); }
-.pc-tool.is-running .pc-tool-mark svg { animation: pc-pulse calc(var(--dur-open) * 4) var(--ease-out) 3; }
-@keyframes pc-pulse { 50% { opacity: .45; } }
-.pc-steps > summary > .pc-tool-mark svg { transition: transform var(--dur-fast) var(--ease-out); }
-.pc-steps[open] > summary > .pc-tool-mark svg { transform: rotate(90deg); }
-.pc-tool-label { flex-shrink: 0; color: color-mix(in srgb, var(--ink) 78%, var(--muted)); font: var(--t-control); white-space: nowrap; }
+.pc-tool-label { flex-shrink: 0; color: color-mix(in srgb, var(--ink) 78%, var(--muted)); font: 500 13px/20px var(--sans); white-space: nowrap; }
+.pc-tool.is-pending > .pc-tool-row > .pc-tool-label { color: var(--attention); }
+/* Only two loops: the live mark and the shine of the verb in progress. */
+.pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: pc-live 1.6s ease-in-out infinite; }
+.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.4s linear infinite; }
+@keyframes pc-live { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@keyframes pc-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pc-tool { transition: none; }
+  .pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: none; }
+  .pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { animation: none; background: none; color: var(--ink); }
+}
 /* The object of a step is a quiet code chip; a path keeps its folder muted and its file name in ink. */
 .pc-tool-row > .pc-tool-detail { flex: 0 1 auto; padding: 2px 6px; border-radius: var(--r-mark); background: var(--fill); color: var(--ink); }
 .pc-tool-row > .pc-tool-detail.is-code { font: var(--t-code); }
@@ -129,21 +138,16 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-tool-state.is-error { color: var(--danger); }
 .pc-tool-state.is-running { color: var(--working); }
 .pc-tool-state:is(.is-pending, .is-waiting) { color: var(--attention); }
-.pc-tool-state.is-done { color: var(--success); }
 .pc-tool.is-error .pc-tool-name { color: var(--danger); }
 /* Output hangs from the row's text column (row inset + glyph column + gap), not from loose offsets. */
 .pc-tool-output { min-width: 0; margin: 0 var(--row-px) var(--s-3) var(--divider-inset); }
 /* A long run of actions folds into one sentence of what was done. */
-.pc-steps > summary { display: flex; align-items: center; gap: var(--row-gap); min-height: var(--activity-row-height); min-width: 0; padding: var(--activity-row-py) var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); cursor: pointer; list-style: none; transition: background-color var(--dur-fast) linear; }
-.pc-steps > summary::-webkit-details-marker { display: none; }
-.pc-steps > summary:hover { background: var(--row-hover); }
-.pc-steps > summary:active { background: var(--row-press); }
-.pc-steps > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pc-steps.is-live > summary > .pc-tool-mark { color: var(--working); }
 .pc-steps.is-error > summary > .pc-tool-mark { color: var(--danger); }
 .pc-steps-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pc-steps-text b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pc-steps-sep { color: var(--muted); }
+.pc-steps-objects { color: var(--ink-3); }
 .pc-steps > summary > .pc-tool-state { margin-left: auto; }
 /* The command of a Phantom call: the same disclosure and well as a tool's output. */
 .pc-phantom-command > summary { display: flex; align-items: center; gap: var(--row-gap); min-height: var(--activity-row-height); padding: 0 var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); cursor: pointer; list-style: none; }
@@ -152,7 +156,7 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-phantom-command > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pc-phantom-command > summary > svg { flex-shrink: 0; transition: transform var(--dur-fast) var(--ease-out); }
 .pc-phantom-command[open] > summary > svg { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .pc-tool.is-running .pc-tool-mark svg { animation: none; } .pc-steps > summary > .pc-tool-mark svg, .pc-phantom-command > summary > svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pc-tool-caret, .pc-phantom-command > summary > svg { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .pc-tool-output { animation: none; } }
 
 /* A quiet result header above one scrollable well. Every output is a product terminal well:
@@ -211,35 +215,22 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .tv-json .tv-str { color: var(--pc-add); }
 .tv-json .tv-num, .tv-json .tv-lit { color: var(--pc-caution); }
 
-/* A delegation (sub-agent or Phantom assignment) is an activity row, not a card: 40 px row, glyph in the 32 px column,
-   the current action under it while it works, one attention line, one <details> for the rest. The state sets the weight:
-   lime working, amber only when it needs you, red error, green real success. */
-.pc-subagent { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 0; padding: 0 0 var(--s-2); background: none; font: var(--t-support); overflow: hidden; }
+/* A delegation (sub-agent or Phantom assignment) is the same row as a tool: the row opens its <details>; the live
+   step, a real blocker and its actions hang below from a 1 px guide. Tone is the mark and the verb, never a surface. */
+.pc-subagent { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 0; padding: 0; background: none; font: var(--t-support); overflow: hidden; }
 .pc-subagent > * { min-width: 0; }
-.pc-subagent::before { content: ''; position: absolute; left: 32px; top: 10px; bottom: 18px; width: var(--divider-width); background: var(--divider); }
-.pc-subagent > :not(.pc-subagent-head) { margin: 0 var(--row-px) var(--s-1) var(--divider-inset); }
-.pc-subagent-head { display: flex; align-items: center; gap: var(--row-gap); min-height: var(--activity-row-height); min-width: 0; padding: var(--activity-row-py) var(--row-px); color: var(--muted); }
-.pc-subagent-mark { position: relative; display: grid; place-items: center; width: var(--icon-col); height: var(--s-5); background: var(--well); color: var(--muted); flex-shrink: 0; }
-.pc-subagent-label { flex-shrink: 0; color: var(--ink); font: var(--t-control); white-space: nowrap; }
+.pc-subagent > :not(.pc-subagent-more) { margin: 0 var(--row-px) var(--s-1) var(--divider-inset); }
+.pc-subagent > :is(.pc-delegate-now, .pc-delegate-attention, .pc-delegate-actions), .pc-delegate-body { padding-left: var(--s-3); background: linear-gradient(var(--divider), var(--divider)) left / var(--divider-width) 100% no-repeat; }
+.pc-subagent > .pc-delegate-now { margin-bottom: 0; padding-left: 0; list-style: none; }
+.pc-subagent .pc-delegate-type { flex: 0 1 auto; }
 .pc-delegate-title { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
 .pc-delegate-state { flex-shrink: 0; font: var(--t-micro); white-space: nowrap; }
 .pc-delegate-time { flex-shrink: 0; color: var(--ink-3); font: var(--t-micro); white-space: nowrap; }
-/* Tone is ink plus a compact square mark, never a tinted surface:
-   live lime, attention amber, error red, done green, stopped/unknown muted with a hollow mark. */
-.pc-delegate-mark { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; background: currentColor; }
-.pc-subagent.is-live .pc-subagent-mark, .pc-subagent.is-live .pc-delegate-state { color: var(--working); }
-.pc-subagent.is-attention .pc-subagent-mark, .pc-subagent.is-attention .pc-delegate-state { color: var(--attention); }
-.pc-subagent.is-error .pc-subagent-mark, .pc-subagent.is-error .pc-delegate-state { color: var(--danger); }
-.pc-subagent.is-done .pc-subagent-mark, .pc-subagent.is-done .pc-delegate-state { color: var(--success); }
-.pc-subagent:is(.is-stopped, .is-unknown) .pc-delegate-state { color: var(--muted); }
-.pc-subagent:is(.is-stopped, .is-unknown) .pc-delegate-mark { background: none; box-shadow: inset 0 0 0 1px currentColor; }
-.pc-subagent-now { display: flex; align-items: center; gap: var(--s-2); min-width: 0; color: var(--muted); font: var(--t-code); }
-.pc-subagent-now > svg { flex-shrink: 0; color: var(--working); }
 .pc-delegate-attention { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); color: var(--muted); overflow-wrap: anywhere; }
 .pc-delegate-attention > strong { color: var(--attention); font-weight: 600; }
 .pc-subagent.is-error .pc-delegate-attention > strong { color: var(--danger); }
 .pc-delegate-actions { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); }
-.pc-delegate-body { display: grid; gap: var(--s-3); min-width: 0; padding-top: var(--s-2); }
+.pc-delegate-body { display: grid; gap: var(--s-3); min-width: 0; margin: 0 var(--row-px) var(--s-2) var(--divider-inset); padding-top: var(--s-2); }
 .pc-delegate-meta { margin: 0; color: var(--ink-3); }
 .pc-delegate-section { display: grid; gap: var(--s-1); min-width: 0; }
 .pc-delegate-heading { margin: 0; color: var(--ink-3); font: var(--t-micro); }
@@ -250,21 +241,16 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-delegate-facts > dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .pc-delegate-facts code { font: var(--t-code); }
 .pc-subagent-more { color: var(--muted); }
-.pc-subagent-more > summary { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--s-5); padding: 0 var(--s-2) 0 var(--s-1); border-radius: var(--r-pill); cursor: pointer; list-style: none; transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.pc-phantom-attempts .pc-subagent-more > summary { display: inline-flex; align-items: center; gap: var(--s-1); min-height: var(--s-5); padding: 0 var(--s-2) 0 var(--s-1); border-radius: var(--r-pill); cursor: pointer; list-style: none; transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .pc-subagent-more > summary::-webkit-details-marker { display: none; }
-.pc-subagent-more > summary:hover { color: var(--ink); background: var(--row-hover); }
-.pc-subagent-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pc-subagent-more > summary > svg { transition: transform var(--dur-fast) var(--ease-out); }
-.pc-subagent-more[open] > summary > svg { transform: rotate(90deg); }
-.pc-subagent-steps { display: grid; gap: 0; max-height: 220px; margin: 0; padding: 0 0 0 var(--s-3); border-left: 1px solid var(--hairline); overflow-y: auto; list-style: none; }
-.pc-subagent-steps > li { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: var(--s-5); color: var(--muted); font: var(--t-code); }
-.pc-subagent-steps > li > svg:first-child { flex-shrink: 0; color: var(--ink-3); }
-.pc-subagent-steps > li.is-running > svg:first-child { color: var(--working); }
-.pc-subagent-steps > li:is(.is-pending, .is-waiting) > svg:first-child { color: var(--attention); }
-.pc-subagent-steps > li.is-error > svg:first-child { color: var(--danger); }
-.pc-subagent-steps > li > .pc-tool-name { font-weight: 500; }
-.pc-subagent-steps > li.is-error > .pc-tool-name { color: var(--danger); }
-.pc-subagent-hidden { color: var(--muted); font-style: italic; }
+.pc-phantom-attempts .pc-subagent-more > summary:hover { color: var(--ink); background: var(--row-hover); }
+.pc-phantom-attempts .pc-subagent-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pc-phantom-attempts .pc-subagent-more > summary > svg { transition: transform var(--dur-fast) var(--ease-out); }
+.pc-phantom-attempts .pc-subagent-more[open] > summary > svg { transform: rotate(90deg); }
+/* Nested steps: the same row at 28 px, hanging from a 1 px guide. */
+.pc-subagent-steps { display: grid; gap: 0; max-height: 220px; margin: 0; padding: 0; border-left: var(--divider-width) solid var(--divider); overflow-y: auto; list-style: none; }
+.pc-subagent-steps .pc-tool-row, .pc-delegate-now .pc-tool-row { padding-inline: var(--s-1); }
+.pc-subagent-hidden { padding-left: var(--s-3); color: var(--muted); font-style: italic; }
 .pc-subagent-prompt { margin: 0; padding: 0; background: none; color: var(--ink); font: var(--t-code); white-space: pre-wrap; word-break: break-word; }
 .pc-subagent-output { min-width: 0; }
 .pc-phantom-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
@@ -285,22 +271,18 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-phantom-phases .is-failed b { color: var(--danger); }
 .pc-phantom-phases .is-blocked b { color: var(--attention); }
 .pc-phantom-warning { margin: 0; color: var(--muted); font: var(--t-support); }
-@media (prefers-reduced-motion: reduce) { .pc-phantom-run .pc-subagent-more > summary, .pc-phantom-run .pc-subagent-more > summary > svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pc-phantom-attempts .pc-subagent-more > summary, .pc-phantom-attempts .pc-subagent-more > summary > svg { transition: none; } }
 .pc-phantom-final { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
 .pc-phantom-warning .pc-phantom-open { margin-left: var(--s-1); text-decoration: underline; background: none; border: 0; padding: 0 var(--s-1); cursor: pointer; }
 .pc-phantom-warning .pc-phantom-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.pc-phantom-run::before { display: none; }
-.pc-phantom-run > :not(.pc-phantom-head) { margin-left: var(--row-px); }
-.pc-phantom-run .pc-phantom-head { display: grid; gap: var(--s-1); min-width: 0; padding: var(--activity-row-py) var(--row-px) var(--s-1); }
-.pc-phantom-run .pc-phantom-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-width: 0; }
-.pc-phantom-run .pc-phantom-brand { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--ink-3); font: var(--t-micro); letter-spacing: .08em; }
-.pc-phantom-run .pc-delegate-state { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s-2); min-width: 0; color: var(--muted); text-align: right; white-space: normal; overflow-wrap: anywhere; }
-.pc-phantom-run .pc-phantom-title { margin: 0; color: var(--ink); font: var(--t-control); white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-/* A finished run reads as a closed block: the title steps back to muted under the green «Completada». */
-.pc-phantom-run:is(.is-done, .is-stopped, .is-unknown) .pc-phantom-title { color: var(--muted); }
-.pc-phantom-run .pc-phantom-summary { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin-block: 0 var(--s-1); color: var(--muted); }
-.pc-phantom-run .pc-subagent-more > summary { max-width: 100%; }
-.pc-phantom-run .pc-phantom-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Checks are said as text in the row's meta; green only when every check passed (verified success). */
+.pc-phantom-run .pc-phantom-summary { flex-shrink: 0; color: var(--ink-3); font: var(--t-micro); white-space: nowrap; }
+.pc-phantom-run .pc-phantom-summary.is-verified { color: var(--success); }
+/* The assignment row's mark and verb take the state's tone; completed stays in ink. */
+.pc-phantom-run.is-error > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--danger); }
+.pc-phantom-run.is-pending > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--attention); }
+.pc-phantom-run.is-done > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--ink); }
+.pc-phantom-run .pc-phantom-open:focus-visible, .pc-subagent .pc-phantom-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Recorrido del run o plan arriba del hilo (solo con fases o bloqueo). */
 .pc-journey { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; min-width: 0; max-height: 40vh; overflow: auto; padding: 4px 24px; }
 .pc-journey-plan > :not(summary) { margin-top: 8px; }
@@ -313,20 +295,22 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-thinking summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pc-thinking p { margin: 6px 0 0; padding-left: 14px; border-left: 1px solid var(--hairline); white-space: pre-wrap; font: 13px/20px var(--sans); color: var(--muted); max-width: 72ch; }
 
-.pc-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; }
-.pc-note.is-error { padding: 9px 0; color: var(--danger); white-space: pre-wrap; }
-.pc-note > svg { flex-shrink: 0; margin-top: 3px; color: var(--danger); }
-.pc-working { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 8px 16px 12px; min-height: var(--activity-row-height); color: var(--muted); font: var(--t-control); }
-.pc-progress { display: block; width: 100%; height: var(--progress-height); border: 0; border-radius: var(--r-pill); overflow: hidden; background: var(--progress-track); accent-color: var(--working); }
-.pc-progress::-webkit-progress-bar { background: var(--progress-track); }
-.pc-progress::-webkit-progress-value { background: var(--working); border-radius: var(--r-pill); }
-.pc-subagent > .pc-progress { width: calc(100% - var(--divider-inset) - var(--row-px)); margin: 0 0 var(--s-2) var(--divider-inset); }
-.pc-subagent.pc-phantom-run > .pc-phantom-head { margin: 0; }
-.pc-subagent.pc-phantom-run > .pc-progress { width: calc(100% - 2 * var(--row-px)); margin: 0 var(--row-px) var(--s-2); }
-@media (prefers-reduced-motion: no-preference) {
-  svg.pc-tool-state.is-running { animation: none; }
-}
-@keyframes pc-spin { to { transform: rotate(360deg); } }
+/* System note (turn error, stopped reply): one line between hairlines, title in ink and its explanation. */
+.pc-note { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0; padding: var(--s-2) 0; background: linear-gradient(var(--divider), var(--divider)) top / 100% var(--divider-width) no-repeat, linear-gradient(var(--divider), var(--divider)) bottom / 100% var(--divider-width) no-repeat; color: var(--muted); font: var(--t-support); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pc-note strong { color: var(--ink); font-weight: 500; }
+.pc-note > svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 1px; color: var(--muted); }
+.pc-note.is-error > svg { color: var(--danger); }
+/* Notas de sistema de cuota y cierre: tinta; solo la marca del cierre cambia de color. */
+.pc-quota-note > time { flex-shrink: 0; margin-left: auto; color: var(--ink-3); }
+.pc-closure { flex-wrap: wrap; gap: var(--s-2) var(--s-3); color: var(--ink); white-space: normal; }
+.pc-closure-part { display: inline-flex; align-items: center; gap: var(--s-1); }
+.pc-closure-part > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--ink-3); }
+.pc-closure-part.is-success > svg { color: var(--success); }
+.pc-closure-part.is-error > svg { color: var(--danger); }
+/* The live line: one at the end of a streaming turn, a 6 px square mark, the word and the elapsed time. */
+.pc-working { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--row-px) var(--s-3); min-height: 32px; color: var(--muted); font: var(--t-support); }
+.pc-working-mark { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; margin-inline: 13px 7px; background: var(--working); }
+.pc-working-time { color: var(--ink-3); }
 
 /* Empty: the facts of the session about to start, not a greeting. */
 .pc-thread:has(.pc-session-new) { background: transparent; }
@@ -393,6 +377,10 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-continuation p { margin: 0; }
 .pc-continuation label { display: flex; flex-direction: column; gap: 4px; }
 .pc-continuation textarea { min-height: 96px; resize: vertical; }
+.pc-terminal-continuation { overflow: auto; overflow-wrap: anywhere; padding: 2px; }
+.pc-terminal-continuation textarea { box-sizing: border-box; width: 100%; min-height: 72px; max-height: 30vh; padding: 8px; }
+.pc-continuation-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-terminal-continuation .button { white-space: normal; text-align: start; }
 .pc-session-row:focus:not(:focus-visible):not(:hover) { background-color: transparent; }
 .pc-session-row:active:not(:disabled, :hover) { background-color: transparent; }
 .pc-session-settings:has(.pc-session-row:hover) .pc-session-row[aria-expanded="true"]:not(:hover) { background-color: transparent; }
@@ -602,27 +590,27 @@ button.pc-context:focus-visible { outline: 2px solid var(--focus, var(--ink)); o
 .md-copy.is-copied { color: var(--ink); }
 .md-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* A permission the agent waits on: answered in place, then kept as a record. */
-.pc-ask { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 10px 10px 12px; border: 0; border-radius: 0; background: none; }
-.pc-ask:not(.is-pending) { border-color: transparent; background: none; padding-block: 7px; padding-inline: 0; }
-.pc-ask.is-pending { padding: 12px 16px; border-radius: var(--r-isle); background: none; box-shadow: none; }
-.pc-ask-icon { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; color: var(--pc-caution); }
-.pc-ask:not(.is-pending) .pc-ask-icon { color: var(--muted); }
-.pc-ask-body { display: grid; gap: 3px; flex: 1; min-width: 0; }
-.pc-ask-body p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.pc-ask-body strong { color: var(--ink); font-weight: 600; }
-.pc-ask-body code { overflow: hidden; color: var(--ink); font: 12px/1.4 var(--mono); white-space: nowrap; text-overflow: ellipsis; }
-.pc-ask.is-danger .pc-ask-icon { color: var(--pc-del); }
-.pc-ask-flag { display: inline-flex; align-items: center; gap: 4px; justify-self: start; color: var(--pc-del); font-size: 11px; font-weight: 600; line-height: 1.4; }
-.pc-ask-actions { display: flex; gap: 6px; flex-shrink: 0; }
-.pc-ask-actions button { min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
-.pc-ask-actions button:hover:not(:disabled) { background: var(--row-hover); }
-.pc-ask-actions button.is-primary { font-weight: 600; }
-.pc-ask-actions button:disabled { opacity: .5; cursor: default; }
-.pc-ask-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pc-ask-state { flex-shrink: 0; color: var(--muted); font-size: 11px; }
-.pc-ask.is-denied .pc-ask-state { color: var(--pc-del); }
-@container (max-width: 460px) { .pc-ask { flex-wrap: wrap; } .pc-ask-actions { width: 100%; justify-content: flex-end; } }
+/* The decision block: permission and question share it, fixed in the dock over the composer.
+   Amber label with its icon, «1 de N», the question, the reason, the object in mono and pill actions. */
+.pc-decision { display: grid; gap: var(--s-2); min-width: 0; margin: 0; padding: var(--s-3) var(--row-px); border: 0; border-radius: var(--r-obj); background: var(--fill); }
+.pc-decision-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.pc-decision-label { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; color: var(--attention); font: var(--t-micro); }
+.pc-decision-label > svg { flex-shrink: 0; }
+.pc-decision-count { margin-left: auto; color: var(--ink-3); font: var(--t-support); white-space: nowrap; }
+.pc-decision-question { margin: 0; color: var(--ink); font: var(--t-control); overflow-wrap: anywhere; }
+.pc-decision-reason { margin: 0; color: var(--muted); font: var(--t-support); overflow-wrap: anywhere; }
+.pc-decision-object { max-height: 120px; margin: 0; padding: var(--s-2) var(--s-3); overflow: auto; border-radius: var(--r-row); background: var(--well-terminal); color: var(--terminal-ink); font: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pc-decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.pc-decision-actions button { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 32px; padding: 0 var(--s-4); border: 0; border-radius: var(--r-pill); background: var(--control-fill); color: var(--ink); font: var(--t-support); font-weight: 500; text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+.pc-decision-actions button:hover:not(:disabled) { background: var(--control-hover); }
+.pc-decision-actions button:disabled { opacity: .5; cursor: default; }
+/* Narrow docks: a long action label breaks into two lines instead of pushing the block wider. */
+.pc-decision-actions button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.pc-decision-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pc-ask.is-danger .pc-decision-label { color: var(--danger); }
+.pc-ask-flag { display: inline-flex; align-items: center; gap: var(--s-1); justify-self: start; color: var(--danger); font: var(--t-micro); }
+.pc-ask.is-denied .pc-ask-state { color: var(--danger); }
+@media (pointer: coarse) { .pc-decision-actions button { min-height: 44px; } }
 /* Effort / Variant: the same pill as the model; a button that opens its menu. */
 .pc-reasoning { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; min-width: 0; padding: 0 9px; border-radius: var(--r-pill); background: none; color: var(--muted); font: var(--t-support); flex-shrink: 0; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 .pc-reasoning:hover:not([data-disabled]) { background: var(--fill-2); }
@@ -660,49 +648,34 @@ button.pc-reasoning:hover:not(:disabled), button.pc-reasoning.is-open { backgrou
 [data-provider="codex"] { --hue: var(--hue-codex); }
 .pc[data-provider="codex"] { --pc-hue: var(--hue-codex); }
 
-/* A question the agent waits on (AskUserQuestion). It speaks in the agent's
-   hue, not the warning amber: it is a conversation, not a risk. */
-.pc-question { --q-hue: var(--pc-hue, var(--accent)); display: grid; gap: 14px; min-width: 0; margin: 0; padding: 14px; border: 0; border-radius: 0; background: none; }
-.pc-question-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pc-question-head strong { color: var(--ink); font-size: 13px; font-weight: 600; }
-.pc-question-head > span:last-child { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
-.pc-question-mark { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--q-hue) 20%, transparent); color: var(--q-hue); }
-.pc-question-group { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.pc-question-group + .pc-question-group { padding-top: 14px; border-top: 1px solid var(--hairline); }
-.pc-question-group legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 0; margin-bottom: 8px; color: var(--ink); font-size: 13px; font-weight: 500; line-height: 1.45; text-wrap: pretty; }
-.pc-question-group legend small { color: var(--muted); font-size: 11px; font-weight: 450; }
-.pc-question-chip { padding: 2px 7px; border-radius: var(--r-mark); background: var(--fill-2); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .01em; }
-.pc-question-options { display: grid; gap: 4px; }
-.pc-option { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 9px 10px; border: 0; border-radius: var(--r-row); background: none; cursor: pointer; transition: background-color var(--dur-fast) linear; }
+/* A question the agent waits on (AskUserQuestion), in the decision block: native radios/checkboxes and a free answer. */
+.pc-question { --q-hue: var(--on); }
+.pc-question-group { display: grid; gap: var(--s-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.pc-question-group + .pc-question-group { padding-top: var(--s-3); background: linear-gradient(var(--divider), var(--divider)) top / 100% var(--divider-width) no-repeat; }
+.pc-question-group legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); padding: 0; margin-bottom: var(--s-2); color: var(--ink); font: var(--t-control); text-wrap: pretty; }
+.pc-question-group legend small { color: var(--muted); font: var(--t-support); }
+.pc-question-chip { padding: 2px 6px; border-radius: var(--r-mark); background: var(--fill-2); color: var(--muted); font: var(--t-micro); }
+.pc-question-options { display: grid; gap: var(--s-1); }
+.pc-option { display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-row); background: none; cursor: pointer; transition: background-color var(--dur-fast) linear; }
 .pc-option:hover { background: var(--fill-2); }
-.pc-option.is-picked { border-color: color-mix(in srgb, var(--q-hue) 55%, transparent); background: color-mix(in srgb, var(--q-hue) 12%, transparent); }
+.pc-option.is-picked { background: var(--fill-2); }
 .pc-option > input { flex-shrink: 0; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--q-hue); cursor: pointer; }
 .pc-option > input:focus-visible { outline: 2px solid var(--q-hue); outline-offset: 2px; }
 .pc-option-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.pc-option-text strong { color: var(--ink); font-size: 13px; font-weight: 500; }
-.pc-option-text > span { color: var(--muted); font-size: 12px; line-height: 1.45; text-wrap: pretty; }
+.pc-option-text strong { color: var(--ink); font: var(--t-control); }
+.pc-option-text > span { color: var(--muted); font: var(--t-support); text-wrap: pretty; }
 .pc-option-input { width: 100%; min-height: 30px; margin-top: 4px; padding: 5px 9px; border: 0; border-radius: var(--r-ctl); background: var(--control-fill); color: var(--ink); font: var(--t-control); }
 .pc-option-input::placeholder { color: var(--muted); }
 .pc-option-input:focus-visible { outline: var(--focus-width) solid var(--on); outline-offset: var(--focus-offset); }
 .pc-option:not(.is-picked) .pc-option-input { display: none; }
-.pc-question-preview { margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: var(--r-ctl); background: var(--terminal-bg); color: var(--terminal-ink); font: 11.5px/1.45 var(--mono); white-space: pre; }
+.pc-question-preview { margin: 0; padding: var(--s-2) var(--s-3); overflow-x: auto; border-radius: var(--r-ctl); background: var(--terminal-bg); color: var(--terminal-ink); font: var(--t-code); white-space: pre; }
 .pc-question-group:disabled { opacity: .6; }
-.pc-question-actions { display: flex; justify-content: flex-end; gap: 6px; }
-.pc-question-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 13px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--ink); font: 550 12px/1 inherit; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
-.pc-question-actions button:hover:not(:disabled) { background: var(--fill-3); }
-.pc-question-actions button.is-primary { background: var(--q-hue); color: var(--primary-ink); }
-.pc-question-actions button.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--q-hue), white 14%); }
-.pc-question-actions button:disabled { opacity: .5; cursor: default; }
-.pc-question-actions button:focus-visible { outline: 2px solid var(--q-hue); outline-offset: 2px; }
-/* Once answered, the card stays as a compact record of what was decided. */
-.pc-question:not(.is-pending) { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-color: transparent; background: none; }
-.pc-question:not(.is-pending) .pc-question-mark { width: 22px; height: 22px; background: var(--fill); color: var(--muted); }
-.pc-question-record { display: grid; gap: 3px; min-width: 0; padding-top: 2px; }
-.pc-question-record p { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 12px; line-height: 1.4; }
+/* Once answered, the question stays as an ink row with the answer. */
+.pc-question-record { flex-wrap: wrap; }
+.pc-question-record p { display: flex; flex-wrap: wrap; gap: var(--s-2); min-width: 0; margin: 0; font: var(--t-support); }
 .pc-question-record span { color: var(--muted); }
 .pc-question-record strong { color: var(--ink); font-weight: 500; }
 .pc-question-record em { color: var(--muted); font-style: normal; }
-@container (max-width: 460px) { .pc-question-head > span:last-child { display: none; } }
 
 /* Messages waiting for the agent to finish its turn. */
 .pc-queue { min-height: 0; margin: 0 0 8px; background: none; font-size: 12px; overflow: auto; }
@@ -721,8 +694,8 @@ button.pc-reasoning:hover:not(:disabled), button.pc-reasoning.is-open { backgrou
 .pc-bar { background: transparent; }
 .pc-thread { background: var(--well-terminal); }
 .pc-send:not(:disabled):not(.is-stop), .pc-send:not(:disabled):not(.is-stop):hover,
-.pc-question-actions button.is-primary,
-.pc-question-actions button.is-primary:hover:not(:disabled) {
+.pc-decision-actions button.is-primary,
+.pc-decision-actions button.is-primary:hover:not(:disabled) {
   background: var(--primary); color: var(--primary-ink); box-shadow: var(--shadow-key);
 }
 /* In a menu the current value is a lit veil with its check, not a light key:
@@ -742,6 +715,8 @@ button.pc-reasoning:hover:not(:disabled), button.pc-reasoning.is-open { backgrou
 .pc-nudge-actions { display: flex; align-items: center; gap: 2px; }
 .pc-nudge-actions > button:not(.pc-icon) { padding: 5px 9px; border-radius: var(--r-ctl); color: var(--ink); font: 600 12px/1 var(--sans); white-space: nowrap; cursor: pointer; }
 .pc-nudge-actions > button:not(.pc-icon):hover { background: var(--fill-3); }
+.pc-nudge > .pc-terminal-action { grid-column: 2 / -1; min-width: 0; }
+.pc-terminal-action button { padding: 5px 9px; white-space: normal; text-align: start; }
 @media (prefers-reduced-motion: reduce) { .pc-nudge { animation: none; } }
 .pc-context-cap { margin: -4px 0 0; color: var(--muted); font-size: 11px; }
 .pc-context-cap.is-active { color: var(--ink-3); font-weight: 500; }

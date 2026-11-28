@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import { contextAdvice, contextNudge, nudgeDismissal, contextUse as measuredContextUse, mergeChat } from './chatState.js';
 const contextUse = meta => measuredContextUse({ contextSource: 'claude:request-v1', ...meta });
 
+test('La confirmación de terminal sobrevive a eventos de uso y retiene todo el historial del chat', () => {
+  const messages = [{ id: 'a', role: 'user' }, { id: 'b', role: 'assistant' }];
+  const chat = { provider: 'claude', sessionId: 'source', messages, running: false };
+  const destination = { status: 'done', nodeId: 'terminal', sessionId: 'destination', summary: 'Revisado' };
+  const updated = mergeChat(chat, { provider: 'claude', meta: { terminalContinuation: destination } });
+  const later = mergeChat(updated, { provider: 'claude', meta: {} });
+  assert.strictEqual(later.terminalContinuation, destination);
+  assert.equal(later.sessionId, 'source');
+  assert.deepEqual(later.messages, messages);
+  assert.equal(later.running, false);
+});
+
 test('Eventos de compactación conservan historial y actualizan sesión, operación y evidencia sin lecturas inventadas', () => {
   const message = { id: 'original', parts: [{ type: 'text', text: 'historial' }] };
   let chat = { provider: 'opencode', sessionId: null, messages: [message], meta: { contextSource: 'opencode:request-v1', contextTokens: 190000 } };

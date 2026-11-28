@@ -3,6 +3,7 @@ import { api, subscribe } from './useWorkspace';
 import { buildActivity, pendingChat, pendingParts } from './activityModel.mjs';
 
 import { createCoalescer } from './poll-schedule.mjs';
+import { publishMerges } from './useSessionSignals';
 
 // These events do not change the task catalogue; phantom.list is re-read only if it is stale.
 const lightEvents = new Set(['terminal.exit', 'tool.status']);
@@ -125,6 +126,7 @@ export function useActivity(workspace, connection, workspaceReadAt) {
     return () => { disposed = true; ++revision; coalescer.dispose(); clearInterval(interval); off(); };
   }, [identity, workspace?.id, connection.status, base]);
   const sources = snapshot.key === identity ? snapshot.sources : empty();
+  useEffect(() => { if (sources.merges.data) publishMerges(workspace?.id, sources.merges.data); }, [workspace?.id, sources.merges.data]);
   const chats = useChatPending(workspace, connection.status === 'connected');
   const activity = useMemo(() => {
     const result = buildActivity({ workspace, sessions: sources.sessions.data, tasks: sources.tasks.data, git: sources.git.data, merges: sources.merges.data, chats, connected: connection.status === 'connected' });

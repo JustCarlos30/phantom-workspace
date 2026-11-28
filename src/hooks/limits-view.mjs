@@ -136,6 +136,6 @@ export function queueNote(entry, limits = null) {
     const hora = hhmm(entry.notBefore);
     return hora ? `en espera de cuota hasta ${hora}` : 'en espera de cuota';
   }
-  if (entry?.state === 'moved' && entry.to) return `movida a cuenta ${accountName(entry.to, limits)}`;
+  if ((entry?.state === 'moved' || entry?.state === 'rerouted') && entry.to) return `movida a cuenta ${accountName(entry.to, limits)}`;
   return null;
 }

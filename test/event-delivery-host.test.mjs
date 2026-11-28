@@ -192,7 +192,7 @@ test('tras aprender el goal un evento posterior de la hija lo lleva como título
   assert.doesNotMatch(sent.data, new RegExp(`${U} «${U}»`));
 });
 
-test('sin agente en primer plano escala al orquestador y luego al chat principal', async (t) => {
+test('sin agente en primer plano escala directo al chat principal, sin pasar por el orquestador', async (t) => {
   const f = await fixture(t);
   const worker = await session(f);
   const orch = await orchestrator(f);
@@ -200,15 +200,24 @@ test('sin agente en primer plano escala al orquestador y luego al chat principal
   f.foreground.add(orch.sessionId);
   owned(f, worker.node, P);
   f.harness.push({ id: 'e1', taskId: C, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
-  const [toOrch] = await until(() => { const found = sentTo(f, orch.sessionId, `La tarea ${C}`); return found.length && found; });
-  assert.match(toOrch.data, /El dueño no pudo atenderlo/);
+  const main = await until(() => f.chatSends.find((c) => c.message.includes(C)));
+  assert.equal(main.id, `phantom:${f.workspace.id}`);
+  assert.match(main.message, /El dueño no pudo atenderlo/);
   assert.equal(sentTo(f, worker.sessionId, C).length, 0, 'el dueño nunca tuvo agente en primer plano');
-  assert.equal(f.chatSends.length, 0);
+  assert.equal(sentTo(f, orch.sessionId, C).length, 0);
+});
 
-  f.foreground.delete(orch.sessionId);
-  f.harness.push({ id: 'e2', taskId: U, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+test('la trabajadora tiene como padre la conversación principal aunque exista orquestador', async (t) => {
+  const f = await fixture(t);
+  const worker = await session(f);
+  const orch = await orchestrator(f);
+  await f.streaming();
+  owned(f, worker.node, P);
+  f.harness.push({ id: 'e3', taskId: U, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+  // El escalado del dueño sin agente solo puede salir por su parentId: debe ser el chat principal.
   const main = await until(() => f.chatSends.find((c) => c.message.includes(U)));
   assert.equal(main.id, `phantom:${f.workspace.id}`);
+  assert.equal(subscriber(f, orch.node.id).role, 'orchestrator');
   assert.equal(sentTo(f, orch.sessionId, U).length, 0);
 });
 

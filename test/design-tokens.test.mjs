@@ -335,8 +335,9 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   assert.match(source, /'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'/);
   assert.match(source, /<blockquote className="pc-message is-user">/);
   assert.match(source, /phantom \? <PhantomGlyph size=\{16\}/);
-  assert.match(source, /state.live && state.total > 0 && <progress[^>]+max=\{state.total\} value=\{state.passed\}/);
-  assert.doesNotMatch(source, /<progress(?![^>]*max=\{state.total\})/);
+  // Checks progress is said as text from the real counts («1 de 3 checks»), never drawn from observed steps.
+  assert.match(source, /state.total > 0 \? state.live \? `\$\{state.passed\} de \$\{state.total\} checks`/);
+  assert.doesNotMatch(source, /<progress/);
   assert.match(chat, /\.pc-message.is-user\s*\{[^}]*border-left: var\(--quote-width\) solid var\(--on\);[^}]*background: none/);
   assert.match(chat, /\.pc-tools::before\s*\{[^}]*left: 32px; top: 10px; bottom: 18px;[^}]*background: var\(--divider\)/);
   assert.match(chat, /\.pc-subagent\s*\{[^}]*background: none/);
@@ -461,8 +462,10 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
   assert.equal(rootDeclarations(canvas, '--trace-duration')[0], '5.6s');
   assert.equal(rootDeclarations(canvas, '--working-head')[0], '#e2ff7a');
-  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) linear infinite/);
-  assert.doesNotMatch(trace, /drop-shadow|trace-error|steps\(|pulse-success|pulse-attention|pulse-turn/);
+  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) steps\(134\) infinite/);
+  assert.match(trace, /will-change: transform/);
+  assert.match(trace, /contain: strict/);
+  assert.doesNotMatch(trace, /drop-shadow|trace-error|pulse-success|pulse-attention|pulse-turn/);
   assert.match(trace, /stroke-dasharray: var\(--L\) calc\(100px - var\(--L\)\)/);
   assert.match(trace, /\.studio-concentration[\s\S]*animation-play-state: paused/);
   assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
@@ -472,7 +475,9 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   for (const state of ['working', 'error', 'success']) assert.match(canvas, new RegExp(`\\.canvas-node\\.pulse-${state}\\s*\\{\\s*--pulse:`));
   for (const name of ['canvas-ui', 'terminal', 'chat', 'phantom-chat', 'sidebar', 'studio']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
-    assert.doesNotMatch(css, /animation\s*:[^;}]*\binfinite\b/, `${name}: no continuous material/status animation`);
+    // The thread's live mark and verb shine (chat.css) and the header's working mark (canvas-ui.css) are the only loops allowed.
+    const loops = [...css.matchAll(/animation\s*:\s*([\w-]+)[^;}]*\binfinite\b/g)].map(match => match[1]);
+    assert.deepEqual(loops.filter(loop => !(name === 'chat' && ['pc-live', 'pc-shine'].includes(loop)) && !(name === 'canvas-ui' && loop === 'panel-state-breathe')), [], `${name}: no continuous material/status animation`);
   }
 });
 
@@ -596,7 +601,7 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
       if (!aliases.has(name) && usesAttention(value)) { aliases.add(name); changed = true; }
     }
   } while (changed);
-  const marks = /(?:\.rail-session-dot\.warning|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
+  const marks = /(?:\.rail-session-dot\.warning|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
   const bad = [];
   for (const { name, css } of sheets) for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const declaration of body.split(';')) {

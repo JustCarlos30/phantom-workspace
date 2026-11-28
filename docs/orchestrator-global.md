@@ -1,36 +1,70 @@
-# Orquestador global único (PROPUESTA)
+# Propuesta v2: tres niveles de conversación
 
-> **Estado: propuesta, no implementada. Pendiente de aprobación de Carlos.**
-> Nada de lo descrito aquí existe en el código. Hoy solo existe `orchestrator.send` (un orquestador por proyecto; ver `host/README.md`).
+> **Estado: documento de diseño, aprobado por Carlos el 2026-11-27. Aún no implementado.**
+> Nada de lo descrito aquí existe en el código salvo donde se indica «hoy».
 
 ## Objetivo
 
-Una sola sesión de orquestador para todos los proyectos, a la que se le habla en lenguaje natural («incorpora la rama X en el proyecto Y») sin abrir la terminal de cada proyecto.
+Quitar al orquestador como intermediario que repara bloqueos. Las terminales son autónomas: se desbloquean solas y, cuando no pueden, el input de Carlos las desbloquea. El nivel superior solo avisa, pregunta y enruta la respuesta.
 
-## Dónde corre
+## Tres niveles
 
-- En un **directorio neutro del host** (p. ej. `<dataDir>/orchestrator-global/`), vacío salvo su propia memoria de sesión.
-- **Sin checkout** de ningún proyecto: no puede editar código ni ejecutar Git sobre un repositorio por accidente.
-- **Sin `PHANTOM_MERGE_TOKEN`** ni ninguna credencial de incorporación o publicación en su entorno. Su entorno se construye desde una lista permitida, no heredando el del host.
-- Lee el estado de todos los proyectos por RPC de solo lectura (`state.get`, `merge.status`, `phantom.list`).
+| Nivel | Qué es | Qué hace | Qué no hace |
+|---|---|---|---|
+| Phantom (padre) | Una conversación global | Avisa, pregunta a Carlos y enruta la respuesta a la terminal | No trabaja ni arregla bloqueos |
+| Repo | Una conversación por repo | Se habla del repo y se abren terminales con scope | No revisa bloqueos de otros repos |
+| Terminal | Trabajador autónomo | Hace el encargo y se desbloquea solo | No pregunta lo que puede resolver solo |
 
-## Cómo pediría una incorporación
+Sustituye a los dos orquestadores actuales: `src/components/OrchestratorHub.jsx` y `src/components/PhantomOrchestrator.jsx` pasan a ser la vista de padre y la vista de repo.
 
-1. Carlos dice «incorpora la rama X en el proyecto Y».
-2. El orquestador global **no incorpora**: identifica la solicitud ya encolada por `submit` (la rama la envía su sesión de trabajo, no el orquestador) y la pide al controlador nativo de incorporaciones mediante un RPC nuevo del host, p. ej. `merge.request {workspaceId, requestId}`.
-3. El RPC **solo acepta solicitudes que ya existen en la cola** creada por `submit`; rechaza ramas sueltas, ids desconocidos y cualquier clave extra.
-4. El controlador nativo aplica sus reglas actuales (merge guard, comprobaciones, token propio). El orquestador global nunca recibe ese token.
-5. **Nunca push**: el RPC no publica ni empuja a ningún remoto; `branch.publish` sigue siendo decisión del usuario.
+## Quién resuelve cada bloqueo
 
-## Qué no cambia
+Categorías de `classifyBlocker` en `integrations/run-blockers.mjs`.
 
-- Quién puede incorporar y el merge guard permanecen como están.
-- No se da token de merge a nadie nuevo.
+| Bloqueo | Hoy | v2 |
+|---|---|---|
+| `rate_limit` | `auto` si hay `retryAt`; si no, `orchestrator` | Reintento automático sin avisar |
+| `contract`, `verification`, `no_change`, turnos (y herramientas/tiempo) | autonomy `orchestrator` | La terminal dueña del encargo se repara, máximo 2 intentos; al agotarlos escala a pregunta para Carlos |
+| `judge` | `orchestrator`, con contrato nuevo | Ronda de reparación en la misma terminal y luego pregunta |
+| Presupuesto de tokens | `ask_user` | Pregunta a Carlos con un botón |
+| `policy` y `engine` | `human` | Solo Carlos, sin atajo |
 
-## Preguntas abiertas para Carlos
+El nivel de autonomía `orchestrator` se renombra a `self`. El contador de intentos es por encargo, no por terminal ni por sesión.
 
-- ¿Sustituye a los orquestadores por proyecto o convive con ellos?
-- ¿Proveedor y permisos de la sesión global (modo chat, aprobación manual)?
-- ¿Forma exacta y auditoría del RPC `merge.request`?
+## El juez
 
-Nada se implementará hasta que Carlos apruebe esta propuesta.
+Hoy cualquier veredicto distinto de `met` bloquea la tarea sin reparación, y la tarea bloqueada es inmutable: hay que cancelar y crear un contrato nuevo.
+
+En v2:
+
+- El rechazo es una ronda de reparación en la misma terminal.
+- Tras 2 rondas llega una sola pregunta al padre con tres opciones: **Corregir**, **Aceptar así**, **Descartar**.
+- **Aceptar así** es el veredicto de Carlos por encima del juez. Queda auditado (quién, cuándo, veredicto original) y nunca puede darlo un agente.
+- La respuesta vuelve a la terminal.
+
+## Qué llega al padre
+
+- Solo preguntas para Carlos, bloqueos que solo él resuelve y un resumen de lo terminado.
+- Lo demás se queda en la conversación del repo, agrupado por terminal.
+- Los eventos del harness no entran como mensajes de chat: van a un feed. Al agente solo le llegan transiciones agrupadas (bloqueado, en revisión, falló, terminó).
+- La bandeja mezclada actual (`src/hooks/orchestrator-inbox.mjs`) se sustituye por una lista corta de preguntas con botones y una fila por repo con contadores.
+
+## Seguridad que no cambia
+
+- El padre corre en un directorio neutro del host, sin checkout de ningún proyecto.
+- Sin `PHANTOM_MERGE_TOKEN` ni credencial de incorporación o publicación; su entorno se construye desde una lista permitida, no heredando el del host.
+- Lee el estado por RPC de solo lectura (`state.get`, `merge.status`, `phantom.list`).
+- Nunca push: `branch.publish` sigue siendo decisión del usuario.
+- El merge guard y quién incorpora no cambian; no se da token de merge a nadie nuevo.
+
+## Fases
+
+1. Este documento.
+2. Enrutado de bloqueos a la terminal dueña con tope de 2 intentos (`integrations/run-blockers.mjs`, `host/run-wake.mjs`, `host/event-notice.mjs`, `host/run-binding.mjs`).
+3. Conversación padre y conversación por repo en el host (`host/orchestrator-route.mjs`).
+4. Interfaz: vista padre y vista de repo (`src/components/OrchestratorHub.jsx`, `src/components/PhantomOrchestrator.jsx`, `src/hooks/orchestrator-inbox.mjs`).
+5. Juez con reparación y veredicto humano.
+
+## Pendiente fuera de este repo
+
+La fase 5 vive en el paquete `phantom-harness` (proyecto `harness_engineer`), donde hoy el rechazo del juez bloquea sin reparación. Requiere un encargo en ese proyecto.

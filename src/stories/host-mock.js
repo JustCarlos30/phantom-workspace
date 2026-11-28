@@ -2,8 +2,8 @@ import { state, workspace, tasks, taskRun, messages, date, graph, branches, merg
 import { claudeModelCatalog, executionPolicy } from '../../shared/execution-policy.mjs';
 
 // SYNTHETIC: three projects for the global Orquestador (scenario 'orchestrator-hub').
-// Alfa: a session asking permission and a blocked card with no terminal; Beta: an
-// incorporation in conflict; Gamma: work in progress, nothing to review.
+// Alfa: a session asking permission and a blocked card with no terminal (both need you);
+// Beta: a fresh incorporation conflict that repairs itself; Gamma: work in progress, nothing to review.
 const minutesAgo = minutes => new Date(Date.now() - minutes * 60000).toISOString();
 const hubTerminal = (id, title, sessionId) => ({ id, type: 'terminal', title, x: 0, y: 0, w: 480, h: 320, data: { sessionId } });
 // Alfa's orchestrator talks through a chat, Beta's runs as a plain terminal (PTY), Gamma has none.
@@ -13,7 +13,8 @@ export const orchestratorHubWorkspaces = [
   { id: 'hub-beta', name: 'Beta · web', nodes: [hubTerminal('n-beta-1', 'Landing nueva', 's-beta-1'), hubOrchestrator('n-beta-orch', 's-beta-orch', false)] },
   { id: 'hub-gamma', name: 'Gamma · docs', nodes: [] },
 ];
-const hubThread = () => ({ provider: 'claude', sessionId: 'hub-thread', running: false, queue: [], compactions: [], continuations: [], meta: {}, messages: [
+// Only Alfa's main conversation (phantom:hub-alfa) has history; the others start empty.
+const hubThread = nodeId => ({ provider: 'phantom', sessionId: 'hub-thread', running: false, queue: [], compactions: [], continuations: [], meta: {}, messages: nodeId !== 'phantom:hub-alfa' ? [] : [
   { id: 'hub-m1', role: 'user', createdAt: minutesAgo(9), parts: [{ type: 'text', text: 'Revisa por qué se bloqueó la migración de facturas.' }] },
   { id: 'hub-m2', role: 'assistant', createdAt: minutesAgo(8), status: 'done', parts: [{ type: 'text', text: 'La rama choca con main en el esquema de facturas. Preparo la resolución y necesito permiso para escribir en la base de cobros.' }, { id: 'hub-perm', type: 'permission', status: 'pending', tool: 'write', detail: 'db/cobros.sql', reason: 'Escribir en la base de cobros' }] },
 ] });
@@ -27,7 +28,7 @@ export function orchestratorHubData(workspaceId) {
   if (workspaceId === 'hub-beta') return {
     sessions: [],
     tasks: { available: true, items: [] },
-    merges: { available: true, queue: [{ id: 'merge-beta', status: 'conflict', title: 'feat/landing', nodeId: 'n-beta-1', requestedAt: minutesAgo(120) }], active: [], history: [] },
+    merges: { available: true, queue: [{ id: 'merge-beta', status: 'conflict', title: 'feat/landing', nodeId: 'n-beta-1', requestedAt: minutesAgo(5) }], active: [], history: [] },
     supervisor: { workspaceId, enabled: true, status: 'rate-limited', summary: 'La rama de la landing choca con main en dos archivos.', summaryAt: minutesAgo(50), usage: { callsLastHour: 12, maxCallsPerHour: 12 }, alerts: [], pending: 1 },
   };
   if (workspaceId === 'hub-gamma') return {
@@ -49,7 +50,7 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
   const chat = { messages: scenario === 'empty' ? [] : structuredClone(messages), running: scenario === 'working', queue: [], meta: { model: 'Modelo sintético', inputTokens: 1200, outputTokens: 240 } };
   if (scenario === 'attention') chat.messages.push({ id: 'permission', role: 'assistant', parts: [{ id: 'permission-demo', type: 'permission', status: 'pending', tool: 'read', detail: 'src/example.jsx', reason: 'Lectura sintética' }] });
   const hubChats = new Map();
-  const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread()); return hubChats.get(nodeId); };
+  const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread(nodeId)); return hubChats.get(nodeId); };
   const hubUpdate = (p, chat, messages) => emit({ type: 'chat.update', workspaceId: p.workspaceId, nodeId: p.nodeId, provider: chat.provider, sessionId: chat.sessionId, running: chat.running, messages });
   const items = value => ({ available: true, items: scenario === 'empty' ? [] : value, observedAt: date });
   const responses = {
@@ -109,6 +110,7 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'repo.diff': () => ({ available: true, text: 'diff --git a/example b/example\n--- a/example\n+++ b/example\n@@ -1 +1 @@\n-anterior\n+nuevo', files: [] }),
     'git.inspect': () => ({ available: true, branch: 'main', branches: ['main'], changes: [], worktrees: [] }),
     'merge.status': () => scenario === 'environment' ? { ...merge, checks: environment.checks.checks } : merge,
+    'workspace.events.status': () => scenario === 'environment' ? environment.events : { delivery: { subscribers: [], totals: {} }, workspaces: [] },
     'terminal.setup.retry': () => ({ ok: true }),
     'terminal.stop': () => ({ ok: true }),
     'services.list': () => scenario === 'environment' ? { ...items(environment.ports), scripts: environment.scripts } : items([{ id: 'site-demo', name: 'Storybook sintético', title: 'Storybook sintético', url: 'http://127.0.0.1:6006', status: 'running', source: 'compose' }]),
