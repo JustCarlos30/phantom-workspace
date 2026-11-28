@@ -62,6 +62,26 @@ services:
       lifecycle: ephemeral
       purpose: "Preview de componentes UI"
       card: "task_a9eee333-3f66-4acd-88f2-892b2628c921"
+  hierarchy-proposal:
+    image: nginx:alpine
+    volumes:
+      - ./.impeccable/mocks/dx:/usr/share/nginx/html:ro
+    ports:
+      - target: 80
+        published: "0"
+        host_ip: 127.0.0.1
+        protocol: tcp
+        app_protocol: http
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/08-jerarquia.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: "no"
+    x-phantom:
+      lifecycle: persistent
+      purpose: "Propuesta visual de jerarquía UI/UX para revisión de Carlos"
+      card: "Propuesta visual · jerarquía de Phantom"
   keyboard-e2e:
     profiles: [keyboard-test]
     build:

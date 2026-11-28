@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta · Jerarquía de Phantom</title>
+<style>
+:root{
+  --bg:#020203; --s1:#0b0b0c; --s2:#111113; --s3:#18181b;
+  --ink:#f2f0eb; --mut:#a8a6a0; --dim:#6f6d68;
+  --line:#232326; --line2:#34343a;
+  --lime:#c6f135; --amber:#f5c04a;
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--font);overflow:hidden;display:grid;grid-template-rows:44px minmax(0,1fr)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Barra de revisión (fuera del producto) */
+#review{display:flex;align-items:center;gap:16px;padding:0 16px;background:#000;border-bottom:1px solid var(--line2);font-size:13px}
+#review .t{font-weight:600}
+#review .n{color:var(--mut);font-size:12px}
+#review .sp{flex:1}
+.seg{display:flex;gap:2px;padding:2px;border:1px solid var(--line2);border-radius:8px}
+.seg button{padding:4px 12px;border-radius:6px;color:var(--mut);font-size:13px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#000;font-weight:600}
+.link{padding:5px 10px;border:1px solid var(--line2);border-radius:8px;color:var(--mut);font-size:13px}
+.link:hover{color:var(--ink);border-color:var(--mut)}
+
+/* Producto */
+#prototype{position:relative;display:grid;grid-template-columns:224px minmax(0,1fr);min-height:0;background:var(--bg)}
+aside{display:flex;flex-direction:column;background:var(--s1);border-right:1px solid var(--line);min-height:0;padding:12px 8px;gap:4px;overflow:auto}
+.proj{display:flex;align-items:center;gap:10px;padding:6px 8px 12px}
+.logo{width:24px;height:24px;border-radius:6px;background:var(--s3);border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;font-weight:700}
+.proj b{display:block;font-size:13px;line-height:1.2}
+.proj span{font-size:12px;color:var(--mut)}
+.nav{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:7px;color:var(--mut);text-align:left}
+.nav:hover{background:var(--s2);color:var(--ink)}
+.nav .c{margin-left:auto;font-size:12px}
+.nav.need[data-pending=true]{color:var(--amber)}
+.nav.need[data-pending=true] .c{background:var(--amber);color:#000;border-radius:9px;padding:0 7px;font-weight:700}
+.nav[aria-expanded=true]{background:var(--s2);color:var(--ink)}
+.nav.need[data-pending=true][aria-expanded=true]{color:var(--amber)}
+.grp{margin:14px 8px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.ses{display:block;width:100%;text-align:left;padding:6px 8px 6px 10px;border-radius:7px;border-left:2px solid transparent}
+.ses:hover{background:var(--s2)}
+.ses .ti{display:block;color:var(--ink);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ses .st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--dim);flex:none}
+.dot.run{background:var(--lime)} .dot.wait{background:var(--amber)}
+.ses[aria-current=true]{background:var(--s3);border-left-color:var(--ink)}
+.ses[aria-current=true] .st{color:var(--mut)}
+.sp1{flex:1;min-height:12px}
+
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:12px;height:48px;padding:0 16px;border-bottom:1px solid var(--line);flex:none}
+.top h1{font-size:14px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sub{color:var(--mut);font-size:12px;white-space:nowrap}
+.top .sp{flex:1}
+.back{display:none;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:1px solid var(--line2);border-radius:8px}
+.back:hover{background:var(--s2)}
+[data-scene=focus] .back{display:inline-flex}
+.search{display:flex;align-items:center;gap:8px;min-width:200px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;color:var(--mut);font-size:13px}
+.search:hover{border-color:var(--line2);color:var(--ink)}
+kbd{margin-left:auto;font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:4px;padding:0 5px}
+
+.stage{position:relative;flex:1;min-height:0;overflow:auto}
+.world{position:relative;width:880px;height:620px;transform-origin:0 0;margin:0}
+.grid .stage{background-image:radial-gradient(#26262a 1px,transparent 1px);background-size:24px 24px}
+.card{position:absolute;width:370px;background:var(--s1);border:1px solid var(--line);border-radius:10px;text-align:left;display:block}
+.card[aria-current=true]{border-color:var(--ink)}
+.card:hover{border-color:var(--line2)}
+.card[aria-current=true]:hover{border-color:var(--ink)}
+.ch{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ch b{font-size:13.5px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .tm{font-size:12px;color:var(--dim)}
+.chip{font-size:12px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.term{padding:10px 12px;font:12.5px/1.55 var(--mono);color:var(--mut);height:124px;overflow:hidden}
+.term .p{color:var(--ink)} .term .ok{color:var(--lime)} .term .w{color:var(--amber)}
+.cf{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:12px}
+.act{padding:3px 10px;border:1px solid var(--line2);border-radius:6px;color:var(--ink);font-size:12.5px}
+.act:hover{background:var(--s3)}
+.act.amb{border-color:var(--amber);color:var(--amber)}
+.sig{display:none;align-items:center;gap:8px;color:var(--amber);font-size:12.5px;flex:1}
+[data-need=true] .sig{display:flex}
+[data-need=true]{border-color:#6b5420}
+.note{position:absolute;width:210px;padding:10px 12px;border:1px dashed var(--line2);border-radius:8px;color:var(--mut);font-size:12.5px}
+.note b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+
+/* Enfoque */
+.focus{display:none;position:absolute;inset:0;padding:20px 24px 84px;flex-direction:column;gap:12px}
+[data-scene=focus] .focus{display:flex}
+[data-scene=focus] .world,[data-scene=focus] .tools,[data-scene=focus] .dock{display:none}
+[data-scene=focus] .stage{overflow:hidden}
+.convo{flex:1;min-height:0;overflow:auto;max-width:880px;width:100%;margin:0 auto;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:16px 18px;font:13.5px/1.65 var(--mono);color:var(--mut)}
+.convo .p{color:var(--ink)} .convo .ok{color:var(--lime)} .convo .w{color:var(--amber)}
+.convo div{white-space:pre-wrap}
+.ban{max-width:880px;width:100%;margin:0 auto;display:none;align-items:center;gap:12px;padding:10px 14px;border:1px solid #6b5420;border-radius:10px;color:var(--amber)}
+.ban[data-on=true]{display:flex}
+.ban span{flex:1}
+.comp{max-width:880px;width:100%;margin:0 auto;display:flex;align-items:center;gap:10px;background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:8px 8px 8px 14px}
+.comp input{flex:1;background:none;border:0;outline:0;min-width:0}
+.comp:focus-within{border-color:var(--ink)}
+.send{background:var(--ink);color:#000;border-radius:7px;padding:5px 12px;font-weight:600;font-size:13px}
+
+/* Dock y herramientas */
+.dock{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;background:var(--s2);border:1px solid var(--line2);border-radius:10px;z-index:5}
+.dock .main{display:flex;align-items:center;gap:8px;background:var(--ink);color:#000;font-weight:600;padding:6px 14px;border-radius:7px}
+.dock .sec{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:7px;color:var(--mut)}
+.dock .sec:hover{background:var(--s3);color:var(--ink)}
+.tools{position:absolute;right:16px;bottom:20px;display:flex;align-items:center;gap:2px;padding:3px;background:var(--s1);border:1px solid var(--line);border-radius:9px;z-index:5;color:var(--mut)}
+.tools button{display:grid;place-items:center;min-width:30px;height:28px;border-radius:6px;padding:0 6px;font-size:12px}
+.tools button:hover{background:var(--s3);color:var(--ink)}
+.tools button[aria-pressed=true]{background:var(--s3);color:var(--ink)}
+.tools .v{width:1px;height:16px;background:var(--line);margin:0 3px}
+
+/* Superficies */
+.pop{position:absolute;z-index:20;background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:6px;min-width:240px}
+.pop[hidden]{display:none}
+.pop .it{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border-radius:6px;text-align:left;color:var(--mut)}
+.pop .it:hover,.pop .it:focus-visible{background:var(--s3);color:var(--ink)}
+.pop h3{margin:6px 10px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:500}
+#tray{left:232px;top:96px;width:340px;padding:14px}
+#tray p{margin:0 0 10px;color:var(--mut)}
+#tray .cmd{font:12.5px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:var(--ink);margin-bottom:12px}
+#tray .row{display:flex;gap:8px}
+#tray .row button{flex:1;padding:7px;border-radius:7px;border:1px solid var(--line2)}
+#tray .go{background:var(--amber);color:#000;border-color:var(--amber)!important;font-weight:600}
+#tray .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}
+#tray .x{color:var(--mut)}
+#search{left:50%;top:60px;transform:translateX(-50%);width:460px;max-width:calc(100% - 32px)}
+#search input{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:7px;padding:8px 10px;outline:0;margin-bottom:4px}
+#search input:focus{border-color:var(--ink)}
+#addm{bottom:68px;left:50%;transform:translateX(-50%);min-width:200px}
+#opts{right:16px;bottom:60px;min-width:200px}
+#toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#000;padding:7px 14px;border-radius:8px;font-size:13px;z-index:40;max-width:90%}
+#toast[hidden]{display:none}
+#dec{position:fixed;inset:44px 0 0 0;background:rgba(0,0,0,.7);z-index:60;display:grid;place-items:center;padding:16px}
+#dec[hidden]{display:none}
+#dec .box{background:var(--s1);border:1px solid var(--line2);border-radius:12px;max-width:560px;width:100%;padding:20px 24px;max-height:100%;overflow:auto}
+#dec h2{margin:0 0 12px;font-size:16px}
+#dec ol{margin:0 0 16px;padding-left:20px;color:var(--mut)}
+#dec li{margin-bottom:10px} #dec li b{color:var(--ink);font-weight:600}
+
+@media (max-width:1180px){
+  #prototype{grid-template-columns:200px minmax(0,1fr)}
+  .search{min-width:0}.search kbd{display:none}
+  #tray{left:208px}
+  #review .n{display:none}
+}
+@media (max-width:900px){
+  #review .n,#review .link{display:none}
+  #prototype{grid-template-columns:168px minmax(0,1fr)}
+  #tray{left:176px;width:300px}
+  .search span{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  .card,.nav,.ses,.act,.link,.seg button{transition:background-color .12s,border-color .12s,color .12s}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header id="review">
+  <span class="t">Propuesta · Jerarquía</span>
+  <span class="n">Prototipo · datos de ejemplo</span>
+  <span class="sp"></span>
+  <div class="seg" role="group" aria-label="Estado de la propuesta">
+    <button type="button" data-scene="overview" aria-pressed="true">Supervisión</button>
+    <button type="button" data-scene="focus" aria-pressed="false">Enfoque</button>
+    <button type="button" data-scene="attention" aria-pressed="false">Te necesitan</button>
+  </div>
+  <button type="button" class="link" id="decBtn">Ver decisiones</button>
+</header>
+
+<div id="prototype" data-scene="overview">
+  <aside aria-label="Navegación">
+    <div class="proj"><div class="logo">P</div><div><b>Phantom Workspace</b><span>Espacio principal</span></div></div>
+    <button type="button" class="nav need" id="needBtn" aria-expanded="false" aria-controls="tray" data-pending="false"></button>
+    <div class="grp">Sesiones</div>
+    <div id="sesList"></div>
+    <div class="sp1"></div>
+    <div class="grp">Recursos</div>
+    <button type="button" class="nav" data-demo="Archivos no está disponible en el prototipo"><svg class="i" viewBox="0 0 16 16"><path d="M2 4.5A1.5 1.5 0 0 1 3.500 3H6l1.500 1.500h5A1.500 1.500 0 0 1 14 6v5.500a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 2 11.500z"/></svg>Archivos</button>
+    <button type="button" class="nav" data-demo="Git no está disponible en el prototipo"><svg class="i" viewBox="0 0 16 16"><circle cx="4.500" cy="3.500" r="1.500"/><circle cx="4.500" cy="12.500" r="1.500"/><circle cx="11.500" cy="6" r="1.500"/><path d="M4.500 5v6M11.500 7.500c0 2-3 2-7 3"/></svg>Cambios</button>
+    <button type="button" class="nav" data-demo="Ajustes no está disponible en el prototipo"><svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.500M8 12.500V14M2 8h1.500M12.500 8H14M3.800 3.800l1 1M11.200 11.200l1 1M12.200 3.800l-1 1M4.800 11.200l-1 1"/></svg>Ajustes</button>
+  </aside>
+
+  <main>
+    <div class="top">
+      <button type="button" class="back" id="backBtn"><svg class="i" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>Mapa</button>
+      <h1 id="title">Supervisión</h1>
+      <span class="sub" id="sub">3 sesiones</span>
+      <span class="sp"></span>
+      <button type="button" class="search" id="searchBtn" aria-haspopup="dialog"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3"/></svg><span>Buscar o ejecutar</span><kbd>Ctrl K</kbd></button>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="world" id="world"></div>
+
+      <section class="focus" aria-label="Sesión en enfoque">
+        <div class="ban" id="ban" data-on="false"><svg class="i" viewBox="0 0 16 16"><path d="M8 2 1.500 13h13zM8 6.500v3M8 11.500v.01"/></svg><span>Esta sesión espera tu decisión.</span><button type="button" class="act amb" data-open-tray>Revisar petición</button></div>
+        <div class="convo" id="convo" tabindex="0" aria-label="Conversación de la sesión"></div>
+        <form class="comp" id="comp"><label class="sr" for="compIn">Mensaje</label><input id="compIn" autocomplete="off" placeholder="Escribe una instrucción para la sesión"><button class="send" type="submit">Enviar</button></form>
+      </section>
+
+      <div class="dock" role="group" aria-label="Crear">
+        <button type="button" class="main" data-demo="Demo: aquí se crearía una sesión nueva"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>Nueva sesión</button>
+        <button type="button" class="sec" id="addBtn" aria-haspopup="menu" aria-expanded="false">Añadir<svg class="i" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+      </div>
+      <div class="tools" role="group" aria-label="Herramientas del canvas">
+        <button type="button" id="tSel" aria-pressed="true" aria-label="Seleccionar" title="Seleccionar"><svg class="i" viewBox="0 0 16 16"><path d="m3 2 9 4-4 1.500L6.500 12z"/></svg></button>
+        <button type="button" id="tMov" aria-pressed="false" aria-label="Mover" title="Mover"><svg class="i" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12M8 2 6 4M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2"/></svg></button>
+        <span class="v"></span>
+        <button type="button" id="zOut" aria-label="Alejar" title="Alejar"><svg class="i" viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
+        <button type="button" id="zVal" aria-label="Restablecer zoom" style="min-width:44px">100%</button>
+        <button type="button" id="zIn" aria-label="Acercar" title="Acercar"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+        <span class="v"></span>
+        <button type="button" id="optBtn" aria-label="Opciones del canvas" aria-haspopup="menu" aria-expanded="false"><svg class="i" viewBox="0 0 16 16"><path d="M3.500 8h.01M8 8h.01M12.500 8h.01"/></svg></button>
+      </div>
+    </div>
+  </main>
+
+  <div class="pop" id="tray" role="dialog" aria-label="Te necesitan" hidden></div>
+  <div class="pop" id="search" role="dialog" aria-label="Buscar o ejecutar" hidden>
+    <label class="sr" for="q">Buscar</label>
+    <input id="q" autocomplete="off" placeholder="Buscar sesión o comando">
+    <div id="res"></div>
+  </div>
+  <div class="pop" id="addm" role="menu" aria-label="Añadir" hidden>
+    <button class="it" role="menuitem" type="button" data-demo="Demo: aquí se añadiría una nota">Nota</button>
+    <button class="it" role="menuitem" type="button" data-demo="Demo: aquí se añadiría una referencia">Referencia</button>
+    <button class="it" role="menuitem" type="button" disabled>Terminal (no disponible)</button>
+  </div>
+  <div class="pop" id="opts" role="menu" aria-label="Opciones del canvas" hidden>
+    <button class="it" role="menuitem" type="button" id="oGrid">Mostrar cuadrícula</button>
+    <button class="it" role="menuitem" type="button" id="oFit">Restablecer vista</button>
+  </div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<div id="dec" hidden role="dialog" aria-modal="true" aria-labelledby="decT">
+  <div class="box">
+    <h2 id="decT">Decisiones de la propuesta</h2>
+    <ol>
+      <li><b>Un solo lugar para lo que requiere atención.</b> Te necesitan vive en la barra lateral y su señal local aparece solo en la sesión afectada.</li>
+      <li><b>El dock solo crea.</b> Nueva sesión es la acción dominante; atención y navegación salen del dock.</li>
+      <li><b>Navegación estable, contenido protagonista.</b> La barra lateral no cambia entre estados; la superior solo nombra la vista y ofrece búsqueda.</li>
+      <li><b>Selección ≠ actividad ≠ urgencia.</b> Marfil para selección, lima para actividad puntual, ámbar solo para intervención.</li>
+    </ol>
+    <button type="button" class="act" id="decClose">Cerrar</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var P=document.getElementById('prototype');
+  var S={scene:'overview',sel:'refine',trayOpen:false,resolved:false,att:false,zoom:1,grid:false,tool:'sel'};
+  var sessions=[
+    {id:'refine',title:'Refinar compositor',x:40,y:30,time:'hace 2 min',
+      base:'run',txt:'Aplicando ajustes de espaciado',
+      log:[['p','$ claude "ajusta el espaciado del compositor"'],['','Leyendo src/components/Composer.jsx'],['','Editando 3 archivos'],['ok','✓ Estilos actualizados'],['','Ejecutando lint…']]},
+    {id:'nav',title:'Verificar navegación',x:450,y:70,time:'hace 5 min',
+      base:'run',txt:'Ejecutando pruebas de teclado',
+      log:[['p','$ claude "verifica la navegación con teclado"'],['','Abriendo Chromium sin cabeza'],['ok','✓ Tab recorre el rail'],['ok','✓ Escape cierra los paneles'],['','Siguiente: pruebas de escritorio completas']]},
+    {id:'review',title:'Revisar cambios',x:130,y:300,time:'hace 12 min',
+      base:'idle',txt:'Lista para revisar',
+      log:[['p','$ claude "resume los cambios de la rama"'],['','12 archivos, +340 −118'],['ok','✓ Resumen listo'],['','Sin conflictos con main']]}
+  ];
+  var ico={
+    search:'<svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3"/></svg>',
+    bell:'<svg class="i" viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.500H3zM6.500 14h3"/></svg>',
+    term:'<svg class="i" viewBox="0 0 16 16"><path d="m3 4 4 4-4 4M8 12h5"/></svg>',
+    exp:'<svg class="i" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 8 8M7 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V9"/></svg>'
+  };
+  function $(id){return document.getElementById(id)}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function get(id){return sessions.filter(function(s){return s.id===id})[0]}
+  function needs(s){return s.id==='nav'&&S.att&&!S.resolved}
+  function pending(){return S.att&&!S.resolved}
+  function state(s){
+    if(needs(s))return {k:'wait',t:'Espera tu decisión'};
+    if(s.id==='nav'&&S.resolved)return {k:'run',t:'Continúa con la prueba'};
+    return {k:s.base==='run'?'run':'',t:s.txt};
+  }
+  function logOf(s){
+    var l=s.log.slice();
+    if(needs(s))l.push(['w','? Permiso pendiente: npm run test:desktop']);
+    else if(s.id==='nav'&&S.resolved)l.push(S.resolved==='deny'?['','Omitiendo test:desktop por decisión del usuario']:['ok','✓ test:desktop autorizado, ejecutando…']);
+    (s.extra||[]).forEach(function(e){l.push(e)});
+    return l;
+  }
+  function logHtml(l){return l.map(function(r){return '<div class="'+r[0]+'">'+esc(r[1])+'</div>'}).join('')}
+
+  function render(){
+    P.setAttribute('data-scene',S.scene);
+    P.classList.toggle('grid',S.grid);
+    document.querySelectorAll('#review [data-scene]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-scene')===S.scene))});
+    var pend=pending();
+    var nb=$('needBtn');
+    nb.setAttribute('data-pending',String(pend));
+    nb.setAttribute('aria-expanded',String(S.trayOpen));
+    nb.innerHTML=ico.bell+'<span>Te necesitan</span><span class="c">'+(pend?'1':'0')+'</span>';
+    $('sesList').innerHTML=sessions.map(function(s){
+      var st=state(s);
+      return '<button type="button" class="ses" data-id="'+s.id+'"'+(S.sel===s.id?' aria-current="true"':'')+'><span class="ti">'+esc(s.title)+'</span><span class="st"><span class="dot '+st.k+'"></span>'+esc(st.t)+' · '+s.time.replace('hace ','')+'</span></button>';
+    }).join('');
+    var cur=get(S.sel);
+    var focus=S.scene==='focus';
+    $('title').textContent=focus?cur.title:'Supervisión';
+    $('sub').textContent=focus?state(cur).t:(pend?'3 sesiones · 1 espera':'3 sesiones');
+    $('backBtn').setAttribute('aria-label','Volver a Supervisión');
+    // mundo
+    $('world').style.transform='scale('+S.zoom+')';
+    $('zVal').textContent=Math.round(S.zoom*100)+'%';
+    $('world').innerHTML=sessions.map(function(s){
+      var st=state(s),n=needs(s);
+      var shown=logOf(s).slice(-5);
+      return '<article class="card" data-id="'+s.id+'" data-need="'+n+'"'+(S.sel===s.id?' aria-current="true"':'')+' style="left:'+s.x+'px;top:'+s.y+'px">'
+      +'<div class="ch"><span class="dot '+st.k+'"></span><b>'+esc(s.title)+'</b><span class="tm">'+s.time+'</span></div>'
+      +'<div class="term">'+logHtml(shown)+'</div>'
+      +'<div class="cf"><span class="chip">'+esc(st.t)+'</span><span style="flex:1"></span>'
+      +'<span class="sig">'+ico.bell+'<button type="button" class="act amb" data-open-tray>Revisar</button></span>'
+      +'<button type="button" class="act" data-focus="'+s.id+'" aria-label="Enfocar '+esc(s.title)+'">Enfocar</button></div></article>';
+    }).join('')
+    +'<div class="note" style="left:560px;top:360px"><b>Referencia</b>Criterios de foco y atajos de teclado del compositor.</div>';
+    // enfoque
+    $('convo').innerHTML=logHtml(logOf(cur));
+    var ban=$('ban');ban.setAttribute('data-on',String(needs(cur)));
+    // bandeja
+    var tray=$('tray');
+    tray.hidden=!(S.trayOpen);
+    if(S.trayOpen){
+      if(pend){
+        tray.innerHTML='<div class="hd"><span>Te necesitan</span><button type="button" class="x" data-close aria-label="Cerrar">'+'<svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>'
+        +'<p><b style="color:var(--ink)">Verificar navegación</b> quiere ejecutar un comando:</p><div class="cmd">npm run test:desktop</div>'
+        +'<p>Lanza la aplicación de escritorio para comprobar el foco. No modifica archivos.</p>'
+        +'<div class="row"><button type="button" data-res="deny">Denegar</button><button type="button" class="go" data-res="allow">Permitir una vez</button></div>'
+        +'<button type="button" class="act" style="margin-top:10px;width:100%" data-focus="nav">Ir a la sesión</button>';
+      }else{
+        tray.innerHTML='<div class="hd"><span>Te necesitan</span><button type="button" class="x" data-close aria-label="Cerrar"><svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><p style="margin:0">'+(S.resolved?'Decisión registrada. La sesión continúa.':'Nada pendiente.')+'</p>';
+      }
+    }
+  }
+  var tt;
+  function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},2600)}
+  function closePops(except){['tray','search','addm','opts'].forEach(function(id){if(id!==except)$(id).hidden=true});
+    if(except!=='tray')S.trayOpen=false;
+    $('addBtn').setAttribute('aria-expanded',String(except==='addm'));
+    $('optBtn').setAttribute('aria-expanded',String(except==='opts'))}
+  function setScene(sc){S.scene=sc;S.att=sc==='attention';S.resolved=false;S.trayOpen=false;closePops();render()}
+  function focusSession(id){S.sel=id;S.scene='focus';closePops();render()}
+  function openTray(){closePops('tray');S.trayOpen=true;render()}
+
+  document.addEventListener('click',function(e){
+    var t=e.target;
+    var b=t.closest('button,.card');
+    var sc=t.closest('#review [data-scene]');
+    if(sc){setScene(sc.getAttribute('data-scene'));return}
+    if(t.closest('.pop')&&!b)return;
+    if(!b){closePops();render();return}
+    if(b.hasAttribute('data-demo')){toast(b.getAttribute('data-demo'));closePops();render();return}
+    if(b.hasAttribute('data-open-tray')){openTray();return}
+    if(b.hasAttribute('data-close')){closePops();render();$('needBtn').focus();return}
+    if(b.hasAttribute('data-res')){S.resolved=b.getAttribute('data-res');S.trayOpen=false;render();toast(S.resolved==='deny'?'Denegado. La sesión continúa sin esa prueba.':'Permitido. La sesión continúa.');$('needBtn').focus();return}
+    if(b.id==='needBtn'){if(S.trayOpen){closePops();render()}else openTray();return}
+    if(b.hasAttribute('data-focus')){focusSession(b.getAttribute('data-focus'));return}
+    if(b.id==='backBtn'){setScene('overview');return}
+    if(b.id==='decBtn'){$('dec').hidden=false;$('decClose').focus();return}
+    if(b.id==='decClose'){$('dec').hidden=true;$('decBtn').focus();return}
+    if(b.id==='searchBtn'){openSearch();return}
+    if(b.id==='addBtn'){var o=$('addm').hidden;closePops(o?'addm':null);$('addm').hidden=!o;$('addBtn').setAttribute('aria-expanded',String(o));if(o)$('addm').querySelector('button').focus();return}
+    if(b.id==='optBtn'){var o2=$('opts').hidden;closePops(o2?'opts':null);$('opts').hidden=!o2;$('optBtn').setAttribute('aria-expanded',String(o2));if(o2)$('oGrid').focus();return}
+    if(b.id==='oGrid'){S.grid=!S.grid;b.textContent=S.grid?'Ocultar cuadrícula':'Mostrar cuadrícula';closePops();render();return}
+    if(b.id==='oFit'){S.zoom=1;closePops();render();return}
+    if(b.id==='zIn'){S.zoom=Math.min(1.5,Math.round((S.zoom+.1)*10)/10);render();return}
+    if(b.id==='zOut'){S.zoom=Math.max(.5,Math.round((S.zoom-.1)*10)/10);render();return}
+    if(b.id==='zVal'){S.zoom=1;render();return}
+    if(b.id==='tSel'||b.id==='tMov'){S.tool=b.id==='tSel'?'sel':'mov';$('tSel').setAttribute('aria-pressed',String(S.tool==='sel'));$('tMov').setAttribute('aria-pressed',String(S.tool==='mov'));if(S.tool==='mov')toast('Demo: mover no está activo en este prototipo');return}
+    if(b.classList.contains('ses')){S.sel=b.getAttribute('data-id');closePops();render();return}
+    if(b.classList.contains('card')){S.sel=b.getAttribute('data-id');closePops();render();return}
+    if(b.hasAttribute('data-sr')){return}
+  });
+  document.addEventListener('dblclick',function(e){var c=e.target.closest('.card');if(c)focusSession(c.getAttribute('data-id'))});
+
+  function openSearch(){closePops('search');$('search').hidden=false;$('q').value='';results('');$('q').focus()}
+  function results(q){
+    q=q.toLowerCase();
+    var h='<h3>Sesiones</h3>';
+    sessions.filter(function(s){return s.title.toLowerCase().indexOf(q)>-1}).forEach(function(s){h+='<button type="button" class="it" data-focus="'+s.id+'">'+ico.term+esc(s.title)+'</button>'});
+    var cmds=[['Volver a Supervisión','back'],['Ver Te necesitan','tray']];
+    var cm=cmds.filter(function(c){return c[0].toLowerCase().indexOf(q)>-1});
+    if(cm.length){h+='<h3>Comandos</h3>';cm.forEach(function(c){h+='<button type="button" class="it" data-cmd="'+c[1]+'">'+ico.exp+c[0]+'</button>'})}
+    if(h==='<h3>Sesiones</h3>')h='<p style="margin:8px 10px;color:var(--mut)">Sin resultados</p>';
+    $('res').innerHTML=h;
+  }
+  $('q').addEventListener('input',function(e){results(e.target.value)});
+  $('res').addEventListener('click',function(e){
+    var b=e.target.closest('[data-cmd]');if(!b)return;
+    e.stopPropagation();closePops();
+    if(b.getAttribute('data-cmd')==='back')setScene('overview');else{if(!S.att){setScene('attention')}openTray()}
+  });
+  $('comp').addEventListener('submit',function(e){
+    e.preventDefault();var i=$('compIn'),v=i.value.trim();if(!v)return;
+    var s=get(S.sel);(s.extra=s.extra||[]).push(['p','> '+v],['','Mensaje recibido (respuesta de ejemplo).']);
+    i.value='';render();var c=$('convo');c.scrollTop=c.scrollHeight;
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+      if(!$('dec').hidden){$('dec').hidden=true;$('decBtn').focus();return}
+      var any=!$('tray').hidden||!$('search').hidden||!$('addm').hidden||!$('opts').hidden;
+      if(any){closePops();render();return}
+    }
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}
+  });
+  render();
+})();
+</script>
+</body>
+</html>
