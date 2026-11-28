@@ -1,6 +1,6 @@
 // Pure decisions for the visible state of a terminal that launched a Phantom run.
 import { cardTitleOf } from './agents.mjs';
-import { classifyBlocker } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, escalateBlocker } from '../integrations/run-blockers.mjs';
 
 const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -28,11 +28,14 @@ export function finishPatch({ agent, taskId, controller = {}, task, now = new Da
   if (!taskId || agent?.cardId !== taskId) return null;
   const id = line(taskId, 200);
   if (task?.status === 'completed' && controller.status !== 'lost') {
-    return { status: 'review', step: `Encargo ${id} terminado: verifica que funciona de verdad y si necesita algo más`, source: 'agent', updatedAt: now, ...finalRun(agent.run, { taskId, completed: true, now }) };
+    return { status: 'review', selfRepairs: 0, step: `Encargo ${id} terminado: verifica que funciona de verdad y si necesita algo más`, source: 'agent', updatedAt: now, ...finalRun(agent.run, { taskId, completed: true, now }) };
   }
   const reason = line(task?.blockedReason ?? task?.reason ?? task?.run?.blockedReason ?? task?.error ?? controller.error, 600);
   const state = line(task?.status, 60) || 'desconocido';
   const why = reason || (controller.status === 'lost' ? 'el run se perdió' : `estado ${state}, controlador ${line(controller.status, 40) || 'desconocido'}`);
-  const blocker = classifyBlocker(reason, { ...task, id: line(taskId, 200) }, Date.parse(now));
-  return { status: 'blocked', step: line(`Encargo ${id} sin completar: ${why}`, 1000), source: 'agent', updatedAt: now, ...finalRun(agent.run, { taskId, cancelled: task?.status === 'cancelled', blocker, now }) };
+  const raw = classifyBlocker(reason, { ...task, id: line(taskId, 200) }, Date.parse(now));
+  const prior = Number.isInteger(agent.selfRepairs) ? agent.selfRepairs : 0;
+  const blocker = escalateBlocker(raw, prior);
+  const selfRepairs = raw.autonomy === 'orchestrator' ? Math.min(99, prior + 1) : prior;
+  return { status: 'blocked', selfRepairs, step: line(`Encargo ${id} sin completar: ${why}`, 1000), source: 'agent', updatedAt: now, ...finalRun(agent.run, { taskId, cancelled: task?.status === 'cancelled', blocker, now }) };
 }

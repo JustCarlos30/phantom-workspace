@@ -233,7 +233,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if(closingPromise||recipient.cancelled)return {};
       const node=wakeNode(target),main=target.nodeId.startsWith('phantom:');
       if(!node||(!main&&node!==recipient.node)||JSON.stringify(node.data.chat)!==recipient.chat||node.data.sessionId!==recipient.sessionId||chats.nodes[target.nodeId]?.threads?.[node.data.chat?.provider]!==recipient.thread)return {reason:'El destinatario cambió o se cerró'};
-      const message=wakeMessage({taskId:target.taskId,controller,task});
+      const message=wakeMessage({taskId:target.taskId,controller,task,...(main?{}:{priorSelfRepairs:priorFor(controller,node.data.agent)})});
       if(target.via==='chat'){
         if(!node.data.chat?.provider)return {reason:'El chat ya no tiene agente configurado'};
         if(chats.running(node.id)||chats.turns.size+chats.operations.size>=16||chats.get(node).queue.length)return {retry:true,reason:'El chat sigue ocupado; no se pudo entregar el aviso'};
@@ -282,11 +282,19 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   });
   quota.sync();
   // End of a run: a terminal card still bound to that task shows review/blocked, whether it was told by chat or by PTY.
+  // applyFinish (finishCard) and the wake notice (deliver) run concurrently with no fixed order, and only applyFinish
+  // bumps selfRepairs. Whichever runs first records the pre-run count per run id; both then use that same value.
+  const priorRepairs=new Map();
+  const priorFor=(controller,agent)=>{
+    const key=controller?.id;if(typeof key!=='string')return agent?.selfRepairs??0;
+    if(!priorRepairs.has(key)){if(priorRepairs.size>=200)priorRepairs.delete(priorRepairs.keys().next().value);priorRepairs.set(key,agent?.selfRepairs??0);}
+    return priorRepairs.get(key);
+  };
   const applyFinish=(workspaceId,nodeId,taskId,controller,task)=>{
     if(controller?.action!=='run')return;
     let node;try{node=store.getWorkspace(workspaceId).nodes.find(n=>n.id===nodeId&&n.type==='terminal');}catch{}
     if(!node)return;
-    const patch=finishPatch({agent:node.data.agent,taskId,controller,task});if(!patch)return;
+    const patch=finishPatch({agent:{...node.data.agent,selfRepairs:priorFor(controller,node.data.agent)},taskId,controller,task});if(!patch)return;
     validateAgent(patch);
     mutate(workspaceId,()=>{const current=store.getWorkspace(workspaceId).nodes.find(n=>n.id===nodeId);if(current?.data.agent?.cardId===taskId)current.data.agent={...current.data.agent,...patch};});
   };
