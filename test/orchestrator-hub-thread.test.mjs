@@ -11,12 +11,19 @@ test('el envío no dispara notify con «Enviado al orquestador»', () => {
   assert.match(src, /export default function OrchestratorHub\([^)]*notify/);
 });
 
-test('existe el hilo role=log y se alimenta tras orchestrator.send', () => {
+test('el hilo role=log sigue la conversación principal del repo y nunca usa orchestrator.send', () => {
   assert.match(src, /role="log"/);
-  assert.match(src, /aria-live="polite"/);
-  const send = src.indexOf("api('orchestrator.send'");
-  assert.ok(send > 0);
-  assert.match(src.slice(send, send + 200), /patch\(\{ status: 'sent' \}\)/);
-  assert.match(src, /setLog\(list => \[\.\.\.list, entry\]\)/);
+  assert.match(src, /nodeId = target\.workspaceId \? `phantom:\$\{target\.workspaceId\}`/);
+  assert.match(src, /provider: 'phantom'/);
+  assert.doesNotMatch(src, /orchestrator\.send|orchestratorNode/);
+  assert.match(src, /await send\(text\)/);
   assert.match(css, /\.oh-thread\s*\{[^}]*max-height[^}]*overflow-y: auto/);
+});
+
+test('el hilo y el compositor hablan de la Bandeja y del repo, no del orquestador', () => {
+  assert.match(src, /Conversación de \$\{name\}/);
+  assert.match(src, /label="Phantom"/);
+  assert.match(src, /Escribe a \$\{/);
+  assert.match(src, /Mensaje para \$\{/);
+  assert.doesNotMatch(src, /Escribe al orquestador/);
 });

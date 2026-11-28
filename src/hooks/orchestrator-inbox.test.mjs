@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInbox, routeTarget, supervisorLine } from './orchestrator-inbox.mjs';
+import { SELF_STALE_MS, buildInbox, routeTarget, supervisorLine } from './orchestrator-inbox.mjs';
 import { buildActivity } from './activityModel.mjs';
 
 const now = Date.parse('2026-11-26T12:00:00Z');
@@ -85,6 +85,61 @@ test('filas ordenadas: rotos antes y más antiguas primero', () => {
   const p = { o: { sessions: [asking('q1', now - 1000), asking('q2', now - 90000)] } };
   const rows = buildInbox({ workspaces: [w], perWorkspace: p, now }).projects[0].needsYou;
   assert.deepEqual(rows.map(r => r.action.target), ['x2', 'x1']);
+});
+
+const blocked = (id, reason, at = now - 60000) => ({ id, status: 'blocked', raw: { reason, contract: { goal: `Meta ${id}` } }, updatedAt: at });
+const proj = p => buildInbox({ workspaces: [C], perWorkspace: { c: p }, now }).projects[0];
+
+test('bloqueo de contrato reciente va a selfRepairing', () => {
+  const p = proj({ tasks: [blocked('k1', 'pruebas suficientes no alcanzadas')] });
+  assert.equal(p.selfRepairing.length, 1);
+  assert.equal(p.selfRepairing[0].owner, 'self');
+  assert.equal(p.asks.length, 0);
+  assert.ok(!('_broken' in p.selfRepairing[0]) && !('_self' in p.selfRepairing[0]));
+});
+
+test('política y presupuesto de tokens van a asks; sin motivo también', () => {
+  const p = proj({ tasks: [blocked('k1', 'git_dirty'), blocked('k2', 'presupuesto de tokens agotado'), blocked('k3', '')] });
+  assert.equal(p.asks.length, 3);
+  assert.equal(p.selfRepairing.length, 0);
+  assert.ok(p.asks.every(r => r.owner === 'you'));
+});
+
+test('conflicto de incorporación reciente va a selfRepairing', () => {
+  const merges = { available: true, queue: [{ id: 'm1', status: 'conflict', title: 'rama-x', nodeId: 'n2' }], active: [] };
+  const p = buildInbox({ workspaces: [B], perWorkspace: { b: { merges } }, now }).projects[0];
+  assert.equal(p.selfRepairing.length, 1);
+  assert.equal(p.selfRepairing[0].kind, 'integration');
+  assert.equal(p.asks.length, 0);
+});
+
+test('fila self con más de 30 min pasa a asks como Atascado', () => {
+  const p = proj({ tasks: [blocked('k1', 'pruebas suficientes no alcanzadas', now - 31 * 60000)] });
+  assert.equal(p.selfRepairing.length, 0);
+  assert.equal(p.asks[0].state, 'Atascado');
+  assert.match(p.asks[0].reason, /^Lleva más de 30 min sin resolverse sola\. /);
+  assert.equal(SELF_STALE_MS, 1800000);
+});
+
+test('pregunta de chat va a asks', () => {
+  const chats = [{ nodeId: 'n1', running: true, pending: [{ type: 'question', status: 'pending', questions: [{ question: '¿Sigo?', options: [{ label: 'Sí' }, { label: 'No' }] }] }] }];
+  const p = buildInbox({ workspaces: [A], perWorkspace: { a: { chats } }, now }).projects[0];
+  assert.equal(p.asks.length, 1);
+  assert.equal(p.selfRepairing.length, 0);
+});
+
+test('totales globales y campos antiguos intactos', () => {
+  const inbox = buildInbox({ workspaces: [A, B, C], perWorkspace: per, now });
+  assert.equal(inbox.asks, inbox.projects.reduce((n, p) => n + p.asks.length, 0));
+  assert.equal(inbox.selfRepairing, inbox.projects.reduce((n, p) => n + p.selfRepairing.length, 0));
+  assert.equal(inbox.asks, 2);
+  assert.equal(inbox.selfRepairing, 1);
+  const b = inbox.projects.find(p => p.workspaceId === 'b');
+  assert.equal(b.broken.length, 2);
+  assert.equal(b.working, b.fine.count);
+  assert.equal(b.broken.find(r => r.kind === 'integration').state, b.selfRepairing[0].state);
+  assert.equal(inbox.broken, 2);
+  assert.equal(inbox.pending, 2);
 });
 
 test('supervisor: etiquetas de todos los estados', () => {
