@@ -29,6 +29,33 @@ const split = (value, separator) => {
   }
   return [...out, current.trim()].filter(Boolean);
 };
+// Opaque palette resolver: :root of canvas-ui.css first, then studio.css.
+// Accepts opaque hex, var() and color-mix(in srgb, A, B N%); anything with
+// alpha or transparency fails, so a plane can never be see-through.
+const rootOf = name => sheets.find(sheet => sheet.name === name).css;
+const rawToken = name => rootDeclarations(rootOf('src/canvas-ui.css'), `--${name}`)[0] || rootDeclarations(rootOf('src/studio.css'), `--${name}`)[0];
+const colorOf = (value, depth = 0) => {
+  assert.ok(depth < 12, `Circular colour ${value}`);
+  value = value.trim();
+  let match;
+  if ((match = value.match(/^#([\da-f]{3})$/i))) return [...match[1]].map(v => parseInt(v + v, 16) / 255);
+  if ((match = value.match(/^#([\da-f]{6})$/i))) return match[1].match(/../g).map(v => parseInt(v, 16) / 255);
+  if ((match = value.match(/^var\(--([\w-]+)\)$/))) return tokenColor(match[1], depth + 1);
+  if ((match = value.match(/^color-mix\(in srgb, (.+), (.+) (\d+(?:\.\d+)?)%\)$/))) {
+    const a = colorOf(match[1], depth + 1), b = colorOf(match[2], depth + 1), t = Number(match[3]) / 100;
+    return a.map((v, i) => v * (1 - t) + b[i] * t);
+  }
+  assert.fail(`Not an opaque colour: ${value}`);
+};
+const tokenColor = (name, depth = 0) => {
+  const value = rawToken(name);
+  assert.ok(value, `Declared opaque palette token --${name}`);
+  return colorOf(value, depth);
+};
+const relativeLuminance = values => values.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+const hexOf = values => `#${values.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
+const BLACKS = { bg: '#020203', well: '#040405', surface: '#0b0b0c' };
 
 test('radii come from the three shapes', () => {
   const allowed = /^(var\(--r-(mark|ctl|row|group|obj|isle|pill)\)|var\(--voice-bar-radius\)|0|50%|inherit|\d*\.?\d+em|calc\(var\(--r-(mark|ctl|obj|isle)\) (- 1px|\* var\(--ov(, 1)?\))\))$/;
@@ -131,7 +158,7 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
   const source = readFileSync(path.join(root, 'src/components/SidebarPanels.jsx'), 'utf8');
-  for (const [name, value] of Object.entries({ bg: '#020203', surface: '#0b0b0c', 'surface-2': '#111113', 'surface-3': '#1d1d20', 'glyph-primary': '18px', 'glyph-secondary': '16px', 'glyph-stroke': '1.75', target: '40px', 'row-simple': '44px', 'row-detail': '56px', 'rail-width': '272px', 'badge-size': '32px', gutter: '12px', 'rail-group-inset': '20px', 'rail-gap': '8px', 'row-selected': '#1d1d20' })) {
+  for (const [name, value] of Object.entries({ bg: '#020203', surface: '#0b0b0c', 'surface-2': 'color-mix(in srgb, var(--surface), #fff 4%)', 'surface-3': 'color-mix(in srgb, var(--surface), #fff 9%)', 'glyph-primary': '18px', 'glyph-secondary': '16px', 'glyph-stroke': '1.75', target: '40px', 'row-simple': '44px', 'row-detail': '56px', 'rail-width': '272px', 'badge-size': '32px', gutter: '12px', 'rail-group-inset': '20px', 'rail-gap': '8px', 'row-selected': 'var(--surface-3)' })) {
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
   }
   assert.doesNotMatch(rootDeclarations(canvas, '--glass-tint')[0], /--accent/);
@@ -147,16 +174,9 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
 });
 
 test('sidebar status text retains AA over its selected neutral surface', () => {
-  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
   assert.deepEqual(rootDeclarations('.pixel-field { --attention: transparent; } :root { --attention: #f5c04a; } .pixel-field { --attention: transparent; }', '--attention'), ['#f5c04a']);
-  const rgb = name => {
-    const value = rootDeclarations(canvas, `--${name}`)[0] || rootDeclarations(studio, `--${name}`)[0];
-    assert.match(value, /^#[\da-f]{6}$/i);
-    return value.slice(1).match(/../g).map(value => parseInt(value, 16) / 255);
-  };
-  const luminance = values => values.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const rgb = tokenColor;
+  const luminance = relativeLuminance;
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
   assert.match(sidebar, /background-color: var\(--surface\)/);
   assert.match(sidebar, /background-image: var\(--object-fill\)/);
@@ -201,7 +221,7 @@ test('E3 controls share flat levels, a single segmented recipe and tonal row fee
   for (const state of ['working', 'attention']) assert.ok(1.05 / (luminance(rootDeclarations(canvas, `--badge-${state}`)[0]) + .05) >= 3, `White glyph on ${state} badge retains 3:1`);
 });
 
-test('object chrome has a vertical fill, one ring and accessible opaque material', () => {
+test('object chrome is one flat plane with one ring and accessible opaque material', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const tokens = canvas.match(/:root\s*\{([^}]+)\}/)?.[1];
   assert.ok(tokens);
@@ -209,7 +229,7 @@ test('object chrome has a vertical fill, one ring and accessible opaque material
   assert.equal(declarations(tokens, '--glass-thick')[0], 'var(--surface)');
   assert.equal(declarations(tokens, '--glass-filter')[0], 'none');
   assert.equal(declarations(tokens, '--glass-sheen')[0], 'var(--object-fill)');
-  for (const [name, value] of Object.entries({ 'object-top': '#151518', 'object-bottom': '#0b0b0d', 'object-sheen': 'radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, #fff 4%, transparent), transparent 60%)', 'object-fill': 'var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))', 'object-ring-width': '1px', 'object-edge-top': 'color-mix(in srgb, #fff 26%, transparent)', 'object-edge-bottom': 'color-mix(in srgb, #fff 7%, transparent)', 'object-ring': 'linear-gradient(var(--object-edge-top), var(--object-edge-bottom))', 'selected-edge-top': 'color-mix(in srgb, #fff 36%, transparent)', 'selected-edge-bottom': 'color-mix(in srgb, #fff 10%, transparent)' }))
+  for (const [name, value] of Object.entries({ 'object-top': 'var(--surface)', 'object-bottom': 'var(--surface)', 'object-sheen': 'none', 'object-fill': 'var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))', 'object-ring-width': '1px', 'object-edge-top': 'color-mix(in srgb, #fff 26%, transparent)', 'object-edge-bottom': 'color-mix(in srgb, #fff 7%, transparent)', 'object-ring': 'linear-gradient(var(--object-edge-top), var(--object-edge-bottom))', 'selected-edge-top': 'color-mix(in srgb, #fff 36%, transparent)', 'selected-edge-bottom': 'color-mix(in srgb, #fff 10%, transparent)' }))
     assert.equal(declarations(tokens, `--${name}`)[0], value);
   assert.equal(declarations(tokens, '--on')[0], '#ece6d8');
   assert.equal(declarations(tokens, '--on-ink')[0], '#141414');
@@ -253,9 +273,14 @@ test('workplane elevation aliases share object contact and the canvas exposes en
   const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
   const plane = canvas.match(/\.canvas \.canvas-node\[data-type="terminal"\]\s*\{([^}]+)\}/)?.[1];
   assert.ok(plane);
-  assert.match(plane, /--shadow-rest:\s*var\(--shadow-workplane-rest\)/);
-  assert.match(plane, /--shadow-float:\s*var\(--shadow-workplane-lift\)/);
-  for (const name of ['workplane-rest', 'workplane-lift']) assert.equal(rootDeclarations(canvas, `--shadow-${name}`)[0], 'var(--shadow-chrome)');
+  // One shadow: every elevation alias is declared once, at :root, as --shadow-chrome.
+  assert.doesNotMatch(plane, /--shadow-(?:rest|float)\s*:/);
+  assert.match(plane, /box-shadow:\s*var\(--shadow-workplane-rest\)/);
+  for (const name of ['rest', 'float', 'workplane-rest', 'workplane-lift']) {
+    assert.deepEqual(declarations(canvas, `--shadow-${name}`), ['var(--shadow-chrome)'], `--shadow-${name} has a single declaration`);
+    assert.deepEqual(declarations(studio, `--shadow-${name}`), [], `studio.css does not redeclare --shadow-${name}`);
+  }
+  assert.equal(declarations(canvas, '--shadow-chrome').length, 1, '--shadow-chrome is the only shadow value');
   assert.match(plane, /filter:\s*none/);
   assert.match(plane, /backdrop-filter:\s*none/);
   assert.doesNotMatch(canvas, /brightness\(\.7\)|saturate\(\.72\)/);
@@ -263,23 +288,57 @@ test('workplane elevation aliases share object contact and the canvas exposes en
 });
 
 test('neutral reading and state inks retain AA contrast on opaque planes', () => {
-  const css = readFileSync(path.join(root, 'src/studio.css'), 'utf8');
-  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  const rgb = name => {
-    const value = rootDeclarations(canvas, `--${name}`)[0] || rootDeclarations(css, `--${name}`)[0];
-    assert.ok(value, `Declared opaque palette token --${name}`);
-    assert.match(value, /^#[\da-f]{6}$/i);
-    return value.slice(1).match(/../g).map(v => parseInt(v, 16) / 255);
-  };
-  const luminance = values => values.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
-  const planes = ['bg', 'surface', 'surface-2', 'surface-3', 'terminal-bg', 'well', 'well-raised', 'well-terminal', 'object-top', 'object-bottom'].map(name => [name, rgb(name)]);
-  for (const t of [.25, .5, .75]) planes.push([`gradient ${t}`, rgb('object-top').map((v, i) => v * (1 - t) + rgb('object-bottom')[i] * t)]);
+  const rgb = tokenColor;
+  const luminance = relativeLuminance;
+  // Three planes and every interior tint of the object, all resolved to their real colour.
+  const planes = ['bg', 'surface', 'surface-2', 'surface-3', 'row-selected', 'interior-flat', 'glass-tint', 'menu', 'terminal-bg', 'well', 'well-raised', 'well-terminal', 'object-top', 'object-bottom'].map(name => [name, rgb(name)]);
+  assert.deepEqual(rgb('object-top'), rgb('object-bottom'), 'The object is flat: no vertical gradient');
   for (const [plane, values] of planes) {
     for (const ink of ['ink', 'muted', 'ink-3', 'prose-ink', 'terminal-ink', 'working', 'attention', 'action', 'success', 'danger', 'idle']) {
       const a = luminance(values), b = luminance(rgb(ink)), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
       const minimum = ink === 'idle' ? 3 : 4.5;
       assert.ok(ratio >= minimum, `--${ink} on --${plane}: ${ratio.toFixed(2)} < ${minimum}`);
+    }
+  }
+});
+
+test('three blacks: canvas, well and object; every interior elevation is object plus light', () => {
+  for (const [name, hex] of Object.entries(BLACKS)) assert.equal(rawToken(name), hex, `--${name}`);
+  // No other dark neutral hex may define a plane in the shared token roots.
+  const allowed = new Set(Object.values(BLACKS));
+  for (const sheet of ['src/canvas-ui.css', 'src/studio.css']) {
+    const tokens = rootOf(sheet).match(/:root\s*\{([^}]+)\}/)[1];
+    for (const [, name, value] of tokens.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)) {
+      const hex = value.trim().match(/^#([\da-f]{6})$/i);
+      if (!hex || name.endsWith('-ink')) continue;
+      const channels = hex[1].match(/../g).map(v => parseInt(v, 16));
+      if (Math.max(...channels) < 0x20) assert.ok(allowed.has(value.trim().toLowerCase()), `${sheet}: ${name} ${value.trim()} is a fourth black`);
+    }
+  }
+  const tints = {
+    'surface-2': 'color-mix(in srgb, var(--surface), #fff 4%)',
+    'surface-3': 'color-mix(in srgb, var(--surface), #fff 9%)',
+    'row-selected': 'var(--surface-3)',
+    'interior-flat': 'var(--surface-2)',
+    'well-raised': 'var(--surface)',
+    'well-terminal': 'var(--well)',
+    'terminal-bg': 'var(--well)',
+    'glass-tint': 'var(--surface)',
+    menu: 'var(--surface)',
+    workplane: 'var(--surface)',
+    'object-top': 'var(--surface)',
+    'object-bottom': 'var(--surface)',
+  };
+  for (const [name, value] of Object.entries(tints)) assert.equal(rawToken(name), value, `--${name} derives from the three blacks`);
+  assert.equal(rawToken('object-sheen'), 'none', 'Objects carry no sheen');
+  assert.equal(hexOf(tokenColor('object-top')), BLACKS.surface, 'Rail, panels, inspector, dock and floating objects share one plane');
+  // Every tint stays near black and keeps all reading inks at AA.
+  for (const name of Object.keys(tints)) {
+    const plane = relativeLuminance(tokenColor(name));
+    for (const ink of ['ink', 'muted', 'ink-3']) {
+      const text = relativeLuminance(tokenColor(ink));
+      const ratio = (Math.max(plane, text) + .05) / (Math.min(plane, text) + .05);
+      assert.ok(ratio >= 4.5, `--${ink} on --${name}: ${ratio.toFixed(2)} < 4.5`);
     }
   }
 });
@@ -292,8 +351,8 @@ test('workplanes and wells are opaque without blur and composer height never ani
   const tokens = canvas.match(/:root\s*\{([^}]+)\}/)[1];
   assert.equal(declarations(tokens, '--workplane')[0], 'var(--surface)');
   assert.equal(declarations(tokens, '--workplane-wash')[0], 'var(--object-fill)');
-  for (const [token, color] of Object.entries({ well: '#040405', 'well-raised': '#0b0b0d', 'well-terminal': '#040405' })) {
-    for (const value of declarations(canvas, `--${token}`)) assert.equal(value, color, `--${token} stays opaque in every preference`);
+  for (const [token, value] of Object.entries({ well: '#040405', 'well-raised': 'var(--surface)', 'well-terminal': 'var(--well)', 'terminal-bg': 'var(--well)' })) {
+    assert.deepEqual(declarations(canvas, `--${token}`), [value], `--${token} is declared once and stays opaque in every preference`);
   }
   assert.match(canvas, /\.canvas \.canvas-node\[data-type="terminal"\]\s*\{[^}]*background-color:\s*var\(--workplane\);[^}]*background-image:\s*var\(--workplane-wash\)/);
   assert.match(side, /\.phantom-chat\s*\{[^}]*background-color:\s*var\(--workplane\);[^}]*background-image:\s*var\(--workplane-wash\)/);
@@ -380,20 +439,12 @@ test('E5 dictation is a field preview and a real-level meter without decorative 
 });
 
 test('reading and state inks retain AA on opaque wells, including a white image behind them', () => {
-  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
-  const tokens = canvas.match(/:root\s*\{([^}]+)\}/)[1];
-  const rgb = name => {
-    const value = declarations(tokens, `--${name}`)[0] || rootDeclarations(studio, `--${name}`)[0];
-    assert.match(value, /^#[\da-f]{6}$/i);
-    return value.slice(1).match(/../g).map(value => parseInt(value, 16) / 255);
-  };
-  const luminance = rgb => rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const rgb = tokenColor;
+  const luminance = relativeLuminance;
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
-  for (const token of ['well', 'well-raised', 'well-terminal']) {
-    const value = declarations(tokens, `--${token}`)[0];
-    assert.match(value, /^#[\da-f]{6}$/i, 'Wells have no alpha channel');
+  for (const token of ['well', 'well-raised', 'well-terminal', 'terminal-bg']) {
+    // tokenColor rejects alpha, transparent and anything but opaque hex, var() or color-mix.
+    assert.doesNotMatch(rawToken(token), /transparent|#[\da-f]{8}\b|#[\da-f]{4}\b/i, 'Wells have no alpha channel');
     const alpha = 1;
     for (const background of [[0, 0, 0], [1, 1, 1], rgb('surface-3')]) {
       const composite = rgb(token).map((v, i) => v * alpha + background[i] * (1 - alpha));
@@ -408,15 +459,12 @@ test('reading and state inks retain AA on opaque wells, including a white image 
 });
 
 test('chrome reading inks retain AA across the existing CSS atmospheres and project accents', () => {
-  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
-  const tokens = canvas.match(/:root\s*\{([^}]+)\}/)[1];
   const rgb = hex => hex.slice(1).match(/../g).map(value => parseInt(value, 16) / 255);
-  const token = name => rgb(declarations(tokens, `--${name}`)[0] || rootDeclarations(studio, `--${name}`)[0]);
+  const token = tokenColor;
   const over = (front, back, alpha) => front.map((v, i) => v * alpha + back[i] * (1 - alpha));
-  const luminance = rgb => rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
-  assert.match(declarations(tokens, '--glass-tint')[0], /^#[\da-f]{6}$/i);
+  const luminance = relativeLuminance;
+  assert.equal(rawToken('glass-tint'), 'var(--surface)', 'The glass tint is the object, not another black');
   assert.ok(luminance(token('glass-tint')) <= luminance(token('surface')));
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
   const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
@@ -484,15 +532,17 @@ test('materials retire the old activity glint and keep auxiliary status indicato
 test('deep black planes step up in order and menus share the object material', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const menus = sheets.find(sheet => sheet.name === 'src/menus.css').css;
-  const level = name => parseInt(rootDeclarations(canvas, `--${name}`)[0].slice(1, 3), 16);
-  const ladder = ['bg', 'terminal-bg', 'surface', 'surface-2', 'surface-3'].map(level);
+  const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
+  const level = name => Math.round(tokenColor(name)[0] * 255);
+  const ladder = ['bg', 'terminal-bg', 'surface', 'surface-2', 'surface-3'].map(name => relativeLuminance(tokenColor(name)));
   assert.deepEqual(ladder, [...ladder].sort((a, b) => a - b), 'Planes must step from the black canvas upwards.');
   assert.ok(level('bg') <= 8, 'The canvas stays black.');
-  assert.ok(level('surface-3') <= 32, 'No plane rises into grey.');
+  assert.ok(level('surface-3') <= 36, 'No plane rises into grey.');
   assert.match(menus, /background-color: var\(--menu\)/);
-  for (const name of ['bg', 'surface', 'surface-2', 'surface-3', 'terminal-bg']) {
-    const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
-    assert.equal(rootDeclarations(canvas, `--${name}`)[0], rootDeclarations(studio, `--${name}`)[0]);
+  // canvas-ui.css is the single source of truth; studio.css inherits the planes.
+  for (const name of ['bg', 'well', 'surface', 'surface-2', 'surface-3', 'terminal-bg', 'well-terminal']) {
+    assert.equal(declarations(canvas, `--${name}`).length, 1, `--${name} is declared once in canvas-ui.css`);
+    assert.deepEqual(declarations(studio, `--${name}`), [], `studio.css inherits --${name}`);
   }
   assert.equal(rootDeclarations(canvas, '--menu')[0], 'var(--surface)');
   assert.equal(rootDeclarations(canvas, '--dot')[0], 'color-mix(in srgb, #f2f0eb 5%, transparent)');
@@ -553,7 +603,7 @@ test('stable badge palette is defined, rail uses state and active switches stay 
 test('E4 settings use flat groups, inset dividers and borderless aligned controls', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const css = sheets.find(sheet => sheet.name === 'src/settings.css').css;
-  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': '#111113', 'r-group': 'calc(var(--r-obj) - var(--box-pad))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '44px', 'settings-switch-height': '26px', 'settings-switch-thumb': '20px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
+  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'calc(var(--r-obj) - var(--box-pad))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '44px', 'settings-switch-height': '26px', 'settings-switch-thumb': '20px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
   assert.match(css, /\.inspector-host\.settings-sheet\s*\{[^}]*inset: var\(--gutter\) var\(--gutter\) var\(--gutter\) auto;[^}]*width: min\(var\(--inspector-width\)/);
   assert.match(css, /\.st-list\s*\{[^}]*border: 0; border-radius: var\(--r-group\); background: var\(--interior-flat\); box-shadow: none/);
@@ -646,7 +696,9 @@ test('ivory fallback agrees across CSS, preferences and terminal without losing 
   const fallback = theme({});
   assert.equal(fallback.cursor, '#f2f0eb');
   assert.equal(fallback.background, '#040405');
-  assert.equal(fallback.background, rootDeclarations(studio, '--terminal-bg')[0]);
+  // --terminal-bg aliases the well, so getComputedStyle hands xterm the same hex.
+  assert.equal(rawToken('terminal-bg'), 'var(--well)');
+  assert.equal(fallback.background, hexOf(tokenColor('terminal-bg')));
   assert.equal(fallback.foreground, rootDeclarations(studio, '--terminal-ink')[0]);
   assert.equal(fallback.selectionBackground, '#f2f0eb4d');
   const personal = theme({ '--accent': '#f27670', '--terminal-bg': '#151515', '--terminal-ink': '#f2f0eb' });

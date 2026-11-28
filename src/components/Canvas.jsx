@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, X, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowRight, ArrowDown, X, LoaderCircle } from 'lucide-react';
 const MOD = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgentData?.platform || navigator.platform || '') ? '⌘' : 'Ctrl';
 import { TerminalIcon as TerminalSquare, NoteIcon as StickyNote, LayersIcon as Layers, FitIcon as LocateFixed, SelectIcon as MousePointer2, HandIcon as Hand, MinimapIcon as MapIcon, CommentIcon as MessageCircle } from './ShellIcons.jsx';
 import Minimap from './Minimap';
@@ -10,6 +10,9 @@ import { toolForKey } from '../hooks/canvas-tool-keys.mjs';
 import { isEditingTarget } from '../hooks/inputOwnership';
 import { COMMANDS, formatBinding } from '../hooks/workspace-commands.mjs';
 import '../keyboard-navigation.css';
+import '../canvas-attention.css';
+import { isBlocking, offscreenLabel, offscreenTargets } from '../hooks/offscreen-attention.mjs';
+import { formatCount } from '../hooks/attention-levels.mjs';
 import { canScroll, hasScrollable, createWheelGesture, isDiscreteWheel, wheelZoomFactor } from '../hooks/wheelGesture';
 import { Presence, PresenceGroup } from './Presence';
 import { cameraTier, useCanvasCamera } from '../hooks/useCanvasCamera';
@@ -55,6 +58,16 @@ function returnFocus(saved, host, fallback) {
   const target = saved?.element?.isConnected && saved.element.checkVisibility() ? saved.element
     : [...(host?.querySelectorAll('[aria-label],[data-path]') || [])].find(el => saved?.path ? el.getAttribute('data-path') === saved.path : saved?.label && el.getAttribute('aria-label') === saved.label);
   (target || host?.querySelector('[role="dialog"]') || fallback)?.focus({ preventScroll: true });
+}
+// Below this zoom (and above the overview tier) panels drop secondary chrome.
+const MID_LOD_ZOOM = .7;
+const EDGE_ARROWS = { top: ArrowUp, right: ArrowRight, bottom: ArrowDown, left: ArrowLeft };
+// Control-layer marks for blocking sessions outside the viewport, one per edge.
+function OffscreenMarks({ marks, onJump }) {
+  return marks.map(mark => {
+    const Arrow = EDGE_ARROWS[mark.edge], label = offscreenLabel(mark.edge, mark.count);
+    return <button key={mark.edge} type="button" className="canvas-offscreen-mark" data-edge={mark.edge} style={{ left: mark.x, top: mark.y }} aria-label={label} title={label} onClick={() => onJump(mark.nearestId)}><Arrow size={14} aria-hidden="true" /><span aria-hidden="true">{formatCount(mark.count)}</span></button>;
+  });
 }
 
 export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, onChange, onCamera, focused, onFocus, selected, onSelect, keyboardMode = 'navigation', onKeyboardMode, focusRequest, bindings, onShortcuts, obscured, inputBlocked, navigationBlocked, onMenu, onRelaunch, onCloseTerminal, fitRequest, jumpRequest, connection, renameRequest, flush, registerBeforeFlush, terminalActivity = {}, spaceId = null, showCharacter = false }) {
@@ -692,7 +705,22 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const frameNode = useCallback((id, keepZoom = false) => setFrameRequest({ id, keepZoom, nonce: Date.now() }), []);
   useEffect(() => { if (focusedNode?.type === 'zone') { onFocus(null); frameNode(focusedNode.id); } }, [focusedNode, onFocus, frameNode]);
   const tier = focused ? 0 : cameraTier(camera.zoom);
-  return <ChangesCanvasContext.Provider value={changesContext}><section ref={root} tabIndex={0} data-keyboard-mode={keyboardMode} onFocusCapture={e => { if (e.target === root.current) onKeyboardMode?.('navigation'); else if (e.target.closest('.canvas-node') && editable(e.target)) onKeyboardMode?.('interaction', e.target.closest('.canvas-node').dataset.nodeId); }} className={`canvas ${focused ? 'focus-mode' : ''} ${panning ? 'is-panning' : ''} ${tool === 'hand' || spaceHeld ? 'hand-tool' : ''} ${tool === 'comment' ? 'comment-tool' : ''}`} aria-label="Lienzo espacial del proyecto" onPointerMove={e => { pointer.current = { x: e.clientX, y: e.clientY }; move(e); }} onDragOver={e => { if (droppable(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={drop} onMouseDown={blockMiddle} onMouseUp={blockMiddle} onAuxClick={blockMiddle} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onPointerDownCapture={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; if (tool === 'comment' && e.button === 0 && !inputBlocked && !e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.comment-anchor,.node-header,.zone-label,.browser-toolbar')) { placeComment(e); return; } if (!e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.comment-anchor') && (e.button === 1 || tool === 'hand' || space.current)) begin(e, 'pan'); }} onPointerDown={e => { if (e.target === e.currentTarget || e.target.closest('.canvas-world') === e.target || (e.target.closest('.canvas-empty') && !e.target.closest('button'))) begin(e, 'select'); }} onContextMenu={e => { if (!e.target.closest('.canvas-node,.changes-canvas-world,.changes-canvas-expanded')) { e.preventDefault(); onMenu(null, e.clientX, e.clientY); } }}>
+  const lod = !focused && tier === 0 && camera.zoom < MID_LOD_ZOOM ? 'mid' : undefined;
+  const blocking = useMemo(() => nodes.filter(n => isBlocking(n, terminalActivity[n.id], chatPulses[n.id])), [nodes, terminalActivity, chatPulses]);
+  const blockingIds = useMemo(() => blocking.map(n => n.id), [blocking]);
+  const [offscreen, setOffscreen] = useState([]), offscreenKey = useRef('[]');
+  // Measured after commit so the marks avoid the minimap and zoom bar as laid out.
+  useLayoutEffect(() => {
+    let next = [];
+    const view = !focused && blocking.length ? stage.current?.getBoundingClientRect() : null;
+    if (view?.width && view.height) {
+      const avoid = [...(root.current?.querySelector('.canvas-view-controls')?.children || [])].map(el => el.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({ x: r.left - view.left, y: r.top - view.top, width: r.width, height: r.height }));
+      next = offscreenTargets(blocking.map(n => preview[n.id] ? { ...n, ...preview[n.id] } : n), { width: view.width, height: view.height, ...safeArea(), avoid }, cameraRef.current);
+    }
+    const key = JSON.stringify(next);
+    if (key !== offscreenKey.current) { offscreenKey.current = key; setOffscreen(next); }
+  });
+  return <ChangesCanvasContext.Provider value={changesContext}><section ref={root} tabIndex={0} data-keyboard-mode={keyboardMode} onFocusCapture={e => { if (e.target === root.current) onKeyboardMode?.('navigation'); else if (e.target.closest('.canvas-node') && editable(e.target)) onKeyboardMode?.('interaction', e.target.closest('.canvas-node').dataset.nodeId); }} className={`canvas ${focused ? 'focus-mode' : ''} ${panning ? 'is-panning' : ''} ${tool === 'hand' || spaceHeld ? 'hand-tool' : ''} ${tool === 'comment' ? 'comment-tool' : ''}`} aria-label="Lienzo espacial del proyecto" onPointerMove={e => { pointer.current = { x: e.clientX, y: e.clientY }; move(e); }} onDragOver={e => { if (droppable(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={drop} onMouseDown={blockMiddle} onMouseUp={blockMiddle} onAuxClick={blockMiddle} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onPointerDownCapture={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; if (tool === 'comment' && e.button === 0 && !inputBlocked && !e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor,.node-header,.zone-label,.browser-toolbar')) { placeComment(e); return; } if (!e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor') && (e.button === 1 || tool === 'hand' || space.current)) begin(e, 'pan'); }} onPointerDown={e => { if (e.target === e.currentTarget || e.target.closest('.canvas-world') === e.target || (e.target.closest('.canvas-empty') && !e.target.closest('button'))) begin(e, 'select'); }} onContextMenu={e => { if (!e.target.closest('.canvas-node,.changes-canvas-world,.changes-canvas-expanded')) { e.preventDefault(); onMenu(null, e.clientX, e.clientY); } }}>
     {nodes.filter(node => node.type === 'terminal' && node.data?.chat?.provider && node.data?.watchAlerts && connected).map(node => <ChatAlertWatcher key={`${node.id}:${node.data.chat.provider}`} node={node} workspaceId={workspace.id} api={api} connected={connected} notify={notify} />)}
     <Presence>{focusedNode && <div className="focus-return"><button onClick={() => onFocus(null)}><ArrowLeft size={14} /> Volver al mapa</button><span>{focusedNode.title}</span><kbd>{formatBinding(bindings?.['leave-panel'])}</kbd></div>}</Presence>
     <div ref={stage} className="canvas-stage" onPointerDown={e => { if (e.target === e.currentTarget && tool === 'select' && !space.current && e.button === 0) begin(e, 'select'); }} onFocusCapture={e => {
@@ -704,7 +732,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
       if (clipped(panel)) frameNode(panel.dataset.nodeId, true);
     }}>
     {!nodes.length && <EmptyState className="canvas-empty" size="hero" icon={showCharacter ? <TitiMascot /> : Layers} heading="h2" title="Tu mesa de trabajo, en un lugar" description="Abre una terminal, toma una nota o pega una imagen, un video o un enlace. Cada panel conserva su lugar en este proyecto." actions={<><button className="button primary" onClick={() => onOpenPanel('terminal')}><TerminalSquare size={16} /> Crear terminal</button><button className="button" onClick={() => onOpenPanel('note')}><StickyNote size={16} /> Escribir nota</button></>} hint="Arrastra una cabecera para organizar · Ctrl + V pega referencias · C comenta" />}
-    <div ref={world} className="canvas-world" style={{ transitionProperty: 'none' }}>
+    <div ref={world} className="canvas-world" data-lod={lod} style={{ transitionProperty: 'none' }}>
       <div ref={setChangesHost} className="changes-canvas-world" hidden={!currentChanges || currentChanges.expanded} />
       <ReviewContext.Provider value={reviewContext}><PresenceGroup key={changesScope}>{nodes.map(node => {
         const isFocused = focused === node.id;
@@ -730,9 +758,10 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     {importing > 0 && <div className="reference-importing" role="status"><LoaderCircle size={14} className="spinning" />Añadiendo {importing === 1 ? 'referencia' : `${importing} referencias`}…</div>}
     {tool === 'comment' && <div className="comment-hint" role="status"><MessageCircle size={14} />Haz clic donde quieras comentar<kbd>Esc</kbd></div>}
     {marquee && <div className="canvas-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />}
+    {!focused && <OffscreenMarks marks={offscreen} onJump={frameNode} />}
     </div>
     <div className="canvas-view-controls">
-    {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} onUpdate={next => { stopInertia(); updateCamera(next); }} />}
+    {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} attention={blockingIds} onUpdate={next => { stopInertia(); updateCamera(next); }} />}
     {!focused && <><div ref={navFit} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas">
       <div className="control-segmented" role="group" aria-label="Herramientas del canvas"><button aria-label="Herramienta de selección" title="Seleccionar · V" aria-pressed={tool === 'select'} onClick={() => { setTool('select'); root.current.focus(); }}><MousePointer2 size={16} /><kbd aria-hidden="true">V</kbd></button>
       <button aria-label="Herramienta de mano" title="Mover mapa · H · Mantén Espacio" aria-pressed={tool === 'hand'} onClick={() => { setTool('hand'); root.current.focus(); }}><Hand size={16} /><kbd aria-hidden="true">H</kbd></button>

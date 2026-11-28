@@ -39,9 +39,7 @@
       "tool-button": { "displayName": "Tool control", "purpose": "12px/500/1.4 compact first-party actions." }
     },
     "shadows": [
-      { "name": "node-rest", "value": "0 6px 18px #0002", "purpose": "Map panel frame." },
-      { "name": "node-focus", "value": "0 10px 30px #0003", "purpose": "Focused panel frame." },
-      { "name": "float", "value": "0 8px 24px #0005", "purpose": "Creation dock and zoom; --shadow-float." },
+      { "name": "chrome", "value": "0 1px 2px #000, 0 16px 32px -16px #000", "purpose": "The only object shadow (--shadow-chrome); --shadow-rest, --shadow-float and the workplane elevations are aliases declared once (2026-11-28)." },
       { "name": "popover", "value": "0 16px 40px #0006", "purpose": "Picker, panel list, attention and context menu; --shadow-popover." },
       { "name": "tool-overlay", "value": "0 18px 64px #0007", "purpose": "Command palette and voice." },
       { "name": "narrow-inspector", "value": "-12px 0 35px #0004", "purpose": "Inspector overlay at widths ≤1100px." },

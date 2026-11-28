@@ -1,0 +1,35 @@
+/* Fase 5 · Lienzo a escala. Solo tokens; sin bordes ni colores literales. */
+
+/* Marca fuera de pantalla: capa de control opaca; el ámbar solo tiñe flecha y contador. */
+.canvas-offscreen-mark {
+  position: absolute; z-index: 11; translate: -50% -50%;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 28px; height: 28px; padding: 0 8px;
+  border: 0; border-radius: var(--r-pill);
+  background: var(--object-fill) var(--surface); box-shadow: var(--shadow-chrome);
+  color: var(--attention); font: var(--t-micro); font-variant-numeric: tabular-nums;
+  cursor: pointer; pointer-events: auto;
+}
+.canvas-offscreen-mark[data-edge="right"] { flex-direction: row-reverse; }
+.canvas-offscreen-mark > svg { flex-shrink: 0; }
+.canvas-offscreen-mark:hover { background: var(--surface-2); }
+.canvas-offscreen-mark:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+
+/* Minimapa: lo bloqueante se dibuja en ámbar como marca compacta. */
+.canvas .canvas-minimap .minimap-node.is-attention { color: var(--attention); fill: currentColor; stroke: none; }
+
+/* Detalle intermedio: sin cromo secundario; título y estado con la escala de etiqueta del mapa. */
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header {
+  height: max(48px, calc(32px * var(--map-label-scale, 1))); min-height: max(48px, calc(32px * var(--map-label-scale, 1)));
+}
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > :is(.icon-button, .mission-chip, .panel-now, .panel-age),
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) :is(.pc-modes, .pt-card-footer) { display: none; }
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .node-title { min-width: calc(96px * var(--map-label-scale, 1)); }
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .panel-state {
+  height: calc(16px * var(--map-label-scale, 1)); column-gap: calc(6px * var(--map-label-scale, 1)); row-gap: calc(16px * var(--map-label-scale, 1));
+  font-size: calc(12px * var(--map-label-scale, 1)); line-height: calc(16px * var(--map-label-scale, 1));
+}
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .panel-state > .panel-state-mark {
+  width: calc(6px * var(--map-label-scale, 1)); height: calc(6px * var(--map-label-scale, 1)); margin: calc(5px * var(--map-label-scale, 1)) 0;
+}
+.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .terminal-activity-status { max-width: 45%; }
