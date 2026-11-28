@@ -208,12 +208,12 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify })
       {log.map(item => <div key={item.id} className="oh-msg" data-status={item.status}>
         <p className="oh-msg-meta"><span className="oh-msg-to">Para {item.project}</span><time dateTime={item.at}>{clock(item.at)}</time><span className="oh-msg-state">{item.status === 'sending' ? 'Enviando…' : item.status === 'sent' ? 'Enviado' : 'No se envió'}</span></p>
         <p className="oh-msg-text">{item.text}</p>
-        {item.status === 'error' && <p className="oh-msg-error"><AlertCircle size={13} aria-hidden="true" />{item.error}<button type="button" className="oh-link" disabled={sending || !connected} onClick={() => retry(item)}>Reintentar</button></p>}
+        {item.status === 'error' && <p className="oh-msg-error"><AlertCircle size={14} aria-hidden="true" />{item.error}<button type="button" className="oh-link" disabled={sending || !connected} onClick={() => retry(item)}>Reintentar</button></p>}
       </div>)}
     </div>}
     <form className="oh-composer" aria-label="Hablar con el orquestador" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
-    {error && <p className="oh-error" role="alert"><AlertCircle size={13} aria-hidden="true" /><span>{error}</span></p>}
-    {voice.error && <p className="oh-error" role="alert"><AlertCircle size={13} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="oh-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={13} /></button></p>}
+    {error && <p className="oh-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
+    {voice.error && <p className="oh-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="oh-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={14} /></button></p>}
     <div className="oh-field">
       <div className="oh-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para el orquestador de ${name}`} placeholder={connected ? `Indica algo al orquestador de ${name}…` : 'Sin conexión con el host'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
       <div className="oh-tools">

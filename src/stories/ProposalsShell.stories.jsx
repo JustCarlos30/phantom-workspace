@@ -48,7 +48,7 @@ function RailToday() {
     <Spaces spaces={spaces} nodes={railNodes} active={null} open={false} onOpenChange={noop} onSelect={noop} onCreate={noop} onRename={noop} onRemove={noop} />
     <button className="rail-attention needs-you" aria-label="Te necesitan, 1 pendiente" aria-expanded="false"><ActivityIcon size={20} /><span>Te necesitan</span><b>1</b></button>
     <SidebarPanels nodes={railNodes} types={types} selected={['s-work']} sessions={rowSessions} onJump={noop} onFocus={noop} onSearch={noop} onMap={noop} />
-    <div className="rail-bottom"><div className="rail-system"><span className="host-indicator connected" role="status"><i />Conectado</span><button className="icon-button" aria-label="Dictar" title="Dictar"><Mic size={15} /></button><button className="icon-button" title="Configuración" aria-label="Configuración"><Settings2 size={15} /></button></div></div>
+    <div className="rail-bottom"><div className="rail-system"><span className="host-indicator connected" role="status"><i />Conectado</span><button className="icon-button" aria-label="Dictar" title="Dictar"><Mic size={16} /></button><button className="icon-button" title="Configuración" aria-label="Configuración"><Settings2 size={16} /></button></div></div>
   </div>;
 }
 
@@ -96,8 +96,8 @@ export const RailFilas = {
 function TopToday() {
   return <div className="px-shell-top">
     <header className="workspace-header">
-      <div className="workspace-identity"><div className="breadcrumb"><Folder size={15} /><span>Proyectos</span><ChevronRight size={13} /><div className="project-name-editor"><button title="Renombrar proyecto · no mueve la carpeta">{workspace.name}<Pencil size={11} /></button></div></div><div className="workspace-path">{workspace.canonicalPath}</div></div>
-      <div className="header-controls"><span className="save-state"><Check size={12} />Guardado</span><button className="search-command"><Search size={15} /><span>Buscar o ejecutar</span><kbd>Ctrl K</kbd></button><button className="icon-button phantom-chat-toggle" data-tone="idle" aria-label="Abrir Phantom" aria-pressed="false"><Ghost size={17} /></button><button className="icon-button attention-button" aria-label="Te necesitan, 1 pendiente"><Bell size={17} /><i /></button><button className="icon-button" title="Herramientas del proyecto" aria-label="Herramientas del proyecto"><PanelLeftClose size={18} /></button></div>
+      <div className="workspace-identity"><div className="breadcrumb"><Folder size={14} /><span>Proyectos</span><ChevronRight size={14} /><div className="project-name-editor"><button title="Renombrar proyecto · no mueve la carpeta">{workspace.name}<Pencil size={12} /></button></div></div><div className="workspace-path">{workspace.canonicalPath}</div></div>
+      <div className="header-controls"><span className="save-state"><Check size={12} />Guardado</span><button className="search-command"><Search size={16} /><span>Buscar o ejecutar</span><kbd>Ctrl K</kbd></button><button className="icon-button phantom-chat-toggle" data-tone="idle" aria-label="Abrir Phantom" aria-pressed="false"><Ghost size={16} /></button><button className="icon-button attention-button" aria-label="Te necesitan, 1 pendiente"><Bell size={16} /><i /></button><button className="icon-button" title="Herramientas del proyecto" aria-label="Herramientas del proyecto"><PanelLeftClose size={18} /></button></div>
     </header>
   </div>;
 }
@@ -162,7 +162,7 @@ function ZoomToday() {
       <button aria-label="Alejar"><span aria-hidden="true">−</span></button>
       <button className="zoom-value" aria-label="Zoom 79%. Opciones de zoom"><span>79</span>%<span aria-hidden="true">▾</span></button>
       <button aria-label="Acercar"><span aria-hidden="true">+</span></button><i />
-      <button aria-label="Ajustar todos los paneles"><LocateFixed size={17} /></button>
+      <button aria-label="Ajustar todos los paneles"><LocateFixed size={16} /></button>
       <button className="view-toggle" aria-label="Mostrar minimapa" aria-pressed="true"><MapLucide size={16} /></button>
       <button aria-label="Gestos y atajos del canvas"><span aria-hidden="true">?</span></button>
     </div>

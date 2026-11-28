@@ -1,0 +1,18 @@
+.sidebar-hierarchy { padding: 24px; color: var(--ink); font: var(--t-control); }
+.sidebar-hierarchy > header, .sidebar-hierarchy > p, .sidebar-hierarchy > details { max-width: 600px; margin: 0 auto 12px; }
+.sidebar-hierarchy h1 { margin: 0; font: var(--t-headline); }
+.sidebar-hierarchy header p, .sidebar-hierarchy > p { color: var(--muted); }
+.sidebar-hierarchy .hierarchy-scroll { overflow-x: auto; }
+.sidebar-hierarchy .hierarchy-columns { display: flex; gap: 24px; width: max-content; margin: 0 auto 24px; }
+.sidebar-hierarchy .hierarchy-column { width: 272px; }
+.sidebar-hierarchy .hierarchy-column h2 { margin: 0 0 8px; font: var(--t-control); }
+.sidebar-hierarchy .hierarchy-rail { position: relative; inset: auto; width: 272px; min-width: 272px; height: 760px; padding: var(--box-pad); border-radius: var(--r-isle); transform: none; visibility: visible; overflow: visible; }
+.sidebar-hierarchy .hierarchy-propuesta .rail-session-row { position: relative; }
+.sidebar-hierarchy .hierarchy-propuesta .rail-session-row:not(.selected):not(.needs-you) .rail-panel-label > span:first-child { color: var(--muted); }
+.sidebar-hierarchy .hierarchy-propuesta .rail-session-row:not(:hover):not(:focus-within):not(:has(.rail-panel-focus[aria-pressed="true"])) .rail-panel-focus { position: absolute; right: 0; }
+@media (hover: none) {
+  .sidebar-hierarchy .hierarchy-propuesta .rail-session-row:not(:hover):not(:focus-within):not(:has(.rail-panel-focus[aria-pressed="true"])) .rail-panel-focus { position: static; }
+}
+.sidebar-hierarchy details button { padding: 8px 12px; color: var(--ink); background: var(--fill-2); cursor: pointer; }
+.sidebar-hierarchy output { display: block; overflow: auto; }
+.sidebar-hierarchy output pre { white-space: pre-wrap; overflow-wrap: anywhere; }

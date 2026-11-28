@@ -115,5 +115,5 @@ export function VoiceProvider({ workspaceId, api, connected, children }) {
 
 export function VoiceLauncher({ disabled }) {
   const voice = useVoiceWorkspace();
-  return <button type="button" className="voice-launcher" aria-label="Dictado por voz" title="Dictado por voz · Ctrl/Cmd + Shift + M" aria-keyshortcuts="Control+Shift+M Meta+Shift+M" disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={() => voice.openDictation()}><Mic size={15} /><span>Dictado por voz</span></button>;
+  return <button type="button" className="voice-launcher" aria-label="Dictado por voz" title="Dictado por voz · Ctrl/Cmd + Shift + M" aria-keyshortcuts="Control+Shift+M Meta+Shift+M" disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={() => voice.openDictation()}><Mic size={14} /><span>Dictado por voz</span></button>;
 }

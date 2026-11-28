@@ -43,8 +43,8 @@ export function DiffView({ tab, api, workspace, onEdit }) {
       <span className="rp-spacer" />
       <ThemeSelector theme={theme} onChange={setTheme} />
       <span className="rp-quiet">{tab.oid ? `Commit ${tab.oid.slice(0, 7)}` : tab.against ? `Todo contra ${tab.baseName || 'la base'}` : 'Contra lo último guardado'}</span>
-      <button type="button" className="rp-icon" title="Releer" aria-label="Releer diff" onClick={resource.reload}><RefreshCw size={13} className={resource.loading ? 'spinning' : ''} /></button>
-      {tab.tree && tab.status !== 'D' && <button type="button" className="rp-button" onClick={onEdit}><Pencil size={13} aria-hidden="true" />Editar</button>}
+      <button type="button" className="rp-icon" title="Releer" aria-label="Releer diff" onClick={resource.reload}><RefreshCw size={14} className={resource.loading ? 'spinning' : ''} /></button>
+      {tab.tree && tab.status !== 'D' && <button type="button" className="rp-button" onClick={onEdit}><Pencil size={14} aria-hidden="true" />Editar</button>}
     </div>
     {resource.error && <ErrorNotice error={resource.error} retry={resource.reload} />}
     {resource.data?.truncated && <p className="rp-warning rp-pad-x">Diff recortado: es demasiado grande para mostrarlo entero.</p>}
@@ -122,8 +122,8 @@ export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
       <span className="rp-spacer" />
       <ThemeSelector theme={theme} onChange={setTheme} />
       <span className="rp-quiet" title={tab.tree}>{tab.treeTitle}</span>
-      <button type="button" className="rp-icon" title="Recargar desde disco" aria-label="Recargar desde disco" disabled={busy} onClick={() => { if (!dirty || window.confirm('Se descartarán los cambios del editor. ¿Recargar desde disco?')) load(); }}><RotateCcw size={13} /></button>
-      <button type="button" className="rp-button is-primary" disabled={!dirty || busy} onClick={save}><Save size={13} aria-hidden="true" />Guardar <kbd>{MOD} S</kbd></button>
+      <button type="button" className="rp-icon" title="Recargar desde disco" aria-label="Recargar desde disco" disabled={busy} onClick={() => { if (!dirty || window.confirm('Se descartarán los cambios del editor. ¿Recargar desde disco?')) load(); }}><RotateCcw size={14} /></button>
+      <button type="button" className="rp-button is-primary" disabled={!dirty || busy} onClick={save}><Save size={14} aria-hidden="true" />Guardar <kbd>{MOD} S</kbd></button>
     </div>
     {error && <ErrorNotice error={error} clear={() => setError(null)} />}
     {file && !file.editable && <p className="rp-warning rp-pad">{file.reason}</p>}
@@ -153,7 +153,7 @@ export function CommitDetail({ oid, api, workspace, graph, onOpenTab, onSelectCo
   const added = commit.files.reduce((sum, file) => sum + (file.added || 0), 0), removed = commit.files.reduce((sum, file) => sum + (file.removed || 0), 0);
   return <div className="rp-detail-body">
     <div className="rp-detail-head">
-      <p className="rp-kicker"><GitCommitHorizontal size={13} aria-hidden="true" />Commit <code>{commit.oid.slice(0, 10)}</code>
+      <p className="rp-kicker"><GitCommitHorizontal size={14} aria-hidden="true" />Commit <code>{commit.oid.slice(0, 10)}</code>
         <button type="button" className="rp-icon is-small" title="Copiar SHA" aria-label="Copiar SHA" onClick={async () => { await navigator.clipboard?.writeText(commit.oid); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>{copied ? <Check size={12} /> : <Copy size={12} />}</button></p>
       <h3 className="rp-detail-title">{subject}</h3>
       {rest.join('\n').trim() && <pre className="rp-commit-body">{rest.join('\n').trim()}</pre>}
@@ -271,8 +271,8 @@ export function TreeDetail({ tree, cards, base, api, workspace, busy, act, pulse
       <h3 className="rp-detail-title">{tree.title}</h3>
       <p className="rp-kicker">{!(tree.isBase && tree.state === 'merged') && <span className="rp-pill" data-tone={tree.tone}>{tree.stateLabel}</span>}<span>{tree.detail}</span></p>
       <div className="rp-actions">
-        {tree.terminal && onOpenPanel && <button type="button" className="rp-button" onClick={() => onOpenPanel('terminal', { focusNodeId: tree.terminal.nodeId })}><SquareTerminal size={13} aria-hidden="true" />Ir a la sesión</button>}
-        {tree.exists && <button type="button" className="rp-button" aria-expanded={finder} onClick={() => setFinder(value => !value)}><FolderOpen size={13} aria-hidden="true" />Explorar archivos</button>}
+        {tree.terminal && onOpenPanel && <button type="button" className="rp-button" onClick={() => onOpenPanel('terminal', { focusNodeId: tree.terminal.nodeId })}><SquareTerminal size={14} aria-hidden="true" />Ir a la sesión</button>}
+        {tree.exists && <button type="button" className="rp-button" aria-expanded={finder} onClick={() => setFinder(value => !value)}><FolderOpen size={14} aria-hidden="true" />Explorar archivos</button>}
         {onOpenPanel && cards.slice(0, 1).map(card => <button key={card.id} type="button" className="rp-link" title={card.title} onClick={() => onOpenPanel('phantom-cards', { cardId: card.id })}>Ver tarea</button>)}
       </div>
       {finder && tree.exists && <FileExplorer tree={tree} api={api} workspace={workspace} changes={allFiles} expansion={expansion} onOpen={file => { setFinder(false); onOpenTab({ kind: 'edit', tree: path, treeTitle: tree.title, path: file }); }} />}
@@ -308,10 +308,10 @@ export function TreeDetail({ tree, cards, base, api, workspace, busy, act, pulse
     {(tree.can.commit || tree.can.integrate || tree.can.update) && <form className="rp-commit" onSubmit={event => { event.preventDefault(); act(tree, 'save', { message: message.trim() || `Guardar trabajo de ${tree.title}` }).then(result => { if (result?.ok) setMessage(''); }); }}>
       {tree.can.commit && <>
         <label className="rp-field"><span>Mensaje</span><input value={message} maxLength={500} placeholder={`Guardar trabajo de ${tree.title}`} onChange={event => setMessage(event.target.value)} /></label>
-        <button type="submit" className="rp-button is-primary is-wide" disabled={busy}><Save size={13} aria-hidden="true" />Guardar {filesText(tree.changeCount)}</button>
+        <button type="submit" className="rp-button is-primary is-wide" disabled={busy}><Save size={14} aria-hidden="true" />Guardar {filesText(tree.changeCount)}</button>
       </>}
       <div className="rp-actions">
-        {tree.can.integrate && <button type="button" className={`rp-button${tree.can.commit ? '' : ' is-primary'}`} disabled={busy} onBlur={() => setArmed(false)} onClick={() => { if (armed) { setArmed(false); act(tree, 'integrate'); } else setArmed(true); }}><GitMerge size={13} aria-hidden="true" />{armed ? 'Confirmar integrar' : `Integrar en ${base}`}</button>}
+        {tree.can.integrate && <button type="button" className={`rp-button${tree.can.commit ? '' : ' is-primary'}`} disabled={busy} onBlur={() => setArmed(false)} onClick={() => { if (armed) { setArmed(false); act(tree, 'integrate'); } else setArmed(true); }}><GitMerge size={14} aria-hidden="true" />{armed ? 'Confirmar integrar' : `Integrar en ${base}`}</button>}
         {tree.can.update && <button type="button" className="rp-button" disabled={busy} onClick={() => act(tree, 'update')}>Poner al día con {base}</button>}
       </div>
     </form>}
