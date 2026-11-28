@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderNotice, noticeKind } from '../host/event-notice.mjs';
+import { renderNotice, noticeKind, priorRepairsFor } from '../host/event-notice.mjs';
+import { MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 import { NOTICE_HEAD } from '../host/run-watch.mjs';
 
 const worker = { role: 'worker', nodeId: 'n1' };
@@ -43,6 +44,32 @@ test('worker: priorSelfRepairs 2 escala a informar; 0 o ausente corrige', () => 
   assert.doesNotMatch(run(() => 2), /misma terminal con un contrato nuevo/);
   assert.match(run(() => 0), /misma terminal con un contrato nuevo/);
   assert.equal(run(undefined), render(e));
+});
+
+test('priorRepairsFor: run bloqueado de la tarea manda el estado registrado', () => {
+  const run = (blocker) => ({ selfRepairs: 2, run: { taskId: 't', phase: 'blocked', blocker } });
+  assert.equal(priorRepairsFor(run({ autonomy: 'ask_user' }), 't'), MAX_SELF_REPAIRS);
+  assert.equal(priorRepairsFor(run({ autonomy: 'orchestrator' }), 't'), 0);
+  assert.equal(priorRepairsFor(run(undefined), 't'), 0);
+});
+
+test('priorRepairsFor: sin cierre aplicado usa selfRepairs válido o 0', () => {
+  assert.equal(priorRepairsFor({ selfRepairs: 2 }, 't'), 2);
+  assert.equal(priorRepairsFor({ selfRepairs: 1, run: { taskId: 'otra', phase: 'blocked', blocker: { autonomy: 'ask_user' } } }, 't'), 1);
+  assert.equal(priorRepairsFor({ selfRepairs: 1, run: { taskId: 't', phase: 'running' } }, 't'), 1);
+  for (const bad of [-1, 1.5, '2', null, undefined]) assert.equal(priorRepairsFor({ selfRepairs: bad }, 't'), 0);
+});
+
+test('priorRepairsFor: agente ausente o no objeto devuelve 0', () => {
+  for (const a of [undefined, null, 'x', 5]) assert.equal(priorRepairsFor(a, 't'), 0);
+});
+
+test('segundo bloqueo ya cerrado: el aviso corrige en vez de preguntar al usuario', () => {
+  const agent = { selfRepairs: 2, run: { taskId: 'task_1', phase: 'blocked', blocker: { category: 'contract', autonomy: 'orchestrator' } } };
+  const e = card({ status: 'blocked', reason: 'Faltan pruebas suficientes (minNewPassedTests)' });
+  const out = renderNotice({ sub: worker, events: [e], priorSelfRepairs: (id) => priorRepairsFor(agent, id) });
+  assert.match(out, /misma terminal con un contrato nuevo/);
+  assert.doesNotMatch(out, /Informa al usuario y no lo destrabes/);
 });
 
 test('cierre del orquestador no destraba encargos ajenos', () => {

@@ -1,7 +1,7 @@
 // Pure wording of agent notices from workspace bus events. Event text is untrusted data: sanitized, trimmed and quoted.
 import { NOTICE_HEAD } from './run-watch.mjs';
 import { blockerText } from './run-wake.mjs';
-import { classifyBlocker, escalateBlocker } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, escalateBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 
 export const NOTICE_MAX = 1800;
 const SENTENCE_MAX = 700;
@@ -104,6 +104,13 @@ function sentence(event, role, lookup, prior) {
   if (!a.blocker) return text(base, SENTENCE_MAX);
   const room = SENTENCE_MAX - base.length - 1;
   return room > 0 ? `${base} ${text(a.blocker, room)}` : text(base, SENTENCE_MAX);
+}
+
+export function priorRepairsFor(agent, taskId) {
+  if (!agent || typeof agent !== 'object') return 0;
+  const run = agent.run;
+  if (run && run.taskId === taskId && run.phase === 'blocked') return run.blocker?.autonomy === 'ask_user' ? MAX_SELF_REPAIRS : 0;
+  return Number.isInteger(agent.selfRepairs) && agent.selfRepairs >= 0 ? agent.selfRepairs : 0;
 }
 
 export function renderNotice({ sub, events, lookup, priorSelfRepairs } = {}) {

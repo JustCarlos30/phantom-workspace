@@ -36,7 +36,7 @@ import { createSleepInhibitor } from './sleep-inhibit.mjs';
 import { createTaskRegistry } from './task-registry.mjs';
 import { createTaskActivityClient } from './task-activity-client.mjs';
 import { createEventDelivery } from './event-delivery.mjs';
-import { renderNotice } from './event-notice.mjs';
+import { renderNotice, priorRepairsFor } from './event-notice.mjs';
 import { createTaskProjection } from '../shared/task-activity.mjs';
 import { classifyBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 import { createHostEvents, authorize as authorizeEvents, EVENTS_METHOD, TRACE_RENDERER_METHODS, traceParams, publicTraceAgent, authorizeTraceRead, sanitizeTraceRecords } from './workspace-events.mjs';
@@ -340,11 +340,10 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     file:path.join(dataDir,'event-delivery.json'),
     // Card status events without alert are covered by the legacy notice unless the activity stream is live.
     subscribe:(filter,listener)=>hostEvents.subscribe(filter,ev=>{if(ev?.kind==='card'&&!ev.alert&&!streaming(ev.workspaceId))return;if(ev?.kind==='card'&&ev.alert==='stalled'&&runWatch.tracks(ev.entityId))return;listener(ev);}),
-    // El conteo es el del nodo al renderizar: puede desfasarse un intento según el orden de llegada de applyFinish y el aviso.
+    // El conteo es el del nodo al renderizar: el desfase solo puede darse cuando la tarjeta no tiene run registrado.
     render:({sub,events})=>renderNotice({sub,events,lookup:id=>registry.get(id),priorSelfRepairs:taskId=>{
       let agent;try{agent=wakeNode(deliveryTarget(sub))?.data?.agent;}catch{}
-      if(agent?.run?.taskId===taskId&&agent.run.blocker?.autonomy==='ask_user')return MAX_SELF_REPAIRS;
-      return agent?.selfRepairs??0;
+      return priorRepairsFor(agent,taskId);
     }}),
     ready:async sub=>{try{return deliveryReady(sub);}catch{return false;}},
     deliver:async({sub,message})=>{
