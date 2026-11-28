@@ -92,8 +92,11 @@ export function trackAlerts(seen, facts) {
   return { seen: current, fresh };
 }
 
+// Solo se notifica lo que únicamente el usuario puede resolver; el resto lo reciben los agentes por eventos.
+export const NOTIFY_KINDS = new Set(['permission']);
+
 export function planNotifications(fresh, { focused = false } = {}) {
-  const list = array(fresh);
+  const list = array(fresh).filter(f => f && NOTIFY_KINDS.has(f.kind));
   if (!list.length) return { toasts: [], native: [] };
   const toNative = f => ({ title: f.title, body: f.body, target: f.target, workspaceId: f.workspaceId, nodeId: f.nodeId });
   let items;
