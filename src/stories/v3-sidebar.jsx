@@ -61,8 +61,7 @@ function SessionRow({ row, sessions, types, selected, onSelect }) {
         <Dot state={state} />
         <span className="ds-sb-glyph"><ProviderGlyph provider={glyphOf(row.provider)} size={16} /></span>
         <span className="ds-sb-title">{row.title}</span>
-        {plan && <span className="ds-sb-meta">{plan}</span>}
-        {row.time && <span className="ds-sb-meta">{shortTime(row.time)}</span>}
+        <span className="ds-sb-meta">{[plan, row.time && shortTime(row.time)].filter(Boolean).join(' · ')}</span>
       </span>
       {reason && <span className="ds-sb-reason">{reason}</span>}
     </button>
@@ -187,7 +186,7 @@ const CONNECTION = {
 
 /* ---------- Sidebar ---------- */
 
-export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, onGrouping }) {
+export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, onGrouping, projectsOpen = false }) {
   const s = scenario || {};
   const [mode, setMode] = useState(grouping);
   const [narrow, setNarrow] = useState(collapsed);
@@ -271,6 +270,14 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
         </button>
         <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm ds-sb-collapse" title="Contraer" aria-label="Contraer barra lateral" onClick={() => setNarrow(true)}><PanelLeftClose size={16} aria-hidden="true" /></button>
       </div>
+      {projectsOpen && <ul className="ds-sb-list ds-sb-projects" role="menu" aria-label="Proyectos">
+        {(s.workspaces || []).map(p => <li key={p.id || p.name} role="none">
+          <button type="button" role="menuitem" className="ds-sb-row" data-sb-nav="" aria-current={p.id === workspace?.id ? 'true' : undefined}>
+            <span className="ds-sb-mark ds-sb-mark--sm"><ProjectMark project={p} /></span>
+            <span className="ds-sb-title">{p.name}</span>
+          </button>
+        </li>)}
+      </ul>}
       <button type="button" className="ds-sb-row ds-sb-action" data-sb-nav=""><Search size={16} aria-hidden="true" /><span>Buscar</span><kbd>{SHORTCUT}</kbd></button>
       <button type="button" className="ds-sb-row ds-sb-action" data-sb-nav="" aria-label={`Bandeja: ${countTitle(pending, 'pendiente', 'pendientes') || 'sin pendientes'}`}>
         <Inbox size={16} aria-hidden="true" /><span>Bandeja</span>{pending > 0 && <span className="ds-sb-inbox-count">{formatCount(pending)}</span>}

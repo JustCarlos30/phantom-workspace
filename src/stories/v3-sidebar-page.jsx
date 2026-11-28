@@ -49,8 +49,8 @@ const CHANGES = [
 
 /* ---------- Hoy: el rail de producción ---------- */
 
-function RailToday({ scenario: s, collapsed = false, onCollapse, frameRef, className = '' }) {
-  const [menu, setMenu] = useState(null);
+function RailToday({ scenario: s, collapsed = false, onCollapse, frameRef, className = '', initialMenu = null }) {
+  const [menu, setMenu] = useState(initialMenu);
   const workspace = s.workspace;
   const status = s.connection.status;
   const label = HOST_LABEL[status] || 'Conexión no disponible';
@@ -212,12 +212,12 @@ export function SidebarPage({ dir = 'a' }) {
       <Seg label="Conexión" value={connection} options={[['connected', 'Conectado'], ['reconnecting', 'Reconectando'], ['disconnected', 'Sin conexión']]} onChange={setConnection} />
       <Seg label="Agrupar" value={grouping} options={[['estado', 'Estado'], ['proyecto', 'Proyecto']]} onChange={setGrouping} />
       <Seg label="Rail" value={rail} options={[['abierto', 'Abierto'], ['contraido', 'Contraído']]} onChange={setRail} />
-      <p className="v3sp-notes">
-        <span><b>Sesiones</b> · {noteOf(SESSION_SETS, sessions)}</span>
-        <span><b>Límites</b> · {noteOf(LIMIT_SETS, limits)}</span>
-        <span><b>Proyectos</b> · {noteOf(PROJECT_SETS, projects)}</span>
-      </p>
     </div>
+    <p data-v3={dir} className="v3sp-notes v3sp-notes--row">
+      <span><b>Sesiones</b> · {noteOf(SESSION_SETS, sessions)}</span>
+      <span><b>Límites</b> · {noteOf(LIMIT_SETS, limits)}</span>
+      <span><b>Proyectos</b> · {noteOf(PROJECT_SETS, projects)}</span>
+    </p>
     <div className="v3sp-cols">
       <section className="v3sp-col" aria-label="Hoy · producción">
         <div data-v3={dir} className="v3sp-col-head"><span>Hoy · producción</span><small>El rail real con los mismos datos</small></div>
@@ -284,10 +284,16 @@ export function ProjectsPage({ dir = 'a' }) {
     <div className="v3sp-trio">
       {columns.map(({ set, scenario, after }) => <section key={set.id} className="v3sp-trio-col" aria-label={set.label}>
         <div data-v3={dir} className="v3sp-cell-head"><span>{set.label}</span><small>{set.note}</small></div>
-        <p data-v3={dir} className="v3sp-tag">Hoy · producción</p>
-        <RailToday scenario={scenario} className="v3sp-frame--fixed" />
-        <p data-v3={dir} className="v3sp-tag">Después · v3</p>
-        <div data-v3={dir} className="v3sp-frame v3sp-after v3sp-frame--fixed"><SidebarV3 scenario={after} grouping="proyecto" /></div>
+        <div className="v3sp-pair">
+          <div className="v3sp-pair-side">
+            <p data-v3={dir} className="v3sp-tag">Hoy · producción</p>
+            <RailToday scenario={scenario} className="v3sp-frame--fixed" initialMenu="project" />
+          </div>
+          <div className="v3sp-pair-side">
+            <p data-v3={dir} className="v3sp-tag">Después · v3</p>
+            <div data-v3={dir} className="v3sp-frame v3sp-after v3sp-frame--fixed"><SidebarV3 scenario={after} grouping="proyecto" projectsOpen /></div>
+          </div>
+        </div>
       </section>)}
     </div>
   </div>;

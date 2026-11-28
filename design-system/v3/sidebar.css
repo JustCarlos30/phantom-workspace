@@ -47,7 +47,8 @@
 [data-v3] .ds-sb-title { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font: var(--t-control); text-overflow: ellipsis; white-space: nowrap; }
 [data-v3] .ds-sb-count { color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
 [data-v3] .ds-sb-chev { flex: none; color: var(--ink-3); transition: transform var(--ds-dur-2) var(--ds-ease); }
-[data-v3] .ds-sb-list { display: grid; margin: 0; padding: 0; list-style: none; }
+[data-v3] .ds-sb-list { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin: 0; padding: 0; overflow: hidden; list-style: none; }
+[data-v3] .ds-sb-list > li { min-width: 0; }
 
 /* Marca del proyecto: el círculo de producción a 20px (16px en el árbol). */
 [data-v3] .ds-sb-mark { display: inline-flex; flex: none; }
@@ -66,6 +67,7 @@
 /* Contraer: solo con el ratón encima o con foco dentro de la fila. */
 [data-v3] .ds-sb-collapse { flex: none; opacity: 0; }
 [data-v3] .ds-sb-brand:is(:hover, :focus-within) .ds-sb-collapse { opacity: 1; }
+[data-v3] .ds-sb-projects { max-height: calc(var(--ds-row-h) * 6); overflow-y: auto; padding-bottom: var(--ds-space-1); border-bottom: 1px solid var(--hairline); }
 [data-v3] .ds-sb-action { min-height: var(--ds-row-h); }
 [data-v3] .ds-sb-action > kbd { margin-left: auto; color: var(--ink-3); font: var(--t-micro); font-family: var(--mono); }
 /* El único número con color de la barra. */
@@ -93,12 +95,16 @@
 /* Fila de sesión: una línea; dos solo si te necesita. */
 [data-v3] .ds-sb-session { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
 [data-v3] .ds-sb-session[data-two] { min-height: var(--ds-sb-row-2); }
-[data-v3] .ds-sb-line { display: flex; align-items: center; gap: var(--ds-space-2); min-width: 0; }
+[data-v3] .ds-sb-session { padding-right: var(--ds-space-3); }
+[data-v3] .ds-sb-line {
+  display: grid; grid-template-columns: var(--ds-sb-dot) var(--ds-icon) minmax(0, 1fr) auto; align-items: center;
+  gap: var(--ds-space-2); min-width: 0; width: 100%;
+}
 [data-v3] .ds-sb-glyph { display: inline-flex; flex: none; color: var(--muted); }
 /* El reposo se retira un paso de tinta; trabajo y espera quedan en --ink. */
 [data-v3] .ds-sb-session:is([data-state="idle"], [data-state="offline"], [data-state="done"]) .ds-sb-title { color: var(--muted); }
 [data-v3] .ds-sb-session[aria-current="true"] .ds-sb-title { color: var(--ink); }
-[data-v3] .ds-sb-meta { flex: none; color: var(--ink-3); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-sb-meta { white-space: nowrap;color: var(--ink-3); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 [data-v3] .ds-sb-reason {
   overflow: hidden; padding-left: var(--ds-sb-indent); color: var(--muted); font: var(--t-support);
   text-overflow: ellipsis; white-space: nowrap;
