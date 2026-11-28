@@ -121,6 +121,8 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'playground.list': () => items([{ id: 'run-demo', runtime: 'node', status: 'done', output: 'Hola, catálogo' }]),
     'automation.list': () => items([]),
     'limits.read': () => ({ available: false, reason: 'Sin cuentas reales en el catálogo', items: [] }),
+    'relay.status': () => ({ settings: { auto: model.settings.quotaRelay?.auto === true, order: model.settings.quotaRelay?.order ?? ['codex', 'opencode'] }, claude: { exhausted: false, resetsAt: null }, target: null, targets: [], sessions: [] }),
+    'relay.run': () => ({ to: null, results: [] }),
     'review.projects': () => items([]),
     'mobile.status': () => ({ enabled: false, running: false, interfaces: [], devices: [], pending: [] }),
     'mobile.audit': () => ({ events: [] }),
