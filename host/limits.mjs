@@ -131,7 +131,31 @@ async function readCodex({ home, env, fetchImpl }) {
   }
 }
 
-export function createLimits({ home = os.homedir(), env = process.env, fetchImpl = globalThis.fetch, ttlMs = LIMITS_TTL_MS, retryMs = TRANSIENT_RETRY_MS, now = Date.now } = {}) {
+const FILE_MAX_AGE_MS = 10 * 60000;
+const FILE_LABELS = { five_hour: ['Sesión · 5 h', WINDOW_SESSION_S], seven_day: ['Semanal · todos los modelos', WINDOW_WEEK_S] };
+export const defaultStatePath = (env = process.env, home = os.homedir()) => path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'phantom-workspace', 'claude-rate-limits.json');
+
+export function createLimits({ home = os.homedir(), env = process.env, fetchImpl = globalThis.fetch, ttlMs = LIMITS_TTL_MS, retryMs = TRANSIENT_RETRY_MS, now = Date.now, statePath = defaultStatePath(env, home) } = {}) {
+  const fileWindows = () => {
+    const data = readJson(statePath);
+    const observed = Date.parse(data?.observedAt);
+    if (!Number.isFinite(observed) || !Array.isArray(data.windows)) return null;
+    const out = data.windows.filter(w => FILE_LABELS[w?.id] && Number.isFinite(w.percent)).map(w => ({ id: w.id, percent: w.percent, resetsAt: iso(w.resetsAt) }));
+    return out.length ? { observed, windows: out } : null;
+  };
+  const overlay = (id, value) => {
+    if (id !== 'claude' || !value?.available) return value;
+    const file = fileWindows();
+    if (!file || now() - file.observed > FILE_MAX_AGE_MS || file.observed <= (state.claude.loadedAt || 0)) return value;
+    const windows = [...(value.windows || [])];
+    for (const w of file.windows) {
+      const [label, windowSeconds] = FILE_LABELS[w.id];
+      const index = windows.findIndex(x => x.label === label);
+      const next = { ...(windows[index] || { id: w.id, severity: null }), label, percent: w.percent, resetsAt: w.resetsAt, windowSeconds };
+      if (index >= 0) windows[index] = next; else windows.push(next);
+    }
+    return { ...value, windows };
+  };
   const readers = { claude: readClaude, codex: readCodex };
   const state = Object.fromEntries(Object.keys(readers).map(id => [id, { value: null, good: null, goodAt: 0, nextAt: 0, hardUntil: 0, pending: null }]));
   const load = async id => {
@@ -157,9 +181,9 @@ export function createLimits({ home = os.homedir(), env = process.env, fetchImpl
     return s.pending;
   };
   const listeners = new Set();
-  let lastKey = null, timer = null, running = false;
+  let lastKey = null, timer = null, running = false, watcher = null, debounce = null;
   const keyOf = providers => JSON.stringify(providers.map(p => [p.id, p.available, p.status, p.stale === true, p.plan, p.limitReached === true, p.updatedAt ?? null, (p.windows || []).map(w => [w.id, w.label, w.percent, w.resetsAt])]));
-  const snapshot = () => ({ observedAt: new Date(now()).toISOString(), providers: Object.keys(readers).map(id => state[id].value).filter(Boolean) });
+  const snapshot = () => ({ observedAt: new Date(now()).toISOString(), providers: Object.keys(readers).map(id => overlay(id, state[id].value)).filter(Boolean) });
   const notify = () => {
     const data = snapshot();
     const key = keyOf(data.providers);
@@ -192,11 +216,32 @@ export function createLimits({ home = os.homedir(), env = process.env, fetchImpl
         return one(id);
       }));
       notify();
-      return { observedAt: new Date(now()).toISOString(), providers };
+      return { observedAt: new Date(now()).toISOString(), providers: providers.map((p, i) => overlay(Object.keys(readers)[i], p)) };
     },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-    start() { if (running) return; running = true; tick(); },
-    stop() { running = false; if (timer) { clearTimeout(timer); timer = null; } },
+    start() {
+      if (running) return;
+      running = true;
+      try {
+        const dir = path.dirname(statePath), file = path.basename(statePath);
+        fs.mkdirSync(dir, { recursive: true });
+        watcher = fs.watch(dir, (_event, name) => {
+          if (name && String(name) !== file) return;
+          clearTimeout(debounce);
+          debounce = setTimeout(() => { debounce = null; if (running) notify(); }, 100);
+          debounce.unref?.();
+        });
+        watcher.on?.('error', () => {});
+        watcher.unref?.();
+      } catch { watcher = null; }
+      tick();
+    },
+    stop() {
+      running = false;
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (debounce) { clearTimeout(debounce); debounce = null; }
+      if (watcher) { try { watcher.close(); } catch {} watcher = null; }
+    },
     async poke() {
       if (!running) return;
       const t = now();
