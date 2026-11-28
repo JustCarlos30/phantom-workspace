@@ -462,8 +462,10 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
   assert.equal(rootDeclarations(canvas, '--trace-duration')[0], '5.6s');
   assert.equal(rootDeclarations(canvas, '--working-head')[0], '#e2ff7a');
-  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) linear infinite/);
-  assert.doesNotMatch(trace, /drop-shadow|trace-error|steps\(|pulse-success|pulse-attention|pulse-turn/);
+  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) steps\(134\) infinite/);
+  assert.match(trace, /will-change: transform/);
+  assert.match(trace, /contain: strict/);
+  assert.doesNotMatch(trace, /drop-shadow|trace-error|pulse-success|pulse-attention|pulse-turn/);
   assert.match(trace, /stroke-dasharray: var\(--L\) calc\(100px - var\(--L\)\)/);
   assert.match(trace, /\.studio-concentration[\s\S]*animation-play-state: paused/);
   assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
