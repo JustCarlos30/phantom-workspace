@@ -416,6 +416,36 @@ test('a 320 px el permiso pendiente se ve completo con sus tres acciones dentro 
   results.push('A 320 px el permiso pendiente con Rechazar/Siempre/Aprobar queda completamente visible dentro del hilo (alto mínimo 160 px), sin desborde horizontal y con el compositor a la vista.');
 });
 
+test('cada proyecto es un grupo colapsable con cuenta, abierto si algo lo necesita, y se pliega con el botón', async () => {
+  const page = await render({ width: 900 });
+  const broken = region(page, /^Se rompió/);
+  const toggle = broken.getByRole('button', { name: /Alfa · pagos/ });
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'abierto por defecto: tiene algo roto');
+  assert.match(await toggle.innerText(), /\d/, 'el botón lleva la cuenta');
+  const before = await broken.locator('.oh-row').count();
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.ok(await broken.locator('.oh-row').count() < before, 'plegar oculta sus filas');
+  await toggle.click();
+  assert.equal(await broken.locator('.oh-row').count(), before);
+  await close(page);
+  results.push('Cada proyecto de «Se rompió»/«Te necesita» es un botón con aria-expanded y cuenta, abierto por defecto si tiene algo roto o que te necesita; plegarlo oculta sus filas.');
+});
+
+test('los contadores topan en 99+ con el total exacto en title y la lista plegable limita a 6 filas', async () => {
+  const { formatCount, collapseRows } = await import('../src/hooks/attention-levels.mjs');
+  assert.equal(formatCount(150), '99+');
+  assert.equal(formatCount(99), '99');
+  const rows = Array.from({ length: 30 }, (_, index) => index);
+  assert.deepEqual([collapseRows(rows).visible.length, collapseRows(rows).hidden], [6, 24]);
+  assert.equal(collapseRows(rows, { expanded: true }).visible.length, 30);
+  const source = fs.readFileSync('src/components/OrchestratorHub.jsx', 'utf8');
+  assert.match(source, /className="oh-count"[^>]*title=\{plural\(broken[^}]*\}>\{formatCount\(broken\)\}/);
+  assert.match(source, /className="oh-count"[^>]*title=\{plural\(pending[^}]*\}>\{formatCount\(pending\)\}/);
+  assert.match(source, /Mostrar \{hidden\} más/);
+  results.push('Contadores .oh-count con formatCount (99+) y total exacto en title y aria-label; filas por proyecto con collapseRows (6 + «Mostrar N más»).');
+});
+
 async function until(check, ms = 5000) {
   const end = Date.now() + ms;
   while (!await check()) {

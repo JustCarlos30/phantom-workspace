@@ -1,6 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alertFacts, trackAlerts, planNotifications, pendingCount } from './desktop-alerts.mjs';
+import { alertFacts, trackAlerts, planNotifications, pendingCount, createAlertClaims, alertClaims } from './desktop-alerts.mjs';
+
+test('claim: primera vez true y luego false dentro de la ventana', () => {
+  const c = createAlertClaims({ windowMs: 1000 });
+  assert.equal(c.claim('n1', 0), true);
+  assert.equal(c.claim('n1', 500), false);
+});
+
+test('claim: tras la ventana vuelve a permitirse', () => {
+  const c = createAlertClaims({ windowMs: 1000 });
+  c.claim('n1', 0);
+  assert.equal(c.claim('n1', 1000), true);
+});
+
+test('claim: nodos distintos no se bloquean entre sí', () => {
+  const c = createAlertClaims();
+  assert.equal(c.claim('a', 0), true);
+  assert.equal(c.claim('b', 0), true);
+});
+
+test('claim: nodeId vacío nunca bloquea y existe instancia compartida', () => {
+  const c = createAlertClaims();
+  assert.equal(c.claim('', 0), true);
+  assert.equal(c.claim('', 1), true);
+  assert.equal(c.claim(undefined, 1), true);
+  assert.equal(typeof alertClaims.claim, 'function');
+});
 
 const ws = (over = {}) => ({ id: 'w1', name: 'Apolo', nodes: [], attention: [], ...over });
 const merge = (failure, over = {}) => ({ id: `a-${failure}`, source: 'incorporaciones', ref: 'req1', nodeId: 'n1', failure, branch: 'feat/x', eventKey: `merge:req1:${failure}:abc`, ...over });

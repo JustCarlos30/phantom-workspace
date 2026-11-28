@@ -1,6 +1,22 @@
 import React from 'react';
 import { AlertCircle, Ban, Check, ChevronRight, CircleDot, CircleHelp, Clock, Compass, Cpu, GitMerge, ListChecks, Network, Pencil, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { primaryState } from '../hooks/attention-levels.mjs';
 import '../terminal-journey.css';
+
+// Estado principal del nodo (su pulso) cuando el contenedor ya lo pinta: cabecera en el mapa, píldora en foco.
+export const NodeStateContext = React.createContext(null);
+
+const PULSE_STATUS = { 'pulse-attention': 'attention', 'pulse-turn': 'turn', 'pulse-error': 'error', 'pulse-success': 'done', 'pulse-working': 'working' };
+const LEVEL_KEY = { approval: 'permission', review: 'turn', completed: 'done', idle: 'rest' };
+const levelKey = value => LEVEL_KEY[value] || value;
+
+// Un solo estado por nodo: Bloqueante > Revisión > Actividad > reposo. En empate conserva el estado propio y su texto.
+export function nodeStatus(status, pulse) {
+  const node = PULSE_STATUS[pulse];
+  if (!node) return status || null;
+  if (!status) return node;
+  return primaryState([levelKey(status), levelKey(node)]) === levelKey(status) ? status : node;
+}
 
 // Recorrido de una terminal a partir de terminalJourney(): franja de fases, actividad con antigüedad y detalle plegable.
 // Presentación pura; no hay botones propios: los controles existentes de la tarjeta se conservan en sus consumidores.
@@ -24,12 +40,17 @@ function statusText(statusLabel, phases, blocker) {
   return label.startsWith(`${current} · `) ? label.slice(current.length + 3) : label;
 }
 
-export default function TerminalJourney({ view, compact = false }) {
+// stateShown: el contenedor ya muestra la palabra de estado; aquí queda solo para lectores y la línea enseña el paso o detalle.
+export default function TerminalJourney({ view, compact = false, stateShown }) {
   const [open, setOpen] = React.useState(false);
   const bodyId = React.useId();
+  const nodeState = React.useContext(NodeStateContext);
   if (!view) return null;
+  const hideStatus = stateShown ?? !!nodeState;
   const { tone, statusLabel, activity, phases = [], blocker } = view;
-  const shown = statusText(statusLabel, phases, blocker);
+  const residue = statusText(statusLabel, phases, blocker);
+  const shown = hideStatus ? '' : residue;
+  const detail = hideStatus && !activity && residue.includes(' · ') ? residue.slice(residue.indexOf(' · ') + 3) : '';
   const technical = activity?.detail && activity.detail !== activity.label ? activity.detail : '';
   const rows = [];
   if (compact) for (const phase of phases) if (phase.detail) rows.push([phase.label, phase.detail]);
@@ -38,7 +59,7 @@ export default function TerminalJourney({ view, compact = false }) {
   if (blocker?.retryAt) rows.push(['Reintento', blocker.retryAt]);
   if (blocker?.commands?.length) rows.push([blocker.commands.length === 1 ? 'Comando' : 'Comandos', blocker.commands, true]);
   if (technical) rows.push(['Técnico', technical, true]);
-  return <section className="tj" data-tone={tone} data-compact={compact ? 'true' : undefined} aria-label="Recorrido de la terminal">
+  return <section className="tj" data-tone={tone} data-compact={compact ? 'true' : undefined} data-state-shown={hideStatus ? 'true' : undefined} aria-label="Recorrido de la terminal">
     <div className="tj-line">
       <strong className={shown ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown || statusLabel}</strong>
       {phases.length > 0 && <ol className="tj-strip" aria-label="Fases">
@@ -52,6 +73,7 @@ export default function TerminalJourney({ view, compact = false }) {
         <span className="tj-now-label">{activity.label}</span>
         {activity.age && <span className="tj-age">· hace {activity.age}</span>}
       </p>}
+      {detail && <p className="tj-now" title={detail}><span className="tj-now-label">{detail}</span></p>}
       {rows.length > 0 && <button type="button" className="tj-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(value => !value)}>Detalles<ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /></button>}
     </div>
     {activity?.warning && <p className="tj-warning">{activity.warning}</p>}

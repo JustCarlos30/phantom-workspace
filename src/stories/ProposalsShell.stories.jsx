@@ -46,7 +46,6 @@ function RailToday() {
     <div className="brand"><span>Phantom<span>Workspace</span></span><button className="rail-collapse icon-button" aria-label="Contraer barra lateral" title="Contraer barra lateral" aria-expanded="true"><PanelLeftClose size={16} /></button></div>
     <ProjectSwitcher projects={[workspace]} active={workspace} open={false} onOpenChange={noop} onSelect={noop} onOpenFolder={noop} />
     <Spaces spaces={spaces} nodes={railNodes} active={null} open={false} onOpenChange={noop} onSelect={noop} onCreate={noop} onRename={noop} onRemove={noop} />
-    <button className="rail-attention needs-you" aria-label="Te necesitan, 1 pendiente" aria-expanded="false"><ActivityIcon size={20} /><span>Te necesitan</span><b>1</b></button>
     <SidebarPanels nodes={railNodes} types={types} selected={['s-work']} sessions={rowSessions} onJump={noop} onFocus={noop} onSearch={noop} onMap={noop} />
     <div className="rail-bottom"><div className="rail-system"><span className="host-indicator connected" role="status"><i />Conectado</span><button className="icon-button" aria-label="Dictar" title="Dictar"><Mic size={15} /></button><button className="icon-button" title="Configuración" aria-label="Configuración"><Settings2 size={15} /></button></div></div>
   </div>;
@@ -97,7 +96,7 @@ function TopToday() {
   return <div className="px-shell-top">
     <header className="workspace-header">
       <div className="workspace-identity"><div className="breadcrumb"><Folder size={15} /><span>Proyectos</span><ChevronRight size={13} /><div className="project-name-editor"><button title="Renombrar proyecto · no mueve la carpeta">{workspace.name}<Pencil size={11} /></button></div></div><div className="workspace-path">{workspace.canonicalPath}</div></div>
-      <div className="header-controls"><span className="save-state"><Check size={12} />Guardado</span><button className="search-command"><Search size={15} /><span>Buscar o ejecutar</span><kbd>Ctrl K</kbd></button><button className="icon-button phantom-chat-toggle" data-tone="idle" aria-label="Abrir Phantom" aria-pressed="false"><Ghost size={17} /></button><button className="icon-button attention-button" aria-label="Te necesitan, 1 pendiente"><Bell size={17} /><i /></button><button className="icon-button" title="Herramientas del proyecto" aria-label="Herramientas del proyecto"><PanelLeftClose size={18} /></button></div>
+      <div className="header-controls"><span className="save-state"><Check size={12} />Guardado</span><button className="search-command"><Search size={15} /><span>Buscar o ejecutar</span><kbd>Ctrl K</kbd></button><button className="icon-button phantom-chat-toggle" data-tone="idle" aria-label="Abrir Phantom" aria-pressed="false"><Ghost size={17} /></button><button className="icon-button" title="Herramientas del proyecto" aria-label="Herramientas del proyecto"><PanelLeftClose size={18} /></button></div>
     </header>
   </div>;
 }

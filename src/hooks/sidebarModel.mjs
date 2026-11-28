@@ -1,5 +1,6 @@
 import { timeOf, ago } from './activityModel.mjs';
 import { planSummary } from './plan-view.mjs';
+import { collapseRows } from './attention-levels.mjs';
 
 const providerLabels = { claude: 'Claude', opencode: 'OpenCode', codex: 'Codex', terminal: 'Terminal' };
 
@@ -79,6 +80,33 @@ export function groupSessionRows(rows = []) {
   return sessionGroups
     .map((group, index) => ({ ...group, rows: rows.filter(row => sessionPriority(row) === index) }))
     .filter(group => group.rows.length);
+}
+
+// Scale: a group shows its first rows and the selected one; past ten sessions
+// every row becomes a single compact line.
+export const RAIL_ROW_LIMIT = 6;
+export const RAIL_COMPACT_AFTER = 10;
+export const railDensity = count => (count > RAIL_COMPACT_AFTER ? 'compact' : 'normal');
+
+export function visibleSessionRows(rows = [], { expanded = false, selected = [], limit = RAIL_ROW_LIMIT } = {}) {
+  const collapsible = collapseRows(rows, { limit }).hidden > 0;
+  const { visible, hidden } = collapseRows(rows, { limit, expanded });
+  if (!hidden) return { visible, hidden: 0, collapsible };
+  const shown = new Set(visible);
+  const pinned = rows.filter(row => !shown.has(row) && selected.includes(row.id));
+  return { visible: [...visible, ...pinned], hidden: hidden - pinned.length, collapsible };
+}
+
+const statusWords = [
+  [/permiso|confiar/i, 'Permiso'], [/pregunta|respuesta/i, 'Pregunta'], [/error|fall|código/i, 'Error'],
+  [/bloque/i, 'Bloqueada'], [/turno|termin/i, 'Terminó'], [/cerrad/i, 'Cerrada'],
+  [/conexión|perdida/i, 'Desconectada'], [/desconocid/i, 'Desconocido'],
+];
+export function statusWord(row) {
+  const label = row?.statusLabel || '';
+  const match = statusWords.find(([pattern]) => pattern.test(label));
+  if (match) return match[1];
+  return row?.needsYou ? 'Atención' : row?.tone === 'working' ? 'Trabajando' : 'Reposo';
 }
 
 // Ctrl+Shift+F: every panel of the project, terminals classified by what they

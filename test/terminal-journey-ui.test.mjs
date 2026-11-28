@@ -15,7 +15,9 @@ let browser, bundle;
 const contents = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import TerminalJourney from './src/components/TerminalJourney.jsx';
+import TerminalJourney, { NodeStateContext, nodeStatus } from './src/components/TerminalJourney.jsx';
+import { AgentState, effectiveStatus } from './src/components/TerminalCard.jsx';
+import { TerminalActivityStatus } from './src/components/ActivityNotch.jsx';
 import { terminalJourney } from './src/hooks/terminal-journey.mjs';
 import './src/styles.css';
 import './src/studio.css';
@@ -31,6 +33,24 @@ window.mountJourney = ({ width, phase, round = 0, blocker = null, compact = fals
   host.style.width = width + 'px';
   root = createRoot(host);
   root.render(<div className="pc-journey"><TerminalJourney view={view} compact={compact} /></div>);
+};
+window.nodeStatus = nodeStatus;
+// Composición de un nodo terminal: en el mapa la cabecera lleva el estado y la tarjeta no pinta píldora (nodeState);
+// en foco la cabecera no lleva etiqueta y la píldora usa el pulso del nodo por NodeStateContext.
+window.mountNode = ({ width, layout, pulse, panelState, agent }) => {
+  const view = terminalJourney({ node: { id: 'synthetic', data: { agent: { ...agent, updatedAt: at(12) } } }, now: NOW });
+  const status = effectiveStatus(agent, undefined);
+  const host = document.getElementById('fixture');
+  host.style.width = width + 'px';
+  root = createRoot(host);
+  root.render(<div className="synthetic-node">
+    <div className="node-header">{layout === 'canvas' && <TerminalActivityStatus panelState={panelState} />}</div>
+    <NodeStateContext.Provider value={{ pulse }}>
+      {layout === 'canvas'
+        ? <div className="pt-journey"><TerminalJourney view={view} compact stateShown /></div>
+        : <><div className="pt-bar-identity">{status && <AgentState agent={agent} status={status} />}</div><div className="pt-journey"><TerminalJourney view={view} /></div></>}
+    </NodeStateContext.Provider>
+  </div>);
 };
 `;
 
@@ -66,7 +86,7 @@ const SCENARIOS = {
   unknown: { phase: 'blocked', round: 1, blocker: { category: 'invented', autonomy: 'invented', summary: 'Motivo sintético.', remedy: '', commands: [], retryAt: '' } },
 };
 
-async function render(scenario, width) {
+async function render(scenario, width, node = null) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 600 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(7000);
   const errors = [], requests = [];
@@ -76,7 +96,7 @@ async function render(scenario, width) {
   await page.addStyleTag({ content: bundle.outputFiles.find(file => file.path.endsWith('.css')).text });
   await page.addStyleTag({ content: 'body.app-shell { margin: 0; min-width: 0; display: block; } #fixture { box-sizing: border-box; max-width: 100%; }' });
   await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text });
-  await page.evaluate(options => window.mountJourney(options), { ...SCENARIOS[scenario], width });
+  await page.evaluate(([mount, options]) => window[mount](options), node ? ['mountNode', { ...node, width }] : ['mountJourney', { ...SCENARIOS[scenario], width }]);
   await page.locator('.tj').waitFor();
   page.check = () => { assert.deepEqual(errors, []); assert.deepEqual(requests, [], 'Render estrictamente offline'); };
   return page;
@@ -206,4 +226,65 @@ test('sin overflow horizontal a 260, 320 y 880 px', async () => {
     await page.close();
   }
   results.push('Sin overflow horizontal a 260, 320 y 880 px (reparación y bloqueado con Detalles abierto)');
+});
+
+// Un solo estado por nodo: el agente se declaró «working» pero el nodo pide permiso (pulse-attention).
+const CONTRADICTION = { pulse: 'pulse-attention', panelState: 'attention', agent: { status: 'working', step: 'Editando src/synthetic-node.mjs' } };
+const visibleLabels = page => page.locator('.panel-state, .pt-state, .tj-status').evaluateAll(list => list
+  .filter(el => !el.classList.contains('tj-sr') && el.getBoundingClientRect().width > 1 && getComputedStyle(el).visibility !== 'hidden')
+  .map(el => el.textContent.trim()));
+
+test('precedencia del estado principal: Bloqueante > Revisión > Actividad > reposo', async () => {
+  const page = await render('checks', 880);
+  const cases = [
+    ['working', 'pulse-attention', 'attention'], ['turn', 'pulse-attention', 'attention'], ['working', 'pulse-turn', 'turn'],
+    ['approval', 'pulse-turn', 'approval'], ['approval', 'pulse-working', 'approval'], ['idle', 'pulse-working', 'working'],
+    ['working', 'pulse-working', 'working'], ['review', 'pulse-turn', 'review'], ['blocked', 'pulse-attention', 'blocked'],
+    ['working', 'pulse-success', 'done'], ['working', '', 'working'], [null, 'pulse-error', 'error'], [null, '', null],
+  ];
+  const got = await page.evaluate(list => list.map(([status, pulse]) => window.nodeStatus(status, pulse)), cases);
+  assert.deepEqual(got, cases.map(item => item[2]));
+  page.check();
+  await page.close();
+  results.push('Precedencia: un nodo que pide permiso nunca queda en «Trabajando»; en empate se conserva el texto propio');
+});
+
+test('en el mapa la cabecera es la única etiqueta de estado y el recorrido no repite la palabra', async () => {
+  const page = await render(null, 520, { ...CONTRADICTION, layout: 'canvas' });
+  assert.deepEqual(await visibleLabels(page), ['Te necesita']);
+  assert.equal(await page.locator('.pt-state').count(), 0, 'la tarjeta no pinta píldora cuando la cabecera ya muestra el estado');
+  const status = page.locator('.tj-status');
+  assert.equal(await status.getAttribute('role'), 'status');
+  assert.match(await status.getAttribute('class'), /\btj-sr\b/);
+  assert.equal(await status.textContent(), 'Trabajando', 'la palabra queda para lectores de pantalla');
+  const tj = await box(page.locator('.tj')), step = await box(page.locator('.tj-now-label'));
+  assert.equal(await page.locator('.tj-now-label').textContent(), 'Editando src/synthetic-node.mjs');
+  assert.ok(Math.abs(step.x - tj.x) <= 1, `el paso arranca a la izquierda (${step.x} vs ${tj.x})`);
+  await page.screenshot({ path: `${artifacts}/nodo-mapa-520.png` });
+  page.check();
+  await page.close();
+  results.push('Mapa: solo «Te necesita» visible; .tj-status solo para lectores y el paso actual alineado a la izquierda');
+});
+
+test('en foco la píldora es el único indicador y usa el mismo estado principal', async () => {
+  const page = await render(null, 880, { ...CONTRADICTION, layout: 'focus' });
+  assert.equal(await page.locator('.panel-state').count(), 0);
+  assert.deepEqual(await visibleLabels(page), ['Te necesita']);
+  assert.match(await page.locator('.pt-state').getAttribute('class'), /\bis-approval\b/);
+  const labels = new Set(await visibleLabels(page));
+  assert.ok(labels.size <= 1, `etiquetas de estado distintas: ${[...labels]}`);
+  page.check();
+  await page.close();
+  results.push('Foco: la píldora dice «Te necesita» (no «Trabajando») y no hay otra etiqueta visible');
+});
+
+test('el nodo pasa su estado a la tarjeta y oculta la etiqueta de cabecera solo en foco', () => {
+  const card = fs.readFileSync('src/components/TerminalCard.jsx', 'utf8');
+  const node = fs.readFileSync('src/components/canvas/CanvasNode.jsx', 'utf8');
+  assert.match(card, /\{state && !nodeState && <AgentState /);
+  assert.match(card, /stateShown=\{!!\(nodeState \|\| state\)\}/);
+  assert.match(node, /<TerminalCard [^>]*nodeState=\{state\}/);
+  assert.match(node, /\{!\(isFocused && plainTerminal\) && <TerminalActivityStatus /);
+  assert.match(node, /<NodeStateContext\.Provider value=\{nodeState\}>/);
+  results.push('Fuente: CanvasNode pasa el estado principal a TerminalCard y la tarjeta no recalcula su píldora');
 });

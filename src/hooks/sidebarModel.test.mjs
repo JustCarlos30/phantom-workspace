@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionRows, groupSessionRows, providerOf, sessionTitle } from './sidebarModel.mjs';
+import { buildSessionRows, groupSessionRows, providerOf, sessionTitle, railDensity, statusWord, visibleSessionRows, RAIL_ROW_LIMIT } from './sidebarModel.mjs';
 
 const terminal = (id, provider = 'claude', title = 'Terminal', data = {}) => ({
   id, type: 'terminal', title, data: { chat: { provider }, ...data },
@@ -155,6 +155,62 @@ test('groupSessionRows is consistent with buildSessionRows ordering', () => {
   const nodes = ['a', 'b', 'c', 'd'].map(id => terminal(id));
   const { rows } = buildSessionRows(nodes, { b: { tone: 'working' }, c: { needsYou: true } });
   assert.deepEqual(groupSessionRows(rows).flatMap(group => group.rows.map(r => r.id)), rows.map(r => r.id));
+});
+
+const many = n => Array.from({ length: n }, (_, i) => row(`s${i}`));
+
+test('density turns compact only past ten sessions', () => {
+  assert.equal(railDensity(0), 'normal');
+  assert.equal(railDensity(10), 'normal');
+  assert.equal(railDensity(11), 'compact');
+  assert.equal(railDensity(90), 'compact');
+});
+
+test('a long group shows the first six rows and counts the rest', () => {
+  assert.equal(RAIL_ROW_LIMIT, 6);
+  const rows = many(90);
+  const { visible, hidden, collapsible } = visibleSessionRows(rows);
+  assert.deepEqual(visible.map(r => r.id), ['s0', 's1', 's2', 's3', 's4', 's5']);
+  assert.equal(hidden, 84);
+  assert.equal(collapsible, true);
+});
+
+test('expanded groups show every row and stay collapsible', () => {
+  const rows = many(12);
+  const result = visibleSessionRows(rows, { expanded: true });
+  assert.equal(result.visible.length, 12);
+  assert.equal(result.hidden, 0);
+  assert.equal(result.collapsible, true);
+});
+
+test('short groups are never collapsed, not even for a single extra row', () => {
+  for (const n of [0, 3, 6, 7]) {
+    const result = visibleSessionRows(many(n));
+    assert.equal(result.visible.length, n);
+    assert.equal(result.hidden, 0);
+    assert.equal(result.collapsible, false);
+  }
+  assert.deepEqual(visibleSessionRows(), { visible: [], hidden: 0, collapsible: false });
+});
+
+test('the selected row stays visible beyond the limit without reordering the rest', () => {
+  const rows = many(20);
+  const { visible, hidden } = visibleSessionRows(rows, { selected: ['s15', 's2'] });
+  assert.deepEqual(visible.map(r => r.id), ['s0', 's1', 's2', 's3', 's4', 's5', 's15']);
+  assert.equal(hidden, 13);
+});
+
+test('status words reduce the label to one word by meaning', () => {
+  for (const [label, word] of [
+    ['Pide permiso', 'Permiso'], ['Pide confiar en la carpeta', 'Permiso'], ['Te hizo una pregunta', 'Pregunta'],
+    ['Terminó · tu turno', 'Terminó'], ['Falló', 'Error'], ['Cerrada · código 1', 'Error'], ['Bloqueada', 'Bloqueada'],
+    ['Cerrada', 'Cerrada'], ['Sin conexión', 'Desconectada'], ['Sesión perdida', 'Desconectada'], ['Estado desconocido', 'Desconocido'],
+  ]) assert.equal(statusWord({ statusLabel: label }), word, label);
+  assert.equal(statusWord({ statusLabel: 'Verificando', tone: 'working' }), 'Trabajando');
+  assert.equal(statusWord({ statusLabel: 'Revisión', needsYou: true }), 'Atención');
+  assert.equal(statusWord({ statusLabel: 'En espera', tone: 'unknown' }), 'Reposo');
+  assert.equal(statusWord(), 'Reposo');
+  for (const label of ['Pide permiso', 'Terminó · tu turno', 'Sin conexión']) assert.doesNotMatch(statusWord({ statusLabel: label }), /\s/);
 });
 
 test('building rows does not mutate inputs', () => {

@@ -1,6 +1,6 @@
 /* Global Orquestador section. Tokens from studio.css / canvas-ui.css only. */
 /* The only box is the surface: object material, masked 1 px ring and chrome shadow. */
-.oh-surface { position: fixed; inset: 56px 16px 16px; z-index: 70; max-width: 920px; margin: 0 auto; border-radius: var(--r-isle); background-color: var(--surface); background-image: var(--object-fill); box-shadow: var(--shadow-chrome); container-type: inline-size; }
+.oh-surface { min-height: 0; overflow: hidden; position: fixed; inset: 56px 16px 16px; z-index: 70; max-width: 920px; margin: 0 auto; border-radius: var(--r-isle); background-color: var(--surface); background-image: var(--object-fill); box-shadow: var(--shadow-chrome); container-type: inline-size; }
 .oh-surface::before {
   content: ""; position: absolute; inset: 0; z-index: 3;
   border-radius: inherit; padding: var(--object-ring-width); pointer-events: none;
@@ -10,7 +10,7 @@
   -webkit-mask-composite: xor; mask-composite: exclude;
 }
 
-.oh { display: flex; flex-direction: column; min-width: 0; height: 100%; color: var(--ink); border-radius: inherit; overflow: hidden; }
+.oh { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--ink); border-radius: inherit; overflow: hidden; }
 .oh * { box-sizing: border-box; }
 .oh p, .oh h2, .oh h3, .oh h4, .oh ul { margin: 0; padding: 0; }
 .oh ul { list-style: none; }
@@ -35,6 +35,10 @@
 .oh-project { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .oh-project-name { font: var(--t-micro); color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
 .oh-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.oh-project-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--target); padding: 0; border: 0; border-radius: var(--r-row); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.oh-project-toggle:hover { color: var(--ink); }
+.oh-project-label { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.oh-more { align-self: flex-start; }
 
 .oh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-radius: var(--r-row); background: transparent; min-width: 0; }
 .oh-row:hover { background: var(--fill-2); }
@@ -95,7 +99,7 @@
 .oh-msg-error { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: var(--t-support); color: var(--danger); overflow-wrap: anywhere; }
 
 /* Thread: the orchestrator's conversation on an opaque well, 720 px column (hilo classes live in chat.css). */
-.oh-thread, .oh-thread-line { flex: none; min-width: 0; }
+.oh-thread, .oh-thread-line { flex: none; min-width: 0; min-height: 0; max-height: 40%; overflow-y: auto; }
 .oh-thread { display: flex; flex-direction: column; max-height: 40%; overflow-y: auto; padding-inline: 24px; background: var(--well-terminal); }
 .oh-thread > * { width: 100%; max-width: var(--composer-max); margin-inline: auto; }
 .oh-thread-toggle { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--target); padding: 0; border: 0; background: transparent; color: var(--muted); font: var(--t-control); text-align: left; cursor: pointer; }

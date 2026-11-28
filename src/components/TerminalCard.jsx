@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, GitBranch, Folder, RotateCcw } from 'lucide-react';
 import { ProviderTile, providerKey } from './Glyphs';
 import { AGENT_LABELS } from './AgentIdentity';
@@ -10,7 +10,7 @@ import { CopyButton } from './CopyButton';
 import { ModeSwitch } from './ChatCard';
 import EmptyState from './EmptyState.jsx';
 import PlanPhases from './PlanPhases';
-import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
+import TerminalJourney, { NodeStateContext, TerminalDelegates, nodeStatus } from './TerminalJourney.jsx';
 import TouchedFiles from './TouchedFiles.jsx';
 
 const LINE_HEIGHT = 22;
@@ -45,12 +45,17 @@ export function effectiveStatus(agent, screenState) {
   return screenState === 'working' ? 'working' : null;
 }
 
+const NODE_LABELS = { attention: 'Te necesita', error: 'Error', failed: 'Error' };
+
+// Dentro de un nodo, la píldora usa el estado principal (nodeStatus): nunca dice «Trabajando» si el nodo te necesita.
 export function AgentState({ agent, status = agent?.status || 'idle', reason = null }) {
-  if (['done', 'completed', 'finished'].includes(status) || (agent?.run?.phase === 'completed' && !['approval', 'turn', 'working', 'blocked', 'failed', 'error'].includes(status))) {
+  const node = useContext(NodeStateContext);
+  if (node) status = nodeStatus(status, node.pulse);
+  if (['done', 'completed', 'finished'].includes(status) || (agent?.run?.phase === 'completed' && !['approval', 'turn', 'attention', 'working', 'blocked', 'failed', 'error'].includes(status))) {
     return <span className="pt-state is-done"><i aria-hidden="true" />Terminó</span>;
   }
-  const label = status === 'approval' && reason === 'trust' ? 'Pide confiar en la carpeta' : SCREEN_LABELS[status] || AGENT_LABELS[status] || AGENT_LABELS.idle;
-  return <span className={`pt-state is-${status}`}><i aria-hidden="true" />{label}</span>;
+  const label = status === 'approval' && reason === 'trust' ? 'Pide confiar en la carpeta' : NODE_LABELS[status] || SCREEN_LABELS[status] || AGENT_LABELS[status] || AGENT_LABELS.idle;
+  return <span className={`pt-state is-${status === 'attention' ? 'approval' : status}`}><i aria-hidden="true" />{label}</span>;
 }
 
 export function locationOf(node, workspace) {
@@ -124,7 +129,7 @@ export function RunProgress({ run, workspaceId, api, notify }) {
   </section>;
 }
 
-export default function TerminalCard({ node, workspace, api, notify, overview = false, connected = true, enabled = true, reviewOnly = false, onOpen, onRelaunch }) {
+export default function TerminalCard({ node, workspace, api, notify, overview = false, connected = true, enabled = true, reviewOnly = false, nodeState = null, onOpen, onRelaunch }) {
   const card = useRef(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -165,10 +170,10 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
     <div className="pt-card-identity">
       {!overview && <ModeSwitch node={node} workspace={workspace} api={api} notify={notify} />}
       {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
-      {state && <AgentState agent={agent} status={state} reason={tail?.screenReason} />}
+      {state && !nodeState && <AgentState agent={agent} status={state} reason={tail?.screenReason} />}
       {overview && <span className="pt-card-session"><i className={`status-dot ${status}`} aria-hidden="true" />{sessionLabel(status, preparing)}</span>}
       {overview && agent.step && <p className="pt-card-step" title={agent.step}>{agent.step}</p>}
-      {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={{ ...journey, blocker: null }} compact /></div>}
+      {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={{ ...journey, blocker: null }} compact stateShown={!!(nodeState || state)} /></div>}
       {!overview && agent.run && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
       {overview && <PlanPhases plan={node.data?.plan} compact />}
     </div>

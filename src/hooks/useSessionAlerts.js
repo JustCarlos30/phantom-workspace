@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { pulseState } from './terminalBorderState.mjs';
+import { LEVELS, attentionLevel } from './attention-levels.mjs';
+import { alertClaims } from './desktop-alerts.mjs';
 import { chatAlertPulse, sessionAlert } from './sessionAlerts.mjs';
 
 let audio;
@@ -51,7 +53,13 @@ export function useSessionAlerts(nodes, activity, connected, notify, chat = null
       const pulse = isChat ? chatAlertPulse(node, chat) : pulseState(node, session);
       const result = sessionAlert(previous.current.get(node.id), { enabled: !!node.data?.watchAlerts, connected, identity, ready, pulse });
       if (result.state) next.set(node.id, result.state);
-      if (result.alert) { notifyRef.current?.(`${node.title}: ${labels[result.alert]}.`, result.alert === 'pulse-error' ? 'error' : ''); sound(node.id); }
+      if (result.alert) {
+        if (alertClaims.claim(node.id, Date.now())) {
+          const blocking = result.alert === 'pulse-error' && attentionLevel(result.alert) === LEVELS.BLOCKING;
+          notifyRef.current?.(`${node.title}: ${labels[result.alert]}.`, blocking ? 'error' : '');
+        }
+        sound(node.id);
+      }
     }
     previous.current = next;
   }, [nodes, activity, connected, chat]);

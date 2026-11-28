@@ -3,6 +3,7 @@ import { Ban, Bell, Check, CheckCircle2, CircleDot, Clock, GitBranch, GitMerge, 
 import { PhantomFace } from './Glyphs.jsx';
 import EmptyState from './EmptyState.jsx';
 import { STUCK_STEPS, ago, excerptLines, freshness, leadNeed, waiting } from '../hooks/activityModel.mjs';
+import { collapseRows, countTitle, formatCount, groupByReason } from '../hooks/attention-levels.mjs';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 
 export function TerminalActivityStatus({ session, compact = false, panelState }) {
@@ -30,13 +31,15 @@ export default function ActivityNotch({ activity, open, onToggle, buttonRef, ide
   const fresh = freshness(activity);
   const count = activity.needs.length, working = workingCount(activity);
   const status = fresh.state === 'offline' ? 'Sin conexión' : fresh.state === 'loading' && !count ? 'Cargando…' : count ? 'Te necesitan' : working ? `${working} en curso` : 'Todo en orden';
-  const shown = count > 0 && fresh.state !== 'offline';
+  const shown = count > 0 && fresh.state !== 'offline', busy = !shown && working > 0 && fresh.state !== 'offline';
+  const total = countTitle(count, 'pendiente', 'pendientes');
   const lead = leadNeed(activity), leadText = lead ? `${lead.where && lead.where !== lead.headline ? `${lead.where}: ` : ''}${lead.headline}${lead.at ? ` · ${ago(lead.at, activity.now)}` : ''}` : '';
   return <div className="activity-strip" role="group" aria-label="Te necesitan">
-    <button ref={buttonRef} className={`activity-notch ${shown ? 'needs-you' : ''}`} aria-label={shown ? `Te necesitan, ${count} ${count === 1 ? 'pendiente' : 'pendientes'}, ${leadText}` : status} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
+    <button ref={buttonRef} className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} aria-label={shown ? `Te necesitan, ${total}${leadText ? `, ${leadText}` : ''}` : status} title={shown ? total : undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
       {identity ? <PhantomFace mood={activityMood(activity)} size={28} data-identity="dock" /> : <CircleDot className="notch-state-fallback" size={16} aria-hidden="true" />}
+      {busy && <i className="notch-working" aria-hidden="true" />}
       <strong>{status}</strong>
-      {shown && <b className="notch-count">{count}</b>}
+      {shown && <b className="notch-count" title={total}>{formatCount(count)}</b>}
       {fresh.failing.length > 0 && <i className="notch-dot" role="img" aria-label={STALE} title={STALE} />}
     </button>
   </div>;
@@ -63,8 +66,31 @@ function Row({ kind, title, code, meta = [], expanded, onOpen, detail, children 
   </li>;
 }
 function Group({ id, title, total, children }) {
-  return <section aria-labelledby={id}><h2 id={id}>{title}{total > 0 && <b className="activity-total">{total}</b>}</h2><ul className="activity-list">{children}</ul></section>;
+  return <section aria-labelledby={id}><h2 id={id}>{title}{total > 0 && <b className="activity-total" title={String(total)}>{formatCount(total)}</b>}</h2><ul className="activity-list">{children}</ul></section>;
 }
+
+// Past eight rows a section groups by cause: one header per reason, the first
+// open, six rows each and the rest behind «Mostrar N más».
+const GROUP_AFTER = 8;
+const reasonOf = item => (item.target === 'terminal' ? item.headline : item.label || item.headline) || 'Otros';
+function ReasonGroups({ id, items, row }) {
+  const [toggled, setToggled] = useState({}), [more, setMore] = useState({});
+  return groupByReason(items, reasonOf, (_, key) => key).map((group, index) => {
+    const open = group.key in toggled ? toggled[group.key] : index === 0, listId = `${id}-reason-${index}`;
+    const { visible, hidden } = collapseRows(group.items, { expanded: !!more[group.key] });
+    const total = countTitle(group.items.length, 'elemento', 'elementos');
+    return <li key={group.key} className="activity-reason">
+      <button type="button" className="activity-reason-head" aria-expanded={open} aria-controls={listId} aria-label={`${group.label}, ${total}`} onClick={() => setToggled(state => ({ ...state, [group.key]: !open }))}>
+        <span>{group.label}</span><b className="activity-total" title={total}>{formatCount(group.items.length)}</b>
+      </button>
+      <ul id={listId} className="activity-list" hidden={!open}>
+        {visible.map(row)}
+        {hidden > 0 && <li className="activity-more"><button type="button" className="activity-link" aria-expanded={false} onClick={() => setMore(state => ({ ...state, [group.key]: true }))}>Mostrar {hidden} más</button></li>}
+      </ul>
+    </li>;
+  });
+}
+const byReason = (id, items, row) => items.length > GROUP_AFTER ? <ReasonGroups id={id} items={items} row={row} /> : items.map(row);
 
 const dotsAt = count => { const n = Math.min(count, 4); return Array.from({ length: n }, (_, i) => n === 1 ? 135 : 70 + (i * 130) / (n - 1)); };
 function ConflictLanes({ item }) {
@@ -156,13 +182,13 @@ export function ActivityTray({ activity, workspace, api, notify, filter = 'needs
       <h1 className="sr-only">{count ? <>Te necesitan <b>{count}</b></> : 'Todo en orden'}</h1>
       <button className="icon-button" aria-label="Cerrar" title="Cerrar" onClick={onClose}><X size={16} /></button>
     </header>
-    <nav className="activity-filters" aria-label="Vista">{tabs.map(([id, name, total]) => <button key={id} type="button" data-tab={id} aria-pressed={view === id} onClick={() => onFilter(id)}><span>{name}</span>{total > 0 && <b>{total}</b>}</button>)}</nav>
+    <nav className="activity-filters" aria-label="Vista">{tabs.map(([id, name, total]) => <button key={id} type="button" data-tab={id} aria-pressed={view === id} onClick={() => onFilter(id)}><span>{name}</span>{total > 0 && <b title={String(total)}>{formatCount(total)}</b>}</button>)}</nav>
     <div className="activity-body">
       <div className="activity-tray-scroll">
         {!activity.connected && <p className="activity-note" role="status">Sin conexión.</p>}
         {activity.connected && failing && <p className="activity-note" role="status">{STALE}. <button type="button" className="activity-link" onClick={activity.retry}>Reintentar</button></p>}
         {view === 'needs' && <>
-          {count > 0 && <Group id="activity-now" title="Decide ahora">{now.map(item => <Row key={item.key} kind={item.need} title={item.headline} meta={[item.context, waiting(item.at, activity.now)]} expanded={opened === item.key} onOpen={() => setOpenKey(item.key)} detail={<>
+          {count > 0 && <Group id="activity-now" title="Decide ahora">{byReason('activity-now', now, item => <Row key={item.key} kind={item.need} title={item.headline} meta={[item.context, waiting(item.at, activity.now)]} expanded={opened === item.key} onOpen={() => setOpenKey(item.key)} detail={<>
             {item.need === 'conflict' && <ConflictLanes item={item} />}
             {opened === item.key && <>
             {item.excerpt && <TerminalExcerpt item={item} api={api} activity={activity} />}
@@ -187,7 +213,7 @@ export function ActivityTray({ activity, workspace, api, notify, filter = 'needs
             {group.items.length > 5 && <p className="activity-copy">y {group.items.length - 5} más</p>}
             </>}
           </>} />)}{hiddenStuck.length > 0 && <li className="activity-more"><button type="button" className="activity-link" aria-expanded={allCauses} onClick={() => setAllCauses(!allCauses)}>{allCauses ? 'Ver menos' : `${hiddenStuck.length} ${hiddenStuck.length === 1 ? 'causa más' : 'causas más'} · ${hiddenStuck.reduce((sum, group) => sum + group.count, 0)} ${hiddenStuck.reduce((sum, group) => sum + group.count, 0) === 1 ? 'tarea' : 'tareas'}`}</button></li>}</Group>}
-          {later.length > 0 && <Group id="activity-later" title="Cuando puedas">{later.map(item => <Row key={item.key} kind={item.need} title={item.headline} meta={[item.context]}>{tidy(item)}</Row>)}</Group>}
+          {later.length > 0 && <Group id="activity-later" title="Cuando puedas">{byReason('activity-later', later, item => <Row key={item.key} kind={item.need} title={item.headline} meta={[item.context]}>{tidy(item)}</Row>)}</Group>}
           {!count && !stuck.length && !later.length && <EmptyState className="activity-empty" size="compact" icon={CheckCircle2} description="Aquí aparecerá lo que necesite una decisión tuya." />}
         </>}
         {view === 'progress' && (activity.current.length

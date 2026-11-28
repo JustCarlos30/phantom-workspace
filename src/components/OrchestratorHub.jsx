@@ -11,6 +11,7 @@ import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
 import { useVoiceDraft } from './VoiceProvider';
+import { collapseRows, formatCount } from '../hooks/attention-levels.mjs';
 import '../orchestrator-hub.css';
 
 const DRAFT_KEY = 'orchestrator-hub';
@@ -25,8 +26,8 @@ function countLabel(pending, broken) {
 
 function Counts({ pending, broken }) {
   return <>
-    {broken > 0 && <span className="oh-count" data-tone="danger" aria-hidden="true">{broken}</span>}
-    {pending > 0 && <span className="oh-count" data-tone="attention" aria-hidden="true">{pending}</span>}
+    {broken > 0 && <span className="oh-count" data-tone="danger" aria-hidden="true" title={plural(broken, 'cosa rota', 'cosas rotas')}>{formatCount(broken)}</span>}
+    {pending > 0 && <span className="oh-count" data-tone="attention" aria-hidden="true" title={plural(pending, 'te necesita', 'te necesitan')}>{formatCount(pending)}</span>}
   </>;
 }
 
@@ -69,16 +70,29 @@ function Row({ row, tone, now, handlers, primary }) {
   </li>;
 }
 
+// One project's rows as a collapsible group. Open by default when it has something broken or that needs you.
+function ProjectRows({ project, rows, title, tone, now, handlers, primary }) {
+  const [open, setOpen] = useState(project.broken.length + project.needsYou.length > 0);
+  const [all, setAll] = useState(false);
+  const { visible, hidden } = collapseRows(rows, { expanded: all });
+  const listId = `oh-rows-${tone}-${project.workspaceId}`;
+  return <div className="oh-project">
+    <h4 className="oh-project-name"><button type="button" className="oh-project-toggle" data-oh-nav="" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+      {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+      <span className="oh-project-label">{project.name}</span><span className="oh-group-count" title={plural(rows.length, 'elemento', 'elementos')}>{formatCount(rows.length)}</span>
+    </button></h4>
+    {open && <ul id={listId} className="oh-rows" aria-label={`${title} · ${project.name}`}>{visible.map((row, index) => <Row key={row.id} row={row} tone={tone} now={now} handlers={handlers} primary={primary && index === 0} />)}</ul>}
+    {open && hidden > 0 && <button type="button" className="oh-link oh-more" data-oh-nav="" onClick={() => setAll(true)}>Mostrar {hidden} más</button>}
+  </div>;
+}
+
 function Group({ id, title, tone, projects, pick, now, handlers, primary = false }) {
   const withRows = projects.filter(project => pick(project).length > 0);
   const total = withRows.reduce((n, project) => n + pick(project).length, 0);
   if (!total) return null;
   return <section className="oh-group" data-tone={tone} aria-labelledby={id}>
-    <h3 id={id} className="oh-group-title">{title}<span className="oh-group-count">{total}</span></h3>
-    {withRows.map((project, at) => <div key={project.workspaceId} className="oh-project">
-      <h4 className="oh-project-name">{project.name}</h4>
-      <ul className="oh-rows" aria-label={`${title} · ${project.name}`}>{pick(project).map((row, index) => <Row key={row.id} row={row} tone={tone} now={now} handlers={handlers} primary={primary && at === 0 && index === 0} />)}</ul>
-    </div>)}
+    <h3 id={id} className="oh-group-title">{title}<span className="oh-group-count" title={plural(total, 'elemento', 'elementos')}>{formatCount(total)}</span></h3>
+    {withRows.map((project, at) => <ProjectRows key={project.workspaceId} project={project} rows={pick(project)} title={title} tone={tone} now={now} handlers={handlers} primary={primary && at === 0} />)}
   </section>;
 }
 
@@ -95,7 +109,7 @@ function SupervisorLine({ data, now }) {
 function Projects({ projects, now, handlers }) {
   return <section className="oh-group" aria-labelledby="oh-projects">
     <h3 id="oh-projects" className="oh-group-title">Por proyecto</h3>
-    <ul className="oh-fine" aria-label="Estado por proyecto">{projects.map(project => {
+    <ul className="oh-fine" aria-label="Estado por proyecto">{[...projects].sort((a, b) => (b.broken.length > 0) - (a.broken.length > 0) || (b.needsYou.length > 0) - (a.needsYou.length > 0)).map(project => {
       const open = project.broken.length + project.needsYou.length;
       return <li key={project.workspaceId} className="oh-fine-item">
         <div className="oh-fine-line">

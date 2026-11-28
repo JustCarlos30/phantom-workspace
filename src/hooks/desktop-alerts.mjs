@@ -112,6 +112,24 @@ export function planNotifications(fresh, { focused = false } = {}) {
   return { toasts: [], native: items.map(toNative) };
 }
 
+// Registro de reclamaciones: un evento por nodo se señala una vez por ventana.
+// Un nodeId vacío nunca bloquea.
+export function createAlertClaims({ windowMs = 4000 } = {}) {
+  const claimed = new Map();
+  return {
+    claim(nodeId, now = Date.now()) {
+      if (!nodeId) return true;
+      for (const [id, at] of claimed) if (now - at >= windowMs) claimed.delete(id);
+      const at = claimed.get(nodeId);
+      if (at !== undefined && now - at < windowMs) return false;
+      claimed.set(nodeId, now);
+      return true;
+    }
+  };
+}
+
+export const alertClaims = createAlertClaims();
+
 export function pendingCount(facts) {
   return array(facts).length;
 }

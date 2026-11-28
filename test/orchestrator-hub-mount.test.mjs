@@ -37,15 +37,13 @@ test('cabecera, riel y pestaña «Agentes» enlazan con la sección', () => {
   assert.match(chat, /onClick=\{onOpenOrchestrator\}>Abrir orquestador</);
 });
 
-test('Te necesitan conserva rail-attention y needs-you como clases separadas', () => {
-  const button = app.match(/<button className=\{`rail-attention[^`]*`\}/)?.[0];
-  assert.ok(button, 'botón «Te necesitan» del riel');
-  assert.match(button, /rail-attention \$\{activity\.needs\.length \? 'needs-you' : ''\}/);
-  assert.doesNotMatch(app, /rail-attention\$\{/);
-  // Evaluada la plantilla real con y sin pendientes, las clases quedan separadas.
-  const className = needs => `rail-attention ${needs ? 'needs-you' : ''}`.trim().split(/\s+/);
-  assert.deepEqual(className(1), ['rail-attention', 'needs-you']);
-  assert.deepEqual(className(0), ['rail-attention']);
+test('«Ahora» del dock es el único contador global: sin rail-attention ni campana', () => {
+  assert.doesNotMatch(app, /rail-attention/);
+  assert.doesNotMatch(app, /attention-button/);
+  const dock = app.match(/<div key="create-dock"[^>]*className=\{`create-dock activity-dock[^`]*`\}>\s*<ActivityNotch\b[^\n]*\/>/)?.[0];
+  assert.ok(dock, 'ActivityNotch sigue montado en el dock');
+  assert.match(dock, /onToggle=\{toggleActivity\}/);
+  assert.match(app, /if \(id === 'next-attention'\)/);
 });
 
 test('los avisos de escritorio usan la navegación entre proyectos, sin esperas fijas', () => {

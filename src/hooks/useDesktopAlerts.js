@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { alertFacts, pendingCount, planNotifications, trackAlerts } from './desktop-alerts.mjs';
+import { alertClaims, alertFacts, pendingCount, planNotifications, trackAlerts } from './desktop-alerts.mjs';
 
 const MAX_SUPERVISOR = 50;
 
@@ -50,7 +50,9 @@ export function useDesktopAlerts(subscribe, state, notify) {
     const result = trackAlerts(seen.current, facts);
     seen.current = result.seen;
     const focused = !document.hidden && document.hasFocus();
-    const plan = planNotifications(result.fresh, { focused });
+    const now = Date.now();
+    const fresh = result.fresh.filter(f => alertClaims.claim(f.nodeId, now) || !focused);
+    const plan = planNotifications(fresh, { focused });
     for (const text of plan.toasts) notify(text);
     for (const item of plan.native) {
       const payload = { title: item.title.slice(0, 120), target: item.target };
