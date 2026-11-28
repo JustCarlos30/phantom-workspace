@@ -49,17 +49,16 @@ export function isMaterial(ev, sub) {
   if ((card || integration) && ev.ownerNodeId === sub.id && workerRule()) return true;
   if (sub.role === 'orchestrator') {
     if (ev.audience !== 'workspace') return false;
-    if (ev.alert) return ev.alert === 'unattended';
-    if (card && !ev.parentId) {
-      if (ORCH_CARD.has(ev.status)) return true;
-      const p = ev.progress;
-      return !!p && ((p.total > 0 && p.done === p.total) || p.blocked > 0);
-    }
+    if (ev.alert) return ev.alert === 'unattended' && ev.suggestedAction === 'review-integration';
     return integration && ORCH_INTEGRATION.has(ev.status);
   }
   if (sub.role === 'assistant') {
     if (ev.escalated) return true;
     if (ev.alert) return ev.alert === 'unattended';
+    if (card && ev.audience === 'workspace' && !ev.parentId && (ev.status === 'blocked' || ev.status === 'failed')) {
+      const a = ev.blocker?.autonomy;
+      if (a === 'ask_user' || a === 'human') return true;
+    }
     return integration && (ev.status === 'conflict' || ev.status === 'failed');
   }
   return false;
