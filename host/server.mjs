@@ -36,9 +36,9 @@ import { createSleepInhibitor } from './sleep-inhibit.mjs';
 import { createTaskRegistry } from './task-registry.mjs';
 import { createTaskActivityClient } from './task-activity-client.mjs';
 import { createEventDelivery } from './event-delivery.mjs';
-import { renderNotice } from './event-notice.mjs';
+import { renderNotice, priorRepairsFor } from './event-notice.mjs';
 import { createTaskProjection } from '../shared/task-activity.mjs';
-import { classifyBlocker } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
 import { createHostEvents, authorize as authorizeEvents, EVENTS_METHOD, TRACE_RENDERER_METHODS, traceParams, publicTraceAgent, authorizeTraceRead, sanitizeTraceRecords } from './workspace-events.mjs';
 import { createAgentTraceStore, isTraceModel, clipTrace } from './agent-traces.mjs';
 import { traceRootId } from './agent-trace-adapters.mjs';
@@ -340,7 +340,11 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     file:path.join(dataDir,'event-delivery.json'),
     // Card status events without alert are covered by the legacy notice unless the activity stream is live.
     subscribe:(filter,listener)=>hostEvents.subscribe(filter,ev=>{if(ev?.kind==='card'&&!ev.alert&&!streaming(ev.workspaceId))return;if(ev?.kind==='card'&&ev.alert==='stalled'&&runWatch.tracks(ev.entityId))return;listener(ev);}),
-    render:({sub,events})=>renderNotice({sub,events,lookup:id=>registry.get(id)}),
+    // El conteo es el del nodo al renderizar: el desfase solo puede darse cuando la tarjeta no tiene run registrado.
+    render:({sub,events})=>renderNotice({sub,events,lookup:id=>registry.get(id),priorSelfRepairs:taskId=>{
+      let agent;try{agent=wakeNode(deliveryTarget(sub))?.data?.agent;}catch{}
+      return priorRepairsFor(agent,taskId);
+    }}),
     ready:async sub=>{try{return deliveryReady(sub);}catch{return false;}},
     deliver:async({sub,message})=>{
       if(closingPromise)return {retry:true,reason:'El host se cierra'};
@@ -370,7 +374,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
           const workspaceIds=store.state.workspaces.filter(v=>v.id===w.id||(v.integration?.enabled&&!v.hidden&&!v.archived)).map(v=>v.id);
           want.set(n.id,{id:n.id,role:'orchestrator',workspaceId:w.id,...(assistantId?{parentId:assistantId}:{}),filter:{workspaceIds,ownerNodeIds:[n.id],audiences:['workspace','owner']}});
         }else{
-          const parentId=orchestrator?.id??assistantId;
+          const parentId=assistantId??orchestrator?.id;
           want.set(n.id,{id:n.id,role:'worker',workspaceId:w.id,...(parentId?{parentId}:{}),filter:{workspaceIds:[w.id],ownerNodeIds:[n.id],audiences:['owner','workspace']}});
         }
       }
