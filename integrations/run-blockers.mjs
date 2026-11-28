@@ -46,6 +46,17 @@ const RULES = [
   { test: /APIError|modelo no soportado|motor no soportado|unsupported model|model[^\n]{0,40}not supported|not supported[^\n]{0,40}model/i, category: 'engine' },
 ];
 
+export const MAX_SELF_REPAIRS = 2;
+const ESCALATION_PREFIX = `${MAX_SELF_REPAIRS} reparaciones automáticas agotadas. `;
+
+// Pure: after MAX_SELF_REPAIRS consecutive autonomous repairs, an 'orchestrator' blocker becomes 'ask_user'.
+export function escalateBlocker(blocker, priorSelfRepairs = 0) {
+  if (!blocker || blocker.autonomy !== 'orchestrator' || !(priorSelfRepairs >= MAX_SELF_REPAIRS)) return blocker;
+  return { ...blocker, autonomy: 'ask_user',
+    summary: clean(ESCALATION_PREFIX + blocker.summary, 300),
+    remedy: 'Pregunta al usuario cómo seguir (corregir de nuevo, aceptar o descartar) y no crees otro contrato sin su respuesta.' };
+}
+
 export function classifyBlocker(reason, task, now = Date.now()) {
   const text = clean(reason, 2000);
   const id = typeof task?.id === 'string' && TASK_ID.test(task.id) ? task.id : null;
