@@ -348,7 +348,7 @@ Estados de una rama, y solo estos: Trabajando · Sin guardar · Lista · En cola
 
 La variante automática pasa a sólida con `.active`, `aria-pressed`, `aria-current`, `aria-expanded` o fila seleccionada. `variant="line"` fuerza línea y `active` fuerza sólido. Las insignias del rail fijan línea: seleccionar no cambia la silueta ni su tinta blanca. Reutilizan `ProviderGlyph`/`ShellIcons`, a 18 px/trazo 1,75, sin asterisco ni emblema genérico. El glifo de cabecera de un panel seleccionado/enfocado conserva su comportamiento previo.
 
-Lucide continúa en controles auxiliares: 14 px/trazo 2, 16 px/trazo 1,75 y 20 px/trazo 1,5; las cabeceras de herramientas conservan ajustes de 18 px. Los SVG decorativos son `aria-hidden`; el nombre accesible lo aporta el control.
+Lucide continúa en controles auxiliares: 14 px/trazo 2, 16 px/trazo 1,75 y 20 px/trazo 1,5; las cabeceras de herramientas conservan ajustes de 18 px. La escala completa de iconos es 12/14/16/18/20 (24 o más solo en ilustraciones de estado vacío o identidad) y la protege `test/icon-scale.test.mjs`. Los SVG decorativos son `aria-hidden`; el nombre accesible lo aporta el control.
 
 ## Lienzo y chrome
 
