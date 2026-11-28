@@ -22,8 +22,6 @@
 .app-shell .search-command { height: 32px; margin: 0 4px 0 8px; padding: 0 6px 0 12px; gap: 8px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); box-shadow: var(--shadow-rim); color: var(--muted); font: var(--t-support); }
 .app-shell .search-command:hover { background: var(--fill-3); color: var(--ink); }
 .app-shell .search-command kbd { height: 20px; padding: 0 7px; border-radius: var(--r-pill); background: var(--fill-2); color: inherit; font: var(--t-micro); }
-/* A pending notice is state: an amber mark, with a ring against the matte plane. */
-.app-shell .attention-button i { top: 3px; right: 3px; width: 8px; height: 8px; background: var(--attention); box-shadow: 0 0 0 2px var(--surface-2); }
 
 /* ---------- Canvas navigation: one pill of round controls ---------- */
 .app-shell .canvas-navigation { height: 48px; padding: 0 8px; gap: 2px; border-radius: var(--r-isle); }
@@ -83,6 +81,9 @@
 .app-shell .canvas-node > .node-header .icon-button:is(.active, [aria-expanded="true"]) { opacity: 1; background: var(--fill-3); box-shadow: var(--shadow-rim); }
 .app-shell .canvas-node > .node-header .icon-button:last-child:hover { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
 
+/* ---------- Toasts: top right under the header, clear of the minimap and zoom ---------- */
+.app-shell .toast-stack { top: var(--top-clear); right: var(--gutter); bottom: auto; }
+
 /* ---------- Floating menus follow the same curve family ---------- */
 .app-shell :is(.canvas-popover, .tool-picker, .panel-index, .context-menu, .activity-tray, .attention-tray) { border-radius: var(--r-isle); }
 
@@ -98,8 +99,8 @@
 .app-shell .activity-dock[data-fit="tight"] { gap: 6px; }
 .app-shell .activity-dock[data-fit="tight"] .dock-main { gap: 4px; overflow-x: auto; }
 .app-shell .activity-dock[data-fit="tight"] .dock-main > i { margin: 0 2px; }
-.app-shell:not(.rail-collapsed) .activity-dock[data-fit="tight"] .activity-strip { display: none; }
-.app-shell:not(.rail-collapsed) .activity-dock[data-fit="tight"] .dock-main { margin-left: 0; }
+/* «Ahora» is the one global count: it stays in the dock at every rail state and width. */
+.app-shell .activity-dock .activity-strip { display: flex; }
 .app-shell .canvas .canvas-view-controls .canvas-navigation:is([data-fit="compact"], [data-fit="tight"]) button:is([aria-label="Alejar"], [aria-label="Acercar"]) { display: none; }
 .app-shell .canvas .canvas-view-controls .canvas-navigation:is([data-fit="compact"], [data-fit="tight"]) > i { width: 4px; }
 .app-shell .canvas .canvas-view-controls .canvas-navigation[data-fit="tight"] button:is([aria-label="Herramienta de mano"], [aria-label="Gestos y atajos del canvas"]),
@@ -160,7 +161,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes shell-slide-in {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(-8px); }
     to { opacity: 1; transform: none; }
   }
   .toast-stack .toast { animation: shell-slide-in var(--dur-pop) var(--ease-spring) both; }

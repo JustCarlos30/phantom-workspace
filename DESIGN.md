@@ -152,9 +152,22 @@ Este documento describe las etapas 1–5 de [docs/design-v2.md](docs/design-v2.m
 
 ## Reglas
 
+### Atención y escala (2026-11-27)
+
+Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la interfaz aguanta sus límites (25 proyectos, 25+ sesiones, 90+ pendientes, 30 tareas). Material opaco, sin blur ni `backdrop-filter`.
+
+- Niveles y canal: **N3 Bloqueante** (pide permiso o decisión, bloqueado, error que detiene): aro y etiqueta ámbar del panel y contador «Ahora». **N2 Revisión** (terminó, espera tu turno): etiqueta del panel, sin ámbar. **N1 Actividad** (trabajando): lima `--working` en la marca, sin contador. **N0 Ruido** (pasos y logs): solo dentro de la sesión, nunca en chrome.
+- Una señal por evento y canal: el mismo pendiente no se repite en cabecera del nodo, grupo, contador y toast.
+- La píldora «Ahora» del dock es el único contador global de «te necesitan»; está en el dock con el rail visible, contraído o compacto. El rail conserva solo la lista de sesiones y la cabecera no tiene campana.
+- Contadores del rail y de la píldora «Ahora» topados en «99+»; el total exacto va en `title` y en el nombre accesible. La Bandeja del orquestador conserva su propio contador.
+- Grupos del rail y de la bandeja de actividad colapsables; a partir de 6 elementos se muestran los primeros y «Mostrar N más».
+- Con más de 10 sesiones el rail pasa a densidad compacta.
+- Con más de 8 pendientes la bandeja se agrupa por causa.
+- Toasts: máximo 3 visibles, arriba a la derecha bajo la cabecera (`--top-clear`), sin tapar minimapa ni zoom.
+
 ### Paleta negra y menús (2026-11-16)
 
-- Atención: `--attention #f5c04a`. Lo que te necesita no pinta superficies: el ámbar identifica la etiqueta y el aro exterior del panel, y las marcas compactas existentes del rail, dock y campana. Sin velos ni píldoras ámbar. En la bandeja, los discos de icono son `--fill-2` con el icono en el tono del estado. Ámbar significa intervención requerida; lima `--working #c6f135` significa trabajo real. Ámbar se distingue del verde apagado de éxito `#65ba83` y del rojo de error.
+- Atención: `--attention #f5c04a`. Lo que te necesita no pinta superficies: el ámbar identifica la etiqueta y el aro exterior del panel, y las marcas compactas existentes del rail y el dock. Sin velos ni píldoras ámbar. En la bandeja, los discos de icono son `--fill-2` con el icono en el tono del estado. Ámbar significa intervención requerida; lima `--working #c6f135` significa trabajo real. Ámbar se distingue del verde apagado de éxito `#65ba83` y del rojo de error.
 - La misma restricción rige en todos los paneles, incluidos terminal, chat, referencias, Skills y voz, también mediante aliases (`--warning`, `--tone`, `--pc-caution`). Los pozos no reciben lavados ni bordes ámbar. Las excepciones son el aro exterior enmascarado del panel (E2) y el disco de estado del rail (E3), nunca sus superficies. Atención no dibuja halos ni ondas de fondo. Las categorías de Configuración usan insignias OKLCH estables (E4), sin teñir el grupo. Los switches activos son `--on` marfil con indicador `--on-ink` oscuro. Verde de éxito significa éxito real (o adiciones en un diff), nunca selección o acción armada. Acento inicial/cursor: `#f2f0eb`; tecla primaria: `#ece6d8`. Las preferencias personales, sus migraciones y ANSI se conservan.
 
 Escalera E1: lienzo `#020203` < pozo `#040405` < base de objeto `#0b0b0c`; relleno interior `#111113`, selección de fila `#1d1d20`. Rail, paneles, inspector, dock y flotantes comparten degradado vertical `#151518` → `#0b0b0d` con luz cenital tenue arriba-izquierda (`--object-sheen`), aro degradado de 1 px y sombra negra de contacto. El pozo es más oscuro que el objeto, no que el lienzo.
