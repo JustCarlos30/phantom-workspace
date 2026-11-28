@@ -168,7 +168,7 @@ export class Branches {
   }
 
   async handle(method, p) {
-    if (method === 'branch.overview') return this.overview(this.store.getWorkspace(p.workspaceId));
+    if (method === 'branch.overview') { if (p.fresh) this.merges.polling.invalidate(); return this.overview(this.store.getWorkspace(p.workspaceId)); }
     this.merges.polling.invalidate();
     try { return await this.act(method, p); }
     finally { this.merges.polling.invalidate(); }

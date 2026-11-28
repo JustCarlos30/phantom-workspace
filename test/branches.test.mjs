@@ -30,6 +30,21 @@ test('branch polling shares concurrent work and host mutations invalidate object
   assert.equal(calls, 2, 'a host mutation forces new Git work');
 });
 
+test('branch.overview shares reads within DISPLAY_TTL unless fresh is requested', async () => {
+  let rounds = 0;
+  const polling = new GitPolling(async () => '0\t0');
+  const base = { source: '/repo', branch: 'main', oid: 'a'.repeat(40) };
+  const w = { id: 'fresh', nodes: [] };
+  const branches = new Branches({ store: { getWorkspace: () => w }, terminals: { sessions: [] }, merges: { polling } });
+  branches.repository = async () => { rounds++; return { base, trees: [], branches: [] }; };
+  await branches.overview(w); await branches.overview(w);
+  assert.equal(rounds, 1);
+  await branches.handle('branch.overview', { workspaceId: w.id });
+  assert.equal(rounds, 1, 'without fresh the cache is kept');
+  await branches.handle('branch.overview', { workspaceId: w.id, fresh: true });
+  assert.equal(rounds, 2, 'fresh forces a new read');
+});
+
 test('Ramas: every branch and worktree is visible, and integration never loses work', async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-branches-'))), repository = path.join(root, 'repository'), dataDir = path.join(root, 'state');
   fs.mkdirSync(repository);

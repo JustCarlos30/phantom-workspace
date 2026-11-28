@@ -60,7 +60,7 @@ export async function main(args = process.argv.slice(2), env = process.env, call
   // A worktree of the project lives outside its folder: match it through the branch overview instead.
   const w = state.workspaces.find(w => folder === w.canonicalPath || folder.startsWith(w.canonicalPath + path.sep)) ?? state.workspaces.find(w => w.id === state.activeWorkspaceId);
   if (!w) throw new Error('No encontré el proyecto en Phantom Workspace. Usa --workspace RUTA.');
-  const workspaceId = w.id, overview = async () => { const data = await call('branch.overview', { workspaceId }); if (!data.available) throw new Error(data.reason || 'Ramas no disponible'); return data; };
+  const workspaceId = w.id, overview = async () => { const data = await call('branch.overview', { workspaceId, fresh: true }); if (!data.available) throw new Error(data.reason || 'Ramas no disponible'); return data; };
   const need = (count, exact = true) => { if (exact ? ids.length !== count : ids.length < count) throw new Error(USAGE); };
 
   if (action === 'status') {
