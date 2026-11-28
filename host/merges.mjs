@@ -16,6 +16,8 @@ const line = (value, label, max) => { text(value, label, max); assert(!/[\x00-\x
 const count = value => value ? value.split('\n').length : 0;
 
 export const IMMUTABLE_TTL = 10 * 60 * 1000;
+// Only for view reads (status/overview polls); never for mutating or integration paths.
+export const DISPLAY_TTL = 3000;
 
 export class GitPolling {
   constructor(execute = git) { this.entries = new Map(); this.active = 0; this.waiters = []; this.execute = execute; }
@@ -128,7 +130,7 @@ export class Merges {
 
   status(w, requestId) {
     const key = JSON.stringify(['merge.status', w, requestId, this.terminals.sessions.map(({ nodeId, status }) => [nodeId, status])]);
-    return this.polling.read(key, () => this.readStatus(w, requestId), 0);
+    return this.polling.read(key, () => this.readStatus(w, requestId), DISPLAY_TTL);
   }
   async readStatus(w, requestId) {
     const git = (cwd, args) => this.polling.git(cwd, args);

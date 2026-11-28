@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHost } from '../host/server.mjs';
 import { GUARD_MARKER, mergeToken, integrationPolicy } from '../host/merge-guard.mjs';
 import { main as agent } from '../scripts/agent.mjs';
-import { Merges, GitPolling, IMMUTABLE_TTL } from '../host/merges.mjs';
+import { Merges, GitPolling, IMMUTABLE_TTL, DISPLAY_TTL } from '../host/merges.mjs';
 
 const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { const value = await fn(); if (value) return value; await new Promise(r => setTimeout(r, 30)); } throw new Error('Timed out'); };
 // Git as a process of a given terminal would run it: only the environment tells the guard who is asking.
@@ -413,9 +413,28 @@ test('queue view marks failed entries whose commit is already in the base as int
   assert.equal(queue.find(i => i.id === 'r').integrated, false);
   assert.equal(queue.find(i => i.id === 'q').integrated, null, 'queued entries are not checked');
   git('merge', '--ff-only', 'worker');
-  merges.polling.clear?.();
+  merges.polling.invalidate();
   queue = (await merges.status(workspace)).queue;
   assert.equal(queue.find(i => i.id === 'r').integrated, true);
+});
+
+test('status reads are shared and cached for DISPLAY_TTL, and invalidate forces a fresh read', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const merges = new Merges({ store: { state: { workspaces: [] } }, terminals: { sessions: [] } });
+  let reads = 0;
+  merges.readStatus = async () => ({ n: ++reads });
+  const w = { id: 'w' };
+  const [a, b] = await Promise.all([merges.status(w), merges.status(w)]);
+  assert.equal(reads, 1); assert.equal(a, b);
+  t.mock.timers.tick(DISPLAY_TTL - 1);
+  await merges.status(w);
+  assert.equal(reads, 1);
+  t.mock.timers.tick(1);
+  await merges.status(w);
+  assert.equal(reads, 2);
+  merges.polling.invalidate();
+  await merges.status(w);
+  assert.equal(reads, 3);
 });
 
 test('the guard never replaces hooks it does not own, and policies name each role', async t => {
