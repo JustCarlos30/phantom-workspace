@@ -6,7 +6,7 @@ export const BACKGROUNDS = [
   ['plain', 'Grafito', 'Sin atmósfera, solo espacio'],
   ['ascii', 'Medusas ASCII', 'Medusas multicolor que ascienden, dibujadas en ASCII'],
 ];
-export const ACCENTS = [['blue', 'Azul', '#5b9cff'], ['orange', 'Naranja', '#f3a45b'], ['green', 'Verde', '#65ba83'], ['red', 'Rojo', '#f27670'], ['ivory', 'Marfil', '#f2f0eb']];
+export const ACCENTS = [['blue', 'Azul', '#5b9cff'], ['orange', 'Naranja', '#f3a45b'], ['green', 'Verde', '#65ba83'], ['red', 'Rojo', '#f27670'], ['ivory', 'Marfil', '#ededed']];
 const VERSION = 4;
 const retiredAccents = { lilac: 'blue', iris: 'blue', mint: 'green', amber: 'orange', rose: 'red', cyan: 'blue' };
 export const defaults = { background: 'plain', accent: 'ivory', grid: true, intensity: 55, image: '', gengar: false, gengarIntensity: 55, pulse: false, concentration: false };
