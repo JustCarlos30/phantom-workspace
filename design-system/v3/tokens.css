@@ -113,6 +113,61 @@
   --primary-hover: var(--on-hover);
   --primary-press: var(--on-press);
   --identity-ink: var(--on);
+
+  /* ---------- Primitivas ds- · espaciado, cajas, bordes, foco y movimiento ----------
+     Prefijo --ds- para no chocar con producción. Única escala para padding,
+     gap y margin. Radios concéntricos: interior = exterior − padding (mín. 4px). */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 24px;
+  --ds-space-6: 32px;
+  --ds-space-7: 48px;
+
+  --ds-ctl-h-sm: 28px;
+  --ds-ctl-h: 32px;
+  --ds-ctl-px: 10px;
+  --ds-row-h: 32px;
+  --ds-row-h-lg: 40px;
+  --ds-box-pad: 16px;
+  --ds-box-pad-sm: 12px;
+  --ds-field-gap: 6px;
+  --ds-help-gap: 4px;
+
+  /* Medidas de pieza (no son espaciado). */
+  --ds-icon: 16px;
+  --ds-dot: 6px;
+  --ds-chip-h: 24px;
+  --ds-switch-w: 32px;
+  --ds-switch-h: 18px;
+  --ds-thumb: 12px;
+
+  --ds-edge-hover: color-mix(in srgb, #fff 16%, transparent);
+  --ds-edge-focus: color-mix(in srgb, var(--accent) 55%, transparent);
+  --ds-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+
+  --ds-dur-1: 120ms;
+  --ds-dur-2: 180ms;
+  --ds-dur-spin: 900ms;
+  --ds-dur-pulse: 2000ms;
+  --ds-ease: cubic-bezier(.2, 0, 0, 1);
+
+  /* Estados de sesión: el color va solo en el punto, el icono o la palabra. */
+  --ds-state-working: #c6f135;
+  --ds-state-attention: #f5c04a;
+  --ds-state-blocked: #f27670;
+  --ds-state-done: #65ba83;
+  --ds-state-idle: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-v3] {
+    --ds-dur-1: 0ms;
+    --ds-dur-2: 0ms;
+    --ds-dur-spin: 0ms;
+    --ds-dur-pulse: 0ms;
+  }
 }
 
 /* ---------- a · Monocromo quieto ---------- */
