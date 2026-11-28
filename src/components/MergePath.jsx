@@ -11,7 +11,7 @@ const STATE = { done: 'hecho', now: 'siguiente', todo: 'pendiente', fail: 'fallÃ
 export function MergeSteps({ path }) {
   return <ol className="mp-steps" aria-label={`Camino a main: ${path.done} de ${path.total} pasos`}>
     {path.steps.map(step => <li key={step.id} className="mp-step" data-state={step.state}>
-      <span className="mp-dot" aria-hidden="true">{step.state === 'done' ? <Check size={12} strokeWidth={3} /> : step.state === 'fail' ? <X size={12} strokeWidth={3} /> : null}</span>
+      <span className="mp-dot" aria-hidden="true">{step.state === 'done' ? <Check size={9} strokeWidth={3} /> : step.state === 'fail' ? <X size={9} strokeWidth={3} /> : null}</span>
       <span className="mp-label">{step.label}<span className="sr-only"> Â· {STATE[step.state]}</span></span>
     </li>)}
   </ol>;
