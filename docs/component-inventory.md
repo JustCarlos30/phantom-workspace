@@ -37,7 +37,7 @@ Los enlaces presuponen el servidor de desarrollo local en el puerto 6006. Compos
 | Conversaciones | TouchedFiles.jsx | Sin escenario (se ve dentro de Tarjeta terminal y Chat con un worktree) |
 | Conversaciones | PhantomChat.jsx | [Dock](http://127.0.0.1:6006/?path=/story/conversaciones--dock) |
 | Conversaciones | PhantomOrchestrator.jsx | [Orquestador](http://127.0.0.1:6006/?path=/story/conversaciones--orquestador) |
-| Conversaciones | OrchestratorHub.jsx | [Orquestador global](http://127.0.0.1:6006/?path=/story/conversaciones--orquestador-global) |
+| Conversaciones | OrchestratorHub.jsx | [Bandeja: te necesita, repos y conversación del repo](http://127.0.0.1:6006/?path=/story/conversaciones--orquestador-global) |
 | Herramientas | ToolPanels.jsx | [Código](http://127.0.0.1:6006/?path=/story/herramientas--codigo) |
 | Herramientas | Environment.jsx | [Entorno](http://127.0.0.1:6006/?path=/story/herramientas--entorno) |
 | Herramientas | PluginPanels.jsx | [Plugin panel](http://127.0.0.1:6006/?path=/story/herramientas--plugin-panel) |
