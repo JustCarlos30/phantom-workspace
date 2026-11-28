@@ -6,11 +6,8 @@
   --sans: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-family: var(--sans);
   letter-spacing: -.003em;
-  /* Warm charcoal planes, ivory reading ink and semantic action/state colors. */
-  --bg: #020203;
-  --surface: #0b0b0c;
-  --surface-2: #111113;
-  --surface-3: #1d1d20;
+  /* Ivory reading ink and semantic action/state colors. The three blacks
+     (--bg, --well, --surface) and their tints live only in canvas-ui.css. */
   --ink: #f2f0eb;
   --muted: #a8a6a0;
   /* One white-alpha ladder for seams and flat control fills. */
@@ -40,7 +37,6 @@
   --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
   --warning-soft: var(--fill-2);
   --rail: var(--surface);
-  --terminal-bg: #040405;
   --terminal-ink: #e1dfda;
   --primary-ink: #141414;
   --error-bg: color-mix(in srgb, var(--danger) 15%, var(--surface));

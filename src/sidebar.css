@@ -190,6 +190,10 @@
 .rail-agent-mark .shell-icon { color: inherit; }
 .rail-session-row[data-state="working"] > button > .rail-agent-mark { background: var(--badge-working); }
 .rail-session-row[data-state="attention"] > button > .rail-agent-mark { background: var(--badge-attention); }
+.rail-monogram { font: var(--t-micro); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; color: inherit; white-space: nowrap; }
+.rail-session-progress { display: block; flex-shrink: 0; width: 100%; height: 2px; overflow: hidden; border-radius: var(--r-pill); background: var(--fill-2); }
+.rail-session-progress > span { display: block; height: 100%; background: var(--ink-3); transition: width 200ms linear; }
+.rail-session-row[data-state="working"] .rail-session-progress > span { background: var(--working); }
 .rail-session-row > button > .rail-panel-label { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 1px; white-space: normal; }
 .rail-panel-label > span:first-child { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--t-control); font-weight: 500; color: var(--ink); }
 .rail-panel-row.selected .rail-panel-label > span:first-child { color: inherit; }
@@ -216,6 +220,7 @@
 .project-rail .rail-panels[data-density="compact"] .rail-session-row .rail-agent-mark > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
 .project-rail .rail-panels[data-density="compact"] .rail-session-row > button > .rail-panel-label { flex-direction: row; align-items: center; gap: var(--s-2); }
 .project-rail .rail-panels[data-density="compact"] .rail-session-row .rail-panel-label > span:first-child { flex: 1 1 auto; min-width: 0; }
+.project-rail .rail-panels[data-density="compact"] .rail-session-progress { width: var(--badge-size); }
 .project-rail .rail-panels[data-density="compact"] .rail-session-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rail-session-word { flex: none; white-space: nowrap; font: var(--t-support); color: var(--muted); transition: opacity var(--dur-fast) linear; }
 .rail-session-row[data-state="attention"] .rail-session-word { color: var(--ink); font-weight: 500; }
@@ -297,6 +302,6 @@
   .project-rail :is(.rail-panel-row, .project-item, .space-row):nth-child(n+5) { animation-delay: calc(4 * var(--stagger)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .project-rail :is(button, summary, .rail-panel-row, .rail-agent-mark) { transition: none !important; }
+  .project-rail :is(button, summary, .rail-panel-row, .rail-agent-mark, .rail-session-progress > span) { transition: none !important; }
   .project-rail :is(.rail-panel-row, .project-item, .space-row) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }
