@@ -1,7 +1,7 @@
 // Pure wording of agent notices from workspace bus events. Event text is untrusted data: sanitized, trimmed and quoted.
 import { NOTICE_HEAD } from './run-watch.mjs';
 import { blockerText } from './run-wake.mjs';
-import { classifyBlocker } from '../integrations/run-blockers.mjs';
+import { classifyBlocker, escalateBlocker } from '../integrations/run-blockers.mjs';
 
 export const NOTICE_MAX = 1800;
 const SENTENCE_MAX = 700;
@@ -12,7 +12,7 @@ const quote = (value, max) => { const t = text(value, max); return t ? `«${t}»
 
 const CLOSINGS = {
   worker: 'Cierre: actúa sobre tus tareas.',
-  orchestrator: 'Cierre: coordina y destraba el proyecto.',
+  orchestrator: 'Cierre: incorpora lo que esté listo; no destrabes encargos ajenos.',
   assistant: 'Cierre: resume al usuario y pregunta solo lo que requiera su decisión.',
 };
 
@@ -45,11 +45,15 @@ function describe(event, lookup) {
   return { id, head, parentId, info };
 }
 
-function action(event, role, d) {
+function action(event, role, d, prior) {
   const kind = noticeKind(event), id = d.id;
   const worker = role === 'worker', orch = role === 'orchestrator';
   if (kind === 'card-blocked' || kind === 'card-failed') {
-    const blocker = classifyBlocker(text(event.reason, 600), { id, goal: text(event.goal || d.info.goal, 240) });
+    let blocker = classifyBlocker(text(event.reason, 600), { id, goal: text(event.goal || d.info.goal, 240) });
+    if (worker && typeof prior === 'function') blocker = escalateBlocker(blocker, prior(event.entityId));
+    const askUser = blocker.autonomy === 'ask_user' || blocker.autonomy === 'human' || event.blocker?.autonomy === 'ask_user' || event.blocker?.autonomy === 'human';
+    if (role === 'assistant' && askUser) return { directive: 'Pregunta al usuario la decisión concreta y devuelve su respuesta a la terminal dueña; no lo corrijas tú.', blocker: blockerText(blocker) };
+    if (orch) return { directive: 'Lo resuelve su terminal dueña; no actúes.', blocker: blockerText(blocker) };
     const target = d.parentId ? d.parentId : id;
     const fix = d.parentId
       ? `Es una subtarea de la card ${target}; la card padre quedará bloqueada. Corrige la CARD ${target} con un contrato nuevo (no integres la hija) en esta misma terminal; no abras otra terminal ni esperes al usuario.`
@@ -92,9 +96,9 @@ const INFORMATIVE = (event, role) => {
   return !known && !event.escalated && role !== undefined;
 };
 
-function sentence(event, role, lookup) {
+function sentence(event, role, lookup, prior) {
   const d = describe(event, lookup);
-  const a = action(event, role, d);
+  const a = action(event, role, d, prior);
   const escalated = event.escalated ? `El dueño no pudo atenderlo${event.from ? ` (nodo de origen ${text(typeof event.from === 'object' ? event.from.nodeId ?? event.from.id : event.from, 120)})` : ''}. ` : '';
   const base = `${escalated}${d.head} ${a.directive}`;
   if (!a.blocker) return text(base, SENTENCE_MAX);
@@ -102,7 +106,7 @@ function sentence(event, role, lookup) {
   return room > 0 ? `${base} ${text(a.blocker, room)}` : text(base, SENTENCE_MAX);
 }
 
-export function renderNotice({ sub, events, lookup } = {}) {
+export function renderNotice({ sub, events, lookup, priorSelfRepairs } = {}) {
   const role = CLOSINGS[sub?.role] ? sub.role : 'worker';
   const closing = CLOSINGS[role];
   const list = (Array.isArray(events) ? events : []).filter((e) => e && typeof e === 'object');
@@ -111,7 +115,7 @@ export function renderNotice({ sub, events, lookup } = {}) {
   const parts = [];
   let used = 0;
   for (const event of ordered) {
-    let s = sentence(event, role, lookup);
+    let s = sentence(event, role, lookup, priorSelfRepairs);
     if (!parts.length && s.length > budget) s = s.slice(0, budget);
     if (used + s.length + 1 > budget) break;
     parts.push(s); used += s.length + 1;

@@ -11,7 +11,7 @@ const render = (events, sub = worker, lookup) => renderNotice({ sub, events: Arr
 const BAD = /[\u0000-\u001f\u007f-\u009f`<>]/;
 
 test('una sola línea que empieza con NOTICE_HEAD y cierra según el rol', () => {
-  for (const [sub, closing] of [[worker, 'actúa sobre tus tareas'], [orch, 'coordina y destraba'], [assistant, 'resume al usuario']]) {
+  for (const [sub, closing] of [[worker, 'actúa sobre tus tareas'], [orch, 'incorpora lo que esté listo; no destrabes encargos ajenos'], [assistant, 'resume al usuario']]) {
     const out = render(card({ status: 'review' }), sub);
     assert.ok(out.startsWith(NOTICE_HEAD));
     assert.ok(out.includes(closing));
@@ -28,6 +28,25 @@ test('card blocked con autonomía orchestrator ordena corregir aquí con contrat
   assert.match(out, /misma terminal con un contrato nuevo/);
   assert.match(out, /cancela el bloqueado/);
   assert.match(out, /no abras otra terminal ni esperes al usuario/);
+});
+
+test('assistant pregunta al usuario y orquestador no actúa ante card blocked', () => {
+  const e = card({ status: 'blocked', reason: 'algo raro', blocker: { category: 'budget', autonomy: 'ask_user' } });
+  assert.match(render(e, assistant), /Pregunta al usuario la decisión concreta y devuelve su respuesta a la terminal dueña/);
+  assert.match(render(e, orch), /Lo resuelve su terminal dueña; no actúes/);
+});
+
+test('worker: priorSelfRepairs 2 escala a informar; 0 o ausente corrige', () => {
+  const e = card({ status: 'blocked', reason: 'Faltan pruebas suficientes (minNewPassedTests)' });
+  const run = (prior) => renderNotice({ sub: worker, events: [e], priorSelfRepairs: prior });
+  assert.match(run(() => 2), /Informa al usuario y no lo destrabes/);
+  assert.doesNotMatch(run(() => 2), /misma terminal con un contrato nuevo/);
+  assert.match(run(() => 0), /misma terminal con un contrato nuevo/);
+  assert.equal(run(undefined), render(e));
+});
+
+test('cierre del orquestador no destraba encargos ajenos', () => {
+  assert.match(render(card({ status: 'review' }), orch), /Cierre: incorpora lo que esté listo; no destrabes encargos ajenos\./);
 });
 
 test('card failed con autonomía human informa y no destraba', () => {

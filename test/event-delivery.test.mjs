@@ -114,14 +114,15 @@ test('isMaterial: worker con card raíz de audiencia workspace propia y ajena', 
 
 test('isMaterial: orchestrator', () => {
   const m = (o) => isMaterial(ev({ audience: 'workspace', ownerNodeId: undefined, ...o }), O);
-  assert.equal(m({ status: 'blocked' }), true);
-  assert.equal(m({ status: 'review' }), true);
+  assert.equal(m({ status: 'blocked' }), false);
+  assert.equal(m({ status: 'review' }), false);
   assert.equal(m({ status: 'completed' }), false);
   assert.equal(m({ status: 'blocked', parentId: 'p' }), false);
-  assert.equal(m({ status: 'working', progress: { done: 2, total: 2, blocked: 0 } }), true);
-  assert.equal(m({ status: 'working', progress: { done: 1, total: 3, blocked: 0 } }), false);
-  assert.equal(m({ status: 'working', progress: { done: 1, total: 3, blocked: 1 } }), true);
-  assert.equal(m({ status: undefined, alert: 'unattended' }), true);
+  assert.equal(m({ status: 'working', progress: { done: 2, total: 2, blocked: 0 } }), false);
+  assert.equal(m({ status: 'working', progress: { done: 1, total: 3, blocked: 1 } }), false);
+  assert.equal(m({ status: undefined, alert: 'unattended' }), false);
+  assert.equal(m({ status: undefined, alert: 'unattended', suggestedAction: 'unblock' }), false);
+  assert.equal(m({ status: undefined, alert: 'unattended', suggestedAction: 'review-integration' }), true);
   assert.equal(m({ status: undefined, alert: 'stalled' }), false);
   assert.equal(m({ kind: 'integration', status: 'ready' }), true);
   assert.equal(m({ kind: 'integration', status: 'integrated' }), true);
@@ -139,6 +140,26 @@ test('isMaterial: assistant solo escalados, unattended e integration conflict/fa
   assert.equal(m({ kind: 'integration', status: 'ready' }), false);
   assert.equal(m({ status: 'blocked' }), false);
   assert.equal(m({ kind: 'terminal', entityId: 'a1', escalated: true }), false);
+});
+
+test('isMaterial: assistant recibe card blocked/failed workspace que requiere al usuario', () => {
+  const m = (o) => isMaterial(ev({ audience: 'workspace', ownerNodeId: 't1', ...o }), A);
+  assert.equal(m({ blocker: { category: 'budget', autonomy: 'ask_user' } }), true);
+  assert.equal(m({ status: 'failed', blocker: { category: 'engine', autonomy: 'human' } }), true);
+  assert.equal(m({ blocker: { category: 'contract', autonomy: 'orchestrator' } }), false);
+  assert.equal(m({}), false);
+});
+
+test('isMaterial: assistant no recibe card con parentId ni sin blocker', () => {
+  const m = (o) => isMaterial(ev({ audience: 'workspace', ownerNodeId: 't1', ...o }), A);
+  assert.equal(m({ parentId: 'p', blocker: { category: 'budget', autonomy: 'ask_user' } }), false);
+  assert.equal(m({ status: 'review', blocker: { category: 'budget', autonomy: 'ask_user' } }), false);
+});
+
+test('isMaterial: orchestrator no recibe card blocked del workspace pero sí integración ready', () => {
+  const m = (o) => isMaterial(ev({ audience: 'workspace', ownerNodeId: undefined, ...o }), O);
+  assert.equal(m({ status: 'blocked' }), false);
+  assert.equal(m({ kind: 'integration', status: 'ready' }), true);
 });
 
 test('addSubscriber llama subscribe(filter) y removeSubscriber/close cancelan la suscripción', () => {
