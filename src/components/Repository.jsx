@@ -89,7 +89,7 @@ export default function Repository({ workspace, api, notify, onOpenPanel, active
 
   if (!enabled) return <EmptyState className="tw-empty" description="Abre una carpeta para ver su historial." />;
   if (!shown) return <div className="rp-root">{overview.error ? <div className="rp-pad"><ErrorNotice error={overview.error} retry={reloadAll} /></div> : <p className="rp-quiet rp-pad" role="status">Leyendo el historial…</p>}</div>;
-  if (!shown.available) return <div className="rp-root"><div className="rp-pad"><p className="rp-warning">{shown.reason || 'Git no está disponible en esta carpeta.'}</p><button type="button" className="rp-button" onClick={reloadAll}><RefreshCw size={13} aria-hidden="true" />Reintentar</button></div></div>;
+  if (!shown.available) return <div className="rp-root"><div className="rp-pad"><p className="rp-warning">{shown.reason || 'Git no está disponible en esta carpeta.'}</p><button type="button" className="rp-button" onClick={reloadAll}><RefreshCw size={14} aria-hidden="true" />Reintentar</button></div></div>;
 
   const loading = overview.loading || graph.loading;
   const tab = tabs.find(item => item.id === current);
@@ -105,10 +105,10 @@ export default function Repository({ workspace, api, notify, onOpenPanel, active
       <Sidebar model={model} selected={selected} filter={filter} setFilter={setFilter} onSelectTree={selectTree} onSelectCommit={selectCommit} />
       <section className="rp-center">
         {tabs.length > 0 && <nav className="rp-tabs" role="tablist" aria-label="Vistas">
-          <button type="button" role="tab" aria-selected={current === 'graph'} className="rp-tab" onClick={() => setCurrent('graph')}><Network size={13} aria-hidden="true" />Commits</button>
+          <button type="button" role="tab" aria-selected={current === 'graph'} className="rp-tab" onClick={() => setCurrent('graph')}><Network size={14} aria-hidden="true" />Commits</button>
           {tabs.map(item => <span key={item.id} role="tab" aria-selected={current === item.id} className="rp-tab is-file" title={`${item.path}${item.oid ? ` @ ${item.oid.slice(0, 7)}` : item.treeTitle ? ` · ${item.treeTitle}` : ''}`}>
             <button type="button" className="rp-tab-open" onClick={() => setCurrent(item.id)}>{item.kind === 'edit' ? <FileCode2 size={12} aria-hidden="true" /> : <FileDiff size={12} aria-hidden="true" />}{fileName(item.path)}<span className="rp-tab-where">{item.oid ? item.oid.slice(0, 7) : item.treeTitle}</span>{dirtyTabs[item.id] && <span className="rp-dirty-dot" aria-label="sin guardar" />}</button>
-            <button type="button" className="rp-tab-close" aria-label={`Cerrar ${item.path}`} onClick={() => closeTab(item.id)}><X size={11} /></button>
+            <button type="button" className="rp-tab-close" aria-label={`Cerrar ${item.path}`} onClick={() => closeTab(item.id)}><X size={12} /></button>
           </span>)}
         </nav>}
         <div className="rp-center-body">

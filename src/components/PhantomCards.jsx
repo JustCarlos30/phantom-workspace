@@ -42,7 +42,7 @@ export function CardForm({ existing, workspace, api, notify, onSaved, onClose })
   return <section className="plugin-card-form pc-sheet pc-form" aria-label={existing ? 'Crear reemplazo explícito' : 'Nueva Card'}>
     <header className="pc-form-head"><div><h3>{existing ? 'Crear reemplazo explícito' : 'Nueva Card'}</h3>
       <p>{existing ? `La Card ${existing.id} es inmutable. Guardar crea un reemplazo y conserva el original (revisión ${original.version ?? original.revision}).` : 'Un contrato con objetivo, rutas y checks reales. Guardar no inicia ninguna ejecución.'}</p></div>
-      <button type="button" className="pc-icon" aria-label="Cerrar formulario de Card" onClick={onClose} disabled={op.busy}><X size={15} /></button></header>
+      <button type="button" className="pc-icon" aria-label="Cerrar formulario de Card" onClick={onClose} disabled={op.busy}><X size={16} /></button></header>
     <form className="plugin-form tw-form" onSubmit={submit}><fieldset disabled={op.busy || Boolean(result)}>
       <Field label="Objetivo"><textarea rows={2} required value={form.goal} placeholder="Qué debe quedar hecho y verificable" onChange={e => patch('goal', e.target.value)} /></Field>
       <Field label="Alcance · una ruta por línea" hint="Rutas relativas del proyecto que la Card puede tocar. Phantom valida el contrato; aquí no se comprueba que existan."><textarea className="pc-mono" rows={3} required value={form.scope} onChange={e => patch('scope', e.target.value)} /></Field>
@@ -158,13 +158,13 @@ function CardDetail({ resolve, id, catalog, workspace, api, refresh, notify, plu
   const hour = at => at ? new Date(at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : '··:··';
   return <article className="pc-sheet pc-contract" aria-label={`Detalle ${title}`}>
     <header className="pc-contract-head">
-      <button type="button" className="pc-icon pc-back" aria-label="Volver a la mesa" onClick={onClose}><ArrowLeft size={15} /></button>
+      <button type="button" className="pc-icon pc-back" aria-label="Volver a la mesa" onClick={onClose}><ArrowLeft size={16} /></button>
       <div className="pc-contract-title">
         <div className="pc-contract-meta"><StatusPill status={status} /></div>
         <h2 className="pc-goal-summary">{title}</h2>
       </div>
       <button type="button" className="pc-icon" aria-label="Actualizar detalle, eventos y controladores" title="Actualizar" onClick={reload}><RefreshCw size={14} className={detail.loading ? 'spinning' : ''} /></button>
-      <button type="button" className="pc-icon pc-close" aria-label="Cerrar detalle" onClick={onClose}><X size={15} /></button>
+      <button type="button" className="pc-icon pc-close" aria-label="Cerrar detalle" onClick={onClose}><X size={16} /></button>
     </header>
     {detail.loading && !value && <div className="pc-skeleton" role="status" aria-label="Leyendo contrato"><i /><i /><i /></div>}
     {detail.error && <ErrorNotice error={detail.error} retry={detail.reload} />}
@@ -206,7 +206,7 @@ function CardDetail({ resolve, id, catalog, workspace, api, refresh, notify, plu
       </dl>
       <details className="pc-tech"><summary>Detalles técnicos</summary><div className="pc-tech-body">
       <Tabs label="Secciones de la Card" tabs={TABS}>{tab => tab === 'changes' ? <>
-        {files.length ? <ul className="pc-list">{files.map(file => <li key={file.path}><FileText size={13} aria-hidden="true" className="pc-list-icon" /><code>{file.path}</code><span className="pc-diffstat pc-num"><span className="is-add">+{file.added ?? 0}</span> <span className="is-del">−{file.removed ?? 0}</span></span></li>)}</ul> : <EmptyState className="pc-quiet" size="compact" description="Sin cambios registrados" />}
+        {files.length ? <ul className="pc-list">{files.map(file => <li key={file.path}><FileText size={14} aria-hidden="true" className="pc-list-icon" /><code>{file.path}</code><span className="pc-diffstat pc-num"><span className="is-add">+{file.added ?? 0}</span> <span className="is-del">−{file.removed ?? 0}</span></span></li>)}</ul> : <EmptyState className="pc-quiet" size="compact" description="Sin cambios registrados" />}
         {run?.summary?.patch && <pre className="pc-output pc-patch" tabIndex={0} aria-label="Parche">{run.summary.patch}</pre>}
         {run?.summary?.patchTruncated && <p className="pc-quiet">Phantom recortó el parche; el completo está en el worktree de la tarea.</p>}
       </> : tab === 'verification' ? !run ? <EmptyState className="pc-quiet" size="compact" description="Sin ejecuciones registradas." /> : <>
@@ -218,7 +218,7 @@ function CardDetail({ resolve, id, catalog, workspace, api, refresh, notify, plu
       </> : events.error ? <ErrorNotice error={events.error} retry={events.reload} /> : eventItems.length ? <ol className="pc-events">{eventItems.map((event, index) => <li key={event.seq ?? event.id ?? index}><span className="pc-num">{hour(event.at)}</span><div><strong>{eventLabel(event.type)}</strong> <code>{event.type}</code>{typeof event.data?.reason === 'string' && <p>{event.data.reason}</p>}<details className="pc-check-evidence"><summary>Detalles del evento</summary><p>{event.at} · Tarea: {event.task_id} · Ejecución: {event.run_id || 'No informada'}</p><pre>{eventDetails(event)}</pre></details></div></li>)}</ol> : events.loading ? <p className="pc-quiet" role="status">Leyendo eventos…</p> : events.data?.available === false ? <p className="pc-notice">{events.data.reason}</p> : <EmptyState className="pc-quiet" size="compact" description="Sin eventos observados." />}</Tabs>
         <p className="pc-quiet">{phaseOf(native)}</p>
         <h4 className="pc-label">Alcance · {contract.scope?.length || 0} archivos</h4>
-        {contract.scope?.length ? <ul className="pc-list">{contract.scope.map(path => <li key={path}><FileText size={13} aria-hidden="true" className="pc-list-icon" /><code>{path}</code></li>)}</ul> : <EmptyState className="pc-quiet" size="compact" description="No declarado." />}
+        {contract.scope?.length ? <ul className="pc-list">{contract.scope.map(path => <li key={path}><FileText size={14} aria-hidden="true" className="pc-list-icon" /><code>{path}</code></li>)}</ul> : <EmptyState className="pc-quiet" size="compact" description="No declarado." />}
         <h4 className="pc-label">Dependencias</h4>
         {contract.dependencies?.length ? <div className="pc-deps">{contract.dependencies.map(dep => { const known = depStatus(dep); return <span key={dep} className={`pc-dep pc-${statusTone(known?.status)}`} title={known?.goal || dep}><i aria-hidden="true" />{known ? `${known.title || titleOf(known.goal)} · ${statusLabel(known.status)}` : dep}</span>; })}</div> : <EmptyState className="pc-quiet" size="compact" description="Ninguna." />}
         {reason && <p className="pc-reason"><AlertTriangle size={14} aria-hidden="true" />Motivo de tarea: {reason}</p>}
@@ -240,7 +240,7 @@ function CardDetail({ resolve, id, catalog, workspace, api, refresh, notify, plu
       </dl>
       <div className="pc-columns">
         <section><h3 className="pc-label">Checks declarados · {contract.checks?.length || 0}</h3>
-          {contract.checks?.length ? <ul className="pc-list">{contract.checks.map((check, index) => <li key={`${check.name}:${index}`}><FileText size={13} aria-hidden="true" className="pc-list-icon" /><div><strong>{check.name || `Check ${index + 1}`}</strong><details className="pc-check-evidence"><summary>Comando declarado completo</summary><pre>{argvText(check.argv)}</pre></details></div></li>)}</ul> : <EmptyState className="pc-quiet" size="compact" description="No declarados." />}
+          {contract.checks?.length ? <ul className="pc-list">{contract.checks.map((check, index) => <li key={`${check.name}:${index}`}><FileText size={14} aria-hidden="true" className="pc-list-icon" /><div><strong>{check.name || `Check ${index + 1}`}</strong><details className="pc-check-evidence"><summary>Comando declarado completo</summary><pre>{argvText(check.argv)}</pre></details></div></li>)}</ul> : <EmptyState className="pc-quiet" size="compact" description="No declarados." />}
           <p className="pc-quiet">El resultado de cada check lo registra Phantom en las ejecuciones; aquí se muestra el contrato.</p></section>
       </div>
       <section><h3 className="pc-label">Ejecuciones</h3>
@@ -310,7 +310,7 @@ export function DeskCard({ card, selected, fresh, onSelect, now, runModel, onRun
     <span className="pc-card-main">
       <span className="pc-card-goal">{card.title}</span>
       {card.brief && <span className="pc-card-brief">{card.brief}</span>}
-      <span className="pc-card-meta" id={metaId}><StatusPill status={card.status} />{fresh && <span className="pc-new">Cambió de estado</span>}{card.updatedAt && <span>{relative(card.updatedAt, now)}</span>}{where && <span className="pc-where" title={where.branch || 'Carpeta del proyecto'}><GitBranch size={10} aria-hidden="true" />{where.label}</span>}</span>
+      <span className="pc-card-meta" id={metaId}><StatusPill status={card.status} />{fresh && <span className="pc-new">Cambió de estado</span>}{card.updatedAt && <span>{relative(card.updatedAt, now)}</span>}{where && <span className="pc-where" title={where.branch || 'Carpeta del proyecto'}><GitBranch size={12} aria-hidden="true" />{where.label}</span>}</span>
       {card.resolutionText ? <span className="pc-card-reason">{card.resolutionText}</span> : decide && (card.why || card.explain) && <span className="pc-card-reason is-alert">{card.why || card.explain.label}</span>}
       {live && <span className="pc-card-line">{line || (card.controller ? 'Sin salida recibida todavía.' : 'Ejecución registrada por Phantom fuera de este host.')}</span>}
     </span>
@@ -383,11 +383,11 @@ export function PhantomCards({ workspace, api, refresh, notify, onOpenPanel, nod
     <header className="pc-head">
       <div className="pc-title"><Layers size={16} aria-hidden="true" /><div><h2>Cards</h2>
         <p className={stale ? 'is-stale' : ''}>{source.loading && !source.data ? 'Leyendo Phantom…' : paused ? 'Lectura en pausa' : source.error ? `Sin conexión · última lectura ${relative(source.observedAt, now) || 'ninguna'}` : !visible ? 'En pausa mientras el panel no se ve' : `Leído ${relative(source.observedAt, now)} · cada ${POLL_MS / 1000} s`}</p></div></div>
-      <label className="pc-search"><Search size={13} aria-hidden="true" /><input type="search" aria-label="Buscar por objetivo o ID" placeholder="Buscar objetivo, ID o ruta" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} /></label>
-      {scattered && <label className="pc-select pc-place"><GitBranch size={13} aria-hidden="true" /><select aria-label="Filtrar por rama o worktree" value={place} onChange={e => setPlace(e.target.value)}><option value="">Todas las ramas · {items.length}</option>{places.map(item => <option key={item.key} value={item.key}>{item.label} · {item.count}</option>)}</select></label>}
+      <label className="pc-search"><Search size={14} aria-hidden="true" /><input type="search" aria-label="Buscar por objetivo o ID" placeholder="Buscar objetivo, ID o ruta" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} /></label>
+      {scattered && <label className="pc-select pc-place"><GitBranch size={14} aria-hidden="true" /><select aria-label="Filtrar por rama o worktree" value={place} onChange={e => setPlace(e.target.value)}><option value="">Todas las ramas · {items.length}</option>{places.map(item => <option key={item.key} value={item.key}>{item.label} · {item.count}</option>)}</select></label>}
       <div className="pc-views" role="group" aria-label="Vista">
-        <button type="button" aria-pressed={view === 'desk'} onClick={() => setView('desk')}><LayoutDashboard size={13} aria-hidden="true" />Mesa</button>
-        <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><Columns3 size={13} aria-hidden="true" />Tablero</button>
+        <button type="button" aria-pressed={view === 'desk'} onClick={() => setView('desk')}><LayoutDashboard size={14} aria-hidden="true" />Mesa</button>
+        <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><Columns3 size={14} aria-hidden="true" />Tablero</button>
       </div>
       <button type="button" className="pc-icon" aria-label={paused ? 'Reanudar lectura' : 'Pausar lectura'} title={paused ? 'Reanudar lectura' : 'Pausar lectura'} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} /> : <Pause size={14} />}</button>
       <button type="button" className="pc-icon" aria-label="Actualizar listado" title="Actualizar" disabled={source.loading} onClick={source.reload}><RefreshCw size={14} className={source.loading ? 'spinning' : ''} /></button>

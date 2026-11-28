@@ -42,7 +42,7 @@ export function VoiceDictation({ target, api, connected, onClose }) {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     }}>
-      <header className="popover-heading"><h2 id="voice-dictation-title">Dictado por voz</h2><button type="button" className="icon-button" aria-label="Cerrar dictado" onClick={close}><X size={17} /></button></header>
+      <header className="popover-heading"><h2 id="voice-dictation-title">Dictado por voz</h2><button type="button" className="icon-button" aria-label="Cerrar dictado" onClick={close}><X size={16} /></button></header>
       <p>Destino fijado: <strong>{target.label}</strong></p>
       <p>{target.kind === 'terminal' ? 'Revisa el texto antes de insertarlo en esta sesión. Los saltos de línea se convierten en espacios; Enter lo pulsas tú en la terminal.' : target.kind === 'none' ? 'Enfoca un campo de texto o una terminal y vuelve a abrir el dictado. Puedes preparar o copiar texto aquí.' : 'La transcripción se inserta en la selección original. Tu borrador se conserva hasta que pulses Insertar.'}</p>
       {(voice.error || error) && <p className="voice-error" role="alert">{voice.error || error}</p>}

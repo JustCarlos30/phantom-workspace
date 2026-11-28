@@ -59,7 +59,7 @@ export function SkillForm({ existing, mode = 'create', workspace, api, notify, o
   return <section className="plugin-skill-form pc-sheet pc-form" aria-label={updating ? 'Publicar nueva versión' : copying ? 'Copiar a proyecto' : 'Nueva Skill'}>
     <header className="pc-form-head"><div><h3>{updating ? 'Publicar nueva versión' : copying ? 'Copiar a proyecto' : 'Nueva Skill'}</h3>
       <p>{existing ? (copying ? `Se publicará una Skill de proyecto con identidad nueva a partir de ${originalRef?.id} ${originalRef?.version}.` : `Se publicará una versión inmutable; la revisión ${originalRef?.version} se conserva.`) : 'Phantom valida el manifiesto y calcula los hashes al publicar.'}</p></div>
-      <button type="button" className="pc-icon" aria-label="Cerrar formulario de Skill" disabled={op.busy} onClick={onClose}><X size={15} /></button></header>
+      <button type="button" className="pc-icon" aria-label="Cerrar formulario de Skill" disabled={op.busy} onClick={onClose}><X size={16} /></button></header>
     <form className="plugin-form tw-form" onSubmit={submit}><fieldset disabled={op.busy || Boolean(result)}>
       <div className="pc-form-pair">
         <Field label="ID de Skill" hint={copying ? 'Distinta de la global, por ejemplo proyecto/mi-skill.' : 'Identidad nativa, por ejemplo proyecto/mi-skill.'}><input className="pc-mono" required readOnly={updating} value={form.id} onChange={e => patch('id', e.target.value)} /></Field>
@@ -102,12 +102,12 @@ function SkillDetail({ selection, workspace, api, notify, onOpenPanel, onPublish
   };
   return <article className="sk-detail plugin-detail" aria-label={`Detalle de Skill ${selection.id}`}>
     <header className="sk-detail-head">
-      <button type="button" className="sk-icon sk-back" aria-label="Volver a la biblioteca" onClick={onClose}><ArrowLeft size={15} /></button>
+      <button type="button" className="sk-icon sk-back" aria-label="Volver a la biblioteca" onClick={onClose}><ArrowLeft size={16} /></button>
       <span className="sk-mono sk-phantom is-large" aria-hidden="true">{(name.split('/').pop()[0] || '?').toUpperCase()}</span>
       <div className="sk-detail-title"><h3>{name}</h3>
         <div className="sk-detail-tags">{ref && <span className="sk-pill sk-phantom"><i />{ref.scope === 'global' ? 'Global · solo lectura' : 'Proyecto'}</span>}{ref && <span className="sk-tag">v{ref.version}</span>}{sourceText(native?.source).toLowerCase() !== 'phantom' && <span className="sk-tag">{sourceText(native?.source)}</span>}</div></div>
       <button type="button" className="sk-icon" aria-label="Actualizar detalle" title="Actualizar" onClick={detail.reload}><RefreshCw size={14} className={detail.loading ? 'spinning' : ''} /></button>
-      <button type="button" className="sk-icon sk-close" aria-label="Cerrar detalle" onClick={onClose}><X size={15} /></button>
+      <button type="button" className="sk-icon sk-close" aria-label="Cerrar detalle" onClick={onClose}><X size={16} /></button>
     </header>
     {detail.loading && !native && <div className="sk-skeleton" role="status" aria-label="Leyendo Skill"><i /><i /><i /></div>}
     {detail.error && <ErrorNotice error={detail.error} retry={detail.reload} />}
@@ -125,13 +125,13 @@ function SkillDetail({ selection, workspace, api, notify, onOpenPanel, onPublish
       <dl className="sk-facts">
         <div className="sk-fact"><dt>Herramientas</dt><dd>{manifest.requiresTools?.length ? manifest.requiresTools.join(', ') : 'No declaradas'}</dd></div>
         <div className="sk-fact"><dt>Recursos</dt><dd>{manifest.resources?.length ? `${manifest.resources.length} ${manifest.resources.length === 1 ? 'adjunto' : 'adjuntos'}` : 'Sin recursos'}</dd></div>
-        <div className="sk-fact"><dt>Referencia exacta</dt><dd><span className="sk-path plugin-identity" title={ref.sha256}>{ref.id} · {ref.version} · {ref.sha256.slice(0, 12)}…</span><button type="button" className="sk-icon" aria-label="Copiar referencia exacta" title="Copiar referencia exacta" onClick={copyRef}><Copy size={13} /></button></dd></div>
+        <div className="sk-fact"><dt>Referencia exacta</dt><dd><span className="sk-path plugin-identity" title={ref.sha256}>{ref.id} · {ref.version} · {ref.sha256.slice(0, 12)}…</span><button type="button" className="sk-icon" aria-label="Copiar referencia exacta" title="Copiar referencia exacta" onClick={copyRef}><Copy size={14} /></button></dd></div>
       </dl>
       {manifest.actions?.length > 0 && <section><h4 className="sk-section-title">Acciones</h4><div className="sk-actions">{manifest.actions.map((action, i) => <span key={i} className="sk-chip">{action}</span>)}</div></section>}
       <section className="sk-instructions" aria-label="Instrucciones"><h4 className={`sk-section-title${/^\s*#/.test(manifest.body || '') ? ' sk-hidden' : ''}`}>Instrucciones</h4><Markdown source={manifest.body} /></section>
       {manifest.resources?.length > 0 && <section className="pc-resource-section"><h4 className="sk-section-title">Recursos</h4><ul className="pc-resources">{manifest.resources.map((resource, index) => {
         const open = openResource === index;
-        return <li key={`${resource.name}:${index}`}><button type="button" className="sk-disclosure" aria-expanded={open} onClick={() => setOpenResource(open ? null : index)}><FileText size={13} />{resource.name}<span>{resource.mediaType}</span></button>
+        return <li key={`${resource.name}:${index}`}><button type="button" className="sk-disclosure" aria-expanded={open} onClick={() => setOpenResource(open ? null : index)}><FileText size={14} />{resource.name}<span>{resource.mediaType}</span></button>
           {open && (/markdown/.test(resource.mediaType || '') || /\.md$/.test(resource.name) ? <div className="pc-resource-body"><Markdown source={String(resource.content ?? '')} /></div> : <pre className="pc-output">{typeof resource.content === 'string' ? resource.content : JSON.stringify(resource.content, null, 2)}</pre>)}</li>;
       })}</ul></section>}
       <div className="pc-source"><DataView value={native} label="Ver fuente nativa" /></div>
@@ -181,7 +181,7 @@ export function PhantomSkills({ workspace, api, refresh, notify, onOpenPanel, no
     </header>
     <div className="sk-toolbar">
       <div className="sk-segments" role="tablist" aria-label="Alcance">{[['all', 'Todas'], ['workspace', 'Proyecto'], ['global', 'Globales']].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={scope === key} className="sk-segment" onClick={() => setScope(key)}>{label}<span>{counts[key]}</span></button>)}</div>
-      <label className="sk-search"><Search size={13} /><input type="search" aria-label="Buscar Skills por ID, descripción, scope o versión" placeholder="Buscar Skills…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} /></label>
+      <label className="sk-search"><Search size={14} /><input type="search" aria-label="Buscar Skills por ID, descripción, scope o versión" placeholder="Buscar Skills…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} /></label>
       <label className="pc-select"><span aria-hidden="true">Versiones</span><select aria-label="Historial de versiones" value={allVersions ? 'all' : 'latest'} onChange={e => setAllVersions(e.target.value === 'all')}><option value="latest">Versiones actuales</option><option value="all">Todas las versiones</option></select></label>
     </div>
     {plugin?.enabled === false && <p className="sk-notice">Activa Phantom en el Centro de Plugins para publicar.</p>}

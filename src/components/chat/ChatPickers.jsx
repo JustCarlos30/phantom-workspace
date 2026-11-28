@@ -258,7 +258,7 @@ export function ContextNudge({ meta, nodeId, firstMessageId, onReveal, terminalA
   if (!nudge) return null;
   const action = nudge.band === 'compact' ? terminalAction : null;
   return <section className={`pc-nudge is-${nudge.band}`} role="status" aria-label="Aviso de contexto">
-    <Lightbulb size={15} aria-hidden="true" />
+    <Lightbulb size={14} aria-hidden="true" />
     <div><strong>{nudge.title}</strong><p>{action ? 'El contexto es alto. Puedes revisar un resumen y continuar en el mismo directorio.' : nudge.body}</p></div>
     <span className="pc-nudge-actions">
       {!action && <button type="button" onClick={onReveal}>Ver opciones</button>}

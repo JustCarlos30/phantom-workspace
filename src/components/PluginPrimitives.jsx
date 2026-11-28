@@ -4,7 +4,7 @@ import EmptyState from './EmptyState.jsx';
 import { CopyButton as SharedCopyButton } from './CopyButton.jsx';
 
 export function Button({ children, icon: Icon, tone, type = 'button', className = '', ...props }) {
-  return <button {...props} type={type} className={`plugin-button tw-button ${tone ? `tw-${tone}` : ''} ${className}`}>{Icon && <Icon size={15} aria-hidden="true" />}{children}</button>;
+  return <button {...props} type={type} className={`plugin-button tw-button ${tone ? `tw-${tone}` : ''} ${className}`}>{Icon && <Icon size={16} aria-hidden="true" />}{children}</button>;
 }
 
 export function Field({ label, children, hint }) {

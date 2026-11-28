@@ -49,7 +49,7 @@ export default function ShortcutSettings({ open, onClose, bindings, onSetBinding
         else if (!e.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) { e.preventDefault(); first?.focus(); }
       }
     }}>
-      <header className="tw-inspector-header"><div><h2 id={`${id}-title`}><Keyboard size={17} aria-hidden="true" /> Atajos de teclado</h2><p>Preferencias locales para todos los proyectos</p></div><button ref={close} type="button" className="tw-button" aria-label="Cerrar atajos de teclado" onClick={onClose}><X size={15} aria-hidden="true" /></button></header>
+      <header className="tw-inspector-header"><div><h2 id={`${id}-title`}><Keyboard size={16} aria-hidden="true" /> Atajos de teclado</h2><p>Preferencias locales para todos los proyectos</p></div><button ref={close} type="button" className="tw-button" aria-label="Cerrar atajos de teclado" onClick={onClose}><X size={16} aria-hidden="true" /></button></header>
       <div className="tw-shortcuts-content">
         <section className="tw-shortcut-help" aria-labelledby={`${id}-modes`}>
           <h3 id={`${id}-modes`}>Navegación e interacción</h3>
