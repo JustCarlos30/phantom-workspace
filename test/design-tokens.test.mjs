@@ -481,8 +481,10 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
   assert.equal(rootDeclarations(canvas, '--trace-duration')[0], '5.6s');
   assert.equal(rootDeclarations(canvas, '--working-head')[0], 'var(--working)');
-  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) linear infinite/);
-  assert.doesNotMatch(trace, /drop-shadow|trace-error|steps\(|pulse-success|pulse-attention|pulse-turn/);
+  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) steps\(134\) infinite/);
+  assert.match(trace, /will-change: transform/);
+  assert.match(trace, /contain: strict/);
+  assert.doesNotMatch(trace, /drop-shadow|trace-error|pulse-success|pulse-attention|pulse-turn/);
   assert.match(trace, /stroke-dasharray: var\(--L\) calc\(100px - var\(--L\)\)/);
   assert.match(trace, /\.studio-concentration[\s\S]*animation-play-state: paused/);
   assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
@@ -621,7 +623,7 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
       if (!aliases.has(name) && usesAttention(value)) { aliases.add(name); changed = true; }
     }
   } while (changed);
-  const marks = /(?:\.rail-session-dot\.warning|\.attention-button i|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
+  const marks = /(?:\.rail-session-dot\.warning|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
   const bad = [];
   for (const { name, css } of sheets) for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const declaration of body.split(';')) {

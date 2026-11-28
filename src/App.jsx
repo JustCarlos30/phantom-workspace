@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Bell, Blocks, Braces, ChevronDown, ChevronRight, Command, ExternalLink, Folder, FolderOpen, GitBranch, Globe, Layers, List, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Square, StickyNote, TerminalSquare, Trash2, Workflow, X, Check, AlertCircle, Box, FileText, Play, Target, EyeOff, Pencil, RotateCcw } from 'lucide-react';
+import { Activity, Blocks, Braces, ChevronDown, Command, ExternalLink, Folder, FolderOpen, GitBranch, Globe, Layers, List, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Square, StickyNote, TerminalSquare, Trash2, Workflow, X, Check, AlertCircle, Box, FileText, Play, Target, EyeOff, Pencil, RotateCcw } from 'lucide-react';
 import Canvas from './components/Canvas';
 import AsciiField from './components/AsciiField.jsx';
 import { PresenceGroup } from './components/Presence';
@@ -35,7 +35,7 @@ import { Image as ImageIcon, Maximize2, Frame, GitMerge, LayoutGrid, ListChecks,
 const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 import { PhantomGlyph as Ghost } from './components/Glyphs';
-import { ActivityIcon, PluginsIcon, CommandsIcon, SiteIcon } from './components/ShellIcons.jsx';
+import { PluginsIcon, CommandsIcon, SiteIcon } from './components/ShellIcons.jsx';
 import { PANEL_ICONS } from './components/PanelIcons';
 import { structuralShare } from './hooks/structuralShare';
 import TitiMascot from './components/GengarMascot.jsx';
@@ -92,12 +92,11 @@ const label = type => TYPES.find(t => t[0] === type)?.[1] || (type === 'referenc
 function navigateRailList(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const projects = event.target.closest('.project-list');
-  const rail = !projects && event.target.closest('.rail-attention,.rail-panels nav') && event.currentTarget;
+  const rail = !projects && event.target.closest('.rail-panels nav');
   if (!projects && !rail) return;
   const steps = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 };
   if (!(event.key in steps)) return;
-  // The attention row heads the rail list, so arrows walk it with the sessions.
-  const buttons = [...(projects || rail).querySelectorAll(projects ? 'button:not(:disabled)' : '.rail-attention:not(:disabled), .rail-panels nav button:not(:disabled)')];
+  const buttons = [...(projects || rail).querySelectorAll('button:not(:disabled)')];
   const index = buttons.indexOf(event.target);
   if (index < 0) return;
   event.preventDefault();
@@ -124,7 +123,7 @@ class WorkspaceErrorBoundary extends React.Component {
 export default function App() {
   const [toasts, setToasts] = useState([]);
   const notify = useCallback((message, kind = 'info') => {
-    const id = crypto.randomUUID(); setToasts(t => [...t.slice(-3), { id, message, kind }]);
+    const id = crypto.randomUUID(); setToasts(t => [...t.slice(-2), { id, message, kind }]);
     setTimeout(() => setToasts(t => t.filter(t => t.id !== id)), 6500);
   }, []);
   // Keep the model and durable queue above the boundary. Retrying the UI never
@@ -699,7 +698,6 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
         {workspace && <><Spaces key={workspace.id} spaces={spaces.spaces} active={spaces.active} nodes={workspace.nodes || []} open={contextMenu === 'space'} onOpenChange={value => setContextMenu(value ? 'space' : null)} onSelect={id => { setFocused(null); setSelected([]); spaces.select(id); }} onCreate={spaces.create} onRename={spaces.rename} onRemove={spaces.remove} /></>}
         <button className="rail-collapse icon-button" aria-label={railCollapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'} title={railCollapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'} aria-expanded={!railCollapsed} onClick={toggleRail}>{railCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button><button className="rail-close icon-button" aria-label="Cerrar proyectos" onClick={() => setSidebar(false)}><X size={16} /></button></div>{railCollapsed && workspace && <button className="rail-collapsed-project" onClick={toggleRail} title={workspace.path}><ProjectMark project={workspace} small /><span>{workspace.name}{spaces.activeSpace && <em> / {spaces.activeSpace.name}</em>}</span></button>}
       <OrchestratorRailEntry pending={hubPending} active={hubOpen} onClick={() => { setSidebar(false); toggleHub(); }} />
-      {workspace && <button className={`rail-attention ${activity.needs.length ? 'needs-you' : ''}`} aria-expanded={!!tray} aria-controls="activity-tray" onClick={() => { setSidebar(false); setTray(v => !v); setTools(false); setList(false); setMenu(null); }}><ActivityIcon size={20} /><span>{activity.needs.length ? 'Te necesitan' : 'Todo en orden'}</span>{activity.needs.length > 0 ? <b>{activity.needs.length}</b> : <ChevronRight size={14} />}</button>}
       {workspace && <SidebarPanels nodes={view.nodes} types={TYPES} selected={selected} focused={focused} sessions={terminalActivity} onJump={id => { setSitesOpen(false); jump(id); }} onFocus={id => { setSitesOpen(false); setSidebar(false); focusPanel(id); }} onSearch={() => { setSitesOpen(false); setSidebar(false); setList(v => !v); }} onMap={() => { setSitesOpen(false); setSidebar(false); focusPanel(null); setFitRequest(n => n + 1); }} />}
       <RailUsage data={activity.sources.limits?.data} loading={activity.sources.limits?.loading} error={activity.sources.limits?.error} onRefresh={async () => { await api('limits.read', { workspaceId: workspace?.id, force: true }); activity.retry(); }} />
       <div className="rail-bottom">
@@ -714,7 +712,7 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
           <span className="keyboard-mode keyboard-mode-indicator" role="status">{keyboardMode === 'navigation' ? 'Navegación' : 'Interacción'}</span>
           <button className="icon-button" aria-label="Cambiar proyecto" title={`Cambiar proyecto · ${formatBinding(bindings.projects)}`} onClick={() => setProjectsOpen(true)}><FolderOpen size={16} /></button>
           <button className="icon-button" aria-label="Configurar atajos" title={`Configurar atajos · ${formatBinding(bindings.shortcuts)}`} onClick={() => setShortcutsOpen(true)}><Command size={16} /></button>
-          <button className="search-command" onClick={() => setPalette(true)}><Search size={14} /><span>Buscar o ejecutar</span><kbd>{formatBinding(bindings.palette)}</kbd></button><OrchestratorHubButton pending={hubPending} active={hubOpen} onClick={() => toggleHub()} /><button className={`icon-button phantom-chat-toggle ${chatOpen ? 'active' : ''}`} data-tone={phantomStatus.tone} title={`Phantom: chat y orquestador (${MOD} ⇧ Espacio) · ${phantomStatus.label}`} aria-label={chatOpen ? 'Cerrar Phantom' : 'Abrir Phantom'} aria-pressed={chatOpen} disabled={!workspace} onClick={togglePhantom}><Ghost size={16} /></button>{(railCollapsed || compactRail) && <button className={`icon-button attention-button ${tray ? 'active' : ''}`} title={activity.needs.length ? 'Te necesitan' : 'Todo en orden'} aria-label={activity.needs.length ? `Te necesitan, ${activity.needs.length} ${activity.needs.length === 1 ? 'pendiente' : 'pendientes'}` : 'Todo en orden'} aria-expanded={tray} aria-controls="activity-tray" disabled={!workspace} onClick={() => { setTray(v => !v); setTools(false); setList(false); setMenu(null); }}><Bell size={16} />{activity.needs.length > 0 && <i />}</button>}<button className={`icon-button ${inspector ? 'active' : ''}`} title="Herramientas del proyecto" aria-label="Herramientas del proyecto" disabled={!workspace} onClick={() => setInspector(inspector ? null : 'context')}><PanelLeftClose size={18} /></button></div>
+          <button className="search-command" onClick={() => setPalette(true)}><Search size={14} /><span>Buscar o ejecutar</span><kbd>{formatBinding(bindings.palette)}</kbd></button><OrchestratorHubButton pending={hubPending} active={hubOpen} onClick={() => toggleHub()} /><button className={`icon-button phantom-chat-toggle ${chatOpen ? 'active' : ''}`} data-tone={phantomStatus.tone} title={`Phantom: chat y orquestador (${MOD} ⇧ Espacio) · ${phantomStatus.label}`} aria-label={chatOpen ? 'Cerrar Phantom' : 'Abrir Phantom'} aria-pressed={chatOpen} disabled={!workspace} onClick={togglePhantom}><Ghost size={16} /></button><button className={`icon-button ${inspector ? 'active' : ''}`} title="Herramientas del proyecto" aria-label="Herramientas del proyecto" disabled={!workspace} onClick={() => setInspector(inspector ? null : 'context')}><PanelLeftClose size={18} /></button></div>
       </header>
       {error && <div className="connection-error" role="status"><AlertCircle size={14} /><span>{error}</span><button onClick={() => operation(async () => { await flush(); await refresh(); })}>Reintentar</button></div>}
       {closeRequest?.status === 'failed' && <div className="connection-error" role="alert"><AlertCircle size={14} /><span>No se cerró la ventana: {closeRequest.error}. Puedes reintentar o descartar explícitamente desde el diálogo del escritorio.</span><button onClick={retryClose}>Guardar y cerrar</button></div>}
