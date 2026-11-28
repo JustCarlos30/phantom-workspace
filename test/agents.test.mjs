@@ -142,6 +142,11 @@ test('OpenCode catalog scopes canonical folders/worktrees and handles missing ru
   const unavailable=await opencodeSessions({},context);assert.equal(unavailable.available,false);assert.deepEqual(unavailable.items,[]);
 });
 
+test('agent validation: selfRepairs es un entero 0..99',()=>{
+  for(const ok of [0,2,99])assert.doesNotThrow(()=>validateAgent({selfRepairs:ok}));
+  for(const bad of [-1,100,1.5,'1',null])assert.throws(()=>validateAgent({selfRepairs:bad}),/selfRepairs/);
+});
+
 test('agent validation accepts claude-code and opencode providers only',()=>{
   for(const provider of ['claude-code','opencode'])assert.equal(validateAgent({provider}).provider,provider);
   for(const provider of ['codex','','Claude-Code'])assert.throws(()=>validateAgent({provider}),/Unsupported agent provider/);
