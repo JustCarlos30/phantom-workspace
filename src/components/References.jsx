@@ -83,7 +83,7 @@ export default function ReferencePanel({ node, workspace, comments, onChange, on
       if (selected.type === 'rect' && (!selected.width || !selected.height)) { setError('Arrastra para dibujar un rectángulo.'); return; }
       setRegion(selected); makeDraft(selected);
     }} onPointerCancel={() => { start.current = null; setRegion(null); }}>
-      {missing || (!src && data.kind !== 'link') ? <div className="reference-missing"><ImageOff size={22} strokeWidth={1.5} /><span>{data.kind === 'empty' ? 'Pega una imagen o un enlace con Ctrl + V' : 'El archivo de esta referencia ya no está en este equipo'}</span></div>
+      {missing || (!src && data.kind !== 'link') ? <div className="reference-missing"><ImageOff size={24} strokeWidth={1.5} /><span>{data.kind === 'empty' ? 'Pega una imagen o un enlace con Ctrl + V' : 'El archivo de esta referencia ya no está en este equipo'}</span></div>
         : data.kind === 'video' ? <video ref={video} data-reference-video data-review-media src={src} preload="auto" playsInline onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onSeeked={e => setTime(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onLoadedMetadata={e => { setDuration(e.currentTarget.duration || 0); setSize({ width: e.currentTarget.videoWidth, height: e.currentTarget.videoHeight }); }} onError={() => setMissing(true)} />
         : data.kind === 'link' ? <button className="reference-link" title={`Abrir ${data.url} en un navegador del canvas`} onClick={openOrigin}>
           {src ? <img src={src} alt="" draggable={false} onError={() => setMissing(true)} /> : <span className="reference-link-blank"><Globe size={26} strokeWidth={1.4} /></span>}
