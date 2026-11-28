@@ -1,0 +1,75 @@
+/* Sistema de diseño v3 · páginas del portal (Portal, Reglas, Primitivas).
+   Solo tokens de tokens.css. Siempre en «después»: la página entera lleva
+   data-v3 y fondo var(--bg). */
+
+/* El margen negativo cubre el relleno de .catalog-stage (src/stories/catalog.css). */
+[data-v3].v3p { min-height: calc(100% + 48px); margin: -24px; background: var(--bg); color: var(--ink); font: var(--t-body); }
+@media (max-width: 600px) { [data-v3].v3p { min-height: calc(100% + 24px); margin: -12px; } }
+/* hallazgo 8: ancho de lectura en lugar de filas de borde a borde. */
+[data-v3] .v3p-main { max-width: 960px; margin: 0 auto; padding: 40px 32px 64px; }
+/* Reinicios con :where para no ganar a las primitivas. */
+[data-v3] :where(.v3p-main) :is(h1, h2, h3, p, dl, dd, ul, figure) { margin: 0; }
+[data-v3] :where(.v3p-main) ul { padding: 0; list-style: none; }
+[data-v3] :where(.v3p-main) code { color: var(--muted); font: var(--t-code); }
+[data-v3] .v3p-main a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
+[data-v3] .v3p-main a:hover { text-decoration-color: var(--ink); }
+[data-v3] .v3p-main a:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 2px; border-radius: var(--r-mark); }
+
+/* hallazgo 4: jerarquía por peso y tintas, no por tamaños sueltos. */
+[data-v3] .v3p-head { display: grid; gap: 8px; max-width: 680px; margin-bottom: 32px; }
+[data-v3] .v3p-head h1 { font: var(--t-display); }
+[data-v3] .v3p-head p { color: var(--muted); }
+[data-v3] .v3p-links { display: flex; gap: 16px; font: var(--t-control); }
+[data-v3] .v3p-section { display: grid; gap: 12px; padding: 24px 0; border-top: 1px solid var(--hairline); }
+[data-v3] .v3p-section h2 { font: var(--t-title); }
+[data-v3] .v3p-section h3 { color: var(--muted); font: var(--t-headline); }
+[data-v3] .v3p-note { color: var(--muted); font: var(--t-support); }
+
+/* Barra */
+[data-v3] .v3p-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+[data-v3] .v3p-bar > div { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .v3p-bar dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; }
+[data-v3] .v3p-bar dt { font: var(--t-control); }
+[data-v3] .v3p-bar dd { color: var(--muted); }
+
+/* Hallazgos · hallazgo 2: borde fino, sin sombras. */
+[data-v3] .v3p-table { width: 100%; border: 1px solid var(--hairline); border-radius: var(--r-obj); border-spacing: 0; background: var(--surface); overflow: hidden; }
+[data-v3] .v3p-table th { padding: 8px 12px; color: var(--muted); font: var(--t-micro); text-align: left; background: var(--surface-2); }
+[data-v3] .v3p-table td { padding: 10px 12px; border-top: 1px solid var(--hairline); color: var(--muted); vertical-align: top; }
+[data-v3] .v3p-table td strong { display: block; color: var(--ink); font: var(--t-headline); }
+[data-v3] .v3p-table td span:not(.ds-chip, .ds-dot) { display: block; }
+[data-v3] .v3p-table .v3p-num { width: 32px; color: var(--ink-3); font: var(--t-code); }
+
+/* Índice del catálogo */
+[data-v3] .v3p-families { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+[data-v3] .v3p-families > li { display: grid; gap: 8px; align-content: start; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .v3p-families > li h3 { color: var(--ink); }
+[data-v3] .v3p-families > li ul { display: grid; gap: 4px; }
+
+/* Reglas */
+[data-v3] .v3r-value { overflow-wrap: anywhere; }
+[data-v3] .v3r-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+[data-v3] .v3r-swatches li, [data-v3] .v3r-radii li { display: grid; gap: 4px; }
+[data-v3] .v3r-swatch { height: 72px; border: 1px solid var(--hairline); border-radius: var(--r-obj); }
+[data-v3] .v3r-swatches strong { font: var(--t-headline); }
+[data-v3] .v3r-inks, [data-v3] .v3r-type, [data-v3] .v3r-states { display: grid; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] :is(.v3r-inks, .v3r-type, .v3r-states) > li { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 220px); gap: 4px 16px; align-items: baseline; padding: 12px 16px; }
+[data-v3] :is(.v3r-inks, .v3r-type, .v3r-states) > li + li { border-top: 1px solid var(--hairline); }
+[data-v3] .v3r-inks > li { grid-template-columns: minmax(0, 1fr) 120px 120px minmax(0, 180px); }
+[data-v3] .v3r-ratio { color: var(--ink); font: var(--t-code); }
+[data-v3] .v3r-border { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+[data-v3] .v3r-border-box { padding: 16px 20px; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .v3r-radii { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+[data-v3] .v3r-radius { width: 64px; height: 40px; border: 1px solid var(--hairline); background: var(--surface-3); }
+
+/* Primitivas: especímenes */
+[data-v3] .ds-specs { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+[data-v3] .ds-spec { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .ds-spec-body { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+[data-v3] .ds-spec figcaption { color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-specs > .v3p-note { flex-basis: 100%; }
+
+@media (max-width: 720px) {
+  [data-v3] .v3p-main { padding: 24px 16px 48px; }
+  [data-v3] :is(.v3r-inks, .v3r-type, .v3r-states) > li { grid-template-columns: 1fr; }
+}

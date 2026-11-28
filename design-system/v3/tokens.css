@@ -1,0 +1,190 @@
+/* Sistema de diseño v3 · tokens.
+   Capa solo de Storybook: se activa en cualquier elemento con data-v3="a|b|c".
+   Fuera de src/ a propósito: test/design-tokens.test.mjs valida src/**.css con
+   las reglas del sistema actual, que v3 contradice.
+
+   Los tokens derivados de :root (src/canvas-ui.css, src/studio.css) llegan ya
+   resueltos por herencia: cambiar --object-top aquí no recalcula --object-fill.
+   Por eso cada derivado que depende de un token que v3 cambia se redeclara
+   explícitamente; se resuelven sobre este mismo elemento con los valores v3.
+
+   Contraste AA (WCAG 2.x, mínimo 4.5:1), calculado con luminancia relativa:
+     a  --ink #ededed   sobre --surface #141414 15.7:1 · sobre --surface-3 #262626 12.9:1
+        --muted #a1a1a1 sobre --surface #141414  7.1:1 · sobre --surface-3 #262626  5.9:1
+     b  --ink #eceef0   sobre --surface #111214 16.1:1 · sobre --surface-3 #212327 13.5:1
+        --muted #9ea3aa sobre --surface #111214  7.4:1 · sobre --surface-3 #212327  6.2:1
+     c  --ink #ece8df   sobre --surface #161513 14.9:1 · sobre --surface-3 #292624 12.3:1
+        --muted #a8a297 sobre --surface #161513  7.2:1 · sobre --surface-3 #292624  5.9:1 */
+
+[data-v3] {
+  /* hallazgo 3: radio 24px y píldoras en todo → 6px controles, 10px paneles.
+     --r-pill se conserva solo para chips de estado, switches y avatares. */
+  --r-mark: 4px;
+  --r-ctl: 6px;
+  --r-row: 6px;
+  --r-group: 8px;
+  --r-obj: 10px;
+  --r-isle: 10px;
+
+  /* hallazgo 2: bordes compensados con sombras y degradados → un borde fino
+     de 1px (blanco 8 %) y superficies planas.
+     --object-fill es plano del color de --surface. Se escribe como degradado de
+     un solo color porque producción lo usa siempre como capa de imagen
+     («background: var(--object-fill) var(--surface)», «background-image: …»);
+     un color suelto invalidaría esas declaraciones. */
+  --hairline: color-mix(in srgb, #fff 8%, transparent);
+  --divider: var(--hairline);
+  --menu-edge: var(--hairline);
+  --object-top: var(--surface);
+  --object-bottom: var(--surface);
+  --object-sheen: none;
+  --object-fill: linear-gradient(var(--surface), var(--surface));
+  --object-edge-top: var(--hairline);
+  --object-edge-bottom: var(--hairline);
+  --object-ring: linear-gradient(var(--object-edge-top), var(--object-edge-bottom));
+  --selected-edge-top: color-mix(in srgb, #fff 22%, transparent);
+  --selected-edge-bottom: var(--selected-edge-top);
+  --glass-tint: var(--surface);
+  --glass: var(--surface);
+  --glass-thick: var(--surface);
+  --glass-filter: none;
+  --glass-sheen: var(--object-fill);
+  --ink-on-glass: var(--muted);
+  --island: var(--glass);
+  --menu: var(--surface);
+  --rail: var(--surface);
+  --workplane: var(--surface);
+  --workplane-wash: var(--object-fill);
+  --well-raised: var(--surface);
+  --interior-flat: var(--surface-2);
+  --row-selected: var(--surface-3);
+  --row-selected-hover: color-mix(in srgb, var(--row-selected), #fff 4%);
+  --row-selected-press: color-mix(in srgb, var(--row-selected), #000 25%);
+  --progress-track: var(--surface-3);
+  --composer-fill: var(--surface-2);
+  --composer-fill-lit: var(--surface-3);
+  --composer-ring: var(--hairline);
+  --composer-light-top: transparent;
+
+  /* hallazgo 2: sombra solo en lo flotante (menús, popovers, arrastre). */
+  --shadow-rest: none;
+  --shadow-workplane-rest: none;
+  --shadow-key: none;
+  --shadow-well: none;
+  --shadow-rim: none;
+  --shadow-chrome: 0 8px 24px rgb(0 0 0 / .32);
+  --shadow-float: 0 8px 24px rgb(0 0 0 / .32);
+  --shadow-workplane-lift: var(--shadow-float);
+
+  /* hallazgo 4: 29 tamaños y texto a 9–11px → estilos fijos, mínimo 11px,
+     jerarquía por peso y tres tintas (--ink, --muted, --ink-3). */
+  --t-display: 600 20px/28px var(--sans);
+  --t-title: 600 14px/20px var(--sans);
+  --t-headline: 600 13px/20px var(--sans);
+  --t-body: 400 13px/20px var(--sans);
+  --t-control: 500 13px/20px var(--sans);
+  --t-support: 400 12px/16px var(--sans);
+  --t-micro: 500 11px/16px var(--sans);
+  --t-code: 400 12px/18px var(--mono);
+  --prose-ink: var(--ink);
+  --terminal-ink: var(--ink);
+  --idle: var(--ink-3);
+  --c-lilac: var(--muted);
+  --c-rose: var(--muted);
+  --c-slate: var(--muted);
+
+  /* Estados compartidos. hallazgo 5: el color va solo en punto, icono o la
+     palabra de estado (ver rules.css). */
+  --attention: #f5c04a;
+  --danger: #f27670;
+  --success: #65ba83;
+  --attention-ring: color-mix(in srgb, var(--attention) 80%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --error-bg: color-mix(in srgb, var(--danger) 15%, var(--surface));
+  --working-head: var(--working);
+  --action: var(--working);
+  --c-iris: var(--action);
+  --c-sky: var(--action);
+
+  /* hallazgo 6: un solo primario. Los cuatro botones primarios (--primary,
+     --on en Ramas/Incorporaciones, dock) comparten relleno y tinta. */
+  --primary: var(--on);
+  --primary-ink: var(--on-ink);
+  --primary-hover: var(--on-hover);
+  --primary-press: var(--on-press);
+  --identity-ink: var(--on);
+}
+
+/* ---------- a · Monocromo quieto ---------- */
+/* hallazgo 1: negro sobre negro (#020203/#0b0b0c/#111113) → cuatro grises
+   separados. */
+[data-v3="a"] {
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #1c1c1c;
+  --surface-3: #262626;
+  --well: #0f0f0f;
+  --well-terminal: #0f0f0f;
+  --terminal-bg: #0f0f0f;
+  --ink: #ededed;
+  --muted: #a1a1a1;
+  --ink-3: #737373;
+  --on: #ededed;
+  --on-ink: #0a0a0a;
+  --on-hover: #ffffff;
+  --on-press: #d4d4d4;
+  /* El trabajo se indica con movimiento y palabra, no con lima. */
+  --working: #d4d4d4;
+  --badge-working: #4a4a4a;
+  --focus-ink: color-mix(in srgb, #fff 60%, transparent);
+}
+
+/* ---------- b · Lienzo con atmósfera ---------- */
+/* El acento del proyecto es el primario: relleno, selección y foco. */
+[data-v3="b"] {
+  --r-obj: 12px;
+  --r-isle: 12px;
+  --bg: #08090a;
+  --surface: #111214;
+  --surface-2: #18191c;
+  --surface-3: #212327;
+  --well: #0b0c0d;
+  --well-terminal: #0b0c0d;
+  --terminal-bg: #0b0c0d;
+  --ink: #eceef0;
+  --muted: #9ea3aa;
+  --ink-3: #6b7078;
+  --on: var(--accent);
+  --on-ink: var(--accent-ink, #08090a);
+  --on-hover: color-mix(in srgb, var(--accent), #fff 12%);
+  --on-press: color-mix(in srgb, var(--accent), #000 12%);
+  --selected-edge-top: var(--accent);
+  --selected-edge-bottom: var(--accent);
+  --working: var(--accent);
+  --badge-working: color-mix(in srgb, var(--accent) 40%, #000);
+  --focus-ink: var(--accent);
+}
+
+/* ---------- c · Editorial cálido ---------- */
+/* Primario marfil; el acento cálido solo marca trabajo y foco. */
+[data-v3="c"] {
+  --bg: #0c0b0a;
+  --surface: #161513;
+  --surface-2: #1e1c1a;
+  --surface-3: #292624;
+  --well: #100f0d;
+  --well-terminal: #100f0d;
+  --terminal-bg: #100f0d;
+  --ink: #ece8df;
+  --muted: #a8a297;
+  --ink-3: #7a756c;
+  --on: #ece6d8;
+  --on-ink: #141414;
+  --on-hover: #f6f1e6;
+  --on-press: #d6d0c2;
+  --working: #d97757;
+  --badge-working: #9a4f36;
+  --focus-ink: #d97757;
+  --t-display: 500 20px/28px ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --t-title: 500 14px/20px ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}

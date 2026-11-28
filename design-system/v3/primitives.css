@@ -1,0 +1,159 @@
+/* Sistema de diseño v3 · primitivas (prefijo ds-).
+   Solo tokens de tokens.css: ningún color, radio ni tamaño de letra suelto.
+   Todo bajo [data-v3] para ganar a las reglas genéricas de .app-shell.
+   Las clases .is-hover e .is-focus solo muestran ese estado a la vez que los
+   demás en el catálogo; el foco real es :focus-visible. */
+
+/* ---------- Botón · hallazgo 6: una sola forma; hallazgo 3: radio de control ---------- */
+[data-v3] .ds-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-ctl);
+  background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap;
+  cursor: pointer; box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+[data-v3] .ds-btn > svg { flex: none; width: 16px; height: 16px; }
+[data-v3] .ds-btn--sm { height: 28px; padding: 0 10px; }
+[data-v3] .ds-btn--icon { width: 32px; padding: 0; }
+[data-v3] .ds-btn--icon.ds-btn--sm { width: 28px; }
+
+[data-v3] .ds-btn--primary { background: var(--primary); color: var(--primary-ink); }
+[data-v3] .ds-btn--primary:hover:not(:disabled), [data-v3] .ds-btn--primary.is-hover { background: var(--primary-hover); }
+[data-v3] .ds-btn--primary:active:not(:disabled) { background: var(--primary-press); }
+
+/* hallazgo 2: el secundario se separa con el borde fino, no con sombra. */
+[data-v3] .ds-btn--secondary { background: var(--surface-2); border-color: var(--hairline); }
+[data-v3] .ds-btn--secondary:hover:not(:disabled), [data-v3] .ds-btn--secondary.is-hover { background: var(--surface-3); }
+
+[data-v3] .ds-btn--ghost { color: var(--muted); }
+[data-v3] .ds-btn--ghost:hover:not(:disabled), [data-v3] .ds-btn--ghost.is-hover { background: var(--surface-3); color: var(--ink); }
+
+/* hallazgo 5: el peligro tiñe la palabra, el relleno queda casi neutro. */
+[data-v3] .ds-btn--danger { background: var(--danger-soft); border-color: var(--hairline); color: var(--danger); }
+[data-v3] .ds-btn--danger:hover:not(:disabled), [data-v3] .ds-btn--danger.is-hover { background: var(--error-bg); }
+
+[data-v3] .ds-btn:disabled { cursor: not-allowed; opacity: .45; }
+[data-v3] .ds-btn[aria-busy="true"] { cursor: progress; opacity: .8; }
+
+/* Foco de teclado único, con la tinta de la dirección. */
+[data-v3] :is(.ds-btn, .ds-row, .ds-switch, .ds-seg > button, .ds-disclosure > summary):is(:focus-visible, .is-focus) {
+  outline: 2px solid var(--focus-ink); outline-offset: 2px;
+}
+
+[data-v3] .ds-spin { animation: ds-spin 900ms linear infinite; }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Campo, buscador y select · hallazgo 6: una receta ---------- */
+[data-v3] .ds-field { display: grid; gap: 6px; min-width: 220px; }
+[data-v3] .ds-label { color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-field-msg { color: var(--muted); font: var(--t-support); display: inline-flex; align-items: center; gap: 6px; }
+/* hallazgo 5: el error colorea solo el punto y el borde. */
+[data-v3] .ds-field-msg::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--danger); flex: none; }
+
+[data-v3] .ds-input, [data-v3] .ds-search, [data-v3] .ds-select {
+  height: 32px; border: 1px solid var(--hairline); border-radius: var(--r-ctl);
+  background-color: var(--surface-2); color: var(--ink); font: var(--t-body); box-shadow: none;
+}
+[data-v3] .ds-input, [data-v3] .ds-select { width: 100%; padding: 0 10px; }
+[data-v3] .ds-input::placeholder, [data-v3] .ds-search input::placeholder { color: var(--ink-3); }
+[data-v3] .ds-input:is(:focus-visible, .is-focus),
+[data-v3] .ds-search:is(:focus-within, .is-focus),
+[data-v3] .ds-select:is(:focus-visible, .is-focus) { outline: 0; border-color: var(--focus-ink); }
+[data-v3] .ds-input[aria-invalid="true"], [data-v3] .ds-search[data-invalid="true"] { border-color: var(--danger); }
+[data-v3] .ds-input:disabled, [data-v3] .ds-search[data-disabled="true"], [data-v3] .ds-select:disabled { opacity: .45; cursor: not-allowed; }
+
+[data-v3] .ds-search { display: flex; align-items: center; gap: 8px; min-width: 240px; padding: 0 10px; color: var(--ink-3); }
+[data-v3] .ds-search > svg { flex: none; }
+[data-v3] .ds-search input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0;
+  background: transparent; color: var(--ink); font: var(--t-body); box-shadow: none;
+}
+[data-v3] .ds-search input::-webkit-search-cancel-button { display: none; }
+
+/* El chevron del select es el único de producción (src/canvas-ui.css). */
+
+/* ---------- Segmentado · hallazgo 6: la misma receta que rules.css ---------- */
+[data-v3] .ds-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-group); background: var(--surface-2); }
+[data-v3] .ds-seg > button {
+  height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-ctl);
+  background: transparent; color: var(--muted); font: var(--t-control); cursor: pointer; box-shadow: none;
+}
+[data-v3] .ds-seg > button:hover { color: var(--ink); }
+[data-v3] .ds-seg > button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
+
+/* ---------- Interruptor · hallazgo 3: píldora permitida ---------- */
+[data-v3] .ds-switch-field { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font: var(--t-body); }
+[data-v3] .ds-switch {
+  position: relative; flex: none; width: 32px; height: 18px; padding: 0; border: 1px solid var(--hairline);
+  border-radius: var(--r-pill); background: var(--surface-3); cursor: pointer; box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+[data-v3] .ds-switch > span {
+  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: var(--r-pill);
+  background: var(--muted); transition: transform var(--dur-fast) var(--ease-out);
+}
+[data-v3] .ds-switch[aria-checked="true"] { background: var(--primary); }
+[data-v3] .ds-switch[aria-checked="true"] > span { transform: translateX(14px); background: var(--primary-ink); }
+[data-v3] .ds-switch:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- Chip de estado · hallazgo 5: color solo en el punto ---------- */
+[data-v3] .ds-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px;
+  border: 1px solid var(--hairline); border-radius: var(--r-pill); background: var(--surface-2);
+  color: var(--ink); font: var(--t-micro); white-space: nowrap;
+}
+[data-v3] .ds-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--ink-3); }
+[data-v3] .ds-dot[data-tone="working"] { background: var(--working); }
+[data-v3] .ds-dot[data-tone="attention"] { background: var(--attention); }
+[data-v3] .ds-dot[data-tone="danger"] { background: var(--danger); }
+[data-v3] .ds-dot[data-tone="success"] { background: var(--success); }
+[data-v3] .ds-dot[data-tone="idle"] { background: var(--ink-3); }
+
+/* ---------- Fila de lista · hallazgo 8: ancho de lectura ---------- */
+[data-v3] .ds-list { display: grid; gap: 2px; width: 100%; max-width: 720px; }
+[data-v3] .ds-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px;
+  border: 0; border-radius: var(--r-row); background: transparent; color: var(--muted);
+  text-align: left; cursor: pointer; box-shadow: none;
+}
+[data-v3] .ds-row > svg { flex: none; }
+[data-v3] .ds-row:hover, [data-v3] .ds-row.is-hover { background: var(--surface-2); }
+[data-v3] .ds-row[aria-current="true"] { background: var(--row-selected); color: var(--ink); }
+[data-v3] .ds-row-text { display: grid; flex: 1; min-width: 0; }
+[data-v3] .ds-row-title { overflow: hidden; color: var(--ink); font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-row-support { overflow: hidden; color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-row-meta { flex: none; color: var(--ink-3); font: var(--t-code); }
+
+/* ---------- Cabecera de panel · hallazgo 2: borde fino, sin sombra ---------- */
+[data-v3] .ds-panel { width: 100%; max-width: 720px; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .ds-panel-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; color: var(--muted); }
+[data-v3] .ds-panel-head h3 { margin: 0; color: var(--ink); font: var(--t-title); }
+[data-v3] .ds-panel-path { overflow: hidden; flex: 1; min-width: 0; color: var(--ink-3); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-panel-actions { display: inline-flex; gap: 2px; margin-left: auto; color: var(--ink-3); }
+[data-v3] .ds-panel-actions .ds-btn--ghost { color: var(--ink-3); }
+
+/* ---------- Disclosure · hallazgo 9: chevron propio ---------- */
+[data-v3] .ds-disclosure { min-width: 260px; color: var(--ink); font: var(--t-body); }
+[data-v3] .ds-disclosure > summary {
+  display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: var(--r-ctl);
+  font: var(--t-control); cursor: pointer;
+}
+[data-v3] .ds-disclosure > summary:hover { background: var(--surface-2); }
+[data-v3] .ds-disclosure > summary > svg { flex: none; color: var(--muted); transition: transform var(--dur-fast) var(--ease-out); }
+[data-v3] .ds-disclosure[open] > summary > svg { transform: rotate(90deg); }
+[data-v3] .ds-disclosure ul { margin: 4px 0 0; padding: 0 0 0 28px; color: var(--muted); font: var(--t-code); list-style: none; }
+[data-v3] .ds-disclosure li + li { margin-top: 2px; }
+
+/* ---------- Estado vacío ---------- */
+[data-v3] .ds-empty {
+  display: grid; justify-items: center; gap: 6px; width: 100%; max-width: 340px; padding: 24px;
+  border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); text-align: center;
+}
+[data-v3] .ds-empty > svg { color: var(--ink-3); }
+[data-v3] .ds-empty h3 { margin: 0; color: var(--ink); font: var(--t-headline); }
+[data-v3] .ds-empty p { margin: 0 0 6px; color: var(--muted); font: var(--t-support); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-v3] .ds-spin { animation-duration: 2400ms; }
+  [data-v3] :is(.ds-btn, .ds-switch, .ds-switch > span, .ds-disclosure > summary > svg) { transition: none; }
+}
