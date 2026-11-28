@@ -27,6 +27,34 @@ export function sessionTitle(node) {
   return title;
 }
 
+const monogramStopwords = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'en', 'con', 'para', 'por', 'a']);
+const initialOf = word => (word.match(/[\p{L}\p{N}]/u) || Array.from(word))[0] || '';
+
+export function sessionMonogram(title) {
+  const text = String(title ?? '').trim();
+  if (!text) return '';
+  const number = text.match(/(\d+)$/);
+  const words = text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+  if (number) {
+    const digits = number[1];
+    if (digits.length > 1) return digits.slice(-2);
+    const head = words.length > 1 || text.length > digits.length ? initialOf(words[0] || '') : '';
+    return `${/\d/.test(head) ? '' : head}${digits}`.toLocaleUpperCase('es');
+  }
+  if (!words.length) return Array.from(text)[0] || '';
+  const significant = words.filter(word => !monogramStopwords.has(word.toLocaleLowerCase('es')));
+  const pool = significant.length ? significant : words;
+  if (pool.length === 1) return Array.from(pool[0].replace(/[^\p{L}\p{N}]/gu, '')).slice(0, 2).join('').toLocaleUpperCase('es');
+  return `${initialOf(pool[0])}${initialOf(pool[1])}`.toLocaleUpperCase('es');
+}
+
+function planProgress(plan) {
+  if (!plan) return null;
+  const { done, total } = plan;
+  const ratio = plan.tone === 'done' ? 1 : Math.min(1, Math.max(0, total ? done / total : 0));
+  return { done, total, ratio, label: plan.tone === 'done' ? 'Plan completo' : `Fase ${plan.index} de ${total}` };
+}
+
 export function buildSessionRows(nodes = [], sessions = {}, now = Date.now()) {
   const visible = nodes.filter(node => !node.data?.hidden);
   const rows = visible.filter(node => node.type === 'terminal').map(node => {
@@ -57,6 +85,8 @@ export function buildSessionRows(nodes = [], sessions = {}, now = Date.now()) {
       occurrences.set(row.title, number);
       row.title = `${row.title} ${number}`;
     }
+    row.monogram = sessionMonogram(row.title);
+    row.progress = planProgress(row.plan);
   }
   const resources = [];
   for (const node of visible) {
