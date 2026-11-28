@@ -44,7 +44,7 @@ function TypeIcon({ types, type }) {
 function ResourceRow({ node, types, onSelect, selected }) {
   return <li>
     <button type="button" className="ds-sb-row ds-sb-res" data-sb-nav="" aria-current={selected ? 'true' : undefined} title={node.title} onClick={() => onSelect(node.id)}>
-      <TypeIcon types={types} type={node.type} />
+      <span className="ds-sb-ic"><TypeIcon types={types} type={node.type} /></span>
       <span className="ds-sb-title">{node.title}</span>
     </button>
   </li>;
@@ -146,7 +146,7 @@ function LimitRow({ row, staleText }) {
   const stale = row.stale ? row.staleSince || 'sin lectura' : staleText;
   const title = off ? row.retry || row.reason || undefined : row.windows.map(w => `${w.label}: ${w.percent} %${w.reset ? ` · reinicia ${w.reset}` : ''}`).join('\n');
   return <li className="ds-sb-limit" title={title}>
-    <ProviderGlyph provider={providerKey(row.id, 'agent')} size={16} />
+    <span className="ds-sb-ic"><ProviderGlyph provider={providerKey(row.id, 'agent')} size={16} /></span>
     <span className="ds-sb-limit-name" data-full={full ? true : undefined}>{row.label}</span>
     {off ? <span className="ds-sb-limit-none">{row.status === 'rate_limited' ? 'En espera' : row.status === 'error' ? 'Error' : 'Sin sesión'}</span>
       : full ? <span className="ds-sb-limit-full">{full.reset ? `Límite · reinicia ${full.reset}` : 'Límite alcanzado'}</span>
@@ -206,7 +206,8 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
 
   const now = Date.now();
   const workspace = s.workspace || null;
-  const space = s.spaces?.spaces?.find(item => item.id === s.spaces?.active) || null;
+  /* active null = espacio por defecto: se muestra como «Principal». */
+  const space = s.spaces ? (s.spaces.spaces || []).find(item => item.id === s.spaces.active) || { name: 'Principal' } : null;
   const { rows, resources } = useMemo(() => buildSessionRows(s.nodes || [], s.sessions || {}, now), [scenario]);
   const others = useMemo(() => (s.otherProjects || []).map(item => ({
     project: item.project,
@@ -254,22 +255,22 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
     return <aside className="ds-sb" data-collapsed="" aria-label="Navegación del espacio" onKeyDown={onKeyDown}>
       <div className="ds-sb-rail-zone">
         <button type="button" className="ds-sb-tile" data-sb-nav="" title={`${place} · Expandir`} aria-label={`${place}. Expandir barra lateral`} onClick={() => setNarrow(false)}>
-          <span className="ds-sb-mark"><ProjectMark project={workspace} /></span>
+          <span className="ds-sb-mark ds-sb-mark--md"><ProjectMark project={workspace} /></span>
         </button>
-        <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Buscar · ${SHORTCUT}`} aria-label="Buscar"><Search size={16} aria-hidden="true" /></button>
+        <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Buscar · ${SHORTCUT}`} aria-label="Buscar"><Search size={20} aria-hidden="true" /></button>
         <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Bandeja · ${countTitle(pending, 'pendiente', 'pendientes') || 'sin pendientes'}`} aria-label={`Bandeja: ${countTitle(pending, 'pendiente', 'pendientes') || 'sin pendientes'}`}>
-          <Inbox size={16} aria-hidden="true" />{pending > 0 && <Dot state="attention" />}
+          <Inbox size={20} aria-hidden="true" />
         </button>
       </div>
       <div className="ds-sb-rail-zone ds-sb-rail-list" data-dim={offline || undefined}>
         {marks.slice(0, RAIL_MARKS).map(row => <button key={row.id} type="button" className="ds-sb-tile" data-sb-nav="" aria-current={selected === row.id ? 'true' : undefined} title={`${row.title} · ${statusWord(row)}${row.time ? ` · ${shortTime(row.time)}` : ''}`} aria-label={`${row.fullTitle || row.title} · ${statusWord(row)}`} onClick={() => setSelected(row.id)}>
-          <span className="ds-state-icon"><ProviderGlyph provider={glyphOf(row.provider)} size={16} /><Dot state={dotState(row)} /></span>
+          <span className="ds-sb-rm"><ProviderGlyph provider={glyphOf(row.provider)} size={20} />{row.needsYou && <span className="ds-sb-flag" aria-hidden="true" />}</span>
         </button>)}
         {extra > 0 && <button type="button" className="ds-sb-tile ds-sb-tile-more" data-sb-nav="" title={`${extra} sesiones más · Expandir`} onClick={() => setNarrow(false)}>+{extra}</button>}
       </div>
       <div className="ds-sb-rail-zone">
         {worst && <button type="button" className="ds-sb-tile ds-sb-pct" data-sb-nav="" data-tone={worst.tone} title={`Límite más cargado · ${worst.label} ${worst.percent} %`} aria-label={`Límite más cargado: ${worst.label} ${worst.percent} %`}>{worst.percent}%</button>}
-        <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Configuración · ${connection.label}`} aria-label="Configuración"><Settings size={16} aria-hidden="true" /></button>
+        <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Configuración · ${connection.label}`} aria-label="Configuración"><Settings size={20} aria-hidden="true" /></button>
       </div>
     </aside>;
   }
@@ -303,9 +304,9 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
           </button>
         </li>)}
       </ul>}
-      <button type="button" className="ds-sb-row ds-sb-action" data-sb-nav=""><Search size={16} aria-hidden="true" /><span>Buscar</span><kbd className="ds-sb-kbd">{SHORTCUT}</kbd></button>
+      <button type="button" className="ds-sb-row ds-sb-action" data-sb-nav=""><span className="ds-sb-ic"><Search size={16} aria-hidden="true" /></span><span>Buscar</span><kbd className="ds-sb-kbd">{SHORTCUT}</kbd></button>
       <button type="button" className="ds-sb-row ds-sb-action" data-sb-nav="" aria-label={`Bandeja: ${countTitle(pending, 'pendiente', 'pendientes') || 'sin pendientes'}`}>
-        <Inbox size={16} aria-hidden="true" /><span>Bandeja</span>{pending > 0 && <span className="ds-sb-inbox-count">{formatCount(pending)}</span>}
+        <span className="ds-sb-ic"><Inbox size={16} aria-hidden="true" /></span><span>Bandeja</span>{pending > 0 && <span className="ds-sb-inbox-count">{formatCount(pending)}</span>}
       </button>
     </header>
 
@@ -329,7 +330,7 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
     <footer className="ds-sb-foot">
       <Limits limits={s.limits} />
       <div className="ds-sb-system">
-        <Dot state={connection.dot} pulse={connection.pulse} />
+        <span className="ds-sb-ic"><Dot state={connection.dot} pulse={connection.pulse} /></span>
         <span>{s.connection?.label || connection.label}</span>
         <span className="ds-sb-sys-actions">
           <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" data-sb-nav="" title="Voz" aria-label="Voz"><Mic size={16} aria-hidden="true" /></button>
