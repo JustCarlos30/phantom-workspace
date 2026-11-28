@@ -59,7 +59,7 @@ export function RefBadges({ refs = [], trees = [], base, onHover }) {
     {items.slice(0, 3).map(ref => {
       const tree = owned.get(ref.name), label = tree?.terminal?.title || (ref.kind === 'tag' ? ref.name : shortBranch(ref.name));
       return <span key={`${ref.kind}:${ref.name}`} style={{ '--ref-color': branchColor(ref.name) }} onMouseEnter={() => onHover?.(ref.name)} onMouseLeave={() => onHover?.(null)} className={`rp-ref is-${ref.kind}${ref.name === base ? ' is-base' : ''}${tree?.changeCount ? ' is-dirty' : ''}`} title={`${ref.kind === 'tag' ? 'Tag' : ref.kind === 'remote' ? 'Rama remota' : 'Rama'} ${label}`}>
-        {ref.kind === 'tag' ? <Tag size={10} aria-hidden="true" /> : tree?.terminal ? <SquareTerminal size={10} aria-hidden="true" /> : ref.kind === 'head' ? <Check size={10} aria-hidden="true" /> : <GitBranch size={10} aria-hidden="true" />}<span className="rp-ref-label">{label}</span>
+        {ref.kind === 'tag' ? <Tag size={12} aria-hidden="true" /> : tree?.terminal ? <SquareTerminal size={12} aria-hidden="true" /> : ref.kind === 'head' ? <Check size={12} aria-hidden="true" /> : <GitBranch size={12} aria-hidden="true" />}<span className="rp-ref-label">{label}</span>
       </span>;
     })}
     {items.length > 3 && <span className="rp-ref is-more" title={items.slice(3).map(ref => ref.name).join('\n')}>+{items.length - 3}</span>}
@@ -86,7 +86,7 @@ export default function RepoGraph({ graph, trees = [], base, query = '', selecte
     <div className="rp-graph-head" role="row"><span role="columnheader">Grafo</span><span role="columnheader">Ramas</span><span role="columnheader">Mensaje</span>{!compact && <span role="columnheader">Autor</span>}<span role="columnheader">Fecha</span>{!compact && <span role="columnheader">SHA</span>}</div>
     {trees.filter(tree => tree.changeCount > 0 && tree.exists).map(tree => <button type="button" role="row" key={`wip:${tree.id}`} className={`rp-graph-row is-wip${selected?.kind === 'tree' && selected.id === tree.id ? ' is-selected' : ''}`} onClick={() => onSelectTree?.(tree.id)}>
       <span className="rp-graph-lanes"><svg width={LANE + 6} height={ROW} aria-hidden="true"><circle cx={LANE / 2 + 3} cy={ROW / 2} r={5} fill="none" stroke="var(--warning)" strokeWidth={2} strokeDasharray="2 2" /></svg></span>
-      <span className="rp-refs"><span className="rp-ref is-wip" title={tree.title}>{tree.terminal ? <SquareTerminal size={10} /> : <FolderOpen size={10} />}<span className="rp-ref-label">{tree.title}</span></span></span><span className="rp-msg"><b>Sin guardar</b> · {filesText(tree.changeCount)}</span>{!compact && <span className="rp-author">{tree.running ? 'Sesión activa' : ''}</span>}<span className="rp-date" />{!compact && <span className="rp-sha" />}
+      <span className="rp-refs"><span className="rp-ref is-wip" title={tree.title}>{tree.terminal ? <SquareTerminal size={12} /> : <FolderOpen size={12} />}<span className="rp-ref-label">{tree.title}</span></span></span><span className="rp-msg"><b>Sin guardar</b> · {filesText(tree.changeCount)}</span>{!compact && <span className="rp-author">{tree.running ? 'Sesión activa' : ''}</span>}<span className="rp-date" />{!compact && <span className="rp-sha" />}
     </button>)}
     {commits.map((commit, index) => {
       const row = layout[index], match = !text || `${commit.subject}\n${commit.author}\n${commit.oid}\n${commit.refs.join('\n')}`.toLowerCase().includes(text);
@@ -94,7 +94,7 @@ export default function RepoGraph({ graph, trees = [], base, query = '', selecte
       return <button type="button" role="row" key={commit.oid} data-oid={commit.oid} className={`rp-graph-row${selected?.kind === 'commit' && selected.oid === commit.oid ? ' is-selected' : ''}${match && active ? '' : ' is-dim'}`} onMouseEnter={() => setHovered(row.key)} onFocus={() => setHovered(row.key)} onBlur={() => setHovered(null)} onClick={() => onSelectCommit?.(commit.oid)} title={commit.subject}>
         <span className="rp-graph-lanes"><GraphCell row={row} width={width} author={commit.author} hovered={hovered} onPath={hoverPath?.has(commit.oid)} /></span>
         <RefBadges refs={commit.refs} trees={trees} base={base} onHover={key => setHovered(key || row.key)} />
-        <span className="rp-msg">{commit.parents.length > 1 && <GitMerge size={11} aria-hidden="true" className="rp-merge-icon" />}{commit.subject}</span>
+        <span className="rp-msg">{commit.parents.length > 1 && <GitMerge size={12} aria-hidden="true" className="rp-merge-icon" />}{commit.subject}</span>
         {!compact && <span className="rp-author" title={commit.email}>{commit.author}</span>}<span className="rp-date" title={fullDate(commit.at)}>{relativeTime(commit.at)}</span>{!compact && <code className="rp-sha">{commit.oid.slice(0, 7)}</code>}
       </button>;
     })}

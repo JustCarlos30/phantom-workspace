@@ -20,8 +20,8 @@ function Row({ entry, active, copies, onSelect }) {
       <span className="sk-row-title"><strong>{entry.name}</strong>{entry.version && <span className="sk-tag">v{entry.version}</span>}</span>
       <span className="sk-row-desc">{entry.description || 'Sin descripción declarada.'}</span>
       {(entry.folders.length > 0 || copies.length > 0 || entry.drift) && <span className="sk-row-meta">
-        {entry.drift && <span className="sk-chip is-drift"><GitBranch size={10} />{DRIFT[entry.drift]}</span>}
-        {entry.folders.slice(0, 3).map(folder => <span key={folder} className="sk-chip"><Folder size={10} />{folder}</span>)}
+        {entry.drift && <span className="sk-chip is-drift"><GitBranch size={12} />{DRIFT[entry.drift]}</span>}
+        {entry.folders.slice(0, 3).map(folder => <span key={folder} className="sk-chip"><Folder size={12} />{folder}</span>)}
         {copies.length > 0 && <span className="sk-chip is-copy" title={copies.map(copy => copy.group).join('\n')}>También en {copies.length === 1 ? copies[0].agent : `${copies.length} lugares`}</span>}
       </span>}
     </span>
@@ -42,14 +42,14 @@ function FileDetail({ entry, api, notify, onOpenPanel }) {
   const data = detail.data;
   return <>
     <dl className="sk-facts">
-      {entry.origin === 'worktree' && <Fact label="Rama"><span className="sk-path" title={entry.branch || entry.worktree}>{entry.worktreeLabel} · {DRIFT[entry.drift]?.toLowerCase()}</span>{onOpenPanel && <button type="button" className="sk-icon" aria-label="Ver esta rama en Ramas" title="Ver en Ramas" onClick={() => onOpenPanel('branches', entry.branch ? { branch: entry.branch } : {})}><GitBranch size={13} /></button>}</Fact>}
+      {entry.origin === 'worktree' && <Fact label="Rama"><span className="sk-path" title={entry.branch || entry.worktree}>{entry.worktreeLabel} · {DRIFT[entry.drift]?.toLowerCase()}</span>{onOpenPanel && <button type="button" className="sk-icon" aria-label="Ver esta rama en Ramas" title="Ver en Ramas" onClick={() => onOpenPanel('branches', entry.branch ? { branch: entry.branch } : {})}><GitBranch size={14} /></button>}</Fact>}
       <Fact label="Agente">{entry.agent}{entry.plugin ? ` · plugin ${entry.plugin}` : ''}</Fact>
       <Fact label="Archivos">{entry.fileCount ? `${entry.fileCount} de apoyo` : 'Solo SKILL.md'}{data?.size ? ` · ${bytes(data.size)}` : ''}</Fact>
       {entry.allowedTools && <Fact label="Herramientas">{entry.allowedTools}</Fact>}
-      <Fact label="Ubicación"><span className="sk-path" title={entry.path}>{entry.path}</span><button type="button" className="sk-icon" aria-label="Copiar ruta" title="Copiar ruta" onClick={copy}><Copy size={13} /></button></Fact>
+      <Fact label="Ubicación"><span className="sk-path" title={entry.path}>{entry.path}</span><button type="button" className="sk-icon" aria-label="Copiar ruta" title="Copiar ruta" onClick={copy}><Copy size={14} /></button></Fact>
     </dl>
     {data?.files?.length > 0 && <section className="sk-files">
-      <button type="button" className="sk-disclosure" aria-expanded={filesOpen} onClick={() => setFilesOpen(open => !open)}><FileText size={13} />Archivos de apoyo<span>{data.files.length}</span></button>
+      <button type="button" className="sk-disclosure" aria-expanded={filesOpen} onClick={() => setFilesOpen(open => !open)}><FileText size={14} />Archivos de apoyo<span>{data.files.length}</span></button>
       {filesOpen && <ul>{data.files.map(file => <li key={file.path}><span>{file.path}</span><small>{bytes(file.size)}</small></li>)}</ul>}
     </section>}
     <section className="sk-instructions" aria-label="Instrucciones">
@@ -79,20 +79,20 @@ function PhantomDetail({ entry, api, onOpenPanel }) {
       {detail.error && <p className="sk-notice is-error">Phantom no devolvió el detalle: {detail.error.message}<button type="button" onClick={detail.reload}>Reintentar</button></p>}
       {manifest && <Markdown source={manifest.body} />}
     </section>
-    {onOpenPanel && <button type="button" className="sk-link-button" onClick={() => onOpenPanel('phantom-skills', { skillId: entry.phantomId, ...(entry.ref?.sha256 ? { ref: entry.ref } : {}) }, entry.name)}><ExternalLink size={13} />Abrir en Biblioteca Phantom para versionar o copiar</button>}
+    {onOpenPanel && <button type="button" className="sk-link-button" onClick={() => onOpenPanel('phantom-skills', { skillId: entry.phantomId, ...(entry.ref?.sha256 ? { ref: entry.ref } : {}) }, entry.name)}><ExternalLink size={14} />Abrir en Biblioteca Phantom para versionar o copiar</button>}
   </>;
 }
 
 function Detail({ entry, copies, api, notify, onOpenPanel, onClose, onSelect }) {
   return <article className="sk-detail" aria-label={`Skill ${entry.name}`}>
     <header className="sk-detail-head">
-      <button type="button" className="sk-icon sk-back" aria-label="Volver a la lista" onClick={onClose}><ArrowLeft size={15} /></button>
+      <button type="button" className="sk-icon sk-back" aria-label="Volver a la lista" onClick={onClose}><ArrowLeft size={16} /></button>
       <Monogram entry={entry} large />
       <div className="sk-detail-title">
         <h3>{entry.name}</h3>
         <div className="sk-detail-tags"><OriginPill origin={entry.origin} /><span className="sk-tag">{entry.group}</span>{entry.version && <span className="sk-tag">v{entry.version}</span>}</div>
       </div>
-      <button type="button" className="sk-icon sk-close" aria-label="Cerrar detalle" onClick={onClose}><X size={15} /></button>
+      <button type="button" className="sk-icon sk-close" aria-label="Cerrar detalle" onClick={onClose}><X size={16} /></button>
     </header>
     {entry.description && <p className="sk-lede">{entry.description}</p>}
     {copies.length > 0 && <div className="sk-copies"><span>También disponible en</span>{copies.map(copy => <button type="button" key={copy.id} className="sk-chip is-button" onClick={() => onSelect(copy.id)}>{copy.group}</button>)}</div>}
@@ -133,7 +133,7 @@ export default function SkillsCatalog({ workspace, api, notify, onOpenPanel }) {
       <div className="sk-segments" role="tablist" aria-label="Origen">
         {[['all', 'Todas', catalog.total], ...ORDER.filter(key => key !== 'worktree' || catalog.counts.worktree).map(key => [key, ORIGINS[key].label, catalog.counts[key]])].map(([key, label, count]) => <button key={key} type="button" role="tab" aria-selected={origin === key} title={ORIGINS[key]?.hint} className={`sk-segment${key !== 'all' ? ` sk-${key}` : ''}`} onClick={() => setOrigin(key)}>{key !== 'all' && <i />}{label}<span>{count}</span></button>)}
       </div>
-      <label className="sk-search"><Search size={13} /><input ref={search} type="search" placeholder="Buscar por nombre, descripción o grupo" aria-label="Buscar Skills" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }} /></label>
+      <label className="sk-search"><Search size={14} /><input ref={search} type="search" placeholder="Buscar por nombre, descripción o grupo" aria-label="Buscar Skills" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setQuery(''); }} /></label>
       {catalog.agents.length > 1 && <div className="sk-agents" aria-label="Agente">
         {['all', ...catalog.agents].map(key => <button key={key} type="button" aria-pressed={agent === key} className="sk-agent" onClick={() => setAgent(key)}>{key === 'all' ? 'Todos los agentes' : key}</button>)}
       </div>}

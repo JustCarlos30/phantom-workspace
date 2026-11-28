@@ -203,11 +203,11 @@ export const Selectores = {
 function Menu() {
   return <div className="px-fd-menu">
     <div className="context-menu" role="menu" aria-label="Acciones del panel">
-      <button type="button" role="menuitem"><Pencil size={15} />Renombrar</button>
-      <button type="button" role="menuitem"><Copy size={15} />Duplicar</button>
-      <button type="button" role="menuitem"><Search size={15} />Buscar en el panel</button>
+      <button type="button" role="menuitem"><Pencil size={14} />Renombrar</button>
+      <button type="button" role="menuitem"><Copy size={14} />Duplicar</button>
+      <button type="button" role="menuitem"><Search size={14} />Buscar en el panel</button>
       <div className="px-fd-sep" role="separator" />
-      <button type="button" role="menuitem" className="danger"><Trash2 size={15} />Eliminar</button>
+      <button type="button" role="menuitem" className="danger"><Trash2 size={14} />Eliminar</button>
     </div>
   </div>;
 }
