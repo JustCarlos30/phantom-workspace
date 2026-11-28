@@ -5,6 +5,8 @@ import '../../design-system/v3/portal.css';
 import { V3Page, PortalPage, ReglasPage, PrimitivasPage } from './v3-portal';
 
 export default { title: 'Sistema v3', tags: ['!autodocs'] };
-export const Portal = { render: (args, context) => <V3Page context={context}><PortalPage /></V3Page> };
-export const Reglas = { render: (args, context) => <ReglasPage context={context} /> };
-export const Primitivas = { render: (args, context) => <PrimitivasPage context={context} /> };
+const parameters = { docs: { source: { code: null } } };
+const dirOf = context => context.globals.v3dir || 'a';
+export const Portal = { parameters, render: (args, context) => <V3Page dir={dirOf(context)}><PortalPage /></V3Page> };
+export const Reglas = { parameters, render: (args, context) => <ReglasPage dir={dirOf(context)} /> };
+export const Primitivas = { parameters, render: (args, context) => <PrimitivasPage dir={dirOf(context)} /> };

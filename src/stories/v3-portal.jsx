@@ -6,8 +6,8 @@ import '../../design-system/v3/portal.css';
 
 const storyHref = (id, side = true) => `?path=/story/${id}${side ? '&globals=v3view:lado' : ''}`;
 
-export function V3Page({ context, rootRef, children }) {
-  return <div ref={rootRef} className="v3p" data-v3={context.globals.v3dir || 'a'}><main className="v3p-main">{children}</main></div>;
+export function V3Page({ dir = 'a', rootRef, children }) {
+  return <div ref={rootRef} className="v3p" data-v3={dir}><main className="v3p-main">{children}</main></div>;
 }
 
 function Chip({ tone, children }) {
@@ -126,9 +126,8 @@ function luminance(rgb) {
 }
 const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
-export function ReglasPage({ context }) {
+export function ReglasPage({ dir = 'a' }) {
   const rootRef = useRef(null), probeRef = useRef(null);
-  const dir = context.globals.v3dir || 'a';
   const [values, setValues] = useState({});
   const [ratios, setRatios] = useState({});
   useLayoutEffect(() => {
@@ -139,7 +138,7 @@ export function ReglasPage({ context }) {
     setRatios(Object.fromEntries(INKS.map(([name]) => [name, contrast(channels(probeRef.current, read[name]), surface)])));
   }, [dir]);
   const value = name => <code className="v3r-value">{values[name] || '—'}</code>;
-  return <V3Page context={context} rootRef={rootRef}>
+  return <V3Page dir={dir} rootRef={rootRef}>
     <span ref={probeRef} hidden />
     <header className="v3p-head">
       <h1>Reglas · dirección {dir.toUpperCase()}</h1>
@@ -218,8 +217,8 @@ function Row({ icon: Icon, title, support, meta, state }) {
   </button>;
 }
 
-export function PrimitivasPage({ context }) {
-  return <V3Page context={context}>
+export function PrimitivasPage({ dir = 'a' }) {
+  return <V3Page dir={dir}>
     <header className="v3p-head">
       <h1>Primitivas</h1>
       <p>Piezas base del sistema v3, con todos sus estados a la vez. Pulsa Tab para ver el foco real de teclado.</p>
