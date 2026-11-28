@@ -28,13 +28,17 @@ test('Ctrl ⇧ Espacio y la acción openOrchestrator abren/cierran la sección g
 });
 
 test('cabecera, riel y pestaña «Agentes» enlazan con la sección', () => {
-  assert.match(app, /<OrchestratorHubButton pending=\{hubPending\} broken=\{hubBroken\}/);
-  assert.match(app, /<OrchestratorRailEntry pending=\{hubPending\} broken=\{hubBroken\}/);
-  assert.ok(app.indexOf('<OrchestratorRailEntry') < app.indexOf('<SidebarPanels'), 'el riel va encima de la lista');
+  assert.match(app, /<OrchestratorHubButton pending=\{hubPending\} /);
+  assert.match(app, /<OrchestratorRailEntry pending=\{hubPending\} /);  assert.ok(app.indexOf('<OrchestratorRailEntry') < app.indexOf('<SidebarPanels'), 'el riel va encima de la lista');
   assert.match(app, /onOpenOrchestrator=\{\(\) => toggleHub\(true\)\}/);
   assert.match(chat, /<span className="pd-tab-label">Agentes<\/span>/);
   assert.doesNotMatch(chat, /<span className="pd-tab-label">Orquestador<\/span>/);
   assert.match(chat, /onClick=\{onOpenOrchestrator\}>Abrir orquestador</);
+});
+
+test('el contador de la Bandeja es único y sale de inbox.asks', () => {
+  assert.match(app, /const hubPending = hubInbox\.asks;/);
+  assert.doesNotMatch(app, /hubBroken|hubInbox\.broken/);
 });
 
 test('Te necesitan conserva rail-attention y needs-you como clases separadas', () => {
