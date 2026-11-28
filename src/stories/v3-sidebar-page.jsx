@@ -37,11 +37,14 @@ const OBSERVED = [
   'Solo aparecen las sesiones del proyecto activo; las de otros proyectos no se ven.',
 ];
 const CHANGES = [
-  'Una sesión, una línea: punto, proveedor, título y hora.',
-  'Segunda línea solo cuando te necesita: el motivo («Pide permiso»).',
-  'El color vive en el punto; el texto se queda en grises.',
+  'Sin columna de puntos: marca del proveedor, título y meta. El reposo en gris y sin hora hasta pasar el ratón.',
+  'Trabajando: tinta plena y marca que respira muy leve; te necesita: título en negrita, motivo debajo y un punto ámbar, el único color de la lista.',
+  'Aire: filas de 36 px (56 px con motivo), 24 px entre grupos; la compacta (32/48 px) solo si se pide.',
   'Agrupar por estado (Te necesitan, Trabajando, Resto) o por proyecto.',
-  'Más de 10 sesiones: filas de 28 px y «Mostrar N más».',
+  'Máximo 5 filas por grupo y «Mostrar N más»; con más de 10 sesiones «Resto» arranca plegado.',
+  'Cabecera de proyecto de 52 px con el espacio en segunda línea; Buscar y Bandeja a 36 px, atajo solo al pasar el ratón.',
+  'Solo la lista hace scroll: barra fina que aparece al pasar el ratón y desvanecido de 16 px donde hay contenido oculto.',
+  'Pie: filas de 32 px; el porcentaje solo toma color por encima del 70 %.',
   'Los paneles de una sesión cuelgan de ella al seleccionarla; el resto se pliega en «En el mapa».',
   'Límites al pie, una línea por proveedor; con más de 3, solo los 2 más cargados.',
   'Proyecto y espacio en un solo selector; Buscar y Bandeja son filas.',
@@ -89,6 +92,17 @@ function hasText(el) {
   return false;
 }
 
+// Color con alfa visible y saturación HSL > 15 %.
+function isColored(css) {
+  const m = css.match(/rgba?\(([^)]+)\)/);
+  if (!m) return false;
+  const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  if (!(a > 0)) return false;
+  const max = Math.max(r, g, b) / 255, min = Math.min(r, g, b) / 255, l = (max + min) / 2;
+  if (max === min) return false;
+  return (max - min) / (1 - Math.abs(2 * l - 1)) > 0.15;
+}
+
 function measure(frame, sel) {
   const rail = frame.querySelector(sel.rail);
   if (!rail) return null;
@@ -98,14 +112,18 @@ function measure(frame, sel) {
   const top = Math.max(r.top, s?.top ?? r.top), bottom = Math.min(r.bottom, s?.bottom ?? r.bottom);
   const rows = [...frame.querySelectorAll(sel.rows)].map(el => el.getBoundingClientRect()).filter(b => b.height > 0);
   const sizes = new Set(), colors = new Set();
+  let colored = 0;
   for (const el of [rail, ...rail.querySelectorAll('*')]) {
-    if (!hasText(el)) continue;
     const box = el.getBoundingClientRect();
     if (box.width <= 1 || box.height <= 1) continue;
     const style = getComputedStyle(el);
-    if (style.visibility === 'hidden') continue;
-    sizes.add(Math.round(parseFloat(style.fontSize) * 10) / 10);
-    colors.add(style.color);
+    if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
+    const text = hasText(el);
+    if (text) {
+      sizes.add(Math.round(parseFloat(style.fontSize) * 10) / 10);
+      colors.add(style.color);
+    }
+    if ((text && isColored(style.color)) || isColored(style.backgroundColor)) colored += 1;
   }
   return {
     visible: rows.filter(b => b.top >= top - 0.5 && b.bottom <= bottom + 0.5).length,
@@ -116,6 +134,7 @@ function measure(frame, sel) {
     foot: s ? r.bottom - s.bottom : null,
     sizes: [...sizes].sort((a, b) => a - b),
     colors: colors.size,
+    colored,
   };
 }
 
@@ -155,6 +174,7 @@ function Lectura({ dir, frameRef, sel, deps, total, title, items }) {
         <dt>Cabecera y pie</dt><dd>{chrome}</dd>
         <dt>Tamaños de letra</dt><dd>{m ? m.sizes.length : '—'}</dd>
         <dt>Colores de texto</dt><dd>{m ? m.colors : '—'}</dd>
+        <dt>Elementos con color</dt><dd data-measure="colored">{m ? m.colored : '—'}</dd>
       </dl>
       {m?.sizes.length > 0 && <p className="v3sp-sizes">{m.sizes.join(' · ')} px</p>}
     </section>
@@ -196,6 +216,8 @@ export function SidebarPage({ dir = 'a' }) {
   const [connection, setConnection] = useState('connected');
   const [grouping, setGrouping] = useState('estado');
   const [rail, setRail] = useState('abierto');
+  const [indicator, setIndicator] = useState('calma');
+  const [density, setDensity] = useState('aire');
   const collapsed = rail === 'contraido';
   const scenario = useMemo(() => buildScenario({ sessions, limits, projects, connection }), [sessions, limits, projects, connection]);
   const after = useMemo(() => forAfter(scenario), [scenario]);
@@ -212,6 +234,8 @@ export function SidebarPage({ dir = 'a' }) {
       <Seg label="Conexión" value={connection} options={[['connected', 'Conectado'], ['reconnecting', 'Reconectando'], ['disconnected', 'Sin conexión']]} onChange={setConnection} />
       <Seg label="Agrupar" value={grouping} options={[['estado', 'Estado'], ['proyecto', 'Proyecto']]} onChange={setGrouping} />
       <Seg label="Rail" value={rail} options={[['abierto', 'Abierto'], ['contraido', 'Contraído']]} onChange={setRail} />
+      <Seg label="Indicador" value={indicator} options={[['calma', 'Calma'], ['marca', 'Marca'], ['punto', 'Punto']]} onChange={setIndicator} />
+      <Seg label="Densidad" value={density} options={[['aire', 'Aire'], ['compacta', 'Compacta']]} onChange={setDensity} />
     </div>
     <p data-v3={dir} className="v3sp-notes v3sp-notes--row">
       <span><b>Sesiones</b> · {noteOf(SESSION_SETS, sessions)}</span>
@@ -230,9 +254,9 @@ export function SidebarPage({ dir = 'a' }) {
         <div data-v3={dir} className="v3sp-col-head"><span>Después · v3</span><small>{grouping === 'proyecto' ? 'Agrupado por proyecto' : 'Agrupado por estado'}</small></div>
         <div className="v3sp-stage">
           <div ref={afterRef} data-v3={dir} className="v3sp-frame v3sp-after">
-            <SidebarV3 scenario={after} grouping={grouping} collapsed={collapsed} onGrouping={setGrouping} />
+            <SidebarV3 scenario={after} grouping={grouping} collapsed={collapsed} onGrouping={setGrouping} indicator={indicator} density={density} />
           </div>
-          <Lectura dir={dir} frameRef={afterRef} sel={AFTER} deps={[after, collapsed, grouping]} total={grouping === 'proyecto' ? totalAll : total} title="Qué cambia" items={CHANGES} />
+          <Lectura dir={dir} frameRef={afterRef} sel={AFTER} deps={[after, collapsed, grouping, indicator, density]} total={grouping === 'proyecto' ? totalAll : total} title="Qué cambia" items={CHANGES} />
         </div>
       </section>
     </div>
