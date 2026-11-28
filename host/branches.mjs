@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { git, hostGitEnv } from './merge-guard.mjs';
 import { checksFor, runChecks } from './checks.mjs';
+import { DISPLAY_TTL } from './merges.mjs';
 import { closeBlockedTasks } from '../integrations/phantom.mjs';
 
 const execute = promisify(execFile);
@@ -82,11 +83,11 @@ export class Branches {
   }
 
   overview(w) {
-    return this.merges.polling.read(JSON.stringify(['branch.overview', w, this.terminals.sessions.map(({ nodeId, status }) => [nodeId, status])]), () => this.readOverview(w), 0);
+    return this.merges.polling.read(JSON.stringify(['branch.overview', w, this.terminals.sessions.map(({ nodeId, status }) => [nodeId, status])]), () => this.readOverview(w), DISPLAY_TTL);
   }
   async readOverview(w) {
     const git = (cwd, args) => this.merges.polling.git(cwd, args);
-    const status = cwd => this.merges.polling.read(JSON.stringify(['status', cwd]), () => this.merges.polling.limit(() => readStatus(cwd)), 0);
+    const status = cwd => this.merges.polling.read(JSON.stringify(['status', cwd]), () => this.merges.polling.limit(() => readStatus(cwd)), DISPLAY_TTL);
     const result = { available: false, base: null, branches: [], observedAt: new Date().toISOString() };
     let repository;
     try { repository = await this.repository(w); } catch (error) { return { ...result, reason: error.message }; }

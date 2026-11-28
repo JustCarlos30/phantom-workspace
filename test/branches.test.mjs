@@ -48,7 +48,7 @@ test('Ramas: every branch and worktree is visible, and integration never loses w
   fs.writeFileSync(path.join(clash, 'shared.txt'), 'clash\n'); run(clash, 'commit', '-am', 'Clash work');
   fs.writeFileSync(path.join(repository, 'shared.txt'), 'main moved\n'); git('commit', '-am', 'Main moves');
 
-  const read = async () => { const data = await host.invoke('branch.overview', { workspaceId }); return { data, of: name => data.branches.find(b => b.name === `phantom/terminal-${name}`) }; };
+  const read = async () => { host.merges.polling.invalidate(); const data = await host.invoke('branch.overview', { workspaceId }); return { data, of: name => data.branches.find(b => b.name === `phantom/terminal-${name}`) }; };
   let { data, of } = await read();
   assert.equal(data.available, true); assert.equal(data.base.branch, 'main'); assert.equal(data.branches.length, 5);
   assert.equal(data.branches.find(b => b.isBase).worktree.main, true);
