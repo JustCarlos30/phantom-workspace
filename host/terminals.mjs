@@ -3,7 +3,9 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { atomicJSON, assert, text, MAX_HISTORY, canonicalFolder, validateHistory } from './store.mjs';
-import { prepareTerminalDirectory } from './worktrees.mjs';
+import { continuationDirectory, prepareTerminalDirectory } from './worktrees.mjs';
+import { continuationLaunch } from './continuation.mjs';
+import { assertClientAllowed, executionPolicy } from '../shared/execution-policy.mjs';
 import { fileURLToPath } from 'node:url';
 import { provisionBrowserTerminal } from './agent-browser.mjs';
 import { bootstrapAgentPolicy, shimmedPath } from './agent-policy.mjs';
@@ -102,7 +104,9 @@ export class Terminals {
     this.filename = path.join(store.dir, 'terminals.json');
     if (store.state.terminalHistory || fs.existsSync(this.filename)) {
       const saved = validateHistory(store.state.terminalHistory ?? JSON.parse(fs.readFileSync(this.filename,'utf8')),store.state.workspaces);
-      this.sessions = saved.map(s => ({...s,status:s.status === 'running' ? 'lost' : s.status,setup:s.setup && ['queued','checking','installing'].includes(s.setup.status) ? {...s.setup,status:'cancelled',error:'El host se reinició durante la preparación. Inicia una nueva sesión para reintentar.'} : s.setup,pid:null,snapshot:typeof s.snapshot === 'string' ? s.snapshot.slice(-MAX_HISTORY) : ''}));
+      // A continuation PTY is saved before its source/target transaction. Discard
+      // an orphan left by a crash before that transaction became durable.
+      this.sessions = saved.filter(s => !s.continuationId || store.getWorkspace(s.workspaceId).nodes.some(n=>n.id===s.nodeId&&n.data.continuation?.id===s.continuationId)).map(s => ({...s,status:s.status === 'running' ? 'lost' : s.status,setup:s.setup && ['queued','checking','installing'].includes(s.setup.status) ? {...s.setup,status:'cancelled',error:'El host se reinició durante la preparación. Inicia una nueva sesión para reintentar.'} : s.setup,pid:null,snapshot:typeof s.snapshot === 'string' ? s.snapshot.slice(-MAX_HISTORY) : ''}));
       this.save();
       if(store.state.terminalHistory) {delete store.state.terminalHistory;store.persist();}
     }
@@ -116,36 +120,65 @@ export class Terminals {
   descriptor(s) { const {snapshot, ...rest} = s; const w=this.store.state.workspaces.find(w=>w.id===s.workspaceId),n=w?.nodes.find(n=>n.id===s.nodeId); return {...rest,screenState:this.live.get(s.id)?.screenState??null,screenStateAt:this.live.get(s.id)?.screenStateAt??null,screenReason:this.live.get(s.id)?.screenReason??null,...(n?{name:n.title,agent:n.data.agent??null,...(n.data.plan?{plan:n.data.plan}:{})}:{})}; }
   get(id) { const s = this.sessions.find(s => s.id === id); assert(s,'Terminal session not found'); return s; }
   foreground(id) { const entry=this.live.get(id);return entry&&!entry.exited?foregroundOf(entry.child.pid):null; }
-  async create(w, node, options) {
+  idleContinuationShell(session) {
+    const entry = this.live.get(session.id), foreground = this.foreground(session.id);
+    return entry && !entry.stopping && !entry.exited && !entry.receivedInput && foreground?.shell && !foreground.agent &&
+      ['bash','sh','zsh','fish','dash','ksh'].includes(foreground.command) && ownedProcesses(entry.child.pid).length === 1;
+  }
+  async retireContinuationShell(session) {
+    if (!session || session.status !== 'running') return;
+    assert(this.idleContinuationShell(session), 'Detén la terminal activa de este worktree antes de continuar');
+    this.stop(session.id);
+    const deadline = Date.now() + 3000;
+    while (this.live.has(session.id) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+    assert(!this.live.has(session.id), 'La terminal de origen no se detuvo');
+  }
+  async create(w, node, options, transfer) {
     assert(!this.closed, 'Terminal host is closing');
     assert(!this.setupJobs.has(node.id), 'Las dependencias de esta terminal todavía se están deteniendo');
     assert(!this.creating.has(node.id), 'Node already has a terminal being created');
     const controller = new AbortController();
     this.setupControllers.set(node.id, controller);
-    const pending = this.createSession(w, node, options, controller.signal);
+    const pending = this.createSession(w, node, options, controller.signal, transfer);
     this.creating.set(node.id, pending);
     try { return await pending; }
     finally { this.creating.delete(node.id); if (!this.setupJobs.has(node.id)) this.setupControllers.delete(node.id); }
   }
-  async createSession(w, node, options, signal) {
+  async createSession(w, node, options, signal, transfer) {
     assert(!process.versions.electron, 'PTY host requires system Node');
     canonicalFolder(w.path);
     assert(!this.closingNodes.has(node.id), 'Terminal is closing');
     assert(!this.sessions.some(s => s.nodeId === node.id && s.status === 'running'), 'Node already has a running terminal');
     assert(this.live.size < 100, 'Too many terminal sessions');
     const size = dimensions(options.cols,options.rows);
-    const shell = options.shell || this.store.state.settings.shell || process.env.SHELL || (process.platform==='darwin'?'/bin/zsh':'/bin/bash'); text(shell,'shell',4096); assert(path.isAbsolute(shell) && fs.statSync(shell).isFile(), 'Shell must be an absolute executable path');
+    const continuation = node.data.continuation;
+    let shell;
+    if (!continuation) {
+      shell = options.shell || this.store.state.settings.shell || process.env.SHELL || (process.platform==='darwin'?'/bin/zsh':'/bin/bash'); text(shell,'shell',4096); assert(path.isAbsolute(shell) && fs.statSync(shell).isFile(), 'Shell must be an absolute executable path');
+    }
     const pty = require('node-pty');
     const { Terminal } = require('@xterm/headless'); const { SerializeAddon } = require('@xterm/addon-serialize');
-    const directory = await prepareTerminalDirectory(this.store, w, node);
-    assert(this.store.getWorkspace(w.id).nodes.some(n => n.id === node.id), 'Terminal node not found');
+    const projectPath = w.canonicalPath;
+    const readDirectory = () => continuation ? continuationDirectory(this.store, w, node, continuation.from.nodeId) : prepareTerminalDirectory(this.store, w, node);
+    const directory = await readDirectory();
+    const check = () => {
+      signal.throwIfAborted();
+      assert(!this.closed && !this.closingNodes.has(node.id), 'Terminal is closing');
+      assert(transfer || this.store.getWorkspace(w.id).nodes.includes(node), 'Terminal node not found');
+      if (continuation) {
+        assert(w.canonicalPath === projectPath, 'La carpeta del proyecto cambió durante el arranque');
+        if (!transfer) {
+          const archived = w.nodes.find(n => n.id === continuation.from.nodeId)?.data.terminalContinuation;
+          assert(archived?.id === continuation.id && archived.nodeId === node.id && archived.source.cwd === directory.cwd && archived.source.branch === directory.worktree.branch,
+            'No se pudo comprobar el vínculo con la conversación de origen');
+        }
+      }
+      transfer?.check();
+    };
+    check();
     assert(this.live.size < 100, 'Too many terminal sessions');
     // Save allocation before spawn so a failed launch can reuse the same tree.
-    this.store.transaction(() => { node.data = { ...node.data, ...directory }; });
-    signal.throwIfAborted();
-    assert(!this.closed && !this.closingNodes.has(node.id), 'Terminal is closing');
-    assert(this.store.getWorkspace(w.id).nodes.some(n => n.id === node.id), 'Terminal node not found');
-    assert(this.live.size < 100, 'Too many terminal sessions');
+    if (!continuation) this.store.transaction(() => { node.data = { ...node.data, ...directory }; });
     const terminal = new Terminal({...size,scrollback:1000,allowProposedApi:true}); const serializer = new SerializeAddon(); terminal.loadAddon(serializer);
     const sessionId = randomUUID();
     const agentCLI = fileURLToPath(new URL('../scripts/agent.mjs', import.meta.url));
@@ -155,17 +188,27 @@ export class Terminals {
       const branch = directory.worktree?.branch ?? null;
       // Incorporaciones: the policy states the terminal's role and the guard reads it from the environment.
       const integration = w.integration?.enabled ? { role: roleOf(node), base: await this.integrationBase?.(w).catch(() => null) ?? null } : null;
-      const policyEnv = { ...await bootstrapAgentPolicy({ stateDir:this.store.dir,workspace:w,env:process.env,nodeId:node.id,sessionId,cwd:directory.cwd,branch,integration }), ...roleEnv({ stateDir:this.store.dir,workspace:w,node,branch }) };
+      const policyEnv = { ...await bootstrapAgentPolicy({ stateDir:this.store.dir,workspace:w,env:process.env,nodeId:node.id,sessionId,cwd:directory.cwd,branch,integration,continuation }), ...roleEnv({ stateDir:this.store.dir,workspace:w,node,branch }) };
       if (directory.worktree) await inheritClaudeTrust(this.store, w, directory).catch(() => {});
-      signal.throwIfAborted();
-      assert(!this.closed && !this.closingNodes.has(node.id), 'Terminal is closing');
-      child = pty.spawn(shell, process.platform==='darwin'?['-l']:[], {...size,name:'xterm-256color',cwd:directory.cwd,env:{...Object.fromEntries(Object.entries(process.env).filter(([key])=>key!=='PHANTOM_WORKSPACE_ID')),...policyEnv,...browser.env,PATH:shimmedPath(browser.env.PATH),TERM:'xterm-256color',COLORTERM:'truecolor',PHANTOM_WORKSPACE_SOCKET:path.join(this.store.dir,'host.sock'),PHANTOM_TERMINAL_SESSION_ID:sessionId,PHANTOM_AGENT_CLI:agentCLI,PHANTOM_AGENT_NODE:process.execPath}});
+      const searchPath = shimmedPath(browser.env.PATH);
+      let args = process.platform==='darwin'?['-l']:[], launchEnv;
+      if (continuation) {
+        const launch = () => continuationLaunch(continuation, this.store.state.settings, executionPolicy(this.store.state.settings), directory.cwd, browser.env.PATH);
+        launch();
+        if (transfer) { check(); await transfer.retire(); }
+        await readDirectory();
+        const { file, args: agentArgs, env } = launch();
+        shell = file; launchEnv = env;
+        args = [...agentArgs, '--append-system-prompt-file', policyEnv.PHANTOM_AGENT_POLICY];
+      }
+      check();
+      assert(this.live.size < 100, 'Too many terminal sessions');
+      child = pty.spawn(shell, args, {...size,name:'xterm-256color',cwd:directory.cwd,env:{...Object.fromEntries(Object.entries(process.env).filter(([key])=>key!=='PHANTOM_WORKSPACE_ID')),...policyEnv,...browser.env,...launchEnv,...(continuation?{PWD:directory.cwd}:{}),PATH:searchPath,TERM:'xterm-256color',COLORTERM:'truecolor',PHANTOM_WORKSPACE_SOCKET:path.join(this.store.dir,'host.sock'),PHANTOM_TERMINAL_SESSION_ID:sessionId,PHANTOM_AGENT_CLI:agentCLI,PHANTOM_AGENT_NODE:process.execPath}});
     }
     catch (error) { browser.revoke(); terminal.dispose(); throw error; }
-    const s = {id:sessionId,workspaceId:w.id,nodeId:node.id,pid:child.pid,shell,...directory,status:'running',agentReporting:true,...size,generation:randomUUID(),createdAt:new Date().toISOString(),seq:0,snapshot:''};
-    const entry = {child,identity:processIdentity(child.pid),terminal,serializer,chain:Promise.resolve(),pending:0,pendingData:'',pumpQueued:false,stopping:false,snapshotDirty:false,paused:false,maxPending:0,pauseCount:0,resumeCount:0,snapshotCount:0}; this.live.set(s.id,entry); this.sessions.push(s);
-    // Never evict a live session, and bound persisted closed history.
-    while (this.sessions.length > 100) { const i = this.sessions.findIndex(v => v.status !== 'running'); if (i < 0) { child.kill(); throw new Error('Too many terminal sessions'); } this.sessions.splice(i,1); }
+    const s = {id:sessionId,workspaceId:w.id,nodeId:node.id,pid:child.pid,shell,...directory,status:'running',agentReporting:true,...size,generation:randomUUID(),createdAt:new Date().toISOString(),seq:0,snapshot:'',...(continuation?{continuationId:continuation.id}:{})};
+    const entry = {child,identity:processIdentity(child.pid),terminal,serializer,chain:Promise.resolve(),pending:0,pendingData:'',pumpQueued:false,stopping:false,snapshotDirty:false,paused:false,maxPending:0,pauseCount:0,resumeCount:0,snapshotCount:0,provisional:!!continuation}; this.live.set(s.id,entry);
+    if (!continuation) this.addSession(s);
     child.onData(data => {
       entry.pending += Buffer.byteLength(data);
       entry.maxPending=Math.max(entry.maxPending,entry.pending);
@@ -179,16 +222,50 @@ export class Terminals {
           const batch=entry.pendingData;entry.pendingData='';entry.pumpQueued=false;
           await new Promise(resolve=>terminal.write(batch,resolve));
           entry.pending-=Buffer.byteLength(batch);s.seq++;entry.snapshotDirty=true;this.dirty=true;
-          this.emit({type:'terminal.output',workspaceId:s.workspaceId,sessionId:s.id,data:batch,seq:s.seq});this.observeScreen(s,entry);
+          if (!entry.provisional) {this.emit({type:'terminal.output',workspaceId:s.workspaceId,sessionId:s.id,data:batch,seq:s.seq});this.observeScreen(s,entry);}
           if(entry.paused&&entry.pending<=LOW_WATER){entry.paused=false;entry.resumeCount++;child.resume();}
         });
       }
     });
-    child.onExit(({exitCode,signal}) => {this.setupControllers.get(node.id)?.abort(new Error('Preparación cancelada al terminar terminal'));browser.revoke();entry.exited=true;clearTimeout(entry.screenTimer);entry.chain=entry.chain.then(()=>{
-      this.capture(s,entry);s.status='exited';s.exitCode=exitCode;s.signal=signal;this.live.delete(s.id);terminal.dispose();this.save();this.emit({type:'terminal.exit',sessionId:s.id,workspaceId:s.workspaceId,exitCode});
+    child.onExit(({exitCode,signal}) => {this.setupControllers.get(node.id)?.abort(new Error(continuation?`Claude Code terminó durante el arranque (código ${exitCode})`:'Preparación cancelada al terminar terminal'));browser.revoke();entry.exited=true;clearTimeout(entry.screenTimer);entry.chain=entry.chain.then(()=>{
+      this.capture(s,entry);s.status='exited';s.exitCode=exitCode;s.signal=signal;this.live.delete(s.id);terminal.dispose();if (!entry.provisional) {this.save();this.emit({type:'terminal.exit',sessionId:s.id,workspaceId:s.workspaceId,exitCode});}
     });});
+    if (continuation) {
+      try {
+        // forkpty can report success before exec fails. Do not publish a target
+        // that exits during startup, and do not submit a prompt on launch.
+        await new Promise((resolve, reject) => {
+          const abort = () => { clearTimeout(timer); reject(signal.reason); };
+          const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, 350);
+          signal.addEventListener('abort', abort, { once: true });
+        });
+        if (transfer) await transfer.verifyRuns();
+        await readDirectory();
+        assert(!entry.exited && !entry.stopping, 'Claude Code terminó durante el arranque');
+        assertClientAllowed(continuation.agent.provider, executionPolicy(this.store.state.settings), 'El agente de continuidad');
+        check();
+        this.addSession(s);
+        entry.provisional = false;
+        this.save();
+        transfer?.commit(s);
+      } catch (error) {
+        entry.provisional = true;
+        this.stopSession(s);
+        while (this.live.has(s.id)) await new Promise(resolve => setTimeout(resolve, 25));
+        this.sessions = this.sessions.filter(item => item !== s);
+        this.save();
+        throw error;
+      }
+      this.observeScreen(s, entry);
+      return this.descriptor(s);
+    }
     if (directory.worktree) this.startSetup(s, this.setupControllers.get(node.id));
     this.save(); return this.descriptor(s);
+  }
+  addSession(session) {
+    this.sessions.push(session);
+    // Never evict a live session, and bound persisted closed history.
+    while (this.sessions.length > 100) this.sessions.splice(this.sessions.findIndex(v => v.status !== 'running'), 1);
   }
   startSetup(session, controller = new AbortController()) {
     const nodeId = session.nodeId;
@@ -217,17 +294,18 @@ export class Terminals {
     const session = this.get(id);
     assert(!this.closed && session.status === 'running' && this.live.has(id), 'Terminal is not running');
     assert(session.worktree, 'Esta terminal no tiene worktree');
+    assert(!this.store.getWorkspace(session.workspaceId).nodes.find(n => n.id === session.nodeId)?.data.continuation, 'La continuidad conserva las dependencias existentes');
     assert(!this.setupJobs.has(session.nodeId), 'Las dependencias de esta terminal ya se están preparando');
     this.startSetup(session);
     return this.descriptor(session);
   }
   capture(s,e) {if(e.snapshotDirty){s.snapshot=snapshotOf(e,s);s.snapshotSeq=s.seq;e.snapshotDirty=false;e.snapshotCount++;}}
-  async flush() {await Promise.all([...this.live].map(([id,e])=>{e.chain=e.chain.then(()=>this.capture(this.get(id),e));return e.chain;}));}
+  async flush() {await Promise.all([...this.live].filter(([,e])=>!e.provisional).map(([id,e])=>{e.chain=e.chain.then(()=>this.capture(this.get(id),e));return e.chain;}));}
   save() {
     // Prefer recent sessions when the global disk-history budget is exhausted.
     let budget=8*1024*1024;
     for(const s of [...this.sessions].reverse()) {const bytes=Buffer.from(s.snapshot);if(bytes.length>budget){s.historyTruncated=true;s.snapshot=budget?bytes.subarray(bytes.length-budget).toString('utf8'):'';while(Buffer.byteLength(s.snapshot)>budget)s.snapshot=s.snapshot.slice(1);}budget-=Buffer.byteLength(s.snapshot);}
-    atomicJSON(this.filename,this.sessions.map(s=>({...s,seq:s.snapshotSeq??s.seq})));this.dirty=[...this.live.values()].some(e=>e.snapshotDirty);
+    atomicJSON(this.filename,this.sessions.map(s=>({...s,seq:s.snapshotSeq??s.seq})));this.dirty=[...this.live.values()].some(e=>!e.provisional&&e.snapshotDirty);
   }
   async attach(id,fromSeq) {
     const s=this.get(id);if(fromSeq!==undefined)assert(Number.isSafeInteger(fromSeq)&&fromSeq>=0,'Invalid sequence');
@@ -249,7 +327,7 @@ export class Terminals {
       resolve({...base,...value,foreground:null});
     }));
   }
-  write(id,data) { text(data,'terminal input',64*1024); const e=this.live.get(id); assert(e && !e.stopping,'Terminal is not running'); e.child.write(data); if(e.screenState==='awaiting_input'&&/[\r\n]/.test(data)) this.setScreenState(this.get(id),e,null); return {ok:true}; }
+  write(id,data) { text(data,'terminal input',64*1024); const e=this.live.get(id); assert(e && !e.stopping && !e.provisional,'Terminal is not running'); if(data)e.receivedInput=true; e.child.write(data); if(e.screenState==='awaiting_input'&&/[\r\n]/.test(data)) this.setScreenState(this.get(id),e,null); return {ok:true}; }
   // Throttled, trailing: a spinner repaint never starves the read, and the
   // last read lands after the screen settles, which is when a turn ends.
   observeScreen(s,e) {
@@ -282,10 +360,12 @@ export class Terminals {
     return {trusted:true};
   }
   async resize(id,cols,rows) {dimensions(cols,rows);const e=this.live.get(id);assert(e&&!e.exited,'Terminal is not running');e.chain=e.chain.then(()=>{if(e.exited)return;const s=this.get(id);e.child.resize(cols,rows);e.terminal.resize(cols,rows);Object.assign(s,{cols,rows});e.snapshotDirty=true;this.capture(s,e);this.save();});await e.chain;return {ok:true};}
-  stop(id) {
-    const session=this.get(id);this.setupControllers.get(session.nodeId)?.abort(new Error('Preparación cancelada al detener terminal'));const e=this.live.get(id);
+  stop(id) { return this.stopSession(this.get(id)); }
+  stopSession(session) {
+    this.setupControllers.get(session.nodeId)?.abort(new Error('Preparación cancelada al detener terminal'));const e=this.live.get(session.id);
     if(e && !e.stopping && !e.exited) {
       e.stopping=true;const identities=e.identity && processIdentity(e.child.pid)?.start===e.identity.start?ownedProcesses(e.child.pid):[];
+      if(e.provisional&&!identities.length)try{e.child.kill();}catch{}
       // Hang-up is what closing a terminal means: an interactive shell ignores
       // SIGTERM but exits on SIGHUP and passes it on to its jobs.
       signalIdentities(identities,'SIGHUP');signalIdentities(identities,'SIGTERM');
