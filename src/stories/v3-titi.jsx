@@ -50,7 +50,9 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance 
     const sim = ensure(), { rig } = sim;
     // Rejilla canónica de 9u. u se elige para que el buffer caiga al píxel del tamaño pedido.
     const u = clamp(Math.round(size * (window.devicePixelRatio || 1) / 9), 2, 6), px = 9 * u;
-    canvas.width = px; canvas.height = px;
+    // 1u de aire arriba y abajo: saltar o hundirse no recorta el cuerpo.
+    const tall = 11 * u;
+    canvas.width = px; canvas.height = tall;
     let colors = null, frames = 0;
     const read = () => {
       const css = getComputedStyle(canvas);
@@ -71,9 +73,9 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance 
       if (!colors || frames++ % 45 === 0) read();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, px, px);
+      ctx.clearRect(0, 0, px, tall);
       const eye = rig.G.state === 'necesita' ? colors.attention : colors.dark;
-      drawGhost(ctx, Math.round(1.5 * u), u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
+      drawGhost(ctx, Math.round(1.5 * u), 2 * u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
     };
     let raf = 0;
     if (moving) {
@@ -94,7 +96,7 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance 
     return () => { if (raf) cancelAnimationFrame(raf); };
   }, [state, cue, moving, size]);
 
-  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size, height: size }} />;
+  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size, height: size * 11 / 9, marginBlock: -size / 9 }} />;
 }
 
 /* ---------- Escena: el dock y tres sesiones (SYNTHETIC) ---------- */
@@ -121,7 +123,7 @@ const PANELS = [
 const NEED_OPTIONS = [{ value: 'nadie', label: 'Nadie' }, { value: 'a', label: 'La sesión de la izquierda' }, { value: 'c', label: 'La sesión de la derecha' }];
 const NOTICE_OPTIONS = [{ value: 'mira', label: 'Echa un vistazo' }, { value: 'llama', label: 'Te llama' }, { value: 'nada', label: 'No cambia' }];
 const LABEL_OPTIONS = [{ value: 'cuando', label: 'Solo si pasa algo' }, { value: 'siempre', label: 'Siempre' }];
-const PLACE_OPTIONS = [{ value: 'sobre', label: 'Sobre el dock' }, { value: 'dentro', label: 'Dentro del dock' }];
+const PLACE_OPTIONS = [{ value: 'lado', label: 'A la derecha de la barra' }, { value: 'sobre', label: 'Sobre el dock' }, { value: 'dentro', label: 'Dentro del dock' }];
 
 function Chip({ tone, children }) {
   return <span className="ds-chip"><span className="ds-dot" data-tone={tone} aria-hidden="true" />{children}</span>;
@@ -152,7 +154,7 @@ function Scene({ verb, need, notice, label, place, hidden, located, onLocate, on
   const silent = label === 'cuando' && !calls && (verb === 'esperando' || verb === 'idle');
   const hasStatus = place === 'dentro' || !silent || quiet;
   const word = calls ? 'Te necesita' : v.word, lead = calls ? `${asking.ask} · ${asking.title}` : v.lead;
-  const titi = <span ref={face} className="v3t-face" data-place={place} data-hidden={hidden || undefined}><TitiActor state={state} gaze={calls ? gaze : null} glance={quiet && notice === 'mira' ? gaze : null} cue={cue} size={place === 'sobre' ? 36 : 27} onState={onState} /></span>;
+  const titi = <span ref={face} className="v3t-face" data-place={place} data-hidden={hidden || undefined}><TitiActor state={state} gaze={calls ? gaze : null} glance={quiet && notice === 'mira' ? gaze : null} cue={cue} size={place === 'dentro' ? 27 : 36} onState={onState} /></span>;
   return <div ref={stage} className="v3t-stage" data-hidden={hidden || undefined}>
     {PANELS.map(p => {
       const needs = need === p.id, own = p.id === 'b';
@@ -164,7 +166,7 @@ function Scene({ verb, need, notice, label, place, hidden, located, onLocate, on
       </article>;
     })}
     <div className="v3t-dockwrap" data-place={place}>
-      {place === 'sobre' && titi}
+      {place !== 'dentro' && titi}
       <div className="ds-bar ds-dock" role="toolbar" aria-label="Crear y atender">
         {hasStatus && <><button type="button" className="ds-btn ds-btn--ghost ds-dock-status v3t-status" data-silent={silent || undefined} data-state={calls ? 'attention' : v.tone} data-place={place} aria-label={need ? `Ir a ${asking.title}: ${asking.ask}` : `${word}${lead ? `: ${lead}` : ''}`} onClick={() => need && onLocate(need)}>
           {place === 'dentro' && titi}
@@ -269,7 +271,7 @@ const RULES = [
 export function TitiPage({ dir = 'a' }) {
   const [verb, setVerb] = useState('esperando');
   const [need, setNeed] = useState('nadie');
-  const [place, setPlace] = useState('sobre');
+  const [place, setPlace] = useState('lado');
   const [notice, setNotice] = useState('mira');
   const [label, setLabel] = useState('cuando');
   const [hidden, setHidden] = useState(false);

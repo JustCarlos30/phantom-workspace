@@ -46,9 +46,9 @@
 .v3t-dockwrap { position: absolute; bottom: var(--ds-space-4); left: 50%; isolation: isolate; max-width: calc(100% - 2 * var(--ds-space-4)); transform: translateX(-50%); }
 .v3t-dockwrap > .ds-bar { z-index: 1; }
 .v3t-face { display: grid; flex: none; place-items: center; }
-.v3t-face[data-place="sobre"] { position: absolute; bottom: calc(100% - 5px); left: var(--ds-space-2); z-index: 0; width: 36px; height: 36px; overflow: hidden; }
+.v3t-face[data-place="sobre"] { position: absolute; bottom: calc(100% - 5px); left: var(--ds-space-2); z-index: 0; width: 36px; height: 36px; }
 .v3t-face .v3t-titi { transition: transform var(--ds-dur-2) var(--ds-ease) 140ms, opacity var(--ds-dur-2) var(--ds-ease) 140ms; }
-.v3t-face[data-place="sobre"][data-hidden] .v3t-titi { transform: translateY(34px); }
+.v3t-face[data-place="sobre"][data-hidden] .v3t-titi { transform: translateY(30px); opacity: 0; }
 .v3t-face[data-place="dentro"] { width: 28px; height: 28px; }
 .v3t-face[data-place="dentro"][data-hidden] .v3t-titi { opacity: 0; }
 .v3t-face[data-place="sobre"] + .ds-bar .v3t-status { padding-left: var(--ds-space-3); }
@@ -112,3 +112,7 @@
 .v3t-status[data-silent] .v3t-need { margin-left: 0; padding-left: 0; box-shadow: none; }
 .v3t-status[data-silent][data-place="dentro"] { padding-inline: var(--ds-space-1); }
 .v3t-status[data-silent][data-place="dentro"] .v3t-need { margin-left: var(--ds-space-1); }
+/* «Lado»: Titi fuera de la barra, a su derecha, sobre la misma línea de base. La barra sigue centrada. */
+.v3t-dockwrap[data-place="lado"] { max-width: calc(100% - 2 * var(--ds-space-4) - 2 * (36px + var(--ds-space-2))); }
+.v3t-face[data-place="lado"] { position: absolute; bottom: 2px; left: calc(100% + var(--ds-space-2)); width: 36px; height: 36px; }
+.v3t-face[data-place="lado"][data-hidden] .v3t-titi { transform: translateY(10px); opacity: 0; }
