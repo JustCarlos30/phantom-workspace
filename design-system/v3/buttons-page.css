@@ -1,0 +1,49 @@
+/* Sistema v3 · página Antes/Después de los botones (prefijo v3bt-).
+   Reutiliza la barra de sidebar-page.css (v3sp-). La raíz NO lleva data-v3:
+   las muestras «Hoy» usan las clases de producción con su CSS. Rótulos,
+   lecturas y muestras «Después» son islas con data-v3. */
+
+.v3bt { min-height: 0; }
+.v3bt-section { padding: var(--ds-space-5) var(--ds-space-4); border-bottom: 1px solid var(--hairline); color: var(--ink); font: var(--t-body); }
+.v3bt-h { margin: 0 0 var(--ds-space-3); color: var(--ink); font: var(--t-title); }
+.v3bt-note { max-width: 72ch; margin: var(--ds-space-3) 0 0; color: var(--muted); font: var(--t-support); }
+.v3bt-note code, .v3bt-table code { font: var(--t-code); }
+
+/* ---------- Tabla de recetas ---------- */
+.v3bt-scroll { max-width: 100%; overflow-x: auto; }
+.v3bt-table { border-collapse: collapse; min-width: 880px; }
+.v3bt-table th, .v3bt-table td { padding: var(--ds-space-2) var(--ds-space-5) var(--ds-space-2) 0; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: middle; white-space: nowrap; }
+.v3bt-table thead th { color: var(--muted); font: var(--t-support); }
+.v3bt-table tbody th { color: var(--ink); font-weight: 400; }
+.v3bt-table tbody th small { display: block; color: var(--ink-3); font: var(--t-micro); }
+.v3bt-table td { height: 56px; }
+.v3bt-n { color: var(--ink); font: var(--t-code); font-variant-numeric: tabular-nums; }
+.v3bt-v3 th, .v3bt-v3 td { border-top: 1px solid var(--ds-edge-hover); border-bottom: 0; background: var(--surface); }
+.v3bt-v3 th { padding-left: var(--ds-space-3); }
+.v3bt-table tbody:first-of-type th { padding-left: var(--ds-space-3); }
+.v3bt-table thead th:first-child { padding-left: var(--ds-space-3); }
+
+.v3bt-sum { display: grid; gap: var(--ds-space-1); max-width: 640px; margin: var(--ds-space-5) 0 0; }
+.v3bt-sum > div { display: grid; grid-template-columns: 200px minmax(0, 1fr) 96px; gap: var(--ds-space-4); }
+.v3bt-sum dt { color: var(--muted); font: var(--t-support); }
+.v3bt-sum dd { margin: 0; color: var(--ink); font: var(--t-code); font-variant-numeric: tabular-nums; }
+.v3bt-sum dd:first-of-type { color: var(--muted); }
+
+/* ---------- Pares ---------- */
+.v3bt-pairs { display: grid; max-width: 1040px; }
+.v3bt-pair { display: grid; grid-template-columns: minmax(200px, 320px) repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--ds-space-5); min-height: 64px; padding-block: var(--ds-space-2); border-bottom: 1px solid var(--hairline); }
+.v3bt-pair--head { min-height: 0; color: var(--muted); font: var(--t-support); }
+.v3bt-pair-name { display: grid; gap: var(--ds-space-1); }
+.v3bt-pair-name strong { color: var(--ink); font: var(--t-headline); }
+.v3bt-pair-name small { color: var(--muted); font: var(--t-support); }
+.v3bt-cell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+@media (max-width: 720px) {
+  .v3bt-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-2) var(--ds-space-4); }
+  .v3bt-pair-name, .v3bt-pair--head > span:first-child { grid-column: 1 / -1; }
+  .v3bt-pair--head > span:first-child { display: none; }
+}
+
+/* ---------- Por qué ---------- */
+.v3bt-why { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ds-space-5) var(--ds-space-6); max-width: 1040px; margin: 0; }
+.v3bt-why dt { color: var(--ink); font: var(--t-headline); }
+.v3bt-why dd { max-width: 60ch; margin: var(--ds-space-1) 0 0; color: var(--muted); font: var(--t-support); }
