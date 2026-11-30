@@ -17,7 +17,7 @@
 /* hallazgo 1: src/menus.css fija --muted y --ink-3 en hexadecimal sobre los
    menús; se devuelven a las tintas de la dirección. Doble atributo: la regla de
    producción ya pesa dos clases. */
-[data-v3][data-v3] :is(.context-menu-panel, .context-menu, .pc-agent-menu, .pc-models, .pc-effort-menu, .pc-context-panel, .dock-more-menu, .canvas-popover, .tool-picker, .panel-index, .usage-popover) {
+[data-v3][data-v3] :is(.context-menu-panel, .context-menu, .pc-agent-menu, .pc-models, .pc-effort-menu, .pc-context-panel, .dock-more-menu, .canvas-popover, .tool-picker, .panel-index) {
   --muted: var(--ink-on-glass); --ink-3: inherit;
 }
 
@@ -26,7 +26,6 @@
 [data-v3] .activity-tray button:not(.icon-button),
 [data-v3] .br-filter, [data-v3] .br-button,
 [data-v3] .inc-button, [data-v3] .inc-review-actions button, [data-v3] .fh-button,
-[data-v3] .usage-trigger, [data-v3] .usage-refresh,
 [data-v3] .app-shell .canvas-node .tw-content .tw-button,
 [data-v3] .app-shell .sk-notice button,
 [data-v3] .app-shell .browser-toolbar input,

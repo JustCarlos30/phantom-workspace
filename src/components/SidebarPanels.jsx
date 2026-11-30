@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, Maximize2, Search } from 'lucide-react';
-import { LayersIcon as Layers, SessionsIcon, MapIcon } from './ShellIcons.jsx';
+import { ChevronDown, Maximize2 } from 'lucide-react';
+import { LayersIcon as Layers, MapIcon } from './ShellIcons.jsx';
 import { buildSessionRows, groupSessionRows, visibleSessionRows } from '../hooks/sidebarModel.mjs';
 import { countTitle, formatCount } from '../hooks/attention-levels.mjs';
 import EmptyState from './EmptyState.jsx';
@@ -14,7 +14,7 @@ const toggle = (set, key) => {
 const shortTime = time => (time || '').replace(/^hace /, '');
 const planText = plan => (plan ? `${plan.tone === 'done' ? plan.total : plan.index}/${plan.total}` : '');
 
-export default function SidebarPanels({ nodes = [], types, selected, focused, sessions, onJump, onFocus, onSearch, onMap }) {
+export default function SidebarPanels({ nodes = [], types, selected, focused, sessions, onJump, onFocus, onMap }) {
   const [folds, setFolds] = useState(() => ({}));
   const [expanded, setExpanded] = useState(() => new Set());
   const [mapOpen, setMapOpen] = useState(false);
@@ -54,7 +54,7 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
   return <section className="rail-panels" aria-label="Paneles del proyecto">
     <div className="rail-panel-scroll">
       <section className="rail-panel-group">
-        <div className="rail-heading"><span><SessionsIcon size={16} /> Sesiones {count(rows.length, 'sesión', 'sesiones')}</span><button aria-label="Buscar en paneles" title="Buscar paneles · Ctrl Mayús F" onClick={onSearch}><Search size={14} /></button></div>
+        <div className="rail-heading"><span>{countTitle(rows.length, 'sesión', 'sesiones') || 'Sin sesiones'}</span></div>
         <nav aria-label="Sesiones">{groups.map(group => {
           const open = !showGroupLabels || (folds[group.key] ?? !(group.key === 'rest' && rows.length > 10));
           const more = expanded.has(group.key);

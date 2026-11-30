@@ -56,11 +56,16 @@ async function layout(drawer = false) {
     const projects = el.querySelector('.project-list'), panels = el.querySelector('.rail-panels nav');
     return { rail: el.scrollWidth > el.clientWidth + 1, projects: projects.scrollHeight > projects.clientHeight, panels: panels.scrollHeight > panels.clientHeight,
       rows: [...projects.querySelectorAll('button')].every(row => row.getBoundingClientRect().height >= 36),
-      truncatedNames: ['.project-label strong', '.rail-panel-label'].every(selector => [...el.querySelectorAll(selector)].some(label => label.scrollWidth > label.clientWidth && getComputedStyle(label).textOverflow === 'ellipsis')),
+      truncatedNames: ['.project-item strong', '.rail-panel-label'].every(selector => [...el.querySelectorAll(selector)].some(label => label.scrollWidth > label.clientWidth && getComputedStyle(label).textOverflow === 'ellipsis')),
       horizontal: [projects, panels].some(list => list.scrollWidth > list.clientWidth + 1) };
   });
   assert.deepEqual(overflow, { rail: false, projects: true, panels: true, rows: true, truncatedNames: true, horizontal: false });
-  assert.equal(await page.locator('.project-switcher > summary > .project-initials').isVisible(), false, 'Project heading starts at the shared text inset');
+  // Sistema v3: the head shows the project's 24px square mark in the list's icon column, never overflowing.
+  const mark = await page.locator('.project-switcher > summary > .project-initials').evaluate(el => {
+    const box = el.getBoundingClientRect(), row = el.closest('.project-rail').querySelector('.rail-panels .rail-agent-mark')?.getBoundingClientRect();
+    return { width: box.width, height: box.height, radius: getComputedStyle(el).borderRadius, inside: el.scrollWidth <= el.clientWidth, axis: !row || Math.abs((box.left + box.width / 2) - (row.left + row.width / 2)) <= 1 / 64 };
+  });
+  assert.deepEqual(mark, { width: 24, height: 24, radius: '6px', inside: true, axis: true }, 'Head mark shares the list axis');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Long names do not widen the document');
 }
 

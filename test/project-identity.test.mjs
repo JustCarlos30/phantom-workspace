@@ -11,16 +11,40 @@ const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
 });
 const sheets = walk(new URL('src/', root)).map(file => ({ file, css: readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
 const rules = css => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-const sidebar = source('src/sidebar.css');
+const sidebar = source('src/sidebar.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const switcher = source('src/components/ProjectSwitcher.jsx');
 
-test('project discs have a single stylesheet owner', () => {
+test('project marks are rounded squares with a single stylesheet owner', () => {
   const owners = sheets.filter(({ css }) => /\.project-initials\b/.test(css));
   assert.deepEqual(owners.map(({ file }) => file.pathname.split('/').pop()), ['sidebar.css']);
-  const disc = rules(sidebar).filter(([, selectors]) => selectors.trim() === '.project-initials');
-  assert.equal(disc.length, 1);
-  assert.match(disc[0][2], /border-radius:\s*50%/);
-  for (const percent of [22, 86, 34]) assert.match(disc[0][2], new RegExp(`var\\(--project-accent, var\\(--accent\\)\\) ${percent}%`));
+  const mark = rules(sidebar).filter(([, selectors]) => selectors.trim() === '.project-initials');
+  assert.equal(mark.length, 1);
+  // Sistema v3: 24px, radius 6px, 10px/600 initials that never leave the square.
+  assert.match(mark[0][2], /width: 24px; height: 24px;/);
+  assert.match(mark[0][2], /overflow: hidden; border-radius: var\(--r-ctl\)/);
+  assert.doesNotMatch(mark[0][2], /border-radius:\s*(?:50%|999px|var\(--r-pill\))/);
+  assert.match(mark[0][2], /background: color-mix\(in srgb, var\(--project-accent, var\(--surface-3\)\) 22%, var\(--surface-3\)\)/);
+  assert.match(mark[0][2], /font: 600 10px\/1 var\(--sans\)/);
+  // Lists and the collapsed rail: 20px, radius 5px, one 11px initial.
+  const small = rules(sidebar).filter(([, selectors]) => selectors.trim() === '.project-initials[data-size="sm"]');
+  assert.equal(small.length, 1);
+  assert.match(small[0][2], /width: 20px; height: 20px;/);
+  assert.match(small[0][2], /border-radius: calc\(var\(--r-ctl\) - 1px\)/);
+  assert.match(small[0][2], /font: 600 11px\/1 var\(--sans\)/);
+});
+
+test('ProjectMark takes two initials, one when small, from any word separator', () => {
+  assert.ok(switcher.includes('.split(/[\\s\\-_./\\\\]+/)'));
+  assert.match(switcher, /data-size=\{small \? 'sm' : 'md'\} title=\{project\?\.name\}/);
+  // Same rule, evaluated: separators are space, hyphen, underscore, dot and slash.
+  const initials = new Function(`return ${switcher.match(/export const projectInitials = ([\s\S]*?\n\};)/)[1].replace(/;$/, '')}`)();
+  assert.equal(initials('phantom-workspace'), 'PW');
+  assert.equal(initials('mi_proyecto.web'), 'MP');
+  assert.equal(initials('equipo/api'), 'EA');
+  assert.equal(initials('Homónimo'), 'HO');
+  assert.equal(initials('Proyecto 00 — nombre largo'), 'P0');
+  assert.equal(initials('phantom-workspace', true), 'P');
+  assert.equal(initials(''), 'P');
 });
 
 test('collapsed rail keeps its live button and shares ProjectMark', () => {

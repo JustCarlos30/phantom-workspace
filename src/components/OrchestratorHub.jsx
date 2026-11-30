@@ -7,6 +7,7 @@ import { useComposerSize } from '../hooks/useComposerSize';
 import { useOrchestratorInbox } from '../hooks/useOrchestratorInbox';
 import { routeTarget, supervisorLine } from '../hooks/orchestrator-inbox.mjs';
 import { ago } from '../hooks/activityModel.mjs';
+import { formatCount } from '../hooks/attention-levels.mjs';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
@@ -32,8 +33,8 @@ export function OrchestratorHubButton({ pending = 0, active = false, onClick }) 
 }
 
 export function OrchestratorRailEntry({ pending = 0, active = false, onClick }) {
-  return <button type="button" className="oh-rail" aria-current={active ? 'page' : undefined} aria-label={`Bandeja: ${countLabel(pending)}`} onClick={onClick}>
-    <Inbox size={18} aria-hidden="true" /><span className="oh-rail-label">Bandeja</span><Counts pending={pending} />
+  return <button type="button" className="oh-rail rail-action" aria-current={active ? 'page' : undefined} aria-label={`Bandeja: ${countLabel(pending)}`} onClick={onClick}>
+    <span className="oh-rail-icon" aria-hidden="true"><Inbox size={16} /></span><span className="oh-rail-label">Bandeja</span>{pending > 0 && <span className="oh-rail-count" aria-hidden="true">{formatCount(pending)}</span>}
   </button>;
 }
 
