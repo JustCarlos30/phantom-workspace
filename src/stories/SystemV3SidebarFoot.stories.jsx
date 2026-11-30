@@ -45,8 +45,8 @@ const openKey = (abrir, s) => (abrir === 'host' ? 'host' : abrir === 'proveedor'
 function Seg({ label, value, options, onChange }) {
   return <div className="v3sp-ctl">
     <span className="v3sp-ctl-label" aria-hidden="true">{label}</span>
-    <div className="ds-seg" role="radiogroup" aria-label={label}>
-      {options.map(([v, text]) => <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}>{text}</button>)}
+    <div className="ds-seg" role="group" aria-label={label}>
+      {options.map(([v, text]) => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>)}
     </div>
   </div>;
 }

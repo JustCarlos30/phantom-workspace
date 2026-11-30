@@ -18,23 +18,24 @@ const HOST = {
   connected: { word: 'Conectado', dot: 'done', title: 'Conectado al host local', since: 'Desde hace 2 h' },
   connecting: { word: 'Conectando…', dot: 'attention', pulse: true, title: 'Conectando con el host local', since: 'Primer intento' },
   reconnecting: { word: 'Reconectando…', dot: 'attention', pulse: true, title: 'Reconectando con el host local', since: 'Conectado hasta hace 40 s', attempt: 'Intento 3 · siguiente en 5 s', action: 'Reintentar ahora' },
-  disconnected: { word: 'Sin conexión', dot: 'blocked', title: 'Sin conexión con el host local', since: 'Desde hace 6 min', keep: 'Tus sesiones siguen abiertas; lo que escribas se envía al reconectar', action: 'Reintentar' },
+  disconnected: { word: 'Sin conexión', dot: 'blocked', hollow: true, title: 'Sin conexión con el host local', since: 'Desde hace 6 min', keep: 'Tus sesiones siguen abiertas; lo que escribas se envía al reconectar', action: 'Reintentar' },
 };
 HOST.offline = HOST.disconnected;
 const ADDRESS = 'ws://127.0.0.1:4317';
 
-const pct = n => `${n} %`;
+const pct = n => withNbsp(n).replace(/[  ]/, ' '); //' ', ' ');
+const withNbsp = n => `${n} %`;
 const minutesTo = (at, now) => Math.max(1, Math.ceil((Date.parse(at) - now) / 60000));
 
-function Dot({ state, pulse }) {
-  return <span className="ds-state-dot ds-sbf-dot" data-state={state} data-pulse={pulse || undefined} aria-hidden="true" />;
+function Dot({ state, pulse, hollow }) {
+  return <span className="ds-state-dot ds-sbf-dot" data-state={state} data-pulse={pulse || undefined} data-hollow={hollow || undefined} aria-hidden="true" />;
 }
 
 function paceText(w) {
   if (w.pace == null) return null;
-  const diff = w.percent - w.pace;
-  const word = Math.abs(diff) <= 5 ? 'vas al ritmo' : diff > 0 ? 'vas por delante del ritmo' : 'vas por detrás del ritmo';
-  return `${pct(w.pace)} del tiempo · ${word}`;
+  if (w.percent < w.pace - 5) return `Vas holgado: ${pct(w.percent)} usado con el ${pct(w.pace)} del periodo transcurrido`;
+  if (w.percent > w.pace + 5) return 'Vas rápido: a este ritmo llegas al límite antes del reinicio';
+  return 'Vas al ritmo';
 }
 
 function rowStatus(r, raw) {
@@ -55,13 +56,15 @@ function Meter({ percent, tone, label }) {
 
 function ProviderRow({ r, raw, expanded, controls, onToggle }) {
   const status = rowStatus(r, raw);
-  const meters = r.rail.length ? r.rail : r.percent != null ? [{ key: 'peak', label: '', percent: r.percent, tone: r.tone }] : [];
+  const peakLabel = r.windows?.find(w => w.percent === r.percent)?.label || '';
+  const short = /5\s?h/i.test(peakLabel) ? '5 h' : /sem/i.test(peakLabel) ? 'Sem' : '';
+  const meters = r.rail.length ? r.rail : r.percent != null ? [{ key: 'peak', label: '', short, percent: r.percent, tone: r.tone }] : [];
   return <li>
     <button type="button" className="ds-sbf-row" data-sbf-key={r.id} aria-expanded={expanded} aria-controls={controls} onClick={e => onToggle(r.id, e.currentTarget)}>
       <span className="ds-sbf-ic"><ProviderGlyph provider={providerKey(r.id, 'agent')} size={16} /></span>
       <span className="ds-sbf-name">{r.label}</span>
       {status && status !== 'Límite' ? <span className="ds-sbf-off">{status}</span>
-        : <span className="ds-sbf-meters" aria-hidden="true">{meters.map(w => <Meter key={w.key} percent={w.percent} tone={w.tone} label={w.key === 'session' ? '5 h' : w.key === 'weekly' ? 'Sem' : ''} />)}</span>}
+        : <span className="ds-sbf-meters" aria-hidden="true">{meters.map(w => <Meter key={w.key} percent={w.percent} tone={w.tone} label={w.key === 'session' ? '5 h' : w.key === 'weekly' ? 'Sem' : w.short || ''} />)}</span>}
       {r.stale && <Dot state="offline" />}
       {r.percent != null && (!status || status === 'Límite') && <span className="ds-sbf-pct" data-tone={r.tone}>{pct(r.percent)}</span>}
     </button>
@@ -93,7 +96,7 @@ function ProviderDetail({ r, raw, now, id, flash }) {
           <i style={{ width: `${Math.min(100, Math.max(0, w.percent))}%` }} />
           {w.pace != null && <u style={{ left: `${w.pace}%` }} />}
         </span>
-        {pace && <p className="ds-sbf-meta">{pace}</p>}
+        {pace && <p className="ds-sbf-line ds-sbf-pace">{pace}</p>}
         {w.resetLabel && <p className="ds-sbf-meta">Reinicia {w.resetLabel}</p>}
       </div>;
     })}
@@ -123,7 +126,7 @@ function HostDetail({ connection, id, flash }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (!busy) return undefined; const t = setTimeout(() => setBusy(false), 1200); return () => clearTimeout(t); }, [busy]);
   return <section id={id} className="ds-sbf-item" data-flash={flash || undefined} aria-label="Host local">
-    <h3 className="ds-sbf-ph"><span className="ds-sbf-ic"><Dot state={h.dot} pulse={h.pulse} /></span><span className="ds-sbf-pname">{h.title}</span></h3>
+    <h3 className="ds-sbf-ph"><span className="ds-sbf-ic"><Dot state={h.dot} pulse={h.pulse} hollow={h.hollow} /></span><span className="ds-sbf-pname">{h.title}</span></h3>
     <p className="ds-sbf-meta">{h.since}</p>
     {h.attempt && <p className="ds-sbf-line">{h.attempt}</p>}
     {h.keep && <p className="ds-sbf-line">{h.keep}</p>}
@@ -224,7 +227,7 @@ export function SidebarFootV3({ scenario, detail = 'panel', defaultOpen = null }
 
     <div className="ds-sbf-system">
       <button type="button" className="ds-sbf-row ds-sbf-host" data-sbf-key="host" aria-expanded={expanded('host')} aria-controls={controls('host')} aria-label={`Host local: ${host.word}`} onClick={e => toggle('host', e.currentTarget)}>
-        <span className="ds-sbf-ic"><Dot state={host.dot} pulse={host.pulse} /></span>
+        <span className="ds-sbf-ic"><Dot state={host.dot} pulse={host.pulse} hollow={host.hollow} /></span>
         <span className="ds-sbf-word">{host.word}</span>
       </button>
       <button type="button" className="ds-sbf-icon" aria-label="Dictado por voz" title="Dictado por voz" disabled={connection.status !== 'connected'}><Mic size={16} aria-hidden="true" /></button>
