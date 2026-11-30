@@ -30,6 +30,15 @@ test('Ctrl ⇧ Espacio y la acción openOrchestrator abren/cierran la sección g
 test('cabecera, riel y pestaña «Agentes» enlazan con la sección', () => {
   assert.match(app, /<OrchestratorHubButton pending=\{hubPending\} /);
   assert.match(app, /<OrchestratorRailEntry pending=\{hubPending\} /);  assert.ok(app.indexOf('<OrchestratorRailEntry') < app.indexOf('<SidebarPanels'), 'el riel va encima de la lista');
+  // Sistema v3: «Buscar» y «Bandeja» son dos filas bajo la cabecera, antes de la lista.
+  const actions = app.match(/<div className="rail-actions">[\s\S]*?<\/div>/)?.[0];
+  assert.ok(actions, 'bloque de filas bajo la cabecera');
+  assert.ok(actions.indexOf('className="rail-search rail-action"') < actions.indexOf('<OrchestratorRailEntry'), 'Buscar va antes que Bandeja');
+  assert.match(actions, /<span>Buscar<\/span><kbd aria-hidden="true">\{formatBinding\(bindings\.panels\)\}<\/kbd>/);
+  assert.match(actions, /onClick=\{\(\) => \{ setSitesOpen\(false\); setSidebar\(false\); setList\(v => !v\); \}\}/);
+  assert.ok(app.indexOf('className="brand rail-head"') < app.indexOf('<div className="rail-actions">'));
+  const hub = source('src/components/OrchestratorHub.jsx');
+  assert.match(hub, /<span className="oh-rail-count" aria-hidden="true">\{formatCount\(pending\)\}<\/span>/, 'contador sin círculo y con tope 99+');
   assert.match(app, /onOpenOrchestrator=\{\(\) => toggleHub\(true\)\}/);
   assert.match(chat, /<span className="pd-tab-label">Agentes<\/span>/);
   assert.doesNotMatch(chat, /<span className="pd-tab-label">Orquestador<\/span>/);

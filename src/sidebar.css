@@ -15,64 +15,96 @@
 }
 .project-rail button:focus-visible, .project-rail summary:focus-visible { outline: var(--focus-width) solid var(--on); outline-offset: calc(-1 * var(--focus-offset)); }
 
-/* ---------- Head: a two-line row, project over space ----------
-   No brand label. The row is the anchor of both menus, which open at the
-   rail's full width under it. */
-.project-rail .brand { position: relative; display: flex; align-items: center; gap: var(--s-1); flex-shrink: 0; min-width: 0; font: var(--t-support); color: var(--muted); }
-.project-rail .brand .icon-button { width: 32px; height: 32px; border-radius: 50%; background: none; color: var(--muted); opacity: .72; }
-.project-rail .brand .icon-button:hover { background-color: var(--control-hover); color: var(--ink); opacity: 1; }
+/* ---------- Head (sistema v3, entrega 3): one 52px block ----------
+   The project's square mark sits in the list's 24px column; the name in
+   --t-title over the active space in --t-support, both at the titles' x.
+   Two buttons share the block: the name opens the projects menu, the space
+   line opens the spaces menu. Both menus open at the rail's width under it.
+   Collapse shows only with hover or focus inside the head. */
+.project-rail .brand { position: relative; display: flex; align-items: center; gap: var(--ds-space-1); flex-shrink: 0; min-width: 0; font: var(--t-support); color: var(--muted); }
 .app-shell:not(.rail-collapsed) .project-rail .rail-head {
-  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; column-gap: var(--s-2); row-gap: 0; align-items: center;
+  display: grid; grid-template-columns: calc(var(--ds-space-2) + 24px) minmax(0, 1fr) auto; grid-template-rows: 1fr 1fr; column-gap: var(--ds-space-3); row-gap: 0; align-items: center; height: 52px; min-height: 52px;
 }
 .app-shell:not(.rail-collapsed) .project-rail .rail-head > .project-switcher { grid-column: 1 / 3; grid-row: 1 / 3; }
-.app-shell:not(.rail-collapsed) .project-rail .rail-head > .rail-spaces { grid-column: 2; grid-row: 2; z-index: 1; justify-self: start; align-self: start; max-width: 100%; }
+.app-shell:not(.rail-collapsed) .project-rail .rail-head > .rail-spaces { grid-column: 2; grid-row: 2; z-index: 1; justify-self: start; align-self: start; max-width: calc(100% - 16px - var(--ds-space-5)); }
 .app-shell:not(.rail-collapsed) .project-rail .rail-head > .icon-button { grid-column: 3; grid-row: 1 / 3; margin: 0; }
 .project-rail .rail-head > .icon-button { flex: none; }
+.project-rail .brand .icon-button {
+  align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; padding: 0;
+  border-radius: var(--r-ctl); background-color: transparent; color: var(--muted);
+  transition: opacity var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+.project-rail .brand .icon-button > svg { width: 16px; height: 16px; }
+@media (hover: hover) { .project-rail .brand .icon-button:hover:not(:disabled) { background-color: var(--row-hover); color: var(--ink); } }
+.project-rail .brand .icon-button:active:not(:disabled) { background-color: var(--row-press); }
+.project-rail .rail-head > .rail-collapse { opacity: 0; }
+.project-rail .rail-head:focus-within > .rail-collapse, .rail-collapsed .project-rail .rail-head > .rail-collapse { opacity: 1; }
+@media (hover: hover) { .project-rail .rail-head:hover > .rail-collapse { opacity: 1; } }
+@media (hover: none) { .project-rail .rail-head > .rail-collapse { opacity: 1; } }
 
-/* The project is the row's title: a coloured disc with its initials and the
-   name. The space sits under the name as support text. Neither is a field
-   with a label; both open their menu when pressed. */
 .project-rail .context-switcher { position: static; flex-shrink: 0; min-width: 0; }
 .project-rail .project-switcher { flex: 1 1 auto; min-width: 0; }
 .project-switcher > summary {
-  display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: var(--s-2); align-items: center; width: 100%; min-height: var(--row-detail); padding: 0 var(--row-pad);
-  border-radius: var(--r-row); color: var(--ink); text-align: left; cursor: pointer; list-style: none;
-  transition: background-color var(--dur-fast) linear;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; grid-template-rows: 1fr 1fr; column-gap: var(--ds-space-3); align-items: center; width: 100%; height: 52px; padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); color: var(--ink); text-align: left; cursor: pointer; list-style: none;
+  transition: background-color var(--ds-dur-1) var(--ds-ease);
 }
 .project-switcher > summary::-webkit-details-marker { display: none; }
-.project-switcher > summary > .project-initials { --project-mark-size: 32px; grid-column: 1; grid-row: 1 / 3; }
+.project-switcher > summary > .project-initials { grid-column: 1; grid-row: 1 / 3; }
 .project-switcher > summary > .project-switcher-label { grid-column: 2; grid-row: 1; align-self: end; }
-.project-switcher > summary:hover, .project-switcher[open] > summary { background: var(--row-hover); }
+.project-switcher > summary > svg { grid-column: 3; grid-row: 1 / 3; width: 16px; height: 16px; color: var(--ink-3); transition: transform var(--ds-dur-2) var(--ds-ease); }
+.project-switcher[open] > summary > svg { transform: rotate(180deg); }
+@media (hover: hover) { .project-switcher > summary:hover { background: var(--row-hover); } }
+.project-switcher[open] > summary { background: var(--row-hover); }
 .project-switcher > summary:active { background: var(--row-press); }
+/* The project's mark: a rounded square tinted with its accent. 24px with two
+   initials in the head; 20px with one in lists and the collapsed rail. The
+   text never leaves the square. */
 .project-initials {
-  display: grid; place-items: center; width: var(--project-mark-size, 36px); height: var(--project-mark-size, 36px); flex-shrink: 0; border-radius: 50%;
-  background: color-mix(in srgb, var(--project-accent, var(--accent)) 22%, var(--surface)); color: color-mix(in srgb, var(--project-accent, var(--accent)) 86%, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-accent, var(--accent)) 34%, transparent); font: var(--t-support); font-weight: 600; letter-spacing: .02em;
+  display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; overflow: hidden; border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--project-accent, var(--surface-3)) 22%, var(--surface-3)); color: var(--ink); font: 600 10px/1 var(--sans); letter-spacing: .02em; white-space: nowrap;
 }
+.project-initials[data-size="sm"] { width: 20px; height: 20px; margin-inline: 2px; border-radius: calc(var(--r-ctl) - 1px); font: 600 11px/1 var(--sans); letter-spacing: 0; }
 .project-switcher-label { min-width: 0; flex: 1 1 auto; }
 .space-switcher-trigger .project-switcher-label { flex: 0 1 auto; }
 .space-switcher-trigger strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-switcher-label strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* «Proyecto» and «Espacio» stay for assistive tech; on screen the shape says it. */
 .project-switcher-label small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.project-switcher > summary strong { font: var(--t-control); font-weight: 600; }
-/* The caret only appears when the row is live, so at rest it reads as a title. */
-.project-switcher > summary > svg { flex-shrink: 0; color: var(--muted); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur) var(--ease-out); }
-.project-switcher > summary:is(:hover, :focus-visible) > svg, .project-switcher[open] > summary > svg { opacity: .72; }
-.project-switcher[open] > summary > svg { transform: rotate(180deg); }
+.project-switcher > summary strong { font: var(--t-title); }
 
-.project-rail .rail-spaces { flex: 0 1 auto; min-width: 0; max-width: 45%; margin: 0 0 0 var(--row-pad); padding: 0; }
+.project-rail .rail-spaces { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; }
 .space-switcher-trigger {
-  position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% + 4px); height: 24px; min-height: 24px; margin-left: -4px; padding: 0 4px;
-  border-radius: var(--r-pill); background: none; box-shadow: none; color: var(--muted); text-align: left;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  position: relative; display: inline-flex; align-items: center; max-width: calc(100% + var(--ds-space-2)); height: 16px; min-height: 16px; margin-left: calc(-1 * var(--ds-space-1)); padding: 0 var(--ds-space-1);
+  border-radius: var(--r-mark); background: none; box-shadow: none; color: var(--muted); text-align: left;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
 }
-.space-switcher-trigger::after { content: ""; position: absolute; inset: calc((24px - var(--target)) / 2) 0; }
-.space-switcher-trigger:hover, .space-switcher-trigger[aria-expanded=true] { background: var(--control-hover); color: var(--ink); }
-.space-switcher-trigger:active { background: var(--control-press); }
-.space-switcher-trigger > svg { flex-shrink: 0; width: 14px; height: 14px; color: inherit; }
-.space-switcher-trigger > svg:last-child { width: 12px; height: 12px; opacity: .72; transition: transform var(--dur) var(--ease-out); }
-.space-switcher-trigger[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
-.space-switcher-trigger strong { font: var(--t-support); font-weight: 500; }
+.space-switcher-trigger::after { content: ""; position: absolute; inset: calc(-1 * var(--ds-space-1)) 0; }
+@media (hover: hover) { .space-switcher-trigger:hover { background: var(--row-hover); color: var(--ink); } }
+.space-switcher-trigger[aria-expanded=true] { color: var(--ink); }
+.space-switcher-trigger:active { background: var(--row-press); }
+.space-switcher-trigger strong { font: var(--t-support); }
+
+/* «Buscar» and «Bandeja»: two 36px rows on the list's axis, then the rail's
+   one hairline between this block and the list. */
+.project-rail .rail-actions { display: flex; flex-direction: column; flex-shrink: 0; padding-bottom: var(--ds-space-2); background: linear-gradient(var(--hairline), var(--hairline)) left bottom / 100% 1px no-repeat; }
+.project-rail .rail-action {
+  display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: 36px; padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); background-color: transparent; color: var(--muted); font: var(--t-control); text-align: left;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+.project-rail .rail-action > span:first-child { display: grid; place-items: center; width: 24px; height: 24px; flex: none; color: var(--ink-3); }
+.project-rail .rail-action > span:first-child > svg { width: 16px; height: 16px; }
+.project-rail .rail-action > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .project-rail .rail-action:hover { background-color: var(--row-hover); color: var(--ink); } }
+.project-rail .rail-action:active:not(:disabled) { background-color: var(--row-press); }
+.project-rail .rail-action[aria-current="page"] { background-color: var(--row-selected); color: var(--ink); }
+.project-rail .rail-actions .rail-search > kbd { flex: none; height: auto; padding: 0; border-radius: 0; background: none; color: var(--ink-3); font: var(--t-micro); font-family: var(--mono); opacity: 0; transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.project-rail .rail-actions .rail-search:focus-visible > kbd { opacity: 1; }
+@media (hover: hover) { .project-rail .rail-actions .rail-search:hover > kbd { opacity: 1; } }
+@media (hover: none) { .project-rail .rail-actions .rail-search > kbd { opacity: 1; } }
+/* The rail's only coloured number: what needs you, in amber mono, 99+ at most. */
+.project-rail .oh-rail-count { flex: none; color: var(--attention); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* Their menus overlay only the rail's own content. */
 .context-menu-panel {
@@ -176,11 +208,9 @@
 .rail-panel-group nav { display: flex; flex-direction: column; gap: 0; }
 .rail-panel-group nav[hidden] { display: none; }
 .project-rail .rail-heading { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 var(--circle-inset) 0 var(--row-pad); font: var(--t-micro); font-weight: 500; color: var(--ink-3); }
-.project-rail .rail-heading > span > svg { display: none; }
-.project-rail .rail-heading > span { display: inline-flex; align-items: center; gap: 8px; opacity: .72; }
+/* «N sesiones»: a micro count; search lives in the row above the list. */
+.project-rail .rail-heading > span { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .project-rail .rail-count { font-weight: 400; font-variant-numeric: tabular-nums; }
-.project-rail .rail-heading button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); opacity: .72; }
-.project-rail .rail-heading button:hover { background-color: var(--control-hover); color: var(--ink); opacity: 1; }
 /* Group headings: micro label in --ink-3, a bare count and a chevron that folds. */
 .project-rail .rail-group-label { margin: 0; padding: 0; font: var(--t-micro); color: var(--ink-3); }
 .project-rail .rail-group-label > button {
@@ -272,25 +302,44 @@
 /* Tools you reach for, not places you read: one row of round glass toggles
    (named by tooltip and for assistive tech) instead of four more list rows.
    The list above keeps the height for sessions. */
-.project-rail .rail-bottom { display: flex; flex-flow: row wrap; align-items: center; gap: var(--rail-gap); flex-shrink: 0; margin-top: auto; padding: 0 0 0 var(--row-px); border: 0; }
+.project-rail .rail-bottom { display: flex; flex-flow: row wrap; align-items: center; gap: var(--rail-gap); flex-shrink: 0; margin-top: auto; padding: 0; border: 0; }
 .project-rail .rail-bottom > button { position: relative; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--fill-2); box-shadow: var(--shadow-rim); color: var(--ink); }
 .project-rail .rail-bottom > button:hover:not(:disabled) { background: var(--fill-3); }
 .project-rail .rail-bottom > button:disabled { opacity: .45; }
 .project-rail .rail-bottom > button > svg { width: 20px; height: 20px; }
 .project-rail .rail-bottom > button > :is(span, kbd) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .project-rail .rail-bottom > button[aria-pressed=true] { background: var(--on); color: var(--on-ink); box-shadow: none; }
-.rail-system { display: flex; align-items: center; gap: var(--s-1); flex: 1 0 100%; min-height: 36px; min-width: 0; }
-.rail-system .host-indicator { display: block; flex: 1; min-width: 0; padding: 0; font: var(--t-micro); font-weight: 400; color: var(--ink-3); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.rail-system .host-indicator i { display: inline-block; width: 6px; height: 6px; margin-right: var(--s-1); vertical-align: middle; border-radius: 50%; }
-.rail-system > button { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; margin-right: var(--circle-inset); border-radius: 50%; background: none; color: var(--muted); }
-.rail-system > button:hover { background-color: var(--control-hover); color: var(--ink); }
-.rail-system > button.active { background-color: var(--control-fill); color: var(--ink); box-shadow: none; }
+/* Sistema v3, entrega 2: fila de 36px con el host en el eje de la lista (punto de
+   6px centrado en la columna de 24px, palabra a la x de los títulos) y dos
+   botones fantasma. La palabra nunca se corta; el texto largo vive en el title. */
+.rail-system { display: flex; align-items: center; gap: var(--ds-space-1); flex: 1 0 100%; height: 36px; min-width: 0; }
+.project-rail .rail-system > .rail-host {
+  display: flex; align-items: center; flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); background-color: transparent; color: var(--muted); text-align: left; cursor: pointer;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+.rail-system .host-indicator { display: flex; align-items: center; gap: var(--ds-space-3); flex: none; padding: 0; font: var(--t-support); color: var(--muted); white-space: nowrap; }
+.rail-system .host-indicator i { flex: none; width: 6px; height: 6px; margin-inline: 9px; border-radius: 50%; }
+.project-rail .rail-system > button:not(.rail-host) {
+  display: grid; place-items: center; width: 36px; height: 36px; min-width: 36px; flex-shrink: 0; margin: 0; padding: 0;
+  border-radius: var(--r-ctl); background-color: transparent; color: var(--muted);
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+@media (hover: hover) {
+  .project-rail .rail-system > button:not(:disabled):hover { background-color: var(--row-hover); color: var(--ink); }
+}
+.project-rail .rail-system > button:active:not(:disabled) { background-color: var(--row-press); }
+.project-rail .rail-system > button:is(.active, [aria-expanded="true"]) { background-color: var(--row-selected); color: var(--ink); box-shadow: none; }
+.project-rail .rail-system > button:disabled { background-color: transparent; color: var(--ink-3); }
 
-/* ---------- Collapsed pill ---------- */
-.rail-collapsed-project { align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--row-pad); min-width: 0; border-radius: var(--r-pill); font: var(--t-control); color: var(--ink); }
-.rail-collapsed-project:hover { background: var(--fill-2); }
-.rail-collapsed-project > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-collapsed-project em { font-style: normal; font-weight: 500; color: var(--muted); }
+/* ---------- Collapsed: the project's 20px mark, centred; pressing it expands ---------- */
+.rail-collapsed-project {
+  align-items: center; justify-content: center; height: 32px; padding: 0; min-width: 0; border-radius: var(--r-ctl); background-color: transparent; color: var(--ink);
+  transition: background-color var(--ds-dur-1) var(--ds-ease);
+}
+@media (hover: hover) { .rail-collapsed-project:hover { background-color: var(--row-hover); } }
+.rail-collapsed-project:active { background-color: var(--row-press); }
+.rail-collapsed-project > .project-initials { margin: 0; }
 
 /* ---------- Short windows: the list yields before the selectors do ---------- */
 @media (max-height: 700px) {
@@ -301,26 +350,25 @@
   .project-rail { overflow-y: auto; }
 }
 
-.project-rail :is(.brand .icon-button, .rail-heading button, .space-rename, .space-remove, .rail-system > button) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
+.project-rail :is(.space-rename, .space-remove) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
 .project-rail .rail-heading { min-height: var(--target); }
 .project-rail :is(.space-select, .open-folder) { min-height: var(--target); height: auto; }
-.project-rail .project-item { min-height: var(--row-detail); }
-.project-rail .rail-collapsed-project { min-height: var(--target); }
-.project-rail :is(.rail-heading button, .rail-system > button, .space-switcher-trigger) > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
+.project-rail .project-item { min-height: 36px; }
+.project-rail .rail-collapsed-project { width: var(--target); min-height: var(--target); }
+.project-rail .rail-system > button:not(.rail-host) > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
 .project-rail .rail-attention > svg:first-child { width: var(--glyph-primary); height: var(--glyph-primary); }
 .project-rail .rail-attention.needs-you[aria-expanded=true] { color: var(--ink); }
 .project-rail .rail-bottom > button[aria-pressed=true] { background: var(--fill-3); color: var(--accent); }
-.project-rail :is(.brand .icon-button, .project-item small, .space-select small, kbd, .rail-heading > span, .rail-heading button, .rail-empty, .host-indicator) { opacity: 1; }
+.project-rail :is(.project-item small, .space-select small, kbd, .rail-heading > span, .rail-empty, .host-indicator) { opacity: 1; }
 @media (pointer: coarse) {
   .project-rail { --target: 44px; }
   .project-rail :is(.space-rename, .space-remove) { opacity: 1; }
+  .project-rail .rail-system { height: var(--target); }
+  .project-rail .rail-system > button:not(.rail-host) { width: var(--target); height: var(--target); min-width: var(--target); }
 }
 
 .project-rail :is(button, summary, input):not(.rail-attention, .rail-map-action) { border: 0; box-shadow: none; scale: none; translate: none; }
 .project-rail :is(button, summary):active:not(:disabled) { scale: none; translate: none; }
-.project-rail :is(.rail-heading button, .rail-system > button) { background-color: var(--control-fill); color: var(--ink); }
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-system > button):hover:not(:disabled) { background-color: var(--control-hover); }
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-system > button):active:not(:disabled) { background-color: var(--control-press); }
 .project-rail button:disabled { background-color: var(--control-fill); color: var(--ink-3); opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes rail-row-in {

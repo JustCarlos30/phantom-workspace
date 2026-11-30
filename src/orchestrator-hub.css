@@ -139,12 +139,11 @@
 .oh-count[data-tone="danger"] { color: var(--danger); }
 .oh-count[data-tone="attention"] { color: var(--attention); }
 .oh-button { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-size); padding: 0 12px; border-radius: var(--r-pill); background: var(--control-fill); }
-.oh-button:hover, .oh-rail:hover { background: var(--control-hover); }
+.oh-button:hover { background: var(--control-hover); }
 .oh-button[aria-pressed="true"] { background: var(--row-selected); }
-.oh-rail { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--row-simple); padding: 0 12px; border-radius: var(--r-row); background: transparent; text-align: left; }
-.oh-rail[aria-current="page"] { background: var(--row-selected); }
+/* The rail entry is a row of the rail: its shape lives with «Buscar» in sidebar.css. */
 .oh-rail-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oh-button:focus-visible, .oh-rail:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.oh-button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 
 @container (max-width: 400px) {
   .oh-head { padding: 8px 12px; }

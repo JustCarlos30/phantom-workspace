@@ -135,6 +135,10 @@ test('el botón y el rail anuncian «Bandeja: N te necesitan» con un solo conta
   assert.deepEqual(labels, ['Bandeja: 2 te necesitan', 'Bandeja: 2 te necesitan', 'Bandeja: nada pendiente']);
   assert.equal(await page.locator('.oh-button .oh-count').count(), 1, 'un único contador aunque llegue broken');
   assert.equal(await page.locator('.oh-button .oh-count').innerText(), '2');
+  // Sistema v3: the rail row carries the bare number (mono, no disc), not the button's chip.
+  assert.equal(await page.locator('.oh-rail .oh-count').count(), 0);
+  assert.equal(await page.locator('.oh-rail .oh-rail-count').innerText(), '2');
+  assert.equal(await page.locator('.oh-rail').getAttribute('class'), 'oh-rail rail-action');
   await close(page);
   results.push('Botón y rail anuncian «Bandeja: 2 te necesitan» o «Bandeja: nada pendiente»; broken no pinta contador.');
 });

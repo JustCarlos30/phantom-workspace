@@ -119,6 +119,25 @@ export function summarize(data, now = Date.now()) {
   });
 }
 
+// «71 %» con espacio fino no separable (U+202F).
+export const pctText = n => `${n} %`;
+
+// Frase de ritmo de una ventana resumida: uso frente a tiempo transcurrido (±5 puntos).
+export function paceText(w) {
+  if (w?.pace == null || !Number.isFinite(w.percent)) return null;
+  if (w.percent < w.pace - 5) return `Vas holgado: ${pctText(w.percent)} usado con el ${pctText(w.pace)} del periodo`;
+  if (w.percent > w.pace + 5) return 'Vas rápido: a este ritmo llegas al límite antes del reinicio';
+  return 'Vas al ritmo';
+}
+
+// Filas del reposo: hasta 3 proveedores todos; con más, los 2 más cargados y el resto oculto.
+export function railSelection(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length <= 3) return { shown: list, hidden: [] };
+  const sorted = [...list].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
+  return { shown: sorted.slice(0, 2), hidden: sorted.slice(2) };
+}
+
 const hhmm = value => {
   const t = typeof value === 'number' ? value : Date.parse(value);
   if (!Number.isFinite(t)) return null;

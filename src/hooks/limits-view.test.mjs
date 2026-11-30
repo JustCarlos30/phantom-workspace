@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { peakWindow, toneOf, resetIn, summarize, queueNote, railWindows, resetAbsolute, resetLabel, paceOf, freshness } from './limits-view.mjs';
+import { peakWindow, toneOf, resetIn, summarize, queueNote, railWindows, resetAbsolute, resetLabel, paceOf, freshness, pctText, paceText, railSelection } from './limits-view.mjs';
+
+test('pctText usa espacio fino no separable', () => {
+  assert.equal(pctText(71), '71 %');
+});
+
+test('paceText: holgado, al ritmo, rápido y sin ritmo', () => {
+  assert.equal(paceText({ percent: 42, pace: 55 }), 'Vas holgado: 42 % usado con el 55 % del periodo');
+  assert.equal(paceText({ percent: 50, pace: 55 }), 'Vas al ritmo');
+  assert.equal(paceText({ percent: 60, pace: 55 }), 'Vas al ritmo');
+  assert.equal(paceText({ percent: 61, pace: 55 }), 'Vas rápido: a este ritmo llegas al límite antes del reinicio');
+  assert.equal(paceText({ percent: 61, pace: null }), null);
+  assert.equal(paceText(null), null);
+});
+
+test('railSelection: hasta 3 todos en orden; con más, los 2 más cargados', () => {
+  const r = (id, percent) => ({ id, percent });
+  const three = [r('a', 10), r('b', null), r('c', 90)];
+  assert.deepEqual(railSelection(three), { shown: three, hidden: [] });
+  const four = [r('a', 10), r('b', null), r('c', 90), r('d', 40)];
+  const sel = railSelection(four);
+  assert.deepEqual(sel.shown.map(x => x.id), ['c', 'd']);
+  assert.deepEqual(sel.hidden.map(x => x.id), ['a', 'b']);
+  assert.deepEqual(four.map(x => x.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(railSelection(undefined), { shown: [], hidden: [] });
+});
 
 test('resetAbsolute/resetLabel: hora hoy y día+hora si es otro día', () => {
   const now = new Date(2026, 10, 27, 10, 0).getTime();

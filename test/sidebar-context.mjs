@@ -102,6 +102,13 @@ try {
   await projectTrigger.click();
   assert.equal(await projectSearch.evaluate(el => document.activeElement === el), true);
   assert.equal(await projects.locator('.project-item[aria-current=true]').count(), 1);
+  // Sistema v3: 36px rows with the 20px mark (one initial) in the 24px column and the field recipe on search.
+  const rowShape = await projects.locator('.project-item').first().evaluate(el => {
+    const row = el.getBoundingClientRect(), mark = el.querySelector('.project-initials'), box = mark.getBoundingClientRect();
+    return { height: Math.round(row.height), mark: Math.round(box.width), slot: Math.round(box.left - row.left - 2), text: mark.textContent.length, fits: mark.scrollWidth <= mark.clientWidth };
+  });
+  assert.deepEqual(rowShape, { height: 36, mark: 20, slot: 8, text: 1, fits: true });
+  assert.equal(await rail.locator('.context-search').evaluate(el => Math.round(el.getBoundingClientRect().height)), 32);
   assert.equal(await projects.locator('.project-list').evaluate(el => el.scrollHeight > el.clientHeight), true);
   await projectSearch.fill('Homónimo');
   assert.equal(await projects.locator('.project-item').count(), 2);
@@ -145,8 +152,15 @@ try {
   await projectTrigger.focus(); await page.keyboard.press('Enter');
   assert.equal(await rail.locator('.context-menu-panel').count(), 1);
   assert.equal(await spaceTrigger.getAttribute('aria-expanded'), 'false');
-  // The menu now covers the rows under the head; the host status is a neutral zone below it.
+  // The menu now covers the rows under the head; pressing the host row closes it and opens
+  // the «Uso y conexión» side panel, which Esc closes returning focus to the host row.
   await rail.locator('.rail-bottom .host-indicator').click(); await expectClosed();
+  const host = rail.locator('.rail-bottom .rail-host');
+  await rail.getByRole('region', { name: 'Uso y conexión' }).waitFor();
+  assert.equal(await host.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await rail.locator('.rail-usage-panel').waitFor({ state: 'detached' });
+  assert.equal(await host.evaluate(el => document.activeElement === el), true);
 
   await spaceTrigger.click();
   await rail.getByRole('button', { name: 'Nuevo espacio', exact: true }).click();

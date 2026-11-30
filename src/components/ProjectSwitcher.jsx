@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Folder, FolderOpen, Search } from 'lucide-react';
+import { ChevronDown, Folder, FolderOpen, Search } from 'lucide-react';
 import { sortProjects } from '../../shared/project-usage.mjs';
 import { accentColor, loadAppearance } from '../hooks/useAppearance';
 
@@ -51,10 +51,16 @@ export function useContextSwitcher(open, onOpenChange) {
   return { root, trigger, search, close, onKeyDown, onBlur, style: { '--context-menu-height': maxHeight ? `${maxHeight}px` : undefined } };
 }
 
-const initials = name => name?.split(/[\s_-]+/).filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase() || 'P';
+// Two initials from the name's words (space, hyphen, underscore, dot or slash);
+// a single word gives its first two letters. Small marks keep only the first.
+export const projectInitials = (name, small = false) => {
+  const words = String(name || '').split(/[\s\-_./\\]+/).filter(Boolean);
+  const text = (words.length > 1 ? words.slice(0, 2).map(w => [...w][0]).join('') : [...(words[0] || 'P')].slice(0, 2).join('')).toUpperCase();
+  return small ? [...text][0] : text;
+};
 
 export function ProjectMark({ project, small = false }) {
-  return <span className="project-initials" style={small ? { '--project-mark-size': '28px' } : undefined}>{project ? initials(project.name) : <Folder size={16} />}</span>;
+  return <span className="project-initials" data-size={small ? 'sm' : 'md'} title={project?.name} aria-hidden="true" style={project ? { '--project-accent': accentColor(loadAppearance(project.id).accent) } : undefined}>{project ? projectInitials(project.name, small) : <Folder size={small ? 12 : 14} />}</span>;
 }
 
 export default function ProjectSwitcher({ projects, active, open, onOpenChange, onSelect, onOpenFolder, busy }) {
@@ -69,6 +75,7 @@ export default function ProjectSwitcher({ projects, active, open, onOpenChange, 
     <summary ref={menu.trigger} aria-expanded={open} aria-controls="project-context-menu" title={active?.path || 'Elegir proyecto'} onClick={e => { e.preventDefault(); onOpenChange(!open); }}>
       <ProjectMark project={active} />
       <span className="project-switcher-label"><small>Proyecto</small><strong>{active?.name || 'Elegir proyecto'}</strong></span>
+      <ChevronDown size={16} aria-hidden="true" />
     </summary>
     {open && <div id="project-context-menu" className="context-menu-panel" style={menu.style}>
       <label className="context-search"><Search size={14} /><input ref={menu.search} aria-label="Buscar proyectos por nombre o ruta" placeholder="Nombre o ruta…" value={query} onChange={e => setQuery(e.target.value)} /></label>
