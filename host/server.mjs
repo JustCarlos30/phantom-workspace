@@ -1,4 +1,5 @@
 import { createSocketOutput } from './socket-output.mjs';
+import { resetOwnPriority } from './process-priority.mjs';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -1123,6 +1124,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
 export const startHost=createHost;
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const index=process.argv.indexOf('--data');
+  resetOwnPriority();
   try { const host=await createHost({dataDir:index>=0?process.argv[index+1]:dataHome()}); console.log(JSON.stringify({ready:true,socketPath:host.socketPath,pid:process.pid}));for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>host.close().then(()=>process.exit(0))); }
   catch(e) {console.error(e.message);process.exitCode=1;}
 }

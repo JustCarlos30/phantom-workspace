@@ -9,6 +9,14 @@ export function resolveNice(env = process.env) {
   return value >= 0 && value <= 19 ? value : null;
 }
 
+export function resetOwnPriority({ getPriority, setPriority } = os) {
+  try {
+    if (getPriority(0) >= 0) return false;
+    setPriority(0, 0);
+    return true;
+  } catch { return false; }
+}
+
 export function lowerPriority(pid, nice = resolveNice(process.env)) {
   if (nice === null || nice === undefined || !Number.isInteger(pid) || pid <= 0) return false;
   try {
