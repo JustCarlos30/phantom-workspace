@@ -4,7 +4,7 @@ Memoria del proyecto para quien continúe (humano o agente). Los valores de las 
 
 ## 1. Qué es y estado
 
-El v3 es una **propuesta** de sistema de diseño que vive en Storybook como capa aparte. **Producción no usa nada de v3**: no hay imports desde `src/*.css` ni `src/components`.
+El v3 es el sistema de diseño que vive en Storybook como capa aparte. Desde el **2026-11-30** (decisión de Carlos: el v3 manda en producción) sus **fundamentos están en producción**: superficies, tinta neutra, primario, borde, radios, dos sombras, roles de texto y Geist/Geist Mono, escritos como valores en `src/canvas-ui.css`, `src/studio.css` y `src/terminal.css` (ver «Sistema v3 en producción · fundamentos» en `DESIGN.md`). Producción sigue sin importar nada de `design-system/v3`; el resto (primitivas, desplegable, Sidebar) sigue solo en el portal.
 
 Primera fase cerrada el **2026-11-30**: fundamentos, primitivas, desplegable, estados y Sidebar, aprobados por Carlos en el portal.
 
@@ -223,13 +223,13 @@ Resultado medido con 32 sesiones: 8 visibles frente a 7 de hoy; cabecera y pie 3
 
 ## 8. Qué NO está hecho y por qué
 
-**No está en producción nada del v3.**
+**Los fundamentos sí están en producción desde el 2026-11-30; lo demás no.**
 
-La «Parte 1 · fundamentos en producción» se implementó y verificó el 2026-11-28 (commit `d2cd5e3` de la rama `phantom/terminal-046b0b53-e759-46fe-b85f-d73e9d445ae5`, task_aeea6d4a) pero **se retiró al integrar**, porque choca con el «Refinamiento de UI» (fases 1–6: atención y escala, cromo plano, tres negros) que entró a `main` los días 27–28. Ambos reescriben los mismos tokens de `src/canvas-ui.css` y `src/studio.css` y `test/design-tokens.test.mjs` con valores distintos: tres negros y marfil frente a cuatro grises y tinta neutra; lima frente a gris para «Trabajando». **Queda como decisión de Carlos cuál manda en producción.**
+La primera «Parte 1 · fundamentos en producción» (2026-11-28, commit `d2cd5e3`, task_aeea6d4a) se retiró al integrar porque chocaba con el «Refinamiento de UI» de `main`. Carlos decidió el 2026-11-30 que el v3 manda: los fundamentos se rehicieron sobre la estructura de `main` (un solo sitio para los planos, tintes con `color-mix`, aliases de sombra, radios concéntricos) cambiando solo los valores. «Trabajando» sigue en lima, y atención, peligro y éxito no cambian. `--ink-3` queda en `#909090` en producción (el `#8f8f8f` del portal da 4,49:1 sobre `--surface-3`).
 
 Pendientes:
 
-- Decidir lima o gris para «Trabajando».
+- Acento por defecto de las preferencias: `--accent` de CSS es `#ededed`, pero `defaults.accent` sigue siendo Marfil (`#f2f0eb`) porque `test/appearance-preferences.test.mjs` lo fija y los acentos guardados no se tocan. Falta decidir si se añade un acento neutro por defecto.
 - Decidir cuánto marcar el foco con acento neutro.
 - Llevar el Sidebar a la app (`src/components/SidebarPanels.jsx`, `RailUsage.jsx`, `ProjectSwitcher.jsx`, `src/sidebar.css`).
 - Botones, texto, color de estado e iconos en producción.

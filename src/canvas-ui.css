@@ -5,15 +5,15 @@
      --r-pill for chips; neither is a surface. test/design-tokens.test.mjs
      fails on any other value. */
   --r-mark: 4px;
-  --r-ctl: 12px;
-  --r-row: 12px;
+  --r-ctl: 6px;
+  --r-row: 6px;
   --row-air: 2px;
-  --r-obj: 24px;
-  --r-isle: 24px;
+  --r-obj: 10px;
+  --r-isle: 10px;
   --r-pill: 999px;
   /* Edge: one hairline. An object draws its own edge once; nothing inside it
      draws another. */
-  --hairline: color-mix(in srgb, #fff 10%, transparent);
+  --hairline: color-mix(in srgb, #fff 8%, transparent);
   --object-top: var(--surface);
   --object-bottom: var(--surface);
   --object-sheen: none;
@@ -33,24 +33,26 @@
   --map-flash-duration: 900ms;
   --map-flash-ink: #ffffffb3;
   --motion-reduced-duration: 0ms;
-  --shadow-chrome: 0 1px 2px #000, 0 16px 32px -16px #000;
+  /* Two shadows: rest has none; what floats (menus, popovers, palette,
+     raised panel) uses --shadow-chrome. Aliases are declared only here. */
+  --shadow-chrome: 0 8px 24px rgb(0 0 0 / .32);
   --shadow-rim: none;
   --shadow-key: none;
   --shadow-well: none;
-  --shadow-rest: var(--shadow-chrome);
+  --shadow-rest: none;
   --shadow-float: var(--shadow-chrome);
-  --shadow-workplane-rest: var(--shadow-chrome);
+  --shadow-workplane-rest: none;
   --shadow-workplane-lift: var(--shadow-chrome);
   --glass-tint: var(--surface);
   --glass: var(--surface);
   --glass-thick: var(--surface);
   --glass-filter: none;
-  --ink-on-glass: #a8a6a0;
+  --ink-on-glass: #a1a1a1;
   --glass-sheen: var(--object-fill);
-  --on: #ece6d8;
-  --on-ink: #141414;
-  --on-hover: #f6f1e6;
-  --on-press: #d6d0c2;
+  --on: #ededed;
+  --on-ink: #0a0a0a;
+  --on-hover: #ffffff;
+  --on-press: #d4d4d4;
   --primary: var(--accent);
   --primary-hover: color-mix(in srgb, var(--primary), #fff 12%);
   --primary-press: color-mix(in srgb, var(--primary), #000 12%);
@@ -82,7 +84,7 @@
   --badge-ink: #fff;
   --box-pad: 12px;
   --interior-flat: var(--surface-2);
-  --r-group: calc(var(--r-obj) - var(--box-pad));
+  --r-group: max(4px, calc(var(--r-obj) - var(--box-pad)));
   --section-gap: 8px;
   --group-gap: 12px;
   --row-py: 12px;
@@ -105,7 +107,7 @@
   --rail-gap: 8px;
   --workplane: var(--surface);
   --workplane-wash: var(--object-fill);
-  --well: #040405;
+  --well: #0f0f0f;
   --well-raised: var(--surface);
   --well-terminal: var(--well);
   --ease-spring: var(--ease-settle);
@@ -139,24 +141,24 @@
   --dot: color-mix(in srgb, #f2f0eb 5%, transparent);
   /* Three blacks: canvas, well, object. Interior elevation is object + light,
      never another black. Single source of truth; studio.css inherits. */
-  --bg: #020203;
-  --surface: #0b0b0c;
+  --bg: #0a0a0a;
+  --surface: #141414;
   --surface-2: color-mix(in srgb, var(--surface), #fff 4%);
   --surface-3: color-mix(in srgb, var(--surface), #fff 9%);
   --menu: var(--surface);
   --menu-edge: color-mix(in srgb, #fff 13%, transparent);
-  --ink: #f2f0eb;
-  --muted: #a8a6a0;
-  --ink-3: #8b8983;
+  --ink: #ededed;
+  --muted: #a1a1a1;
+  --ink-3: #909090;
   --terminal-bg: var(--well);
-  --terminal-ink: #e1dfda;
+  --terminal-ink: #ededed;
   --scroll-thumb: color-mix(in srgb, #fff 16%, transparent);
   /* Type: seven roles, three weights (400, 500, 600). */
-  --t-display: 600 24px/30px var(--sans);
-  --t-title: 600 15px/20px var(--sans);
-  --t-headline: 600 14px/22px var(--sans);
-  --t-body: 400 14px/20px var(--sans);
-  --t-code: 400 12px/16px var(--mono);
+  --t-display: 600 20px/28px var(--sans);
+  --t-title: 600 14px/20px var(--sans);
+  --t-headline: 600 13px/20px var(--sans);
+  --t-body: 400 13px/20px var(--sans);
+  --t-code: 400 12px/18px var(--mono);
   --t-terminal-preview: 400 12px/18px var(--mono);
   --session-row-height: 64px;
   --panel-header-session: 56px;
@@ -169,7 +171,7 @@
   --quote-width: 2px;
   --quote-inset: 12px;
   --quote-gap: 8px;
-  --prose-ink: #d9d6cf;
+  --prose-ink: #ededed;
   --composer-field-min: 40px;
   --composer-gap: 12px;
   --composer-fill: color-mix(in srgb, #fff 3%, transparent);
@@ -177,9 +179,9 @@
   --composer-ring: color-mix(in srgb, #fff 8%, transparent);
   --composer-light-top: color-mix(in srgb, #fff 30%, transparent);
   --composer-max: 720px;
-  --t-control: 500 14px/20px var(--sans);
+  --t-control: 500 13px/20px var(--sans);
   --t-support: 400 12px/16px var(--sans);
-  --t-micro: 500 12px/16px var(--sans);
+  --t-micro: 500 11px/16px var(--sans);
 }
 
 
@@ -294,7 +296,7 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .context-menu, .toast, .canvas-busy, .connection-error {
   background: var(--object-fill) var(--surface);
   border: 0;
-  box-shadow: var(--shadow-chrome);
+  box-shadow: var(--shadow-rest);
 }
 .canvas-popover, .tool-picker, .panel-index, .context-menu, .toast { box-shadow: var(--shadow-chrome); }
 
@@ -649,7 +651,7 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
   background-image: var(--glass-sheen);
   -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
   border: 0;
-  box-shadow: var(--shadow-chrome);
+  box-shadow: var(--shadow-rest);
 }
 /* Reading chrome uses a slightly raised opaque charcoal plane. */
 .inspector-host, .tool-picker, .panel-index, .context-menu, .canvas-popover, .activity-tray, .attention-tray, .toast { background-color: var(--glass-thick); }
@@ -958,7 +960,7 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .activity-dock {
   display: flex; flex-direction: column; max-width: calc(100% - 24px);
   background-color: var(--glass); background-image: var(--glass-sheen); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter);
-  border: 0; border-radius: var(--r-pill); box-shadow: var(--shadow-chrome);
+  border: 0; border-radius: var(--r-pill); box-shadow: var(--shadow-rest);
 }
 .activity-dock.activity-open { z-index: 46; }
 @media (min-width: 851px) {
