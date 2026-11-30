@@ -229,11 +229,11 @@ export function SessionV3({ s, iface = 'terminal', tier = 'full', k = 1, x = 0, 
   const folded = quiet && near && !open;
   const need = variant !== 'a' && s.need ? s.need : null;
   const glyph = <span className="ds-ses-glyph" aria-hidden="true">{s.provider || chat ? <ProviderGlyph provider="claude" /> : <SquareTerminal />}</span>;
-  const state = <span className="ds-ses-state"><Dot state={s.state} /><span>{s.word}</span></span>;
+  const state = <span className="ds-ses-state"><Dot state={s.state} /><span key={s.word}>{s.word}</span></span>;
   const where = <span className="ds-ses-where">{creating ? <Folder size={14} aria-hidden="true" /> : <GitBranch size={14} aria-hidden="true" />}<span>{PROJECT}{creating ? '' : ' · copia propia'}</span></span>;
   const head = <header className="ds-ses-head">
     {glyph}<span className="ds-ses-title">{s.title}</span>{s.role && <span className="ds-ses-role">{s.role}</span>}{state}
-    {s.reason && tier === 'full' && <span className="ds-ses-reason">{s.reason}</span>}
+    {s.reason && tier === 'full' && <span key={s.reason} className="ds-ses-reason">{s.reason}</span>}
     {s.time && <span className="ds-ses-time">{s.time}</span>}
     {tier === 'full' && <>
       <span className="ds-ses-actions">
