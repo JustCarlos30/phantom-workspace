@@ -337,7 +337,7 @@ export function LienzoPage({ dir = 'a' }) {
         {BACKGROUNDS.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={background === value} onClick={() => setBackground(value)}>{label}</button>)}
       </div>
       <i aria-hidden="true" />
-      <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={alive} title="El fondo responde a los estados: los puntos alrededor de cada panel laten, se encienden o lanzan una onda" onClick={() => setAlive(on => !on)}>Vivo</button>
+      <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={alive} title="Fondo y paneles reaccionan a los estados: luz que recorre el borde, aro que respira, ondas y latidos" onClick={() => setAlive(on => !on)}>Vivo</button>
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={!!TINTS[tint]} title="Matiz del proyecto en el fondo. Cada clic prueba otro color de ejemplo" onClick={() => setTint(index => (index + 1) % TINTS.length)}>Matiz</button>
     </div>
     {minimap && <Minimap nodes={nodes} camera={camera} size={size} selected={selected} onCenter={(x, y) => setCamera(c => ({ ...c, x: size.width / 2 - x * c.zoom, y: size.height / 2 - y * c.zoom }))} />}
@@ -368,8 +368,8 @@ const SPECS = [
   ['Arrastrando', 'La única sombra del lienzo. Las guías aparecen al alinear bordes o centros; la etiqueta da la posición.', { selected: true, dragging: true, measure: 'x 72 · y 128', guide: true }],
   ['Redimensionando', 'Desde cualquier borde o esquina. La etiqueta muestra la medida y respeta el mínimo del tipo de panel.', { selected: true, single: true, measure: '456 × 320' }],
   ['Foco de teclado', 'Con Tab o flechas la selección suma un halo, para distinguir quién recibe el teclado.', { selected: true, single: true, force: 'is-focus' }],
-  ['Trabajando', 'El color vive solo en el punto, con pulso lento. El aro no cambia.', { node: { state: 'working' } }],
-  ['Te necesita', 'El único estado que tiñe el aro, en ámbar al 45 %. Si queda fuera de pantalla deja una marca en el borde.', { node: { state: 'attention' } }],
+  ['Trabajando', 'Una luz recorre el borde, el cursor parpadea y el punto late. Es el único estado con movimiento continuo en el panel.', { node: { state: 'working' } }],
+  ['Te necesita', 'El aro ámbar respira y el punto emite un anillo cada 2,4 s. Si queda fuera de pantalla deja una marca en el borde.', { node: { state: 'attention' } }],
   ['Vista general', 'Por debajo del 45 % el panel se resume: título y estado crecen para seguir siendo legibles.', { lod: 'overview', node: { state: 'done' } }],
 ];
 const CHANGES = [
@@ -418,11 +418,19 @@ const GROUND_STATES = [
   ['Lista', 'Dos ondas verdes al terminar y después silencio.', 'Dos veces'],
   ['En reposo', 'Nada: el fondo no se mueve si no hay nada que decir.', '—'],
 ];
+const PANEL_MOTION = [
+  ['Activo (seleccionado)', 'El aro aparece y las cuatro asas entran con un salto corto; el halo del fondo se enciende.', 'Una vez, 180 ms'],
+  ['Trabajando', 'Una luz recorre el borde del panel, el cursor de la última línea parpadea y el punto late.', 'Continuo, vuelta de 3,2 s'],
+  ['Te necesita', 'El aro ámbar respira hacia fuera y el punto emite un anillo, al compás de la onda del fondo.', 'Continuo, 2,4 s'],
+  ['Lista', 'Un destello verde del borde y el punto salta una vez.', 'Una vez, 0,9 s'],
+  ['Cambio de estado', 'La palabra nueva entra con un fundido de 2 px.', 'Una vez, 180 ms'],
+  ['En reposo', 'Quieto.', '—'],
+];
 
 function Spec({ title, text, node, lod, guide, ...view }) {
   const scale = lod ? .42 : .8, label = labelScale(scale);
   return <figure className="cv-spec">
-    <div className="cv-spec-stage cv" style={{ '--cv-inv': 1 / scale, '--cv-label': label }}>
+    <div className="cv-spec-stage cv" data-alive="" style={{ '--cv-inv': 1 / scale, '--cv-label': label }}>
       <div className="cv-world" data-lod={lod} style={{ transform: `scale(${scale})` }}>
         <PanelView node={{ ...SAMPLE, ...node }} {...view} style={lod ? { left: 56, top: 64, width: 552, height: 320 } : BOX} />
         {guide && <span className="cv-guide" data-axis="x" style={{ left: BOX.left, top: 0, height: 260 }} />}
@@ -464,6 +472,11 @@ export function ComportamientoPage({ dir = 'a' }) {
       <table className="cv-table">
         <thead><tr><th>Estado</th><th>Qué hace el fondo alrededor del panel</th><th>Movimiento</th></tr></thead>
         <tbody>{GROUND_STATES.map(([name, text, motion]) => <tr key={name}><td>{name}</td><td>{text}</td><td>{motion}</td></tr>)}</tbody>
+      </table>
+      <h3>Y el panel se mueve con ellos</h3>
+      <table className="cv-table">
+        <thead><tr><th>Estado</th><th>Qué hace el panel</th><th>Movimiento</th></tr></thead>
+        <tbody>{PANEL_MOTION.map(([name, text, motion]) => <tr key={name}><td>{name}</td><td>{text}</td><td>{motion}</td></tr>)}</tbody>
       </table>
       <p className="v3p-note">El movimiento solo anima opacidad y máscara, nunca medidas. Con «reducir movimiento» el halo queda fijo y no hay ondas.</p>
     </section>
