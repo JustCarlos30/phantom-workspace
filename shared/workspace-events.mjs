@@ -218,6 +218,7 @@ export function createWorkspaceEvents({ stallMs = 240000, unattendedMs = 240000,
       const t = now();
       e.lastActivity = t;
       e.stalled = false;
+      e.awaitingModel = false;
       if (typeof raw.title === 'string') e.title = clean(raw.title, 120);
       if (kind === ENTITY.card && raw.parentId !== undefined) e.parentId = validId(raw.parentId) && raw.parentId !== entityId ? raw.parentId : null;
       if (raw.ownerNodeId !== undefined) e.ownerNodeId = validId(raw.ownerNodeId);
@@ -261,6 +262,7 @@ export function createWorkspaceEvents({ stallMs = 240000, unattendedMs = 240000,
     if (e) {
       e.lastActivity = now();
       e.stalled = false;
+      e.awaitingModel = ref.awaiting === 'model';
     }
     return [];
   }
@@ -270,10 +272,13 @@ export function createWorkspaceEvents({ stallMs = 240000, unattendedMs = 240000,
     const out = [];
     for (const e of [...entities.values()]) {
       const at = new Date(t).toISOString();
-      if (e.status === 'working' && !e.stalled && t - e.lastActivity > config.stallMs) {
+      const waitingChild = isChild(e) && e.phase === 'waiting';
+      const threshold = e.awaitingModel ? config.stallMs * 3 : config.stallMs;
+      if (e.status === 'working' && !waitingChild && !e.stalled && t - e.lastActivity > threshold) {
         e.stalled = true;
         out.push(entityEvent(e, {
           alert: ALERTS.stalled,
+          reason: e.awaitingModel ? 'Respuesta larga del modelo en curso' : undefined,
           audience: audienceOf(e),
           minutesIdle: Math.floor((t - e.lastActivity) / 60000),
           at,
@@ -316,8 +321,8 @@ export function createWorkspaceEvents({ stallMs = 240000, unattendedMs = 240000,
       version: 1,
       seq,
       buffer: structuredClone(buffer),
-      entities: [...entities.values()].map(({ workspaceId, kind, entityId, status, title, parentId, ownerNodeId, branch, phase, round, goal, blocker, acceptance }) => structuredClone({
-        workspaceId, kind, entityId, status, title, parentId, ownerNodeId, branch, phase, round, goal, blocker, acceptance,
+      entities: [...entities.values()].map(({ workspaceId, kind, entityId, status, title, parentId, ownerNodeId, branch, phase, round, goal, blocker, acceptance, awaitingModel }) => structuredClone({
+        workspaceId, kind, entityId, status, title, parentId, ownerNodeId, branch, phase, round, goal, blocker, acceptance, ...(awaitingModel ? { awaitingModel: true } : {}),
       })),
     };
   }
@@ -349,6 +354,7 @@ export function createWorkspaceEvents({ stallMs = 240000, unattendedMs = 240000,
       };
       if (kind === ENTITY.integration && typeof raw.branch === 'string') e.branch = clean(raw.branch, 120);
       if (kind === ENTITY.card) Object.assign(e, cardFields(raw));
+      if (raw.awaitingModel === true) e.awaitingModel = true;
       nextEntities.set(key(workspaceId, kind, entityId), e);
     }
     seq = state.seq;

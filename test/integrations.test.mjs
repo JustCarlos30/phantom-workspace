@@ -271,6 +271,22 @@ test('Phantom task catalog excludes unrelated projects but includes known worktr
   await assert.rejects(f.call('phantom.detail', { topic: 'tasks', id: 'task_2' }), /another workspace/);
 });
 
+test('Phantom detail names the owning project of a foreign task only when known', async t => {
+  const f = await fixture(t);
+  const cliPath = path.join(f.home, 'phantom-cli.mjs');
+  await writeFile(cliPath, '// Inert CLI fixture\n');
+  f.context.state.settings.phantomPath = cliPath;
+  const other = path.join(f.home, 'otro'); await mkdir(other);
+  const unknown = path.join(f.home, 'desconocido'); await mkdir(unknown);
+  const wid = 'ws-dueno', tree = path.join(f.home, 'worktrees', wid, 'rama'); await mkdir(tree, { recursive: true });
+  f.context.state.workspaces = [{ id: 'ws-otro', name: 'Otro\nproyecto', path: other, canonicalPath: other }, { id: wid, name: 'Dueño', path: path.join(f.home, 'ausente') }];
+  const tasks = { a: other, b: unknown, c: tree };
+  f.context.execFile = async (file, args) => { const id = args[args.indexOf('show') + 1]; return { stdout: JSON.stringify({ id, kind: 'card', status: 'blocked', contract: { goal: 'x', workspace: tasks[id], lane: 'coordinated' } }), stderr: '' }; };
+  await assert.rejects(f.call('phantom.detail', { topic: 'tasks', id: 'a' }), error => error.message === 'Phantom task belongs to another workspace: Otro proyecto');
+  await assert.rejects(f.call('phantom.detail', { topic: 'tasks', id: 'c' }), error => error.message === 'Phantom task belongs to another workspace: Dueño');
+  await assert.rejects(f.call('phantom.detail', { topic: 'tasks', id: 'b' }), error => error.message === 'Phantom task belongs to another workspace');
+});
+
 test('closeBlockedTasks cancels only blocked tasks of the given worktree and tolerates a failed cancel', async t => {
   const f = await fixture(t, true);
   const cliPath = path.join(f.home, 'phantom-cli.mjs');

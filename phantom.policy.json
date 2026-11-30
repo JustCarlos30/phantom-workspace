@@ -1,0 +1,9 @@
+{
+  "judgeRequired": [],
+  "live": {
+    "paths": ["src/stories", "design-system/v3"],
+    "checks": [
+      { "name": "tokens-e-inventario", "argv": ["node", "--test", "test/design-tokens.test.mjs", "test/storybook-inventory.test.mjs"], "timeoutMs": 120000 }
+    ]
+  }
+}

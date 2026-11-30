@@ -12,7 +12,7 @@ const CLOSED_TYPES = [
   'run.started', 'run.error', 'preflight.admitted', 'verification.recorded', 'judge.started', 'judge.verdict',
   'child.created', 'child.started', 'child.reused', 'child.settled', 'child.delivery_accepted', 'child.failed_local', 'child.skipped',
   'coordination.failed', 'recovery.claimed', 'recovery.unresolved', 'recovery.abandoned', 'recovery.reconciled',
-  'git.committed', 'integration.publication_intended',
+  'git.committed', 'integration.publication_intended', 'model.requested',
 ];
 const entry = { workspaceId: 'ws1', ownerNodeId: 'n1', goal: 'Objetivo' };
 const ev = (type, payload = {}, extra = {}) => ({ data: { taskId: 't1', runId: 'r1', type, payload, ...extra } });
@@ -20,7 +20,7 @@ const ev = (type, payload = {}, extra = {}) => ({ data: { taskId: 't1', runId: '
 test('TYPE_TABLE cubre toda la lista cerrada', () => {
   for (const t of CLOSED_TYPES) assert.ok(Object.hasOwn(TYPE_TABLE, t), `falta ${t}`);
   assert.equal(Object.keys(TYPE_TABLE).length, CLOSED_TYPES.length);
-  assert.deepEqual([...ACTIVITY_ONLY].sort(), ['git.committed', 'integration.publication_intended', 'recovery.claimed', 'recovery.reconciled']);
+  assert.deepEqual([...ACTIVITY_ONLY].sort(), ['git.committed', 'integration.publication_intended', 'model.requested', 'recovery.claimed', 'recovery.reconciled']);
 });
 
 test('cada tipo produce raw o actividad sin lanzar', () => {
@@ -90,6 +90,19 @@ test('tipo desconocido se ignora y se cuenta', () => {
   p.apply(ev('algo.nuevo'), entry);
   assert.equal(p.stats().unknown, 2);
   assert.equal(p.stats().unknownTypes['algo.nuevo'], 2);
+});
+
+test('model.requested no es desconocido: es actividad con awaiting model; otro activityOnly no lo lleva', () => {
+  const p = createTaskProjection();
+  const r = p.apply(ev('model.requested'), entry);
+  assert.equal(r.raw.length, 0);
+  assert.equal(r.activity.length, 1);
+  assert.equal(r.activity[0].awaiting, 'model');
+  assert.equal(p.stats().unknown, 0);
+  assert.equal(p.stats().activityOnly, 1);
+  const other = p.apply(ev('git.committed'), entry);
+  assert.equal(other.activity.length, 1);
+  assert.equal(other.activity[0].awaiting, undefined);
 });
 
 test('estado por tarea exportable y restaurable', () => {

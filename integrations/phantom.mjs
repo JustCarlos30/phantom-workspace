@@ -161,6 +161,25 @@ async function scopedTask(raw, client, context) {
   const roots = await family(client, context);
   try { return roots.has(await realpath(raw.contract?.workspace)); } catch { return false; }
 }
+// Name of the project owning a foreign task, or '' when unknown. Never exposes paths.
+async function ownerName(raw, context) {
+  try {
+    const workspaces = context?.state?.workspaces;
+    const list = Array.isArray(workspaces) ? workspaces : workspaces && typeof workspaces === 'object' ? Object.values(workspaces) : [];
+    const real = await realpath(raw.contract?.workspace);
+    for (const item of list) {
+      if (!item || typeof item.name !== 'string') continue;
+      let match = false;
+      for (const folder of [item.canonicalPath, item.path]) {
+        if (typeof folder !== 'string') continue;
+        try { if (await realpath(folder) === real) match = true; } catch { /* Missing folder. */ }
+      }
+      if (!match && typeof item.id === 'string' && item.id && `${real}/`.includes(`/worktrees/${item.id}/`)) match = true;
+      if (match) return item.name.replace(/[\u0000-\u001f\u007f-\u009f\p{Zl}\p{Zp}]+/gu, ' ').trim().slice(0, 80).trim();
+    }
+  } catch { /* Unknown owner. */ }
+  return '';
+}
 export function normalizePhantom(raw, topic) {
   return { id: raw.id ?? raw.ref?.id, title: raw.contract?.goal ?? raw.title ?? raw.description ?? raw.ref?.id ?? raw.id, kind: topic === 'tasks' ? raw.kind : topic === 'memories' ? raw.kind : 'skill', ...(raw.status !== undefined || raw.state !== undefined ? { status: raw.status ?? raw.state } : {}), ...(raw.body ? { body: raw.body } : {}), source: 'phantom', ...(raw.revision !== undefined ? { revision: raw.revision } : raw.ref?.version ? { revision: raw.ref.version } : {}), ...(raw.ref ? { ref: raw.ref } : {}), raw };
 }
@@ -351,7 +370,10 @@ async function detail(payload, context, c) {
   if (payload.topic === 'tasks') {
     const raw = await c.call(['show', payload.id]);
     if (raw.id !== payload.id) throw new Error('Phantom task ID mismatch');
-    if (!await scopedTask(raw, c, context)) throw new Error('Phantom task belongs to another workspace');
+    if (!await scopedTask(raw, c, context)) {
+      const owner = await ownerName(raw, context);
+      throw new Error(`Phantom task belongs to another workspace${owner ? `: ${owner}` : ''}`);
+    }
     return raw.run ? { ...raw, run: { ...raw.run, evidence: await runEvidence(raw.run, c), summary: await runSummary(raw.run, c) } } : raw;
   }
   if (payload.topic === 'memories') return c.call(['memory-history', payload.id, '--workspace', c.root]);

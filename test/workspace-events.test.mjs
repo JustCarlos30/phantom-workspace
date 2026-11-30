@@ -216,6 +216,54 @@ test('stalled: una vez, con minutesIdle, rearmable por actividad y configurable'
   assert.equal(ev.tick().length, 1);
 });
 
+test('stalled: una hija en fase waiting no alerta; ya arrancada sí', () => {
+  const { ev, clock } = setup();
+  ev.ingest(card('p', 'working'));
+  ev.ingest(card('c1', 'working', { parentId: 'p', phase: 'waiting' }));
+  clock.t += 6 * MIN;
+  assert.deepEqual(ev.tick().filter((e) => e.entityId === 'c1'), []);
+  ev.ingest(card('c2', 'working', { parentId: 'p', phase: 'agent' }));
+  clock.t += 6 * MIN;
+  const alerts = ev.tick().filter((e) => e.alert === ALERTS.stalled && e.entityId === 'c2');
+  assert.equal(alerts.length, 1);
+});
+
+test('stalled: esperando respuesta del modelo alerta solo tras 3x stallMs, con su razón', () => {
+  const { ev, clock } = setup();
+  ev.ingest(term('t', 'working'));
+  ev.activity({ workspaceId: W, kind: 'terminal', entityId: 't', awaiting: 'model' });
+  clock.t += 10 * MIN;
+  assert.deepEqual(ev.tick(), []);
+  clock.t += 3 * MIN;
+  const [s] = ev.tick();
+  assert.equal(s.alert, ALERTS.stalled);
+  assert.equal(s.reason, 'Respuesta larga del modelo en curso');
+  assert.equal(s.minutesIdle, 13);
+  ev.activity({ workspaceId: W, kind: 'terminal', entityId: 't' });
+  clock.t += 5 * MIN;
+  assert.equal(ev.tick()[0].reason, undefined);
+});
+
+test('bus: exportState/restoreState conservan awaitingModel y toleran su ausencia', () => {
+  const { ev, clock } = setup();
+  ev.ingest(term('t', 'working'));
+  ev.ingest(term('u', 'working'));
+  ev.activity({ workspaceId: W, kind: 'terminal', entityId: 't', awaiting: 'model' });
+  const state = JSON.parse(JSON.stringify(ev.exportState()));
+  assert.equal(state.entities.find((e) => e.entityId === 't').awaitingModel, true);
+  assert.equal(Object.hasOwn(state.entities.find((e) => e.entityId === 'u'), 'awaitingModel'), false);
+  const { ev: other, clock: c2 } = setup();
+  assert.equal(other.restoreState(state), true);
+  c2.t += 10 * MIN;
+  assert.deepEqual(other.tick().map((e) => e.entityId), ['u']);
+  c2.t += 3 * MIN;
+  assert.deepEqual(other.tick().map((e) => e.entityId), ['t']);
+  const bare = JSON.parse(JSON.stringify(state));
+  delete bare.entities[0].awaitingModel;
+  const { ev: third } = setup();
+  assert.equal(third.restoreState(bare), true);
+});
+
 test('unattended: hija bloqueada sin actividad de padre ni dueña sugiere unblock a workspace', () => {
   const { ev, clock } = setup();
   ev.ingest(term('t', 'working'));

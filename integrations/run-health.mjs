@@ -75,7 +75,11 @@ export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
 
   const ended = ['completed', 'blocked', 'cancelled'].includes(phase);
   const elapsedMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(first));
-  const idleMs = Math.max(0, (ended ? timestamp(last) : clock) - timestamp(last));
+  const requests = (Array.isArray(events) ? events : []).filter(event => event?.type === 'model.requested' && Number.isFinite(timestamp(event)) && (latestRun === undefined || event.run_id === latestRun)).map(timestamp);
+  const requestedAt = requests.length ? Math.max(...requests) : NaN;
+  const awaitingModel = !ended && requestedAt > timestamp(last);
+  const stallLimit = awaitingModel ? stallMs * 3 : stallMs;
+  const idleMs = Math.max(0, (ended ? timestamp(last) : clock) - (awaitingModel ? requestedAt : timestamp(last)));
   const counts = new Map();
   let started = false;
   for (const event of selected) {
@@ -91,18 +95,19 @@ export function summarizeRunHealth(events, now = Date.now(), opts = {}) {
   }
   const looping = !ended && [...counts.values()].some(count => count >= loopThreshold);
   const open = [...children.values()].filter(done => !done).length;
-  const stalled = !ended && open === 0 && idleMs >= stallMs;
+  const stalled = !ended && open === 0 && idleMs >= stallLimit;
   const blockReason = reason;
   if (!reason && looping) reason = 'Repeated action loop detected';
   else if (!reason && stalled) reason = 'No relevant events within the stall threshold';
   if (!ended && open > 0 && (stage === 'agent' || stage === 'repair')) stage = 'children';
   const activity = oneLine(ended ? { completed: 'completado', blocked: 'bloqueado', cancelled: 'cancelado' }[phase]
+    : awaitingModel && idleMs >= stallMs ? 'respuesta larga en curso'
     : judging ? 'juez revisando'
     : current ? (current.tool === 'check' ? `check ${current.target}` : `${current.tool}${current.target ? ` · ${current.target}` : ''}`)
     : { waiting: 'esperando arranque', agent: 'agente trabajando', checks: 'comprobaciones', repair: `reparación ${round}`, children: `subtareas ${children.size - open}/${children.size}`, judge: 'juez revisando' }[stage] ?? '', 240);
   return {
     phase, elapsedMs, idleMs, current, children: { done: children.size - open, total: children.size }, stalled, looping, reason,
-    stage, round, activity, startedAt: first.at, lastEventAt: last.at, blockReason,
+    stage, round, activity, awaitingModel, startedAt: first.at, lastEventAt: last.at, blockReason,
     childItems: [...children].slice(0, 16).map(([key, done]) => ({ key: oneLine(key, 200), status: done ? 'done' : 'running', activity: done ? 'terminado' : 'en curso' })),
     log: log.slice(-LOG_MAX),
   };

@@ -39,6 +39,20 @@ test('titles and sections read plain goals and contract markdown', () => {
   assert.deepEqual(sectionsOf(goal), [{ heading: 'Título', body: 'Rediseñar las Cards' }, { heading: 'Propósito', body: 'Menos texto técnico.\nMás claro.' }]);
   assert.deepEqual(sectionsOf('Solo texto'), [{ heading: '', body: 'Solo texto' }]);
 });
+test('titleOf salta encabezados genéricos en mayúsculas', () => {
+  assert.equal(titleOf('CONTEXTO. El chat pierde el foco. OBJETIVO. Arreglarlo.'), 'El chat pierde el foco.');
+  assert.equal(titleOf('OBJETIVO:\nArreglar el login. Luego documentar.'), 'Arreglar el login.');
+  assert.equal(titleOf('TAREA: Añadir filtro'), 'Añadir filtro');
+  assert.equal(titleOf('CONTEXTO.'), 'CONTEXTO.');
+});
+
+test('titleOf conserva encabezados cortos, mixtos o de varias palabras', () => {
+  assert.equal(titleOf('BUG visual: algo'), 'BUG visual: algo');
+  assert.equal(titleOf('BUG: algo'), 'BUG: algo');
+  assert.equal(titleOf('API. Falla'), 'API.');
+  assert.equal(titleOf('Contexto. X'), 'Contexto.');
+});
+
 test('native reasons become plain causes, including child prefixes', () => {
   assert.equal(explainReason('Verificación fallida; margen de reparación agotado').label, 'Tests en rojo');
   assert.match(explainReason('Verificación fallida').next, /Abre Verificación/);
