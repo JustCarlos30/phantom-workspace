@@ -1,0 +1,53 @@
+/* Sistema v3 · páginas de las barras del lienzo (prefijo v3dk-).
+   Reutiliza la barra, los rótulos y las lecturas de sidebar-page.css (v3sp-).
+   La franja «Hoy» monta el dock y la navegación de producción con su CSS; las
+   reglas que tocan clases de producción están acotadas a .v3dk-today. */
+
+.v3dk .v3sp-ctl .ds-select-root { width: 176px; }
+.v3dk-row { display: grid; border-bottom: 1px solid var(--hairline); }
+
+/* Escenario: un trozo de lienzo de 200 px de alto. El ancho se puede limitar. */
+.v3dk-stage { position: relative; width: 100%; height: 200px; overflow: hidden; contain: layout; container-type: inline-size; background: var(--bg); }
+.v3dk-today, .v3dk-after { position: absolute; inset: 0; overflow: hidden; background-color: var(--bg); }
+.v3dk-today .canvas-region { position: absolute; inset: 0; }
+.v3dk-today .canvas { position: absolute; inset: 0; min-height: 0; background: transparent; }
+/* El decorador ya aporta .app-shell con medidas de página completa: aquí la
+   franja se centra y se ancla al escenario, no a la ventana. */
+.v3dk-today.app-shell { min-height: 0; height: auto; }
+
+.v3dk-after { background-image: radial-gradient(var(--hairline) 1px, transparent 1px); background-size: var(--ds-space-5) var(--ds-space-5); }
+/* Como en producción: la navegación reserva su columna a la derecha y el dock
+   se centra en el sitio que queda. Ambas comparten línea de base. */
+.v3dk-strip { position: absolute; inset: auto var(--ds-space-4) var(--ds-space-4); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--ds-space-4); }
+.v3dk-strip > .ds-dock { justify-self: center; }
+/* Sin sitio para las dos en una fila, la navegación sube encima, a la derecha. */
+@container (max-width: 900px) {
+  .v3dk-strip { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-2); }
+  .v3dk-strip > .ds-nav { grid-row: 1; justify-self: end; }
+}
+
+.v3dk-ghost { position: absolute; border-radius: var(--r-obj); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+.v3dk-ghost--a { top: var(--ds-space-5); left: 22%; width: 34%; height: 240px; }
+.v3dk-ghost--b { top: var(--ds-space-7); right: 6%; width: 22%; height: 240px; }
+
+/* ---------- Lecturas ---------- */
+.v3dk-reads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--bg); color: var(--ink); }
+.v3dk-read { min-width: 0; padding: var(--ds-space-4); font: var(--t-body); }
+.v3dk-read + .v3dk-read { border-left: 1px solid var(--hairline); }
+.v3dk-read .v3sp-dl { max-width: 400px; margin-top: var(--ds-space-2); }
+.v3dk-read .v3sp-list { max-width: 68ch; }
+.v3dk-read-h { margin-top: var(--ds-space-5); }
+@media (max-width: 900px) {
+  .v3dk-reads { grid-template-columns: minmax(0, 1fr); }
+  .v3dk-read + .v3dk-read { border-top: 1px solid var(--hairline); border-left: 0; }
+}
+
+/* ---------- Casos ---------- */
+.v3dk-cases { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--ds-space-5); padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-7); }
+.v3dk-h { margin: var(--ds-space-5) 0 0; color: var(--ink); font: var(--t-title); }
+.v3dk-h:first-child { margin-top: 0; }
+.v3dk-case { display: grid; gap: var(--ds-space-2); max-width: 100%; }
+.v3dk-case-body { display: flex; max-width: 100%; }
+.v3dk-room { padding-top: var(--ds-space-7); }
+.v3dk-room--menu { padding-top: 136px; }
+.v3dk-room--in { padding-left: var(--ds-space-7); }
