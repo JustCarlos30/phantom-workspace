@@ -2,6 +2,8 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, us
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, FileDiff, Maximize2, Minimize2, RefreshCw, Search, X } from 'lucide-react';
 import { groupByFolder, nextSelection, parseDiffLines, placePanel, sameFiles, summarize } from '../hooks/touched-files.mjs';
+import { useCodeEngine } from '../hooks/code-engine.mjs';
+import { prettyJson, readingKind } from '../hooks/code-preview.mjs';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { Markdown } from './SkillsMarkdown.jsx';
 import '../touched-files.css';
@@ -56,9 +58,23 @@ function diffRows(lines, parallel, fullContext) {
   return rows;
 }
 
+function hunkLabel(text) {
+  const match = String(text).match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@\s?(.*)$/);
+  if (!match) return { range: text, heading: '' };
+  const start = Number(match[1]), count = match[2] == null ? 1 : Number(match[2]);
+  return { range: `Líneas ${start}–${start + Math.max(count, 1) - 1}`, heading: match[3] };
+}
+
+function Code({ text, tokens }) {
+  if (!tokens) return text || ' ';
+  return tokens.map((token, index) => <span key={index} className={`tf-tok-${String(token.type || 'plain').replace(/[^a-z0-9_-]/gi, '')}`}>{token.text}</span>);
+}
+
 function FileReview({ api, workspaceId, tree, file, revision, wide, active, onComment }) {
   const [state, setState] = useState({ loading: true });
-  const [retry, setRetry] = useState(0), [mode, setMode] = useState('diff'), [layout, setLayout] = useState('unified');
+  const engine = useCodeEngine();
+  const [diffTokens, setDiffTokens] = useState(null), [sourceTokens, setSourceTokens] = useState(null), [wrap, setWrap] = useState(false);
+  const [retry, setRetry] = useState(0), [mode, setMode] = useState(() => /\.(md|markdown)$/i.test(file.path) && file.status !== 'D' ? 'preview' : 'diff'), [layout, setLayout] = useState('unified');
   const [content, setContent] = useState({}), [readRetry, setReadRetry] = useState(0);
   const [fullContext, setFullContext] = useState(false), [hunk, setHunk] = useState(0);
   const [range, setRange] = useState(null), [comment, setComment] = useState(''), [notice, setNotice] = useState(''), [commenting, setCommenting] = useState(false);
@@ -127,6 +143,35 @@ function FileReview({ api, workspaceId, tree, file, revision, wide, active, onCo
   const hunks = useMemo(() => lines.filter(line => line.kind === 'hunk'), [lines]);
   const parallel = wide && layout === 'parallel';
   const rows = useMemo(() => diffRows(lines, parallel, fullContext), [lines, parallel, fullContext]);
+  const formatted = useMemo(() => {
+    if (mode !== 'context' || content.text === undefined || readingKind(file.path) !== 'json') return null;
+    const pretty = prettyJson(content.text);
+    return pretty !== null && pretty !== content.text ? pretty : null;
+  }, [mode, content.text, file.path]);
+  const sourceText = formatted ?? content.text;
+  useEffect(() => {
+    if (!engine?.tokenizeLines || !lines.length) { setDiffTokens(null); return; }
+    const olds = lines.filter(line => line.kind === 'del' || line.kind === 'ctx'), news = lines.filter(line => line.kind === 'add' || line.kind === 'ctx');
+    let live = true;
+    Promise.all([olds, news].map(group => group.length ? engine.tokenizeLines(group.map(line => line.text).join('\n'), file.path) : []))
+      .then(results => {
+        if (!live) return;
+        const map = new Map();
+        [olds, news].forEach((group, g) => group.forEach((line, i) => {
+          const tokens = results[g]?.[i];
+          if (Array.isArray(tokens) && tokens.map(token => token.text).join('') === line.text) map.set(line, tokens);
+        }));
+        setDiffTokens({ lines, map });
+      }).catch(() => { if (live) setDiffTokens(null); });
+    return () => { live = false; };
+  }, [engine, lines, file.path]);
+  useEffect(() => {
+    if (mode !== 'context' || !engine?.tokenizeLines || sourceText === undefined) { setSourceTokens(null); return; }
+    let live = true;
+    Promise.resolve(engine.tokenizeLines(sourceText, file.path)).then(result => { if (live && Array.isArray(result)) setSourceTokens({ text: sourceText, result }); }).catch(() => { if (live) setSourceTokens(null); });
+    return () => { live = false; };
+  }, [engine, mode, sourceText, file.path]);
+  const tokensFor = line => diffTokens?.lines === lines ? diffTokens.map.get(line) : undefined;
   const selectLine = (number, extend) => {
     if (!extend || anchor.current === null) anchor.current = number;
     setRange({ startLine: Math.min(anchor.current, number), endLine: Math.max(anchor.current, number) });
@@ -136,7 +181,7 @@ function FileReview({ api, workspaceId, tree, file, revision, wide, active, onCo
   const selected = line => range && line?.newLine != null && line.newLine >= range.startLine && line.newLine <= range.endLine;
   const side = (line, old) => <div className={`tf-side${line ? ` is-${line.kind}` : ' is-empty'}${selected(line) ? ' is-line-selected' : ''}`}>
     {old ? <span className="tf-ln" title="Línea en la base">{line?.oldLine ?? ''}</span> : number(line)}
-    <span className="tf-mark" aria-hidden="true">{line?.kind === 'add' ? '+' : line?.kind === 'del' ? '−' : ' '}</span><code>{line?.text || ' '}</code>
+    <span className="tf-mark" aria-hidden="true">{line?.kind === 'add' ? '+' : line?.kind === 'del' ? '−' : ' '}</span><code><Code text={line?.text} tokens={line ? tokensFor(line) : undefined} /></code>
   </div>;
   const navigate = delta => {
     const next = Math.max(0, Math.min(hunks.length - 1, hunk + delta));
@@ -174,6 +219,7 @@ function FileReview({ api, workspaceId, tree, file, revision, wide, active, onCo
         <button type="button" className="tf-icon" aria-label="Bloque anterior" disabled={!hunks.length || hunk === 0} onClick={() => navigate(-1)}><ArrowUp size={16} /></button>
         <button type="button" className="tf-icon" aria-label="Bloque siguiente" disabled={hunk >= hunks.length - 1} onClick={() => navigate(1)}><ArrowDown size={16} /></button>
       </>}
+      {mode !== 'preview' && <button type="button" aria-pressed={wrap} onClick={() => setWrap(value => !value)}>Ajustar líneas</button>}
       <button type="button" className="tf-icon" aria-label="Releer archivo" disabled={mode === 'diff' ? state.loading : content.loading} onClick={() => mode === 'diff' ? setRetry(n => n + 1) : setReadRetry(n => n + 1)}><RefreshCw size={16} /></button>
     </div>
     <div ref={scroll} className="tf-scroll" data-tf-scroll="detail">
@@ -181,23 +227,28 @@ function FileReview({ api, workspaceId, tree, file, revision, wide, active, onCo
         {state.loading && <p className="tf-note" role="status">{state.text === undefined ? 'Cargando diff…' : 'Actualizando diff…'}</p>}
         {state.error && <p className="tf-note is-error" role="alert">No se pudo leer el diff: {state.error} <button type="button" onClick={() => setRetry(n => n + 1)}>Reintentar</button>{state.text !== undefined && ' · Se muestra la última lectura.'}</p>}
         {!state.loading && !state.error && !hunks.length && <p className="tf-note">{/Binary files|GIT binary patch/.test(state.text) ? 'Archivo binario: no hay diff de texto.' : 'Sin diferencias de texto; puede ser un cambio de nombre, modo o un archivo vacío.'}</p>}
-        <div className={`tf-diff${parallel ? ' is-parallel' : ''}`} role="group" aria-label={`Diff de ${file.path}`}>
+        <div className={`tf-diff${parallel ? ' is-parallel' : ''}${wrap ? ' is-wrap' : ''}`} role="group" aria-label={`Diff de ${file.path}`}>
           {rows.map(row => {
             if (row.hidden) return <button type="button" key={row.key} className="tf-context-toggle" onClick={() => setFullContext(true)}>Mostrar {row.hidden} {row.hidden === 1 ? 'línea' : 'líneas'} de contexto</button>;
             const line = row.line;
-            if (line?.kind === 'hunk') return <div key={row.key} className="tf-hunk" data-hunk={line.hunkIndex}>{line.text}</div>;
+            if (line?.kind === 'hunk') { const label = hunkLabel(line.text); return <div key={row.key} className="tf-hunk" data-hunk={line.hunkIndex}><b>{label.range}</b>{label.heading && <span className="tf-hunk-head"> · {label.heading}</span>}</div>; }
             if (line?.kind === 'meta') return <div key={row.key} className="tf-diff-meta">{line.text}</div>;
             if (parallel) return <div key={row.key} className="tf-pair">{side(line || row.left, true)}{side(line || row.right, false)}</div>;
-            return <div key={row.key} className={`tf-line is-${line.kind}${selected(line) ? ' is-line-selected' : ''}`}><span className="tf-ln" title="Línea en la base">{line.oldLine ?? ''}</span>{number(line)}<span className="tf-mark" aria-hidden="true">{line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}</span><code>{line.text || ' '}</code></div>;
+            return <div key={row.key} className={`tf-line is-${line.kind}${selected(line) ? ' is-line-selected' : ''}`}><span className="tf-ln" title="Línea en la base">{line.oldLine ?? ''}</span>{number(line)}<span className="tf-mark" aria-hidden="true">{line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '}</span><code><Code text={line.text} tokens={tokensFor(line)} /></code></div>;
           })}
         </div>
         {lines.some(line => line.kind === 'meta' && !line.text.startsWith('\\')) && <details className="tf-diff-meta"><summary>Metadatos del diff</summary><pre>{lines.filter(line => line.kind === 'meta' && !line.text.startsWith('\\')).map(line => line.text).join('\n')}</pre></details>}
         {state.truncated && <p className="tf-note">Diff recortado: no se muestran todos los cambios.</p>}
       </> : <>
         <p className="tf-note">Versión actual en disco · no es la versión base.</p>
+        {formatted !== null && <p className="tf-note" role="status">Vista formateada · el JSON se reindentó solo para leerlo; la selección de líneas está desactivada porque los números no coincidirían con el archivo.</p>}
         {content.loading && <p className="tf-note" role="status">Leyendo archivo…</p>}
         {content.error && <p className="tf-note is-error" role="alert">No se pudo leer el archivo: {content.error} <button type="button" onClick={() => setReadRetry(n => n + 1)}>Reintentar</button>{content.text !== undefined && ' · Se muestra la última lectura.'}</p>}
-        {content.text !== undefined && (mode === 'preview' ? <div className="tf-preview"><Markdown source={content.text} /></div> : <div className="tf-source">{content.text.split('\n').map((text, index) => <div key={index} className={`tf-source-line${selected({ newLine: index + 1 }) ? ' is-line-selected' : ''}`}>{number({ newLine: index + 1 })}<code>{text || ' '}</code></div>)}</div>)}
+        {content.text !== undefined && (mode === 'preview' ? <div className="tf-preview"><Markdown source={content.text} /></div> : <div className={`tf-source${wrap ? ' is-wrap' : ''}`}>{sourceText.split('\n').map((text, index) => {
+          const tokens = sourceTokens?.text === sourceText ? sourceTokens.result[index] : undefined;
+          const usable = Array.isArray(tokens) && tokens.map(token => token.text).join('') === text ? tokens : undefined;
+          return <div key={index} className={`tf-source-line${formatted === null && selected({ newLine: index + 1 }) ? ' is-line-selected' : ''}`}>{formatted === null ? number({ newLine: index + 1 }) : <span className="tf-ln" />}<code><Code text={text} tokens={usable} /></code></div>;
+        })}</div>)}
       </>}
     </div>
     {range ? <div className="tf-reference">

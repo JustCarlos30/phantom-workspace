@@ -1,111 +1,187 @@
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-test('editor renderizado conserva geometría, selección, edición, guardado y temas', async () => {
-  const bundle = await build({ entryPoints: ['test/fixtures/code-preview.jsx'], bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"test"' } });
-  const css = await readFile('src/repository.css', 'utf8');
+let browser, bundle, css;
+
+before(async () => {
+  bundle = await build({ entryPoints: ['test/fixtures/code-preview.jsx'], bundle: true, write: false, outdir: '/out', format: 'iife', platform: 'browser', jsx: 'automatic', loader: { '.ttf': 'dataurl', '.woff2': 'dataurl', '.woff': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"test"' }, logLevel: 'silent' });
+  css = await readFile('src/repository.css', 'utf8');
   let executablePath = chromium.executablePath();
   if (!existsSync(executablePath) && existsSync('/ms-playwright')) {
     const installed = readdirSync('/ms-playwright').filter(name => name.startsWith('chromium-'));
     executablePath = installed.flatMap(name => ['chrome-linux', 'chrome-linux64'].map(dir => `/ms-playwright/${name}/${dir}/chrome`)).find(path => existsSync(path));
     assert.ok(executablePath, 'Chromium preinstalado en la imagen declarada');
   }
-  const browser = await chromium.launch({ executablePath, headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--no-sandbox', '--disable-overlay-scrollbar'] });
-  try {
-    const page = await browser.newPage({ viewport: { width: 900, height: 650 } });
-    await page.route('http://preview.test/', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
-    await page.goto('http://preview.test/');
-    await page.setContent(`<style>html,body{margin:0} #root{position:relative;width:700px;height:400px} .rp-root{--mono:monospace;--sans:system-ui;--ink:#ddd;--muted:#aaa;--surface:#222;--bg:#111;--accent:#69f;--hairline:#555;--on:#444;--on-ink:#fff;--warning:#fc0;--success:#4b6;--danger:#f77}${css}</style><div class="rp-root"><div id="root"></div></div>`);
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    const area = page.locator('textarea');
-    await area.waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    const measure = async (x, y) => {
-      await area.evaluate((el, [sx, sy]) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * sx; el.scrollTop = (el.scrollHeight - el.clientHeight) * sy; el.dispatchEvent(new Event('scroll')); }, [x, y]);
-      const metrics = await page.evaluate(() => {
-        const el = document.querySelector('textarea'), viewport = document.querySelector('.rp-highlight-viewport'), pre = document.querySelector('.rp-highlight'), gutter = document.querySelector('.rp-gutter');
-        const style = getComputedStyle(el), mirror = document.createElement('pre');
-        Object.assign(mirror.style, { position: 'fixed', left: `${el.getBoundingClientRect().left - el.scrollLeft}px`, top: `${el.getBoundingClientRect().top - el.scrollTop}px`, boxSizing: style.boxSizing, margin: '0', padding: style.padding, border: '0', font: style.font, letterSpacing: style.letterSpacing, wordSpacing: style.wordSpacing, tabSize: style.tabSize, whiteSpace: 'pre', width: 'max-content' });
-        mirror.textContent = el.value + '\n'; document.body.append(mirror);
-        const offset = Math.min(el.value.length - 1, Math.max(0, Math.floor(el.scrollTop / 20) * 280 + Math.floor(el.scrollLeft / 8)));
-        function rectAt(node, at) {
-          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let text;
-          while ((text = walker.nextNode())) { if (at < text.length) { const range = document.createRange(); range.setStart(text, at); range.setEnd(text, at + 1); return range.getBoundingClientRect(); } at -= text.length; }
-        }
-        const a = rectAt(pre, offset), b = rectAt(mirror, offset), vp = viewport.getBoundingClientRect(), ar = el.getBoundingClientRect();
-        const result = { dx: a.left - b.left, dy: a.top - b.top, width: vp.width - el.clientWidth, height: vp.height - el.clientHeight, top: vp.top - ar.top, gutter: gutter.getBoundingClientRect().top - (ar.top - el.scrollTop), maxX: el.scrollWidth - el.clientWidth, maxY: el.scrollHeight - el.clientHeight };
-        mirror.remove(); return result;
-      });
-      assert.ok(metrics.maxX > 0 && metrics.maxY > 0, JSON.stringify(metrics));
-      for (const key of ['dx', 'dy', 'width', 'height', 'top', 'gutter']) assert.ok(Math.abs(metrics[key]) < 1.1, `${key}: ${JSON.stringify(metrics)}`);
-    };
-    for (const classic of [false, true]) {
-      if (classic) await page.addStyleTag({ content: 'textarea::-webkit-scrollbar{width:18px;height:18px} textarea::-webkit-scrollbar-thumb{background:#777} textarea::-webkit-scrollbar-track{background:#333}' });
-      for (const width of [700, 300]) {
-        await page.locator('#root').evaluate((el, value) => { el.style.width = `${value}px`; }, width);
-        await page.waitForTimeout(100);
-        if (classic) assert.ok(await area.evaluate(el => el.offsetWidth - el.clientWidth >= 18 && el.offsetHeight - el.clientHeight >= 18), 'barras clásicas visibles');
-        for (const fraction of [0, 0.5, 1]) await measure(fraction, fraction);
-      }
-    }
-    await area.focus();
-    const status = page.locator('.rp-editor-status');
-    const select = async (start, end, direction) => area.evaluate((el, args) => { el.setSelectionRange(...args); el.dispatchEvent(new Event('select', { bubbles: true })); }, [start, end, direction]);
-    const expectPosition = async (line, column) => {
-      try { await page.waitForFunction(([l, c]) => document.querySelector('.rp-editor-status').textContent.includes(`Línea ${l}, columna ${c}`), [line, column], { timeout: 5000 }); }
-      catch (error) {
-        const actual = await area.evaluate(el => ({ start: el.selectionStart, end: el.selectionEnd, direction: el.selectionDirection, status: document.querySelector('.rp-editor-status').textContent }));
-        throw new Error(`Posición esperada ${line}:${column}, actual ${JSON.stringify(actual)}`, { cause: error });
-      }
-    };
-    await select(0, 5, 'forward'); await expectPosition(1, 6);
-    await select(0, 5, 'backward'); await expectPosition(1, 1);
-    const secondLine = await area.evaluate(el => el.value.indexOf('\n') + 1);
-    await select(2, secondLine + 3, 'forward'); await expectPosition(2, 4);
-    await select(2, secondLine + 3, 'backward'); await expectPosition(1, 3);
-    await select(3, 3, 'none'); await expectPosition(1, 4);
-    await page.keyboard.press('Shift+ArrowRight'); await expectPosition(1, 5);
-    await page.keyboard.press('Shift+ArrowLeft'); await expectPosition(1, 4);
-    await page.keyboard.press('Shift+ArrowLeft'); await expectPosition(1, 3);
-    await page.keyboard.press('Tab'); await expectPosition(1, 5);
-    await measure(1, 1);
-    await measure(0, 0);
-    const box = await area.boundingBox();
-    await page.mouse.move(box.x + 15, box.y + 20);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 55, box.y + 20, { steps: 5 });
-    await page.mouse.up();
-    const mouseSelection = await area.evaluate(el => ({ start: el.selectionStart, end: el.selectionEnd, direction: el.selectionDirection }));
-    assert.ok(mouseSelection.end > mouseSelection.start, JSON.stringify(mouseSelection));
-    assert.equal(mouseSelection.direction, 'forward');
-    await expectPosition(1, mouseSelection.end + 1);
-    await select(0, 5, 'forward'); await expectPosition(1, 6);
-    await page.keyboard.insertText('let');
-    await measure(1, 1);
-    await page.keyboard.press('Control+s');
-    await page.waitForFunction(() => window.previewWrites.length === 1, null, { timeout: 5000 }).catch(error => { throw new Error('Ctrl+S no produjo una escritura', { cause: error }); });
-    const writes = await page.evaluate(() => window.previewWrites);
-    assert.equal(writes[0].hash, 'original-hash');
-    assert.ok(writes[0].content.startsWith('let'));
-    const selector = page.getByLabel('Tema del código');
-    for (const theme of ['light', 'contrast', 'dark']) {
-      await selector.selectOption(theme);
-      assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), theme);
-      assert.equal(await page.evaluate(() => localStorage.getItem('phantom.code-preview.theme')), theme);
-    }
-    await selector.selectOption('light');
-    await page.evaluate(() => window.mountPreview('diff'));
-    await page.locator('.rp-diff-row').first().waitFor();
-    assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), 'light');
-    await page.evaluate(() => window.mountPreview());
-    await area.waitFor();
-    assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), 'light');
-    assert.ok(await status.isVisible());
-    await mkdir('/tmp/phantom-preview-evidence', { recursive: true });
-    await page.screenshot({ path: '/tmp/phantom-preview-evidence/editor.png' });
-  } finally { await browser.close(); }
+  browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
+});
+after(async () => { await browser?.close(); });
+
+const VARS = '.rp-root{--mono:monospace;--rp-mono:monospace;--sans:system-ui;--ink:#ddd;--muted:#aaa;--surface:#222;--surface-2:#2a2a2a;--surface-3:#333;--bg:#111;--accent:#69f;--hairline:#555;--on:#444;--on-ink:#fff;--warning:#fc0;--success:#4b6;--danger:#f77;--r-ctl:6px}';
+
+async function render(view, path) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 800 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(20000);
+  await page.route('**/*', route => route.abort());
+  await page.route('http://preview.test/', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body><div class="rp-root"><div id="root"></div></div></body></html>' }));
+  await page.goto('http://preview.test/');
+  await page.addStyleTag({ content: `html,body{margin:0} #root{position:relative;width:1200px;height:600px} ${VARS} ${css}` });
+  const styles = bundle.outputFiles.find(file => file.path.endsWith('.css'));
+  if (styles) await page.addStyleTag({ content: styles.text });
+  await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text });
+  await page.evaluate(([v, p]) => window.mountPreview(v, p), [view, path]);
+  return page;
+}
+
+const editorText = page => page.evaluate(() => (document.querySelector('.code-editor[data-engine="monaco"] .view-lines')?.textContent || '').replace(/ /g, ' '));
+const waitEditorText = (page, text) => page.waitForFunction(text => (document.querySelector('.code-editor[data-engine="monaco"] .view-lines')?.textContent || '').replace(/ /g, ' ').includes(text), text);
+const lineNumbers = (page, side) => page.locator(`.code-diff .editor.${side} .line-numbers`).evaluateAll(nodes => nodes.map(node => node.textContent.trim()).filter(Boolean));
+const hasLineNumber = (page, side, number) => page.waitForFunction(([side, number]) => [...document.querySelectorAll(`.code-diff .editor.${side} .line-numbers`)].some(node => node.textContent.trim() === number), [side, number]);
+const writes = page => page.evaluate(() => window.previewWrites);
+
+test('editor Monaco edita, informa línea y columna, guarda con Ctrl+S conservando el hash y recarga con confirmación', async t => {
+  const page = await render('editor', 'src/sample.js');
+  t.after(() => page.close());
+  const lines = page.locator('.rp-preview .code-editor[data-engine="monaco"] .view-lines');
+  await lines.waitFor();
+  await waitEditorText(page, 'console.log');
+  assert.equal(await page.locator('.rp-textarea, .rp-highlight, .rp-gutter').count(), 0, 'sin el textarea superpuesto anterior');
+  assert.ok(await page.locator('.code-editor .monaco-editor [aria-label^="Editar src/sample.js"]').count() > 0);
+  await lines.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('x');
+  await page.waitForFunction(() => document.querySelector('.rp-editor-status').textContent.includes('Línea 3, columna 2'));
+  assert.match(await page.locator('.rp-editor-status').textContent(), /JavaScript/);
+  await page.locator('.rp-dirty-dot').waitFor();
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(() => window.previewWrites.length === 1);
+  assert.deepEqual((await writes(page)).map(({ path, content, hash }) => ({ path, content, hash })), [{ path: 'src/sample.js', content: 'const answer = 1;\nconsole.log(answer);\nx', hash: 'original-hash' }]);
+  await page.locator('.rp-dirty-dot').waitFor({ state: 'detached' });
+  await page.keyboard.type('y');
+  await page.locator('.rp-dirty-dot').waitFor();
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(() => window.previewWrites.length === 2);
+  const second = (await writes(page))[1];
+  assert.equal(second.hash, 'hash-1', 'el segundo guardado usa el hash devuelto por el primero');
+  assert.equal(second.content, 'const answer = 1;\nconsole.log(answer);\nxy');
+  await page.locator('.rp-dirty-dot').waitFor({ state: 'detached' });
+
+  const wrap = page.getByRole('button', { name: 'Ajuste de línea' }), minimap = page.getByRole('button', { name: 'Minimapa' });
+  assert.equal(await wrap.getAttribute('aria-pressed'), 'false');
+  assert.equal(await minimap.getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.locator('.code-editor .minimap').count() > 0);
+  await wrap.click();
+  assert.equal(await wrap.getAttribute('aria-pressed'), 'true');
+  await minimap.click();
+  assert.equal(await minimap.getAttribute('aria-pressed'), 'false');
+
+  await lines.click();
+  await page.keyboard.type('z');
+  await page.locator('.rp-dirty-dot').waitFor();
+  const reload = page.getByRole('button', { name: 'Recargar desde disco' });
+  page.once('dialog', dialog => dialog.dismiss());
+  await reload.click();
+  assert.equal(await page.locator('.rp-dirty-dot').count(), 1, 'cancelar conserva los cambios');
+  page.once('dialog', dialog => dialog.accept());
+  await reload.click();
+  await page.locator('.rp-dirty-dot').waitFor({ state: 'detached' });
+  assert.ok(!(await editorText(page)).includes('z'));
+});
+
+test('el tema elegido se aplica a Monaco en editor y diff y queda persistido', async t => {
+  const page = await render('editor', 'src/sample.js');
+  t.after(() => page.close());
+  await page.locator('.code-editor[data-engine="monaco"] .view-lines').waitFor();
+  const selector = page.getByLabel('Tema del código');
+  const background = color => page.waitForFunction(color => {
+    const el = document.querySelector('.rp-preview .monaco-editor-background');
+    return el && getComputedStyle(el).backgroundColor === color;
+  }, color);
+  for (const [theme, color] of [['light', 'rgb(255, 255, 255)'], ['contrast', 'rgb(0, 0, 0)'], ['dark', 'rgb(30, 30, 30)']]) {
+    await selector.selectOption(theme);
+    assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), theme);
+    assert.equal(await page.evaluate(() => localStorage.getItem('phantom.code-preview.theme')), theme);
+    await background(color);
+  }
+  await selector.selectOption('light');
+  await page.evaluate(() => window.mountPreview('diff', 'src/long.js'));
+  await page.locator('.code-diff[data-engine="monaco"] .monaco-diff-editor').waitFor();
+  assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), 'light');
+  await background('rgb(255, 255, 255)');
+  await page.evaluate(() => window.mountPreview('editor', 'src/sample.js'));
+  await page.locator('.code-editor[data-engine="monaco"] .view-lines').waitFor();
+  assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), 'light');
+  assert.equal(await selector.inputValue(), 'light');
+});
+
+test('Markdown abre renderizado y conmuta a código y de vuelta', async t => {
+  const page = await render('editor', 'docs/README.md');
+  t.after(() => page.close());
+  const doc = page.locator('.rp-document .md');
+  await doc.waitFor();
+  assert.equal((await doc.locator('.md-h').first().textContent()).trim(), 'Título');
+  assert.equal(await doc.locator('strong').textContent(), 'negrita');
+  assert.equal(await page.locator('.code-editor').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Documento' }).getAttribute('aria-pressed'), 'true');
+  assert.match(await page.locator('.rp-editor-status').textContent(), /Markdown/);
+  await page.getByRole('button', { name: 'Código', exact: true }).click();
+  await waitEditorText(page, '# Título');
+  assert.equal(await page.locator('.rp-document').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Código', exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Documento' }).click();
+  await doc.waitFor();
+  assert.equal(await page.locator('.code-editor').count(), 0);
+});
+
+test('JSON abre con ajuste de línea, se formatea dejando el editor sucio, pliega y se guarda', async t => {
+  const page = await render('editor', 'config/data.json');
+  t.after(() => page.close());
+  await page.locator('.code-editor[data-engine="monaco"] .view-lines').waitFor();
+  await waitEditorText(page, '"b"');
+  assert.equal(await page.getByRole('button', { name: 'Ajuste de línea' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.rp-dirty-dot').count(), 0);
+  await page.getByRole('button', { name: 'Formatear' }).click();
+  await page.locator('.rp-dirty-dot').waitFor();
+  await waitEditorText(page, '"a": 1,');
+  await page.locator('.code-editor .margin').first().hover();
+  await page.waitForFunction(() => document.querySelectorAll('.code-editor [class*="codicon-folding-"]').length > 0);
+  assert.equal(await page.evaluate(() => window.previewWrites.length), 0, 'formatear no guarda por sí solo');
+  await page.getByRole('button', { name: /^Guardar/ }).click();
+  await page.waitForFunction(() => window.previewWrites.length === 1);
+  const [saved] = await writes(page);
+  assert.equal(saved.hash, 'original-hash');
+  assert.equal(saved.content, '{\n  "a": 1,\n  "b": [\n    true,\n    null\n  ]\n}\n');
+  await page.locator('.rp-dirty-dot').waitFor({ state: 'detached' });
+});
+
+test('diff con Monaco lado a lado y en línea, con números reales y sin metadatos de Git', async t => {
+  const page = await render('diff', 'src/long.js');
+  t.after(() => page.close());
+  await page.locator('.code-diff[data-engine="monaco"] .monaco-diff-editor').waitFor();
+  const calls = await page.evaluate(() => window.previewCalls.map(([method, payload]) => `${method}:${payload.path}`));
+  assert.ok(calls.includes('repo.diff:src/long.js') && calls.includes('repo.file.read:src/long.js'), calls.join(', '));
+  await page.waitForFunction(() => document.querySelectorAll('.code-diff :is(.line-insert, .char-insert)').length > 0 && document.querySelectorAll('.code-diff :is(.line-delete, .char-delete)').length > 0);
+  await hasLineNumber(page, 'modified', '20');
+  await hasLineNumber(page, 'original', '20');
+  assert.equal(await page.locator('.rp-stat.is-add').textContent(), '+1');
+  assert.equal(await page.locator('.rp-stat.is-del').textContent(), '−1');
+  assert.equal(await page.locator('.rp-diff-row').count(), 0, 'con motor no se usan las filas de respaldo');
+  const text = await page.locator('.code-diff').textContent();
+  for (const meta of ['@@', 'diff --git', 'index 1111111', '+++ b/']) assert.ok(!text.includes(meta), `sin ${meta}`);
+  const width = side => page.locator(`.code-diff .editor.${side}`).evaluate(el => el.getBoundingClientRect().width);
+  assert.ok(await width('original') > 400, 'lado a lado: el original ocupa su columna');
+  assert.equal(await page.getByRole('button', { name: 'Lado a lado' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('button', { name: 'Solo cambios' }).getAttribute('aria-pressed'), 'true');
+  await page.waitForFunction(() => ![...document.querySelectorAll('.code-diff .editor.modified .line-numbers')].some(node => node.textContent.trim() === '1'));
+  await page.getByRole('button', { name: 'Archivo completo' }).click();
+  await hasLineNumber(page, 'modified', '1');
+  await page.getByRole('button', { name: 'En línea' }).click();
+  await page.waitForFunction(() => document.querySelector('.code-diff .editor.original').getBoundingClientRect().width < 200);
+  assert.ok((await lineNumbers(page, 'modified')).includes('20'));
+  assert.ok(await page.locator('.code-diff :is(.line-insert, .char-insert)').count() > 0);
+  await page.getByRole('button', { name: 'Lado a lado' }).click();
+  await page.waitForFunction(() => document.querySelector('.code-diff .editor.original').getBoundingClientRect().width > 400);
 });
