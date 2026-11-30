@@ -49,17 +49,16 @@
 [data-v3] .ds-ses-iface > button { display: grid; place-items: center; width: var(--ses-ctl); height: var(--ses-row); border: 0; border-radius: var(--r-mark); background: transparent; color: var(--ink-3); cursor: pointer; }
 [data-v3] .ds-ses-iface > button:hover { color: var(--ink); }
 [data-v3] .ds-ses-iface > button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
-[data-v3] .ds-ses :is(.ds-ses-iface > button, .ds-ses-pick, .ds-ses-planbar):focus-visible { outline: 2px solid var(--ds-edge-focus); outline-offset: 1px; }
+[data-v3] .ds-ses :is(.ds-ses-iface > button, .ds-ses-pick):focus-visible { outline: 2px solid var(--ds-edge-focus); outline-offset: 1px; }
 
 [data-v3] .ds-ses .ds-btn--sm { height: var(--ses-ctl); min-height: var(--ses-ctl); }
 [data-v3] .ds-ses .ds-btn--icon.ds-btn--sm { flex: none; width: var(--ses-ctl); padding: 0; }
 
 /* ---------- Plan: en qué fase va, siempre a la vista; la traza completa al desplegar ---------- */
-[data-v3] div.ds-ses-planbar { cursor: default; }
-[data-v3] .ds-ses-planbar { box-sizing: border-box; display: flex; flex: none; align-items: center; gap: var(--ds-space-2); width: 100%; min-height: var(--ses-bar); padding: 0 var(--ses-pad); border: 0; border-top: 1px solid var(--hairline); background: transparent; color: var(--muted); font: var(--t-support); text-align: left; cursor: pointer; }
+[data-v3] .ds-ses-planbar { box-sizing: border-box; display: flex; flex: none; align-items: center; gap: var(--ds-space-2); width: 100%; min-height: var(--ses-bar); padding: 0 var(--ses-pad); border: 0; border-top: 1px solid var(--hairline); background: transparent; color: var(--muted); font: var(--t-support); text-align: left; }
 [data-v3] .ds-ses-planbar > b { flex: none; color: var(--ink-3); font: var(--t-micro); }
 [data-v3] .ds-ses-planbar > span.ds-ses-phase { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-planbar > svg { flex: none; }
+[data-v3] .ds-ses-phase > small { color: var(--ink-3); font: inherit; }
 [data-v3] .ds-ses-count { flex: none; color: var(--ink-3); font: var(--t-code); font-variant-numeric: tabular-nums; }
 /* Una marca por fase: hecha, en curso, bloqueada o pendiente. */
 [data-v3] .ds-ses-ticks { display: inline-flex; flex: none; gap: 3px; }
@@ -68,16 +67,6 @@
 [data-v3] .ds-ses-ticks > i[data-s="running"] { background: var(--ses-live); }
 [data-v3] .ds-ses-ticks > i[data-s="blocked"] { background: var(--ds-state-attention); }
 [data-v3] .ds-ses-ticks > i[data-s="failed"] { background: var(--ds-state-blocked); }
-[data-v3] .ds-ses-trace { display: grid; flex: none; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-3); }
-[data-v3] .ds-ses-trace > li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--ds-space-2); color: var(--muted); font: var(--t-support); }
-[data-v3] .ds-ses-trace > li > svg { align-self: center; color: var(--ink-3); }
-[data-v3] .ds-ses-trace > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-trace > li > code { color: var(--ink-3); }
-[data-v3] .ds-ses-trace > li > small { grid-column: 2 / -1; color: var(--ink-3); font: var(--t-micro); }
-[data-v3] .ds-ses-trace > li[data-s="running"] { color: var(--ink); }
-[data-v3] .ds-ses-trace > li[data-s="running"] > svg { color: var(--ses-live); }
-[data-v3] .ds-ses-trace > li[data-s="blocked"] > svg { color: var(--ds-state-attention); }
-[data-v3] .ds-ses-trace > li[data-s="failed"] > svg { color: var(--ds-state-blocked); }
 
 /* ---------- Cuerpo: el hilo (chat) o la salida (terminal) ---------- */
 [data-v3] .ds-ses-body { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: var(--ds-space-2); min-height: 0; overflow: hidden; padding: var(--ds-space-3); border-top: 1px solid var(--hairline); }

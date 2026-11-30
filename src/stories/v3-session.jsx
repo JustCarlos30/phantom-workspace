@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowUpRight, Bell, Bot, Check, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Cpu, FileDiff, FileText, Folder, GitBranch, GitMerge, Hourglass, Lightbulb, Maximize2, MessageSquare, MessageSquarePlus, Mic, MoreHorizontal as Ellipsis, Pencil, RotateCcw, Search, Settings2, ShieldCheck, Square, SquareTerminal, WifiOff, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Bell, Bot, ChevronDown, CircleAlert, Cpu, FileDiff, FileText, Folder, GitBranch, GitMerge, Hourglass, Lightbulb, Maximize2, MessageSquare, MessageSquarePlus, Mic, MoreHorizontal as Ellipsis, Pencil, RotateCcw, Search, Settings2, ShieldCheck, Square, SquareTerminal, WifiOff, X } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/states.css';
@@ -159,7 +159,6 @@ function Today({ items, zoom = 1, open = false, width, height }) {
 
 const STEP_ICONS = { read: FileText, edit: Pencil, run: SquareTerminal, search: Search, sub: Cpu, phantom: Bot, session: MessageSquare, quota: Hourglass, close: GitMerge, alert: CircleAlert, sum: FileText };
 const BAND_ICONS = { offline: WifiOff, error: CircleAlert, attention: CircleAlert, info: Hourglass };
-const TRACE_ICONS = { done: Check, running: Pencil, blocked: CircleAlert, failed: CircleAlert, pending: CircleDashed };
 
 function Icon({ label, children }) {
   return <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" aria-label={label} title={label}>{children}</button>;
@@ -177,25 +176,18 @@ function Step({ step, child = false, sum = false }) {
   </div>;
 }
 function Ticks({ plan }) {
-  return <span className="ds-ses-ticks" role="img" aria-label={`${plan.phases.filter(p => p.s === 'done').length} de ${plan.phases.length} fases hechas`}>{plan.phases.map(phase => <i key={phase.name} data-s={phase.s} />)}</span>;
+  return <span className="ds-ses-ticks" role="img" aria-label={`${plan.phases.filter(p => p.s === 'done').length} de ${plan.phases.length} fases hechas`}>{plan.phases.map(phase => <i key={phase.name} data-s={phase.s} title={`${phase.name} · ${TRACE_WORD[phase.s]}${phase.task ? ' · ' + phase.task : ''}${phase.note ? ' · ' + phase.note : ''}`} />)}</span>;
 }
 const phaseOf = plan => { const index = plan.phases.findIndex(p => ['running', 'blocked', 'failed'].includes(p.s)); return index < 0 ? null : { index, phase: plan.phases[index] }; };
 const planLine = plan => { const at = phaseOf(plan); return at ? `Fase ${at.index + 1} de ${plan.phases.length} · ${at.phase.name}` : plan.phases.every(p => p.s === 'done') ? 'Plan completo' : 'Sin empezar'; };
 const TRACE_WORD = { done: 'Hecha', running: 'En curso', blocked: 'Bloqueada', failed: 'Falló', pending: 'Pendiente' };
 
-function PlanBar({ plan, live = true }) {
-  const [open, setOpen] = useState(false);
-  const done = plan.phases.filter(p => p.s === 'done').length;
-  const line = <><b>{plan.label || 'Plan'}</b><span className="ds-ses-phase">{planLine(plan)}</span><Ticks plan={plan} /><span className="ds-ses-count">{done}/{plan.phases.length}</span></>;
-  if (!live) return <div className="ds-ses-planbar">{line}</div>;
-  return <>
-    <button type="button" className="ds-ses-planbar" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      {line}{open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-    </button>
-    {open && <ol className="ds-ses-trace" aria-label="Traza del plan">{plan.phases.map(phase => { const Mark = TRACE_ICONS[phase.s]; return <li key={phase.name} data-s={phase.s}>
-      <Mark size={14} aria-hidden="true" /><span>{phase.name} · {TRACE_WORD[phase.s]}</span>{phase.task && <code>{phase.task}</code>}{phase.note && <small>{phase.note}</small>}
-    </li>; })}</ol>}
-  </>;
+// Sin desplegable: la franja dice la fase actual y su nota; cada marca nombra su fase al pasar el cursor.
+function PlanBar({ plan }) {
+  const done = plan.phases.filter(p => p.s === 'done').length, note = phaseOf(plan)?.phase.note;
+  return <div className="ds-ses-planbar">
+    <b>{plan.label || 'Plan'}</b><span className="ds-ses-phase">{planLine(plan)}{note && <small> · {note}</small>}</span><Ticks plan={plan} /><span className="ds-ses-count">{done}/{plan.phases.length}</span>
+  </div>;
 }
 
 function Need({ need }) {
@@ -297,7 +289,7 @@ export function SessionV3({ s, iface = 'terminal', tier = 'full', k = 1, x = 0, 
   else if (tier === 'mid') content = <>
     {head}
     {s.band && <Band band={s.band} />}
-    {s.plan && <PlanBar plan={s.plan} live={false} />}
+    {s.plan && <PlanBar plan={s.plan} />}
     <div className="ds-ses-now">
       {s.now && <><h4>Ahora</h4><div className="ds-ses-steps">{s.now.map((step, index) => <Step key={index} step={step} child={step.child} />)}</div></>}
       {!need && <p>{s.last || s.reason}</p>}
@@ -379,7 +371,7 @@ const OBSERVED = [
 const CHANGES = [
   ['Nada se pierde: todo sigue en la tarjeta.', 'Permisos, modelo y esfuerzo, contexto, conversación nueva, archivos tocados, voz y enviar o detener.'],
   ['El compositor baja a una fila de controles.', 'Permisos y modelo a la izquierda como selectores con su valor; a la derecha cambios, conversación nueva, dictar y enviar.'],
-  ['El plan tiene sitio fijo bajo la cabecera.', 'Fase actual, una marca por fase y el recuento. Un clic despliega la traza completa con cada encargo y su nota.'],
+  ['El plan tiene sitio fijo bajo la cabecera.', 'Fase actual con su nota, una marca por fase y el recuento. Nada se despliega: cada marca dice su fase, su estado y su encargo al pasar el cursor.'],
   ['Una sola fila para pasos, subagentes y encargos.', 'Icono, verbo, objeto y dato. Lo anidado cuelga de su fila; lo bloqueado y lo fallido cambian el icono, no la frase.'],
   ['Lo que la sesión te pide se contesta desde la tarjeta.', 'Igual en Chat y en Terminal: permiso, bloqueo de Phantom con «Resolver bloqueo» o revisión al terminar.'],
   ['Chat · Terminal es un interruptor en la cabecera.', 'Siempre a la vista, sin fila propia: cambia el cuerpo, no la sesión.'],
