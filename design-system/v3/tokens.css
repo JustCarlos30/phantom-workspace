@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Geist";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../assets/fonts/Geist-Variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('../../assets/fonts/GeistMono-Variable.woff2') format('woff2');
+}
+
 /* Sistema de diseño v3 · tokens.
    Capa solo de Storybook: se activa en cualquier elemento con data-v3="a|b|c".
    Fuera de src/ a propósito: test/design-tokens.test.mjs valida src/**.css con
@@ -17,6 +33,11 @@
         --muted #a8a297 sobre --surface #161513  7.2:1 · sobre --surface-3 #292624  5.9:1 */
 
 [data-v3] {
+  /* Tipografía: declarada antes de los --t-* que la usan con var(). */
+  --sans: "Geist", "Inter", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-family: var(--sans);
+
   /* hallazgo 3: radio 24px y píldoras en todo → 6px controles, 10px paneles.
      --r-pill se conserva solo para chips de estado, switches y avatares. */
   --r-mark: 4px;

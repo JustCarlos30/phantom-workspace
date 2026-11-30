@@ -1,0 +1,253 @@
+# Sistema de diseño v3
+
+Memoria del proyecto para quien continúe (humano o agente). Los valores de las tablas están copiados de `design-system/v3/tokens.css` (dirección A); si difieren, manda el archivo.
+
+## 1. Qué es y estado
+
+El v3 es una **propuesta** de sistema de diseño que vive en Storybook como capa aparte. **Producción no usa nada de v3**: no hay imports desde `src/*.css` ni `src/components`.
+
+Primera fase cerrada el **2026-11-30**: fundamentos, primitivas, desplegable, estados y Sidebar, aprobados por Carlos en el portal.
+
+## 2. Por qué existe
+
+Auditoría del 2026-11-28 comparando Deska, Orca y Claude Code sobre capturas y CSS reales. Hallazgos:
+
+1. Superficies negro sobre negro, sin estructura.
+2. Bordes prohibidos y compensados con 190 `box-shadow` y 72 degradados.
+3. Radio 24px y píldoras en todo.
+4. 29 tamaños de letra y mucho texto a 9–11px.
+5. Color de estado pintando frases enteras.
+6. El mismo control con varias formas (4 botones primarios, 3 segmentados, 3 buscadores).
+7. Datos crudos en pantalla («## Título» sin renderizar, «Fuente: blocked», «hace 331 días»).
+8. Filas de 1400px sin ancho de lectura.
+9. Marcadores nativos (triángulos de `<details>`, ✔ ✖).
+10. Identidad ausente e iconos de color sueltos.
+
+Causa de fondo: no había capa de componentes base. 44 hojas CSS, 6.408 líneas, 244 variables, más de 30 prefijos de clase, 324 valores de padding distintos, 63 `!important`. La consistencia se vigilaba con tests en vez de salir de usar las mismas piezas.
+
+## 3. Decisiones de Carlos
+
+(2026-11-28 salvo que se indique.)
+
+- Dirección **«A + acento del proyecto»**: grises neutros, primario claro; el acento del proyecto solo en foco, selección y marca.
+- Tipografía **Geist + Geist Mono**, empaquetadas (`assets/fonts/Geist-Variable.woff2`, `assets/fonts/GeistMono-Variable.woff2`, licencia OFL en `assets/fonts/Geist-LICENSE.txt`). Se declaran en `design-system/v3/tokens.css`.
+- **Desplegable propio** en lugar del `<select>` nativo (hay 41 nativos en 21 archivos).
+- Se conservan: tema oscuro, Titi como identidad, lienzo espacial y acento/fondo por proyecto.
+- **Sidebar aprobado el 2026-11-30** con indicador «Calma», densidad «Aire» y detalle de proveedores en panel pegado al rail.
+
+## 4. Cómo verlo
+
+```sh
+npm run storybook          # 127.0.0.1:6006
+npm run build-storybook    # escribe storybook-static/
+```
+
+Para compose/Docker, ver `docs/storybook.md` (sección «Docker y descubrimiento en Sitios»).
+
+Barra de Storybook (`.storybook/preview.jsx`):
+
+- **Vista** (`v3view`): Hoy · Después · Lado a lado · Apilado. Compara producción con v3 (`src/stories/v3-compare.jsx`).
+- **Dirección** (`v3dir`): A · Monocromo quieto · B · Lienzo con atmósfera · C · Editorial cálido. Por defecto `hoy` y `a`.
+
+La capa se activa con el atributo `data-v3="a|b|c"` en un elemento; todos los tokens cuelgan de `[data-v3]` y `[data-v3="a"]`, etc.
+
+Páginas «Sistema v3»:
+
+| Página | ID de story | Qué muestra |
+|---|---|---|
+| Portal | `sistema-v3--portal` | Entrada: resumen del sistema y enlaces |
+| Reglas | `sistema-v3--reglas` | Superficies, texto, espaciado, cajas, foco, movimiento |
+| Primitivas | `sistema-v3--primitivas` | Botones, campos, buscador, segmentado, switch, chip, fila, panel, disclosure, vacío |
+| Controles / Desplegable | `sistema-v3-controles--desplegable` | `<Select>` en todos sus estados y tamaños |
+| Estados / Sesión | `sistema-v3-estados--sesion` | Vocabulario de estado de sesión y dónde vive el color |
+| Estados / Pantalla | `sistema-v3-estados--pantalla` | Vacío, cargando, error, sin conexión |
+| Sidebar / Antes y después | `sistema-v3-sidebar--antes-despues` | Sidebar de hoy frente al v3 con escenarios |
+| Sidebar / Límites | `sistema-v3-sidebar--limites` | Casos extremos (nombres largos, muchas sesiones…) |
+| Sidebar / Proyectos | `sistema-v3-sidebar--proyectos` | Vista por proyecto |
+| Sidebar pie / Antes y después | `sistema-v3-sidebar-pie--antes-despues` | Pie con proveedores y host |
+| Sidebar pie / Casos | `sistema-v3-sidebar-pie--casos` | Escenarios de límites del pie |
+
+## 5. Reglas del sistema (dirección A)
+
+### Superficies y tinta
+
+| Token | Valor |
+|---|---|
+| `--bg` | `#0a0a0a` |
+| `--surface` | `#141414` |
+| `--surface-2` | `#1c1c1c` |
+| `--surface-3` | `#262626` |
+| `--well` / `--terminal-bg` | `#0f0f0f` |
+| `--ink` | `#ededed` |
+| `--muted` | `#a1a1a1` |
+| `--ink-3` | `#737373` |
+| `--on` (primario) / `--on-ink` | `#ededed` / `#0a0a0a` |
+| `--on-hover` / `--on-press` | `#ffffff` / `#d4d4d4` |
+| `--working` | `#d4d4d4` |
+
+Tres tintas (`--ink`, `--muted`, `--ink-3`); la jerarquía va por peso, no por más tamaños. Contraste AA calculado en la cabecera de `tokens.css`.
+
+### Borde y radios
+
+- Borde único: `--hairline` = blanco al 8 % (`color-mix(in srgb, #fff 8%, transparent)`), 1px. Superficies planas; `--object-fill` es plano.
+- Sombra solo en lo flotante: `--shadow-float` = `0 8px 24px rgb(0 0 0 / .32)`. El resto de `--shadow-*` es `none`.
+
+| Token | Valor |
+|---|---|
+| `--r-mark` | 4px |
+| `--r-ctl`, `--r-row` | 6px |
+| `--r-group` | 8px |
+| `--r-obj`, `--r-isle` | 10px (12px en B) |
+
+`--r-pill` se conserva solo para chips de estado, switches y avatares.
+
+### Texto
+
+| Token | Valor |
+|---|---|
+| `--t-display` | `600 20px/28px` |
+| `--t-title` | `600 14px/20px` |
+| `--t-headline` | `600 13px/20px` |
+| `--t-body` | `400 13px/20px` |
+| `--t-control` | `500 13px/20px` |
+| `--t-support` | `400 12px/16px` |
+| `--t-micro` | `500 11px/16px` |
+| `--t-code` | `400 12px/18px` (mono) |
+
+Familias: `--sans` = `"Geist", "Inter", system-ui, sans-serif`; `--mono` = `"Geist Mono", ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace`. Mínimo 11px.
+
+### Espaciado
+
+Única escala permitida para `padding`, `gap` y `margin`:
+
+| Token | Valor |
+|---|---|
+| `--ds-space-1` | 4px |
+| `--ds-space-2` | 8px |
+| `--ds-space-3` | 12px |
+| `--ds-space-4` | 16px |
+| `--ds-space-5` | 24px |
+| `--ds-space-6` | 32px |
+| `--ds-space-7` | 48px |
+
+### Cajas
+
+| Token | Valor |
+|---|---|
+| `--ds-ctl-h-sm` / `--ds-ctl-h` | 28px / 32px |
+| `--ds-ctl-px` | 10px |
+| `--ds-row-h` / `--ds-row-h-lg` | 32px / 40px |
+| `--ds-box-pad` / `--ds-box-pad-sm` | 16px / 12px |
+| `--ds-field-gap` / `--ds-help-gap` | 6px / 4px |
+| `--ds-icon`, `--ds-dot`, `--ds-chip-h` | 16px, 6px, 24px |
+| `--ds-switch-w` × `--ds-switch-h`, `--ds-thumb` | 32px × 18px, 12px |
+
+**Radios concéntricos**: radio interior = radio exterior − padding (mínimo 4px).
+
+### Movimiento
+
+`--ds-dur-1` 120ms, `--ds-dur-2` 180ms, `--ds-ease` `cubic-bezier(.2, 0, 0, 1)`; `--ds-dur-spin` 900ms y `--ds-dur-pulse` 2000ms para giro y pulso. Solo se animan color, borde, sombra, opacidad y `transform` ≤ 4px. Con `prefers-reduced-motion: reduce` todas las duraciones valen 0ms.
+
+### Foco suave
+
+`--ds-edge-focus` = borde con el acento al 55 %; `--ds-focus-ring` = `0 0 0 3px` con el acento al 18 %. `--ds-edge-hover` = blanco al 16 %.
+
+### Estados de interacción
+
+Hover solo con ratón · pulsado · foco (borde + anillo suave) · seleccionado · deshabilitado · cargando · error. Cada primitiva los define en `design-system/v3/primitives.css`.
+
+### Estado de sesión
+
+| Estado | Token | Valor |
+|---|---|---|
+| Trabajando | `--ds-state-working` | `#c6f135` |
+| Te necesita | `--ds-state-attention` | `#f5c04a` |
+| Bloqueada | `--ds-state-blocked` | `#f27670` |
+| Lista | `--ds-state-done` | `#65ba83` |
+| En reposo | `--ds-state-idle` | `var(--ink-3)` |
+| Sin conexión | (sin token propio de color) | tinta apagada |
+
+**Regla: el color vive solo en el punto, el icono o la palabra de estado; nunca en frases ni en fondos.**
+
+### Estados de pantalla
+
+Vacío (icono, frase corta, una acción), cargando con **esqueleto** (no spinner suelto), error (qué pasó, qué hacer, detalle técnico plegado) y sin conexión (franja con reintento). Ejemplos en `sistema-v3-estados--pantalla`.
+
+## 6. Piezas disponibles
+
+| Pieza | Archivo | Clases / componente | Estados |
+|---|---|---|---|
+| Botón | `design-system/v3/primitives.css` | `.ds-btn` + `--primary` `--secondary` `--ghost` `--danger`, `--sm`, `--icon` | hover, pulsado, foco, deshabilitado, cargando |
+| Campo | ídem | `.ds-field`, `.ds-label`, `.ds-help`, `.ds-field-msg`, `.ds-input` | foco, error, deshabilitado |
+| Buscador | ídem | `.ds-search` | foco, con valor |
+| Segmentado | ídem | `.ds-seg` | seleccionado, foco |
+| Switch | ídem | `.ds-switch`, `.ds-switch-field` | activo, foco, deshabilitado |
+| Chip y punto | ídem | `.ds-chip`, `.ds-chip-count`, `.ds-dot` | por estado |
+| Fila y lista | ídem | `.ds-list`, `.ds-row` (`--sm`), `.ds-row-text/-title/-support/-meta` | hover, seleccionada |
+| Panel | ídem | `.ds-panel`, `.ds-panel-head/-path/-actions/-body` | — |
+| Disclosure | ídem | `.ds-disclosure` | abierto/cerrado (sin triángulo nativo) |
+| Vacío | ídem | `.ds-empty`, `.ds-empty-icon` | — |
+| Giro | ídem | `.ds-spin` | cargando |
+| Desplegable | `src/stories/v3-select.jsx` + `design-system/v3/select.css` | `<Select>` | cerrado, abierto, placeholder, deshabilitado, inválido, grupos, buscador |
+| Estados | `src/stories/v3-states.jsx` + `design-system/v3/states.css` | `.ds-state-dot/-word/-reason/-empty/-skel/-error/-band…` | los seis de sesión y los cuatro de pantalla |
+| Sidebar | `src/stories/v3-sidebar.jsx` + `design-system/v3/sidebar.css` | `SidebarV3` | ver sección 7 |
+| Pie del Sidebar | `src/stories/v3-sidebar-foot.jsx` + `design-system/v3/sidebar-foot.css` | `SidebarFootV3` | ver sección 7 |
+
+### `<Select>`
+
+Props: `value`, `onChange(value)`, `options`, `placeholder` (`'Elegir…'`), `size` (`'md'` 32px | `'sm'` 28px), `disabled`, `invalid`, `searchable` (por defecto, buscador si hay más de 8 opciones), `id`, `aria-label`, `aria-labelledby`, `aria-describedby`, `defaultOpen` y `defaultQuery` (solo demo).
+
+`options`: lista de `{ value, label, hint?, icon?, disabled? }`, o grupos `{ label, options: [...] }`.
+
+Teclado: Enter, Espacio, ↓ o ↑ abren; ↑ ↓ mueven; Inicio y Fin saltan; Enter elige; Esc cierra y devuelve el foco; Tab cierra; escribir una inicial salta a la opción (con buscador, filtra). Se abre hacia arriba si no cabe abajo. Roles ARIA `combobox`/`listbox`/`option`.
+
+### `SidebarV3`
+
+Props: `scenario` (conjunto de sesiones de `v3-sidebar-scenarios.js`: `vacio`, `tipico`, `te-necesitan`, `muchas`, `nombres-largos`, `un-estado`, `planes`, `desconocido`), `grouping` (`'estado'` por defecto, o por proyecto), `collapsed`, `onGrouping`, `projectsOpen`, `indicator` (`'calma'` por defecto; también `'punto'`), `density` (`'aire'` por defecto; `'compacta'`).
+
+### `SidebarFootV3`
+
+Props: `scenario` (conjuntos de límites: `sin-datos`, `un-proveedor`, `claude-codex`, `cinco`, `al-limite`, `desactualizado`, `espera-429`, `error`, `cargando`), `detail` (`'panel'` por defecto | `'pie'` | `'ventana'`), `defaultOpen`. En `panel` y `pie` el contenedor del rail debe ser `position: relative`.
+
+## 7. El Sidebar aprobado
+
+- **Tres zonas**: cabecera, lista con scroll, pie.
+- **Eje único de iconos**: columna de 24px (`--ds-sb-icon-col`), centro a 32px del borde, texto a 56px.
+- **Fila de sesión**: 36px en una línea (`--ds-sb-row`); 56px (`--ds-sb-row-2`) solo cuando te necesita, con el motivo en tinta normal y un único punto ámbar. Sin columna de puntos.
+- Agrupar **por estado o por proyecto**. 5 filas por grupo y «Mostrar N más». «Resto» plegado con más de 10 sesiones.
+- **Marca de proyecto cuadrada**: 24px con dos iniciales en la cabecera, 20px con una inicial en listas.
+- **Scroll fino** con desvanecido.
+- **Pie**: una fila por proveedor (medidores «5 h» y «Sem») y estado del host en una palabra. El detalle va en panel lateral, sin sombra.
+
+Resultado medido con 32 sesiones: 8 visibles frente a 7 de hoy; cabecera y pie 33 % del rail frente a 38 %; 7 elementos con color frente a 38.
+
+## 8. Qué NO está hecho y por qué
+
+**No está en producción nada del v3.**
+
+La «Parte 1 · fundamentos en producción» se implementó y verificó el 2026-11-28 (commit `d2cd5e3` de la rama `phantom/terminal-046b0b53-e759-46fe-b85f-d73e9d445ae5`, task_aeea6d4a) pero **se retiró al integrar**, porque choca con el «Refinamiento de UI» (fases 1–6: atención y escala, cromo plano, tres negros) que entró a `main` los días 27–28. Ambos reescriben los mismos tokens de `src/canvas-ui.css` y `src/studio.css` y `test/design-tokens.test.mjs` con valores distintos: tres negros y marfil frente a cuatro grises y tinta neutra; lima frente a gris para «Trabajando». **Queda como decisión de Carlos cuál manda en producción.**
+
+Pendientes:
+
+- Decidir lima o gris para «Trabajando».
+- Decidir cuánto marcar el foco con acento neutro.
+- Llevar el Sidebar a la app (`src/components/SidebarPanels.jsx`, `RailUsage.jsx`, `ProjectSwitcher.jsx`, `src/sidebar.css`).
+- Botones, texto, color de estado e iconos en producción.
+- Reemplazar los 41 `<select>`.
+- El tinte de acento en las marcas de proyecto no se pudo juzgar: los datos de ejemplo no traen acento.
+- Los datos del detalle del host (dirección, intentos) son de ejemplo.
+- **Defecto real de producción detectado**: en el rail actual, con dos ventanas de límites, el porcentaje se encima sobre «Sem» («64%em») y «Host local conectado» se corta.
+- No se revisaron a fondo las vistas «En el pie» y «Ventana» del detalle, la página Casos ni el rail contraído.
+- El smoke visual de Storybook (`npm run test:storybook`) no forma parte de los checks de estos encargos.
+
+## 9. Cómo continuar
+
+Orden propuesto: **Sidebar a producción → botones → texto → color de estado → iconos → selects**. Antes, resolver la decisión de la sección 8 sobre qué tokens mandan.
+
+Reglas de trabajo aprendidas:
+
+- Una pieza nueva nace en `design-system/v3` y en el portal antes de tocar producción.
+- Ningún valor suelto fuera de tokens.
+- Verificar con capturas además de los checks: los checks no ven cómo se ve.
+- Un solo encargo a la vez por worktree.
+- No pasar el objeto `context` de Storybook como prop de React: rompe el render.
