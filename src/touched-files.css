@@ -86,6 +86,16 @@
 .tf-diff :is(.tf-line, .tf-side).is-line-selected, .tf-source .is-line-selected { background: var(--fill-3); color: var(--ink); }
 .tf-panel button.tf-ln[aria-pressed="true"] { background: var(--on); color: var(--on-ink); }
 .tf-hunk { padding: 8px 12px; background: var(--fill); color: var(--muted); white-space: pre; }
+.tf-hunk b { font-weight: 600; color: var(--ink); }
+.tf-hunk-head { color: var(--ink-3); }
+.tf-diff, .tf-source { --tf-keyword: var(--code-keyword, #c586c0); --tf-string: var(--code-string, #ce9178); --tf-comment: var(--code-comment, #8cb878); --tf-number: var(--code-number, #b5cea8); --tf-tag: var(--code-tag, #81baff); }
+.tf-tok-keyword { color: var(--tf-keyword); }
+.tf-tok-string { color: var(--tf-string); }
+.tf-tok-comment { color: var(--tf-comment); font-style: italic; }
+.tf-tok-number { color: var(--tf-number); }
+.tf-tok-tag, .tf-tok-type { color: var(--tf-tag); }
+.tf-diff.is-wrap, .tf-source.is-wrap { width: 100%; }
+.tf-diff.is-wrap :is(code, .tf-hunk), .tf-source.is-wrap code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tf-diff-meta { padding: 8px 12px; color: var(--ink-3); }
 .tf-diff-meta pre { margin: 8px 0; font: var(--t-code); }
 .tf-diff-meta summary { cursor: pointer; }

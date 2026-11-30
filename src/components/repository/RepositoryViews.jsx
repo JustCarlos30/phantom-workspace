@@ -4,7 +4,11 @@ import { ErrorNotice, useResource } from '../PluginPrimitives';
 import { commitsText, filesText, plural } from '../../hooks/branches-model.mjs';
 import { buildFileTree, pruneToChanged, visibleRows } from '../../hooks/file-tree.mjs';
 import { diffStats, parseDiff, parseRefs } from '../../hooks/repo-graph.mjs';
-import { languageForPath, normalizeTheme, positionAt, THEME_KEY, tokenize } from '../../hooks/code-preview.mjs';
+import { diffSides, languageForPath, normalizeTheme, prettyJson, readingKind, THEME_KEY, tokenize } from '../../hooks/code-preview.mjs';
+import { useCodeEngine } from '../../hooks/code-engine.mjs';
+import { CodeEditor } from '../code/CodeEditor.jsx';
+import { CodeDiff } from '../code/CodeDiff.jsx';
+import { Markdown } from '../SkillsMarkdown.jsx';
 import EmptyState from '../EmptyState.jsx';
 import { FileRow, GroupedFiles, MixBar, fileDir, fileName, statusLetter } from './RepositoryParts.jsx';
 
@@ -27,66 +31,70 @@ function CodeTokens({ text, language }) {
   return tokenize(text, language).map((token, index) => token.type === 'plain' ? token.text : <span className={`rp-token-${token.type}`} key={index}>{token.text}</span>);
 }
 
+function Segmented({ label, value, options, onChange }) {
+  return <span className="rp-segmented" role="group" aria-label={label}>{options.map(([key, text]) => <button key={key} type="button" className="rp-button" aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</span>;
+}
+
+function Toggle({ on, onChange, children }) {
+  return <button type="button" className="rp-button" aria-pressed={on} onClick={() => onChange(!on)}>{children}</button>;
+}
+
 export function DiffView({ tab, api, workspace, onEdit }) {
   const [theme, setTheme] = usePreviewTheme();
+  const engine = useCodeEngine();
+  const [sideBySide, setSideBySide] = useState(true), [onlyChanges, setOnlyChanges] = useState(true);
   const language = languageForPath(tab.path);
   const payload = tab.oid ? { workspaceId: workspace.id, oid: tab.oid, path: tab.path, ...(tab.originalPath ? { originalPath: tab.originalPath } : {}) } : { workspaceId: workspace.id, tree: tab.tree, path: tab.path, ...(tab.against ? { against: tab.against } : {}), ...(tab.against && tab.originalPath ? { originalPath: tab.originalPath } : {}) };
   const resource = useResource(api, 'repo.diff', payload);
+  const withCurrent = Boolean(tab.tree) && tab.status !== 'D';
+  const current = useResource(api, 'repo.file.read', { workspaceId: workspace.id, tree: tab.tree, path: tab.path }, { enabled: withCurrent });
   const rows = useMemo(() => parseDiff(resource.data?.text || ''), [resource.data]);
   const stats = useMemo(() => diffStats(rows), [rows]);
   const body = rows.filter(row => row.kind !== 'meta');
+  const currentContent = typeof current.data?.content === 'string' ? current.data.content : undefined;
+  const sides = useMemo(() => diffSides(resource.data?.text || '', currentContent), [resource.data, currentContent]);
+  const ready = !withCurrent || !current.loading;
+  const rich = Boolean(resource.data) && !resource.data.truncated && body.length > 0 && ready;
+  const reload = () => { resource.reload(); if (withCurrent) current.reload(); };
+  const fallback = <div className="rp-diff" role="table" aria-label={`Diff de ${tab.path}`}>
+    {body.map((row, index) => <div role="row" key={index} className={`rp-diff-row is-${row.kind}`}>
+      <span className="rp-ln" role="cell">{row.old ?? ''}</span><span className="rp-ln" role="cell">{row.new ?? ''}</span>
+      <span className="rp-mark" role="cell">{row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ''}</span>
+      <span className="rp-code" role="cell">{row.kind === 'hunk' || row.kind === 'note' ? row.text : <CodeTokens text={row.text || ''} language={resource.data?.text?.length > 200000 ? 'Texto' : language} />}</span>
+    </div>)}
+  </div>;
   return <div className="rp-file rp-preview" data-theme={theme}>
     <div className="rp-file-bar">
       <FileDiff size={14} aria-hidden="true" /><span className="rp-file-path" title={tab.path}>{fileDir(tab.path) && <span className="rp-quiet">{fileDir(tab.path)}/</span>}{fileName(tab.path)}</span>
       {tab.originalPath && <span className="rp-quiet">desde {tab.originalPath}</span>}
       <span className="rp-stat is-add">+{stats.added}</span><span className="rp-stat is-del">−{stats.removed}</span>
       <span className="rp-spacer" />
+      {engine && rich && <Segmented label="Vista del diff" value={sideBySide ? 'split' : 'inline'} options={[['split', 'Lado a lado'], ['inline', 'En línea']]} onChange={key => setSideBySide(key === 'split')} />}
+      {engine && rich && sides.full && <Segmented label="Alcance del diff" value={onlyChanges ? 'changes' : 'full'} options={[['changes', 'Solo cambios'], ['full', 'Archivo completo']]} onChange={key => setOnlyChanges(key === 'changes')} />}
       <ThemeSelector theme={theme} onChange={setTheme} />
       <span className="rp-quiet">{tab.oid ? `Commit ${tab.oid.slice(0, 7)}` : tab.against ? `Todo contra ${tab.baseName || 'la base'}` : 'Contra lo último guardado'}</span>
-      <button type="button" className="rp-icon" title="Releer" aria-label="Releer diff" onClick={resource.reload}><RefreshCw size={14} className={resource.loading ? 'spinning' : ''} /></button>
+      <button type="button" className="rp-icon" title="Releer" aria-label="Releer diff" onClick={reload}><RefreshCw size={14} className={resource.loading ? 'spinning' : ''} /></button>
       {tab.tree && tab.status !== 'D' && <button type="button" className="rp-button" onClick={onEdit}><Pencil size={14} aria-hidden="true" />Editar</button>}
     </div>
-    {resource.error && <ErrorNotice error={resource.error} retry={resource.reload} />}
+    {resource.error && <ErrorNotice error={resource.error} retry={reload} />}
     {resource.data?.truncated && <p className="rp-warning rp-pad-x">Diff recortado: es demasiado grande para mostrarlo entero.</p>}
     {!resource.loading && resource.data && !body.length && <EmptyState className="rp-quiet rp-pad" description={rows.some(row => /Binary files/.test(row.text)) ? 'Archivo binario: no hay diff de texto.' : 'Sin diferencias de contenido (puede ser un cambio de modo o un archivo vacío).'} />}
-    <div className="rp-diff" role="table" aria-label={`Diff de ${tab.path}`}>
-      {body.map((row, index) => <div role="row" key={index} className={`rp-diff-row is-${row.kind}`}>
-        <span className="rp-ln" role="cell">{row.old ?? ''}</span><span className="rp-ln" role="cell">{row.new ?? ''}</span>
-        <span className="rp-mark" role="cell">{row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ''}</span>
-        <span className="rp-code" role="cell">{row.kind === 'hunk' || row.kind === 'note' ? row.text : <CodeTokens text={row.text || ''} language={resource.data?.text?.length > 200000 ? 'Texto' : language} />}</span>
-      </div>)}
-    </div>
+    {rich
+      ? <div className="rp-code-host"><CodeDiff path={tab.path} original={sides.original} modified={sides.modified} originalLineNumbers={sides.originalLineNumbers} modifiedLineNumbers={sides.modifiedLineNumbers}
+          sideBySide={sideBySide} collapseUnchanged={sides.full && onlyChanges} theme={theme} ariaLabel={`Diff de ${tab.path}`} fallback={fallback} /></div>
+      : body.length > 0 && (ready || resource.data?.truncated) && fallback}
   </div>;
 }
 
+const READING_WRAP = new Set(['json', 'config']);
+
 export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
   const [theme, setTheme] = usePreviewTheme();
+  const kind = readingKind(tab.path);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [file, setFile] = useState(null), [content, setContent] = useState(''), [error, setError] = useState(null), [busy, setBusy] = useState(false);
-  const area = useRef(null), gutter = useRef(null), viewport = useRef(null), highlight = useRef(null);
-  const sync = useCallback(() => {
-    const el = area.current;
-    if (!el || !viewport.current || !highlight.current || !gutter.current) return;
-    viewport.current.style.width = `${el.clientWidth}px`;
-    viewport.current.style.height = `${el.clientHeight}px`;
-    highlight.current.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
-    gutter.current.style.transform = `translateY(${-el.scrollTop}px)`;
-  }, []);
-  useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    sync();
-    const observer = new ResizeObserver(sync); observer.observe(el);
-    document.fonts?.ready.then(sync);
-    return () => observer.disconnect();
-  }, [file?.editable, sync]);
-  useEffect(() => { sync(); }, [content, sync]);
-  const updateCursor = el => setCursor(positionAt(el.value, el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd));
-  useEffect(() => {
-    const selectionChanged = () => { if (document.activeElement === area.current) updateCursor(area.current); };
-    document.addEventListener('selectionchange', selectionChanged);
-    return () => document.removeEventListener('selectionchange', selectionChanged);
-  }, []);
+  const [mode, setMode] = useState(kind === 'markdown' ? 'document' : 'code');
+  const [wordWrap, setWordWrap] = useState(READING_WRAP.has(kind)), [minimap, setMinimap] = useState(true);
   const load = useCallback(async () => {
     setError(null); setBusy(true);
     try { const value = await api('repo.file.read', { workspaceId: workspace.id, tree: tab.tree, path: tab.path }); setFile(value); setContent(value.content ?? ''); onDirty(false); }
@@ -95,47 +103,41 @@ export function EditorView({ tab, api, workspace, notify, onDirty, onSaved }) {
   useEffect(() => { load(); }, [load]);
   const dirty = Boolean(file?.editable) && content !== file.content;
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
-  const save = async () => {
-    if (!dirty || busy) return;
+  const save = async value => {
+    const text = typeof value === 'string' ? value : content;
+    if (!file?.editable || text === file.content || busy) return;
     setBusy(true); setError(null);
     try {
-      const saved = await api('repo.file.write', { workspaceId: workspace.id, tree: tab.tree, path: tab.path, content, hash: file.hash });
-      setFile(old => ({ ...old, content, hash: saved.hash, size: saved.size })); notify?.(`${fileName(tab.path)} guardado`, 'success'); onSaved?.();
+      const saved = await api('repo.file.write', { workspaceId: workspace.id, tree: tab.tree, path: tab.path, content: text, hash: file.hash });
+      setFile(old => ({ ...old, content: text, hash: saved.hash, size: saved.size })); notify?.(`${fileName(tab.path)} guardado`, 'success'); onSaved?.();
     } catch (failure) { setError(failure); } finally { setBusy(false); }
   };
-  const lines = useMemo(() => content.split('\n').length, [content]);
-  const indent = useMemo(() => /^\t/m.test(file?.content || '') ? '\t' : '  ', [file]);
-  const keydown = event => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); return; }
-    if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      event.preventDefault();
-      const el = event.currentTarget, start = el.selectionStart, end = el.selectionEnd;
-      const next = content.slice(0, start) + indent + content.slice(end);
-      setContent(next); requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = start + indent.length; updateCursor(el); sync(); });
-    }
+  const format = () => {
+    const pretty = prettyJson(content);
+    if (pretty === null) setError(new Error('No se puede formatear: el JSON no es válido.'));
+    else setContent(content.endsWith('\n') ? `${pretty}\n` : pretty);
   };
   const language = languageForPath(tab.path);
+  const showDocument = kind === 'markdown' && mode === 'document';
   return <div className="rp-file rp-preview" data-theme={theme}>
     <div className="rp-file-bar">
       <FileCode2 size={14} aria-hidden="true" /><span className="rp-file-path" title={tab.path}>{fileDir(tab.path) && <span className="rp-quiet">{fileDir(tab.path)}/</span>}{fileName(tab.path)}</span>
       {dirty && <span className="rp-dirty-dot" title="Cambios sin guardar en el editor" />}
       <span className="rp-spacer" />
+      {file?.editable && kind === 'markdown' && <Segmented label="Modo de lectura" value={mode} options={[['document', 'Documento'], ['code', 'Código']]} onChange={setMode} />}
+      {file?.editable && kind === 'json' && <button type="button" className="rp-button" disabled={busy} onClick={format}>Formatear</button>}
+      {file?.editable && !showDocument && <><Toggle on={wordWrap} onChange={setWordWrap}>Ajuste de línea</Toggle><Toggle on={minimap} onChange={setMinimap}>Minimapa</Toggle></>}
       <ThemeSelector theme={theme} onChange={setTheme} />
       <span className="rp-quiet" title={tab.tree}>{tab.treeTitle}</span>
       <button type="button" className="rp-icon" title="Recargar desde disco" aria-label="Recargar desde disco" disabled={busy} onClick={() => { if (!dirty || window.confirm('Se descartarán los cambios del editor. ¿Recargar desde disco?')) load(); }}><RotateCcw size={14} /></button>
-      <button type="button" className="rp-button is-primary" disabled={!dirty || busy} onClick={save}><Save size={14} aria-hidden="true" />Guardar <kbd>{MOD} S</kbd></button>
+      <button type="button" className="rp-button is-primary" disabled={!dirty || busy} onClick={() => save()}><Save size={14} aria-hidden="true" />Guardar <kbd>{MOD} S</kbd></button>
     </div>
     {error && <ErrorNotice error={error} clear={() => setError(null)} />}
     {file && !file.editable && <p className="rp-warning rp-pad">{file.reason}</p>}
     {!file && busy && <p className="rp-quiet rp-pad" role="status">Abriendo {tab.path}…</p>}
-    {file?.editable && <div className="rp-editor">
-      <div className="rp-gutter-viewport" aria-hidden="true"><pre className="rp-gutter" ref={gutter}>{Array.from({ length: lines }, (_, i) => i + 1).join('\n')}</pre></div>
-      <div className="rp-editor-surface">
-        <div className="rp-highlight-viewport" ref={viewport} aria-hidden="true"><pre className="rp-highlight" ref={highlight}><CodeTokens text={content} language={language} />{'\n'}</pre></div>
-        <textarea ref={area} className="rp-textarea" value={content} spellCheck={false} wrap="off" aria-label={`Editar ${tab.path}`}
-          onChange={event => { setContent(event.target.value); updateCursor(event.currentTarget); }} onSelect={event => updateCursor(event.currentTarget)} onKeyDown={keydown} onScroll={sync} />
-      </div>
-    </div>}
+    {file?.editable && (showDocument
+      ? <div className="rp-document"><Markdown source={content} /></div>
+      : <div className="rp-code-host"><CodeEditor path={tab.path} value={content} onChange={setContent} theme={theme} onSave={save} onCursor={setCursor} ariaLabel={`Editar ${tab.path}`} wordWrap={wordWrap} minimap={minimap} /></div>)}
     {file?.editable && <div className="rp-editor-status"><span>{language}</span><span>Línea {cursor.line}, columna {cursor.column}</span></div>}
   </div>;
 }

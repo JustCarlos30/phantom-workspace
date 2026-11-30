@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import TouchedFiles from '../../src/components/TouchedFiles.jsx';
+import { registerCodeEngine } from '../../src/hooks/code-engine.mjs';
 import { ChangesCanvasContext } from '../../src/components/ChangesCanvasContext.jsx';
 import '../../src/styles.css';
 import '../../src/studio.css';
@@ -88,6 +89,8 @@ let root;
 window.mountPanel = (options = {}) => {
   if (options.many) window.fixture.files = [...files.slice(0, 2), ...Array.from({ length: 30 }, (_, i) => ({ path: `src/item-${String(i).padStart(2, '0')}.js`, status: 'M', added: 1, removed: 1, uncommitted: true })), files[2]];
   if (options.longDiff) window.fixture.diffs['src/app.js'] = `@@ -1,120 +1,120 @@\n${Array.from({ length: 120 }, (_, i) => `-${i} old\n+${i} new`).join('\n')}\n`;
+  if (options.engine) registerCodeEngine(async () => ({ tokenizeLines: async text => text.split('\n').map(line => line.split(/(new)/).filter(Boolean).map(part => ({ text: part, type: part === 'new' ? 'keyword' : 'plain' }))) }));
+  else registerCodeEngine(null);
   root = createRoot(document.getElementById('fixture'));
   root.render(<PanelFixture options={options} />);
 };

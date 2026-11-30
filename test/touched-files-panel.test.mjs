@@ -20,9 +20,15 @@ before(async () => {
   browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
 });
 
+// README.md abre en «Vista previa»: los tests de diff cambian a Diff con un clic.
+async function showDiff(page) {
+  await page.getByRole('button', { name: 'Diff', exact: true }).click();
+  await page.locator('.tf-diff code').first().waitFor();
+}
+
 async function openPanel(page) {
   await page.locator('.tf-badge').first().click();
-  await page.locator('.tf-diff code').first().waitFor();
+  await showDiff(page);
   return page.getByRole('dialog', { name: 'Archivos tocados' });
 }
 
@@ -225,7 +231,7 @@ test('referencia por rango solo se añade explícitamente al borrador y permite 
   assert.deepEqual(await page.evaluate(() => window.fixture.references), [{ path: 'README.md', startLine: 4, endLine: 5, text: 'Revisar el caso vacío' }]);
   assert.equal(await page.getByRole('textbox', { name: 'Borrador de la sesión' }).inputValue(), 'Borrador existente\n\nREADME.md:4-5\nRevisar el caso vacío');
   assert.deepEqual(await page.evaluate(() => window.fixture.sent), []);
-  assert.deepEqual(await page.evaluate(() => [...new Set(window.fixture.calls.map(call => call.method))].sort()), ['repo.changes', 'repo.diff']);
+  assert.deepEqual(await page.evaluate(() => [...new Set(window.fixture.calls.map(call => call.method))].sort()), ['repo.changes', 'repo.diff', 'repo.file.read']);
 });
 
 test('terminal sin callback mantiene selección sin ofrecer comentario; cerrar devuelve foco y cámara', async t => {
@@ -304,7 +310,7 @@ test('errores de lista y diff son recuperables sin borrar la última lectura ni 
   await page.getByRole('alert').filter({ hasText: 'Repositorio ocupado' }).waitFor();
   await page.evaluate(() => { delete window.fixture.failures['repo.changes']; });
   await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
-  await page.locator('.tf-diff code').first().waitFor();
+  await showDiff(page);
   await page.getByRole('button', { name: 'Seleccionar línea 4', exact: true }).click();
   await page.evaluate(() => { window.fixture.failures['repo.diff'] = 'Lectura interrumpida'; });
   await page.getByRole('button', { name: 'Releer archivo' }).click();
@@ -411,6 +417,45 @@ test('un diff lento no se solapa ni se descarta continuamente con cada tick de l
   assert.equal(await page.locator('.tf-diff').getByText('Diff renovado', { exact: true }).count(), 1);
   assert.equal(await page.getByText('Respuesta tras pausa', { exact: true }).count(), 0);
 });
+test('el diff se colorea con el motor registrado y sin motor queda en texto plano', async t => {
+  const page = await render({ canvas: true, engine: true });
+  t.after(() => page.close());
+  await openPanel(page);
+  await page.locator('.tf-diff .tf-tok-keyword').first().waitFor();
+  assert.equal(await page.locator('.tf-diff .tf-tok-keyword').first().innerText(), 'new');
+  assert.match(await page.locator('.tf-diff').innerText(), /new line of README\.md/);
+  const plain = await render({ canvas: true });
+  t.after(() => plain.close());
+  await openPanel(plain);
+  assert.equal(await plain.locator('.tf-diff [class^="tf-tok-"]').count(), 0);
+});
+
+test('las cabeceras @@ son separadores legibles y Markdown abre en vista previa', async t => {
+  const page = await render({ canvas: true });
+  t.after(() => page.close());
+  await page.locator('.tf-badge').click();
+  await page.locator('.tf-preview .md strong').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Vista previa', exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Diff', exact: true }).click();
+  await page.locator('.tf-hunk').first().waitFor();
+  assert.deepEqual(await page.locator('.tf-hunk').allInnerTexts(), ['Líneas 1–6', 'Líneas 81–81']);
+  assert.equal(await page.locator('.tf-hunk').first().getAttribute('data-hunk'), '0');
+  assert.doesNotMatch(await page.locator('.tf-diff').innerText(), /@@/);
+  await page.getByRole('button', { name: 'Ajustar líneas' }).click();
+  assert.equal(await page.locator('.tf-diff.is-wrap').count(), 1);
+});
+
+test('JSON en contexto completo se muestra formateado sin selección de líneas', async t => {
+  const page = await render({ canvas: true, fixture: { readResult: { content: '{"a":1,"b":[2,3]}' }, files: [{ path: 'data.json', status: 'M', added: 1, removed: 1, uncommitted: true }] } });
+  t.after(() => page.close());
+  await page.locator('.tf-badge').click();
+  await page.getByRole('button', { name: 'Contexto completo', exact: true }).click();
+  await page.locator('.tf-source').waitFor();
+  await page.getByText(/Vista formateada/).waitFor();
+  assert.ok((await page.locator('.tf-source-line').count()) > 1);
+  assert.equal(await page.locator('.tf-source button.tf-ln').count(), 0);
+});
+
 after(async () => { await browser?.close(); });
 
 async function render(options = {}) {
@@ -434,6 +479,7 @@ test('abrir muestra el panel dentro del viewport con el primer archivo y su diff
   await page.locator('.tf-badge').click();
   const panel = page.getByRole('dialog', { name: 'Archivos tocados' });
   await panel.waitFor();
+  await showDiff(page);
   const box = await panel.boundingBox();
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 1400 && box.y + box.height <= 800, JSON.stringify(box));
   assert.ok(box.x >= 440, 'acoplado fuera del borde derecho de la card');
@@ -463,7 +509,7 @@ test('clic fuera no cierra; Escape dentro cierra y devuelve el foco a la insigni
 test('flecha abajo cambia el archivo seleccionado y el diff', async () => {
   const page = await render();
   await page.locator('.tf-badge').click();
-  await page.locator('.tf-diff').waitFor();
+  await showDiff(page);
   await page.locator('.tf-file[aria-current="true"]').focus();
   await page.keyboard.press('ArrowDown');
   const path = await page.locator('.tf-file[aria-current="true"]').getAttribute('data-path');

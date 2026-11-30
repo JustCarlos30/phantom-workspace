@@ -159,10 +159,6 @@
 .rp-diff-row.is-hunk { margin-top: 6px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--muted); }
 .rp-diff-row.is-hunk:first-child { margin-top: 0; }
 .rp-diff-row.is-note { color: var(--muted); font-style: italic; }
-.rp-editor { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--bg); }
-.rp-gutter { margin: 0; padding: 10px 10px 40px 12px; overflow: hidden; text-align: right; font: 12.5px/20px var(--rp-mono); color: color-mix(in srgb, var(--muted) 60%, transparent); border-right: 1px solid var(--hairline); user-select: none; min-width: 48px; }
-.rp-root .rp-textarea { width: 100%; height: 100%; margin: 0; padding: 10px 14px 40px; border: 0; border-radius: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: 12.5px/20px var(--rp-mono); tab-size: 4; white-space: pre; overflow: auto; }
-.rp-root .rp-textarea:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
 
 .rp-preview { --code-bg: #1e1e1e; --code-fg: #d4d4d4; --code-muted: #a0a0a0; --code-border: #454545; --code-keyword: #c586c0; --code-string: #ce9178; --code-comment: #8cb878; --code-number: #b5cea8; --code-tag: #81baff; --code-selection: #264f78; }
 .rp-preview[data-theme="light"] { --code-bg: #fff; --code-fg: #202020; --code-muted: #595959; --code-border: #c7c7c7; --code-keyword: #793380; --code-string: #a31515; --code-comment: #326b28; --code-number: #275f27; --code-tag: #004f9e; --code-selection: #add6ff; }
@@ -171,17 +167,13 @@
 .rp-theme-label select { max-width: 110px; color: var(--code-fg); background: color-mix(in srgb, var(--code-fg) 10%, var(--code-bg)); border: 0; border-radius: var(--r-ctl); font: inherit; padding: 3px 6px; }
 .rp-preview .rp-file-bar { height: auto; min-height: 36px; flex-wrap: wrap; padding: 4px 8px; gap: 4px; }
 .rp-preview .rp-file-bar > .rp-quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; }
-.rp-preview .rp-editor { background: var(--code-bg); }
-.rp-gutter-viewport { overflow: hidden; min-width: 48px; background: color-mix(in srgb, var(--code-fg) 6%, var(--code-bg)); }
-.rp-preview .rp-gutter { border: 0; overflow: visible; color: var(--code-muted); padding: 10px 10px 40px 12px; }
-.rp-editor-surface { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
-.rp-highlight-viewport { position: absolute; top: 0; left: 0; overflow: hidden; pointer-events: none; }
-.rp-highlight, .rp-root .rp-textarea { box-sizing: border-box; font: 12.5px/20px var(--rp-mono); letter-spacing: normal; word-spacing: normal; tab-size: 4; white-space: pre; padding: 10px 14px 40px; margin: 0; border: 0; }
-.rp-highlight { width: max-content; min-width: 100%; color: var(--code-fg); }
-.rp-root .rp-textarea { position: absolute; inset: 0; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--code-fg); background: transparent; }
-.rp-root .rp-textarea::selection { background: var(--code-selection); }
-.rp-root .rp-textarea:focus-visible { outline: 1px solid var(--code-tag); outline-offset: -1px; box-shadow: none; }
-.rp-editor-status { display: flex; justify-content: flex-end; gap: 18px; padding: 3px 10px; background: color-mix(in srgb, var(--code-fg) 6%, var(--code-bg)); color: var(--code-muted); font: 11px system-ui, sans-serif; }
+.rp-segmented { display: inline-flex; flex: none; padding: 2px; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--code-fg) 8%, var(--code-bg)); }
+.rp-preview .rp-file-bar .rp-button[aria-pressed="true"] { background-color: var(--surface-3); color: var(--ink); }
+.rp-code-host { flex: 1; min-height: 0; display: flex; background: var(--code-bg); }
+.rp-code-host > .code-diff[data-engine="fallback"] { display: flex; }
+.rp-document { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 40px; background: var(--code-bg); color: var(--code-fg); }
+.rp-document .md { --ink: var(--code-fg); --muted: var(--code-muted); }
+.rp-editor-status { display: flex; justify-content: flex-end; gap: 18px; padding: 3px 10px; border-top: 1px solid var(--code-border); background: color-mix(in srgb, var(--code-fg) 6%, var(--code-bg)); color: var(--code-muted); font: 11px system-ui, sans-serif; }
 .rp-token-keyword { color: var(--code-keyword); }
 .rp-token-string { color: var(--code-string); }
 .rp-token-comment { color: var(--code-comment); }
