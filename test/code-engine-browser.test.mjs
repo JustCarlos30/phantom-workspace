@@ -62,9 +62,11 @@ test('CodeEditor con Monaco colorea tokens, entrega ediciones, guarda con Ctrl+S
   assert.equal(await background(), 'rgb(30, 30, 30)');
   await page.evaluate(() => window.setTheme('light'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.code-editor .monaco-editor-background')).backgroundColor === 'rgb(255, 255, 255)');
-  assert.equal((await spanColor(page, 'let')).color, 'rgb(121, 51, 128)');
+  const letColor = color => page.waitForFunction(color => [...document.querySelectorAll('.code-editor .view-lines span[class^="mtk"]')].some(el => el.textContent.replace(/\s/g, ' ').trim() === 'let' && getComputedStyle(el).color === color), color);
+  await letColor('rgb(121, 51, 128)');
   await page.evaluate(() => window.setTheme('contrast'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.code-editor .monaco-editor-background')).backgroundColor === 'rgb(0, 0, 0)');
+  await letColor('rgb(255, 157, 255)');
 });
 
 const lineNumbers = (page, side) => page.locator(`.code-diff .editor.${side} .line-numbers`).evaluateAll(nodes => nodes.map(node => node.textContent.trim()).filter(Boolean));
