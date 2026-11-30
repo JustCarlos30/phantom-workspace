@@ -50,9 +50,9 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance 
     const sim = ensure(), { rig } = sim;
     // Rejilla canónica de 9u. u se elige para que el buffer caiga al píxel del tamaño pedido.
     const u = clamp(Math.round(size * (window.devicePixelRatio || 1) / 9), 2, 6), px = 9 * u;
-    // 1u de aire arriba y abajo: saltar o hundirse no recorta el cuerpo.
-    const tall = 11 * u;
-    canvas.width = px; canvas.height = tall;
+    // Buffer de 11u: 1u de aire por lado sobre la rejilla de 9u, para que saltar, hundirse o lanzar el brazo no recorte el cuerpo.
+    const side = px + 2 * u;
+    canvas.width = side; canvas.height = side;
     let colors = null, frames = 0;
     const read = () => {
       const css = getComputedStyle(canvas);
@@ -73,9 +73,9 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance 
       if (!colors || frames++ % 45 === 0) read();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, px, tall);
+      ctx.clearRect(0, 0, side, side);
       const eye = rig.G.state === 'necesita' ? colors.attention : colors.dark;
-      drawGhost(ctx, Math.round(1.5 * u), 2 * u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
+      drawGhost(ctx, Math.round(2.5 * u), 2 * u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
     };
     let raf = 0;
     if (moving) {
@@ -96,7 +96,7 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance 
     return () => { if (raf) cancelAnimationFrame(raf); };
   }, [state, cue, moving, size]);
 
-  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size, height: size * 11 / 9, marginBlock: -size / 9 }} />;
+  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size * 11 / 9, height: size * 11 / 9, margin: -size / 9 }} />;
 }
 
 /* ---------- Escena: el dock y tres sesiones (SYNTHETIC) ---------- */
