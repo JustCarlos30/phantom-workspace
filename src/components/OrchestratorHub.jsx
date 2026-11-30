@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowUp, ChevronDown, ChevronRight, ClipboardList, GitMerge, Inbox, Mic, RefreshCw, SquareTerminal, X } from 'lucide-react';
 import { Message, PermissionRow } from './ChatCard';
+import Select from './Select.jsx';
 import { QuestionCard } from './chat/ChatTools';
 import { useChat } from '../hooks/useChat';
 import { useComposerSize } from '../hooks/useComposerSize';
@@ -199,10 +200,7 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify })
       <div className="oh-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${name}`} placeholder={connected ? `Escribe a ${name}…` : 'Sin conexión con el host'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
       <div className="oh-tools">
       <label className="oh-target"><span>Para</span>
-        <select value={target.workspaceId || ''} disabled={!inbox.projects.length} aria-label="Proyecto destino" onChange={e => onPick(e.target.value)}>
-          {!inbox.projects.length && <option value="">Sin proyectos</option>}
-          {inbox.projects.map(p => <option key={p.workspaceId} value={p.workspaceId}>{p.name}</option>)}
-        </select>
+        <Select value={target.workspaceId || ''} disabled={!inbox.projects.length} aria-label="Proyecto destino" onChange={onPick} placeholder={inbox.projects.length ? 'Elegir…' : 'Sin proyectos'} options={inbox.projects.map(p => ({ value: p.workspaceId, label: p.name }))} />
       </label>
       <div className="oh-controls"><VoiceActivity voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" />
         {voice.status === 'idle' && <button type="button" className="oh-icon" disabled={!connected || !target.workspaceId || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar mensaje'} aria-label="Dictar mensaje" onClick={voice.start}><Mic size={18} /></button>}

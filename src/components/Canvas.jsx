@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUp, ArrowRight, ArrowDown, X, LoaderCircle } from 'lucide-react';
 const MOD = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgentData?.platform || navigator.platform || '') ? '⌘' : 'Ctrl';
-import { TerminalIcon as TerminalSquare, NoteIcon as StickyNote, LayersIcon as Layers, FitIcon as LocateFixed, SelectIcon as MousePointer2, HandIcon as Hand, MinimapIcon as MapIcon, CommentIcon as MessageCircle } from './ShellIcons.jsx';
+import { TerminalIcon as TerminalSquare, NoteIcon as StickyNote, LayersIcon as Layers, FitIcon as LocateFixed, SelectIcon as MousePointer2, HandIcon as Hand, MinimapIcon as MapIcon, CommentIcon as MessageCircle, MinusIcon, PlusIcon, HelpIcon } from './ShellIcons.jsx';
 import Minimap from './Minimap';
 import CanvasNode, { ChatAlertWatcher, ReviewContext } from './canvas/CanvasNode.jsx';
 import { useInlineName } from '../hooks/useInlineName';
@@ -33,6 +33,21 @@ const editable = isEditingTarget;
 const defaultCamera = { x: 300, y: 84, zoom: 1 };
 const GRID = 24;
 const NAV_FIT = ['full', 'compact', 'tight'];
+
+// The canvas bars' own label: name and shortcut, shown on hover after 400 ms or
+// with focus. display: none at rest, so it never changes the density fit.
+export const BarTip = ({ children, kbd, end = false }) => <span className={`bar-tip${end ? ' bar-tip--end' : ''}`} role="tooltip">{children}{kbd && <kbd>{kbd}</kbd>}</span>;
+
+// ← → Inicio Fin walk a bar, as role="toolbar" asks. Menus inside it keep their own keys.
+export function roveToolbar(event) {
+  const step = { ArrowRight: 1, ArrowLeft: -1, Home: 0, End: 0 }[event.key];
+  if (step === undefined || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const items = [...event.currentTarget.querySelectorAll('button:not(:disabled)')].filter(el => !el.closest('[role="menu"]') && el.getClientRects().length);
+  const at = items.indexOf(document.activeElement);
+  if (at < 0) return;
+  event.preventDefault();
+  (event.key === 'Home' ? items[0] : event.key === 'End' ? items.at(-1) : items[(at + step + items.length) % items.length]).focus();
+}
 // Text only stays sharp when the world lands on whole device pixels.
 const snap = value => { const ratio = window.devicePixelRatio || 1; return Math.round(value * ratio) / ratio; };
 export const ZONE_COLORS = ['iris', 'mint', 'amber', 'rose', 'slate'];
@@ -762,16 +777,17 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     </div>
     <div className="canvas-view-controls">
     {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} attention={blockingIds} onUpdate={next => { stopInertia(); updateCamera(next); }} />}
-    {!focused && <><div ref={navFit} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas">
-      <div className="control-segmented" role="group" aria-label="Herramientas del canvas"><button aria-label="Herramienta de selección" title="Seleccionar · V" aria-pressed={tool === 'select'} onClick={() => { setTool('select'); root.current.focus(); }}><MousePointer2 size={16} /><kbd aria-hidden="true">V</kbd></button>
-      <button aria-label="Herramienta de mano" title="Mover mapa · H · Mantén Espacio" aria-pressed={tool === 'hand'} onClick={() => { setTool('hand'); root.current.focus(); }}><Hand size={16} /><kbd aria-hidden="true">H</kbd></button>
-      <button aria-label="Herramienta de comentarios" title="Comentar · C" aria-pressed={tool === 'comment'} onClick={() => { setTool(current => current === 'comment' ? 'select' : 'comment'); root.current.focus(); }}><MessageCircle size={16} /><kbd aria-hidden="true">C</kbd>{comments.some(c => !c.resolved) && <b className="comment-count">{comments.filter(c => !c.resolved).length}</b>}</button></div><i />
-      <button title="Alejar (−)" aria-label="Alejar" disabled={camera.zoom <= .15} onClick={() => zoomAt(cameraRef.current.zoom / 1.2)}><span aria-hidden="true">−</span></button>
-      <button className="zoom-value" aria-label={`Zoom ${Math.round(camera.zoom * 100)}%. Opciones de zoom`} aria-expanded={navigationMenu === 'zoom'} aria-controls="canvas-zoom-options" onClick={() => setNavigationMenu(menu => menu === 'zoom' ? null : 'zoom')}><span ref={zoomLabel}>{Math.round(camera.zoom * 100)}</span>%<span aria-hidden="true">▾</span></button>
-      <button title="Acercar (+)" aria-label="Acercar" disabled={camera.zoom >= 1.8} onClick={() => zoomAt(cameraRef.current.zoom * 1.2)}><span aria-hidden="true">+</span></button><i />
-      <button title={`Ajustar todos los paneles · ${formatBinding(bindings?.['fit-all'])}`} aria-label="Ajustar todos los paneles" onClick={() => fit()}><LocateFixed size={16} /></button>
-      <button className="view-toggle" title="Minimapa" aria-label="Mostrar minimapa" aria-pressed={minimap} onClick={toggleMinimap}><MapIcon size={16} /></button>
-      <button title="Gestos y atajos · ?" aria-label="Gestos y atajos del canvas" aria-expanded={navigationMenu === 'help'} aria-controls="canvas-gesture-help" onClick={() => setNavigationMenu(menu => menu === 'help' ? null : 'help')}><span aria-hidden="true">?</span></button>
+    {!focused && <><div ref={navFit} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas" onKeyDown={roveToolbar}>
+      <div className="nav-tools" role="radiogroup" aria-label="Herramientas del canvas">{[['select', 'Herramienta de selección', 'Seleccionar', 'V', MousePointer2], ['hand', 'Herramienta de mano', 'Mover el mapa · mantén Espacio', 'H', Hand], ['comment', 'Herramienta de comentarios', 'Comentar', 'C', MessageCircle]].map(([id, label, name, key, Icon]) => {
+        const open = id === 'comment' ? comments.filter(c => !c.resolved).length : 0;
+        return <button key={id} type="button" role="radio" className={`nav-tool${id === 'hand' ? ' nav-extra' : ''}`} aria-label={open ? `${label}, ${open} sin resolver` : label} aria-checked={tool === id} onClick={() => { setTool(current => id === 'comment' && current === 'comment' ? 'select' : id); root.current.focus(); }}><Icon size={16} />{open > 0 && <b className="comment-count" aria-hidden="true">{formatCount(open)}</b>}<BarTip kbd={key}>{name}</BarTip></button>;
+      })}</div><i aria-hidden="true" />
+      <button type="button" className="nav-step" aria-label="Alejar" disabled={camera.zoom <= .15} onClick={() => zoomAt(cameraRef.current.zoom / 1.2)}><MinusIcon size={16} /><BarTip kbd="−">Alejar</BarTip></button>
+      <button type="button" className="zoom-value" aria-label={`Zoom ${Math.round(camera.zoom * 100)}%. Opciones de zoom`} aria-expanded={navigationMenu === 'zoom'} aria-controls="canvas-zoom-options" onClick={() => setNavigationMenu(menu => menu === 'zoom' ? null : 'zoom')}><span ref={zoomLabel}>{Math.round(camera.zoom * 100)}</span>{' '}%</button>
+      <button type="button" className="nav-step" aria-label="Acercar" disabled={camera.zoom >= 1.8} onClick={() => zoomAt(cameraRef.current.zoom * 1.2)}><PlusIcon size={16} /><BarTip kbd="+">Acercar</BarTip></button><i aria-hidden="true" />
+      <button type="button" aria-label="Ajustar todos los paneles" onClick={() => fit()}><LocateFixed size={16} /><BarTip kbd={formatBinding(bindings?.['fit-all'])}>Ajustar todos los paneles</BarTip></button>
+      <button type="button" className="view-toggle" aria-label="Mostrar minimapa" aria-pressed={minimap} onClick={toggleMinimap}><MapIcon size={16} /><BarTip>{minimap ? 'Ocultar minimapa' : 'Mostrar minimapa'}</BarTip></button>
+      <button type="button" className="nav-extra" aria-label="Gestos y atajos del canvas" aria-expanded={navigationMenu === 'help'} aria-controls="canvas-gesture-help" onClick={() => setNavigationMenu(menu => menu === 'help' ? null : 'help')}><HelpIcon size={16} /><BarTip kbd="?" end>Gestos y atajos</BarTip></button>
     </div>
     {navigationMenu && <div className="canvas-popover" id={navigationMenu === 'zoom' ? 'canvas-zoom-options' : 'canvas-gesture-help'} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setNavigationMenu(null); root.current.querySelector(`[aria-controls="${e.currentTarget.id}"]`)?.focus(); } }}>
       <div className="canvas-popover-heading"><strong>{navigationMenu === 'zoom' ? 'Vista del canvas' : 'Muévete por tu espacio'}</strong><button aria-label="Cerrar controles del canvas" onClick={() => setNavigationMenu(null)}><X size={14} /></button></div>

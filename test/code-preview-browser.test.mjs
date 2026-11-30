@@ -100,13 +100,15 @@ test('el tema elegido se aplica a Monaco en editor y diff y queda persistido', a
     const el = document.querySelector('.rp-preview .monaco-editor-background');
     return el && getComputedStyle(el).backgroundColor === color;
   }, color);
+  const labels = { dark: 'Oscuro', light: 'Claro', contrast: 'Alto contraste' };
+  const choose = async theme => { await selector.click(); await page.getByRole('option', { name: labels[theme] }).click(); };
   for (const [theme, color] of [['light', 'rgb(255, 255, 255)'], ['contrast', 'rgb(0, 0, 0)'], ['dark', 'rgb(30, 30, 30)']]) {
-    await selector.selectOption(theme);
+    await choose(theme);
     assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), theme);
     assert.equal(await page.evaluate(() => localStorage.getItem('phantom.code-preview.theme')), theme);
     await background(color);
   }
-  await selector.selectOption('light');
+  await choose('light');
   await page.evaluate(() => window.mountPreview('diff', 'src/long.js'));
   await page.locator('.code-diff[data-engine="monaco"] .monaco-diff-editor').waitFor();
   assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), 'light');
@@ -114,7 +116,7 @@ test('el tema elegido se aplica a Monaco en editor y diff y queda persistido', a
   await page.evaluate(() => window.mountPreview('editor', 'src/sample.js'));
   await page.locator('.code-editor[data-engine="monaco"] .view-lines').waitFor();
   assert.equal(await page.locator('.rp-preview').getAttribute('data-theme'), 'light');
-  assert.equal(await selector.inputValue(), 'light');
+  assert.equal(await selector.innerText(), 'Claro');
 });
 
 test('Markdown abre renderizado y conmuta a código y de vuelta', async t => {

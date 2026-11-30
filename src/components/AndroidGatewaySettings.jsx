@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Group, Row, TextRow, Switch } from './PluginPrimitives.jsx';
 import PhoneQr from './PhoneQr.jsx';
+import Select from './Select.jsx';
 import MobileSettings from './MobileSettings.jsx';
 import { buildAppPairingPayload } from '../phone-pairing.mjs';
 import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, nodeControlActions, projectActions, projectGroups, chatActions, chatControlActions, profileGrants, fullGrants, sameGrants } from '../phone-permissions.mjs';
@@ -195,7 +196,7 @@ export default function AndroidGatewaySettings({ workspace, api }) {
     {!status ? <p className="st-note" role="status">Consultando…</p> : <>
       {status.node.error && <p className="st-error" role="alert">{status.node.error}</p>}
         <Group>
-        <Row label="Red" hint={!status.interfaces.length && 'No se detecta una red local.'}><select className="st-select" aria-label="Red" value={address} disabled={changing || status.processAlive} onChange={e => { networkEdited.current = true; setAddress(e.target.value); }}><option value="">Elige una red</option>{status.interfaces.map(item => <option key={`${item.name}:${item.address}`} value={item.address}>{item.name} · {item.address}</option>)}</select></Row>
+        <Row label="Red" hint={!status.interfaces.length && 'No se detecta una red local.'}><Select aria-label="Red" value={address} disabled={changing || status.processAlive} onChange={v => { networkEdited.current = true; setAddress(v); }} options={[{ value: '', label: 'Elige una red' }, ...status.interfaces.map(item => ({ value: item.address, label: `${item.name} · ${item.address}` }))]} /></Row>
         <Row label="Puerto (0 = automático)"><input className="st-input" aria-label="Puerto (0 = automático)" type="number" min="0" max="65535" step="1" value={port} disabled={changing || status.processAlive} onChange={e => { networkEdited.current = true; setPort(e.target.value); }} /></Row>
         {!validPort && <p className="st-error" role="alert">El puerto debe ser 0 (automático) o un entero entre 1024 y 65535.</p>}
         {status.processAlive && <Row label="Desactivar gateway"><button className="st-btn is-danger" disabled={changing} onClick={() => run(() => api('android.stop', {}))}>Desactivar gateway</button></Row>}

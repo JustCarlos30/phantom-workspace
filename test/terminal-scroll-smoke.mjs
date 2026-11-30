@@ -27,7 +27,7 @@ try {
   await page.waitForSelector('.app-shell');
   hostPid = (await invoke('system.info')).pid;
   const workspace = await invoke('workspace.open', { path: temp });
-  await page.locator('.create-dock').getByRole('button', { name: 'Terminal', exact: true }).click();
+  await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click();
   await page.locator('.status-dot.running').waitFor();
   const session = (await invoke('terminal.list', { workspaceId: workspace.id }))[0];
   const screen = page.locator('.terminal-host .xterm-screen');

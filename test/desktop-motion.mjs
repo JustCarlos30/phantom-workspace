@@ -112,7 +112,8 @@ try {
       return animate.call(this, frames, options);
     };
   });
-  await page.locator('.create-dock').getByRole('button', { name: 'Herramientas' }).click();
+  await page.locator('.create-dock').getByRole('button', { name: 'Más', exact: true }).click();
+  await page.locator('.dock-more-menu').getByRole('menuitem', { name: 'Todas las herramientas', exact: true }).click();
   await page.locator('.tool-picker').waitFor();
   await page.locator('.tool-picker').getByRole('button', { name: 'Cerrar herramientas' }).click();
   await page.locator('.tool-picker').waitFor({ state: 'detached' });
@@ -134,7 +135,8 @@ try {
   await page.locator('.tw-voice').waitFor({ state: 'detached' });
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('.create-dock').getByRole('button', { name: 'Herramientas' }).click();
+  await page.locator('.create-dock').getByRole('button', { name: 'Más', exact: true }).click();
+  await page.locator('.dock-more-menu').getByRole('menuitem', { name: 'Todas las herramientas', exact: true }).click();
   await page.locator('.tool-picker').waitFor();
   await page.locator('.tool-picker').getByRole('button', { name: 'Cerrar herramientas' }).click();
   await page.locator('.tool-picker').waitFor({ state: 'detached' });

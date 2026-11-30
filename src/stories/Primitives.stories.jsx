@@ -4,6 +4,7 @@ import { CopyButton } from '../components/CopyButton';
 import * as P from '../components/PluginPrimitives';
 import { Button as ToolButton, Field as ToolField, ErrorNotice as ToolError, DataView as ToolData } from '../components/ToolPanels';
 import { Presence, PresenceGroup } from '../components/Presence';
+import { Select } from '../components/Select.jsx';
 
 export default { title: 'Primitivas', component: EmptyState, parameters: { docs: { description: { component: 'Primitivas reales. ToolPanels y PluginPrimitives mantienen implementaciones distintas; su unificación es una propuesta pendiente.' } } } };
 
@@ -33,4 +34,16 @@ export const Controles = { render: () => {
   </div>;
 } };
 export const Presencia = { render: () => { const [show, setShow] = React.useState(true); return <div className="catalog-page"><button className="button" onClick={() => setShow(!show)}>Alternar presencia</button><Presence show={show}><EmptyState title="Presencia animada" description="Prueba también prefers-reduced-motion." /></Presence><PresenceGroup>{show && <p key="visible">Grupo visible</p>}</PresenceGroup></div>; } };
+export const Desplegable = { render: () => {
+  const [value, setValue] = React.useState('b'), [group, setGroup] = React.useState('');
+  const options = [{ value: 'a', label: 'Primera opción' }, { value: 'b', label: 'Segunda opción', hint: 'Sugerida' }, { value: 'c', label: 'Tercera opción', disabled: true }];
+  const grouped = [{ label: 'Grupo uno', options: [{ value: 'x', label: 'Equis' }] }, { label: 'Grupo dos', options: [{ value: 'y', label: 'Ye' }] }];
+  return <div className="catalog-page">
+    <div className="catalog-row">
+      <div style={{ width: 240 }}><Select aria-label="Desplegable de ejemplo" value={value} onChange={setValue} options={options} /></div>
+      <div style={{ width: 240 }}><Select aria-label="Con grupos" size="sm" value={group} onChange={setGroup} options={grouped} placeholder="Elegir…" /></div>
+      <div style={{ width: 240 }}><Select aria-label="Deshabilitado" value="a" onChange={() => {}} options={options} disabled /></div>
+    </div>
+  </div>;
+} };
 export const TextoLargo = { args: { title: 'No hay resultados para esta consulta particularmente larga que debe conservar su legibilidad', description: 'Prueba los estados en una ventana compacta, con teclado y con movimiento reducido.', size: 'compact' } };

@@ -6,6 +6,7 @@ import { useCodeEngine } from '../hooks/code-engine.mjs';
 import { prettyJson, readingKind } from '../hooks/code-preview.mjs';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { Markdown } from './SkillsMarkdown.jsx';
+import Select from './Select.jsx';
 import '../touched-files.css';
 
 const POLL_MS = 5000;
@@ -440,7 +441,7 @@ export default function TouchedFiles({ node, workspace, api, enabled = true, onC
       <div className="tf-body">
         <div className="tf-browser">
           <label className="tf-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Buscar archivos" placeholder="Buscar archivos…" value={query} onChange={e => setQuery(e.target.value)} /></label>
-          <select className="tf-compact-select" aria-label="Archivo seleccionado" value={filtered.some(item => item.path === selected) ? selected : ''} onChange={e => setSelected(e.target.value)}><option value="" disabled>{filtered.length ? 'Seleccionar archivo' : 'Sin resultados'}</option>{filtered.map(item => <option key={item.path} value={item.path}>{item.path}</option>)}</select>
+          <div className="tf-compact-select"><Select aria-label="Archivo seleccionado" value={filtered.some(item => item.path === selected) ? selected : ''} onChange={setSelected} placeholder={filtered.length ? 'Seleccionar archivo' : 'Sin resultados'} searchable={false} options={filtered.map(item => ({ value: item.path, label: item.path }))} /></div>
           <div ref={list} className="tf-list" data-tf-scroll="list" aria-label="Archivos cambiados">
           {filteredGroups.map(group => <section key={group.folder} className="tf-group">
             <h4>{group.folder || 'Raíz'}</h4>

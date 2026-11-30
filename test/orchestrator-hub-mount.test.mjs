@@ -59,6 +59,15 @@ test('«Ahora» del dock es el único contador global: sin rail-attention ni cam
   assert.match(app, /if \(id === 'next-attention'\)/);
 });
 
+test('el dock es una barra: estado, «Nueva sesión», lo que se coloca en el mapa y los hubs, recorrible con flechas', () => {
+  assert.match(app, /<div key="create-dock" ref=\{dockFit\} role="toolbar" aria-label="Crear panel" onKeyDown=\{roveToolbar\}/);
+  assert.match(app, /className="dock-action dock-primary" data-type="terminal" aria-label="Nueva sesión"/);
+  assert.match(app, /<span className="dock-group" role="group" aria-label="Colocar en el mapa">/);
+  assert.match(app, /<span className="dock-group" role="group" aria-label="Hubs del proyecto">/);
+  assert.match(app, /className="dock-action dock-hub dock-more" disabled=\{!!busy\} aria-label="Más" aria-haspopup="menu" aria-expanded=\{dockMore\}/);
+  assert.match(app, /className="dock-more-menu" role="menu" aria-label="Más hubs" onKeyDown=\{dockMenuKeys\}/);
+});
+
 test('los avisos de escritorio usan la navegación entre proyectos, sin esperas fijas', () => {
   assert.match(app, /event\.type === 'desktop\.notification'/);
   assert.match(app, /navigation\.go\(\{ workspaceId: event\.workspaceId, panel: \['branches'\] \}\)/);

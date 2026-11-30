@@ -28,8 +28,8 @@ before(async () => {
   fixture = join(dir, 'fixture.html');
   const links = sheets.map(href => `<link rel="stylesheet" href="${href}">`).join('');
   await writeFile(fixture, `<!doctype html><html><head><meta charset="utf-8">${links}</head><body>
-<div class="app-shell"><div class="activity-dock"><div class="dock-main">
-<button class="dock-action dock-primary" type="button"><span>Nueva sesión</span><kbd class="dock-kbd">Ctrl+Shift+T</kbd></button>
+<div class="app-shell"><div class="create-dock activity-dock" role="toolbar" aria-label="Crear panel"><div class="dock-main">
+<button class="dock-action dock-primary" type="button" aria-label="Nueva sesión"><svg width="16" height="16" aria-hidden="true"></svg><span>Nueva sesión</span><kbd class="dock-kbd" aria-hidden="true">Ctrl+Shift+T</kbd></button>
 </div></div></div></body></html>`);
 });
 
@@ -89,6 +89,20 @@ test('Ctrl+Shift+T sobre el botón primario conserva contraste WCAG AA en reposo
     const { ink, background } = await measure(page);
     const ratio = contrast(ink, background);
     assert.ok(ratio >= MIN_RATIO, `contraste ${ratio.toFixed(2)}:1 < ${MIN_RATIO}:1`);
+  } finally {
+    await context.close();
+  }
+});
+
+test('ocupado, el primario pasa a plano gris y el atajo conserva contraste WCAG AA (tema oscuro)', async () => {
+  const { context, page } = await openFixture();
+  try {
+    await page.evaluate(() => { document.querySelector('.dock-primary').disabled = true; });
+    await page.waitForTimeout(300);
+    const { ink, background } = await measure(page);
+    const ratio = contrast(ink, background);
+    assert.ok(ratio >= MIN_RATIO, `contraste ${ratio.toFixed(2)}:1 < ${MIN_RATIO}:1`);
+    assert.ok(Math.max(...background) < 64, 'ocupado ya no es el relleno claro del primario');
   } finally {
     await context.close();
   }

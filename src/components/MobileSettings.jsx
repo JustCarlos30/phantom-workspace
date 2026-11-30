@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Group, Row, TextRow } from './PluginPrimitives.jsx';
 import PhoneQr from './PhoneQr.jsx';
+import Select from './Select.jsx';
 import { buildBrowserPairingUrl } from '../phone-pairing.mjs';
 
 export default function MobileSettings({ embedded, ...props }) {
@@ -68,7 +69,7 @@ function BrowserSettings({ workspace, api }) {
     {pairing && status?.enabled && status.workspaceId === workspace?.id && expiresAt > time && <div className="st-phone-link"><PhoneQr text={buildBrowserPairingUrl(status.url, pairing.code)} /><p className="st-note" role="status">Caduca en {Math.max(0, Math.ceil((expiresAt - time) / 1000))} s</p><p className="st-note">Escanéalo con la cámara y compara el código de seis dígitos antes de pulsar Vincular en el escritorio. El navegador avisará del certificado: comprueba que la huella termina en {status.tls?.fingerprint?.slice(-8)}</p></div>}
     {status?.enabled && <details className="st-details"><summary>Sin cámara</summary><Group><TextRow label="Dirección móvil" readOnly mono value={status.url || ''}><button className="st-btn" disabled={busy} onClick={() => run(() => copy(status.url))}>Copiar dirección</button></TextRow>{status.workspaceId === workspace?.id && expiresAt > time && <TextRow label="Código para vincular" readOnly mono value={pairing.code}><button className="st-btn" disabled={busy} onClick={() => run(() => copy(pairing.code))}>Copiar código</button></TextRow>}</Group></details>}
     {status?.interfaces.length > 1 && <details className="st-details"><summary>Red y puerto</summary><Group>
-          <Row label="Red"><select className="st-select" aria-label="Red del navegador" disabled={busy || status.enabled} value={address} onChange={e => setAddress(e.target.value)}>{status.interfaces.map(item => <option key={item.address} value={item.address}>{item.name} · {item.address}</option>)}</select></Row>
+          <Row label="Red"><Select aria-label="Red del navegador" disabled={busy || status.enabled} value={address} onChange={setAddress} options={status.interfaces.map(item => ({ value: item.address, label: `${item.name} · ${item.address}` }))} /></Row>
           <Row label="Puerto (0 = automático)"><input className="st-input" aria-label="Puerto del navegador" type="number" min="0" max="65535" step="1" disabled={busy || status.enabled} value={port} onChange={e => setPort(e.target.value)} /></Row>
     </Group></details>}
     {status?.enabled && <Group title="Dispositivos vinculados">

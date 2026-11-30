@@ -212,8 +212,20 @@ const materials = async () => {
     const art = getComputedStyle(document.querySelector('.canvas-region'), '::before');
     if (art.backgroundImage === 'none' || Number(art.opacity) <= 0 || Number(getComputedStyle(canvas).zIndex) <= Number(art.zIndex)) bad.push('environmental art missing or above workplanes');
     if (document.querySelectorAll('[data-identity]').length !== 1) bad.push('scene identity must appear once');
-    for (const el of document.querySelectorAll('.project-rail,.canvas-navigation,.activity-dock,.inspector-host,.phantom-chat,.context-menu-panel,.pc-models')) {
+    for (const el of document.querySelectorAll('.project-rail,.inspector-host,.phantom-chat,.context-menu-panel,.pc-models')) {
       if (el.getClientRects().length) objectMaterial(el);
+    }
+    // Barras del lienzo (2026-11-30): opaque --surface, hairline drawn inset plus the floating shadow, no border and no masked ring.
+    for (const el of document.querySelectorAll('.canvas-navigation,.activity-dock')) {
+      if (!el.getClientRects().length) continue;
+      const s = getComputedStyle(el), probe = document.createElement('i'); el.append(probe);
+      probe.style.backgroundColor = 'var(--surface)'; probe.style.boxShadow = 'inset 0 0 0 1px var(--hairline), var(--shadow-chrome)';
+      const expected = getComputedStyle(probe);
+      if (s.backgroundColor !== expected.backgroundColor || alpha(s.backgroundColor) !== 255) bad.push(`canvas bar lost its opaque surface ${el.className}`);
+      if (s.boxShadow !== expected.boxShadow) bad.push(`canvas bar lost its inset hairline and floating shadow ${el.className}`);
+      if (['Top', 'Right', 'Bottom', 'Left'].some(side => s[`border${side}Width`] !== '0px')) bad.push(`canvas bar draws a border ${el.className}`);
+      if (!['none', 'normal'].includes(getComputedStyle(el, '::before').content)) bad.push(`canvas bar takes the masked ring ${el.className}`);
+      probe.remove();
     }
     for (const el of document.querySelectorAll('.rail-panel-row.selected')) {
       const style = getComputedStyle(el), probe = document.createElement('span'); el.append(probe);
@@ -221,7 +233,7 @@ const materials = async () => {
       if (style.backgroundColor !== getComputedStyle(probe).backgroundColor || style.color !== getComputedStyle(probe).color) bad.push('rail selection lost neutral plane/ink');
       probe.remove();
     }
-    for (const el of document.querySelectorAll('.dock-action.active,.canvas-navigation button[aria-pressed="true"]:not(.view-toggle,.phantom-launcher),.pc-send:not(:disabled):not(.is-stop),.pd-tabs button[aria-selected="true"]')) {
+    for (const el of document.querySelectorAll('.pc-send:not(:disabled):not(.is-stop)')) {
       if (!el.getClientRects().length) continue;
       const style = getComputedStyle(el);
       const probe = document.createElement('span'); el.append(probe);
@@ -230,9 +242,13 @@ const materials = async () => {
       if (style.backgroundColor !== expected.backgroundColor || style.color !== expected.color) bad.push(`active key lost solid light fill/dark ink: ${el.className}`);
       probe.remove();
     }
-    for (const el of document.querySelectorAll('.pc-modes button[aria-checked="true"]')) {
-      const probe = document.createElement('span'); el.append(probe); probe.style.backgroundColor = 'var(--on)';
-      if (getComputedStyle(el).backgroundColor !== getComputedStyle(probe).backgroundColor) bad.push('interface segment lost solid light fill');
+    // A mode that is on (canvas tool, minimap, segmented option) is a grey plane with full ink, never white.
+    for (const el of document.querySelectorAll('.canvas-navigation button:is([aria-checked="true"], [aria-pressed="true"]),.pd-tabs button[aria-selected="true"],.pc-modes button[aria-checked="true"]')) {
+      if (!el.getClientRects().length || el.matches(':hover, :active')) continue;
+      const style = getComputedStyle(el), probe = document.createElement('span'); el.append(probe);
+      probe.style.backgroundColor = 'var(--surface-3)'; probe.style.color = 'var(--ink)';
+      const expected = getComputedStyle(probe);
+      if (style.backgroundColor !== expected.backgroundColor || style.color !== expected.color) bad.push(`mode that is on lost its grey plane/ink: ${el.className}`);
       probe.remove();
     }
     return { bad, reading, focusGeometry };

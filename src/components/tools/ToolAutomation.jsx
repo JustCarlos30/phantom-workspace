@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, Check, Play, Square, Trash2 } from 'lucide-react';
 import EmptyState from '../EmptyState.jsx';
+import Select from '../Select.jsx';
 import { envView } from '../../hooks/env-view.mjs';
 import { Button, Field, useOperation, useResource, ErrorNotice, DataView, ResourceState, Section, OperationState, Refresh, itemsOf, textValue, statusLabel, hostOf, json, useToolEvents } from '../ToolPanels.jsx';
 
@@ -81,7 +82,7 @@ export function Playground({ workspace, api, notify, node }) {
   const events = useToolEvents(workspace.id, resource.reload), op = useOperation(notify);
   const [runtime, setRuntime] = useState(node?.data?.runtime || 'node');
   const [code, setCode] = useState(node?.data?.code || 'console.log("Hola, workspace");');
-  return <><Section title="Ejecutar código"><form className="tw-form" onSubmit={e => { e.preventDefault(); op.run(async () => { if (!code.trim()) throw new Error('Escribe código antes de ejecutar.'); await api('playground.run', { workspaceId: workspace.id, runtime, code }); resource.reload(); }, 'En marcha'); }}><Field label="Lenguaje"><select value={runtime} onChange={e => setRuntime(e.target.value)}><option value="node">Node</option><option value="python">Python</option><option value="shell">Shell</option></select></Field><Field label="Código"><textarea rows={12} spellCheck={false} className="tw-code-input" value={code} onChange={e => setCode(e.target.value)} required /></Field><Button type="submit" tone="primary" icon={Play} disabled={op.busy}>Ejecutar</Button></form><OperationState op={op} /></Section><Runs resource={resource} events={events} api={api} workspace={workspace} family="playground" op={op} /></>;
+  return <><Section title="Ejecutar código"><form className="tw-form" onSubmit={e => { e.preventDefault(); op.run(async () => { if (!code.trim()) throw new Error('Escribe código antes de ejecutar.'); await api('playground.run', { workspaceId: workspace.id, runtime, code }); resource.reload(); }, 'En marcha'); }}><Field label="Lenguaje"><Select value={runtime} onChange={setRuntime} options={[{ value: 'node', label: 'Node' }, { value: 'python', label: 'Python' }, { value: 'shell', label: 'Shell' }]} /></Field><Field label="Código"><textarea rows={12} spellCheck={false} className="tw-code-input" value={code} onChange={e => setCode(e.target.value)} required /></Field><Button type="submit" tone="primary" icon={Play} disabled={op.busy}>Ejecutar</Button></form><OperationState op={op} /></Section><Runs resource={resource} events={events} api={api} workspace={workspace} family="playground" op={op} /></>;
 }
 
 const ACTIONS = [['goto', 'Ir a'], ['click', 'Clic'], ['fill', 'Escribir'], ['screenshot', 'Captura'], ['wait', 'Esperar']];
@@ -96,9 +97,9 @@ export function Playwright({ workspace, api, notify, node, onOpenPanel }) {
       await api('automation.start', { workspaceId: workspace.id, url: parsed.href, mode, actions }); resource.reload();
     }, 'En marcha'); }}>
       <Field label="URL"><input type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" /></Field>
-      <Field label="Dónde se ejecuta"><select value={mode} onChange={e => setMode(e.target.value)}><option value="integrated">En un panel</option><option value="isolated">Sin ventana (se graba)</option></select></Field>
+      <Field label="Dónde se ejecuta"><Select value={mode} onChange={setMode} options={[{ value: 'integrated', label: 'En un panel' }, { value: 'isolated', label: 'Sin ventana (se graba)' }]} /></Field>
       {actions.map((action, index) => <fieldset className="tw-action-editor" key={index}><legend>Acción {index + 1}</legend>
-        <Field label="Tipo"><select value={action.type} onChange={e => { const type = e.target.value; setActions(old => old.map((a, i) => i === index ? { type, ...(type === 'fill' ? { value: '' } : type === 'wait' ? { milliseconds: 500 } : {}) } : a)); }}>{ACTIONS.map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select></Field>
+        <Field label="Tipo"><Select value={action.type} onChange={type => { setActions(old => old.map((a, i) => i === index ? { type, ...(type === 'fill' ? { value: '' } : type === 'wait' ? { milliseconds: 500 } : {}) } : a)); }} options={ACTIONS.map(([type, label]) => ({ value: type, label }))} /></Field>
         {action.type === 'goto' && <Field label="URL"><input type="url" value={action.url || ''} required onChange={e => update(index, { url: e.target.value })} /></Field>}
         {['click', 'fill'].includes(action.type) && <Field label="Selector"><input required value={action.selector || ''} onChange={e => update(index, { selector: e.target.value })} /></Field>}
         {action.type === 'fill' && <Field label="Texto"><input value={action.value || ''} onChange={e => update(index, { value: e.target.value })} /></Field>}

@@ -46,7 +46,7 @@ async function poll(fn) {
 }
 async function layout() {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight), false, 'No document overflow');
-  const dock = await page.locator('.dock-main').boundingBox();
+  const dock = await page.locator('.create-dock').boundingBox();
   const zoom = await page.locator('.canvas-navigation').boundingBox();
   const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   for (const box of [dock, zoom]) {

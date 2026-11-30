@@ -9,8 +9,7 @@
 .app-shell [data-type="zone"] { --type: var(--c-lilac); }
 
 /* ---------- Concentric radii: a control inside a bar is the bar's radius less its inset ---------- */
-.app-shell :is(.workspace-header, .canvas-navigation) { --r-group: calc(var(--r-isle) - (var(--bar) - var(--control-size)) / 2); }
-.app-shell .activity-dock { --r-group: calc(var(--dock-h) / 2 - var(--dock-pad)); }
+.app-shell .workspace-header { --r-group: calc(var(--r-isle) - (var(--bar) - var(--control-size)) / 2); }
 
 /* ---------- Top bar: one pill; identity and controls are groups inside it ---------- */
 .app-shell :is(.workspace-header, .focus-return) { border-radius: var(--r-isle); }
@@ -30,70 +29,152 @@
 .app-shell .header-controls .oh-button { min-height: var(--control-size); border-radius: var(--r-group); background: transparent; }
 .app-shell .header-controls .oh-button:is(:hover, :focus-visible, :active, [aria-pressed="true"]) { background: var(--fill-2); }
 
-/* ---------- Canvas navigation: one capsule; only the active tool is filled ---------- */
-.app-shell .canvas-navigation { height: var(--bar); padding: 0 4px; gap: 2px; border-radius: var(--r-isle); }
-.app-shell .canvas-navigation > button { display: grid; place-items: center; }
-/* Groups are separated by space; a rule would be one more edge in the pill. */
-.app-shell .canvas-navigation > i { width: 8px; height: 0; margin: 0; background: none; transition: none; }
-/* The tool segment draws no track of its own: it shares the capsule. */
-.app-shell .canvas-navigation .control-segmented { height: var(--control-size); padding: 0 2px; background: none; }
-.app-shell .canvas-navigation .control-segmented > button { height: var(--control-size); border-radius: var(--r-group); }
-.app-shell .canvas-navigation .control-segmented > button::after { inset: calc((var(--control-size) - var(--target)) / 2) 0; }
-.app-shell .canvas-navigation .control-segmented > button:not([aria-pressed="true"]):is(:hover, :focus-visible, :active):not(:disabled) { background: var(--fill-2); color: var(--ink); }
-/* With room, each tool shows its key beside the glyph; tighter fits drop it. */
-.app-shell .canvas-navigation[data-fit="full"] .control-segmented button { grid-auto-flow: column; gap: 6px; }
-.app-shell .canvas-navigation .control-segmented kbd { min-width: 0; height: auto; padding: 0; background: none; color: inherit; font: var(--t-micro); opacity: .6; }
-.app-shell .canvas-navigation:not([data-fit="full"]) .control-segmented kbd { display: none; }
-
-/* ---------- Dock: one row. Activity reads on the left, creation on the right ---------- */
-.app-shell .activity-dock { flex-direction: row; align-items: center; gap: var(--dock-gap); height: var(--dock-h); padding: var(--dock-pad); border-radius: var(--r-pill); overflow: visible; }
-/* «Ahora» is the one global count: it stays in the dock at every rail state and width. */
-.app-shell .activity-dock .activity-strip { display: flex; min-height: 0; padding: 0; gap: 2px; }
-.app-shell .activity-dock .activity-strip button { height: var(--dock-control-size); min-height: var(--dock-control-size); padding: 0 12px; border-radius: var(--r-group); font: var(--t-support); }
-.app-shell .activity-dock .activity-strip button:is(:focus-visible, [aria-expanded="true"]) { background: var(--fill-2); color: var(--ink); }
-/* Creation keys are glyphs on the dock, a group of their own beside the readings. */
-.app-shell .activity-dock .dock-main { height: auto; min-width: 0; margin-left: 0; padding: 0; gap: var(--dock-gap); overflow: visible; justify-content: safe center; scrollbar-width: none; }
-.app-shell .activity-dock .dock-main .dock-action {
-  width: var(--dock-control-size); min-width: var(--dock-control-size); height: var(--dock-control-size); padding: 0; border-radius: 50%;
-  background: transparent; color: var(--muted); box-shadow: none;
+/* =====================================================================
+   Sistema v3 en producción · barras del lienzo (2026-11-30)
+   One recipe for the creation dock (.activity-dock) and the canvas
+   navigation (.canvas-navigation), ported from design-system/v3/dock.css.
+   Box: 40 = 32px controls + 4px padding. Radius: --r-obj outside, --r-ctl
+   inside (10 − 4). Edge: hairline drawn with an inset box-shadow, so it adds
+   no height and no border. Shadow: --shadow-chrome, the floating one.
+   Colour lives only in the status dot.
+   ===================================================================== */
+.app-shell :is(.activity-dock, .canvas-navigation) {
+  box-sizing: border-box; display: flex; align-items: center; gap: 4px;
+  height: 40px; padding: 4px; border: 0; border-radius: var(--r-obj);
+  background: var(--surface); background-image: none; color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-chrome);
+  font: var(--t-control); white-space: nowrap; overflow: visible;
 }
-.app-shell .activity-dock .dock-main .dock-action svg { width: var(--glyph-primary); height: var(--glyph-primary); color: inherit; }
-.app-shell .activity-dock .dock-main .dock-action > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.app-shell .activity-dock .dock-main .dock-action:not(.dock-primary):is(:hover, :focus-visible, :active, .active, [aria-expanded="true"]):not(:disabled) { background-color: var(--fill-2); background-clip: content-box; color: var(--ink); }
-.app-shell .activity-dock .dock-main .dock-action:disabled { background: transparent; color: var(--ink-3); opacity: 1; }
-.app-shell .activity-dock .dock-main .dock-action.dock-primary { flex-direction: row; width: auto; padding: 0 18px; gap: 8px; border-radius: var(--r-group); background: var(--primary); color: var(--primary-ink); }
-.app-shell .activity-dock .dock-main .dock-action.dock-primary > span { display: inline; position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-.app-shell .activity-dock .dock-main .dock-action.dock-primary:hover:not(:disabled) { background-color: var(--primary-hover); background-clip: border-box; color: var(--primary-ink); }
-.app-shell .activity-dock .dock-main .dock-action.dock-primary:active:not(:disabled) { background-color: var(--primary-press); background-clip: border-box; }
-.app-shell .activity-dock .dock-main .dock-action.dock-primary:disabled { background-color: var(--control-fill); color: var(--ink-3); opacity: 1; }
-.app-shell .activity-dock .dock-main .dock-action.dock-primary .dock-kbd { padding: 0; background: none; color: var(--primary-ink); opacity: 1; }
-/* Hubs (hubs.css) are the same glyph keys here. */
-.app-shell .activity-dock .dock-main button.dock-action.dock-hub { width: var(--dock-control-size); min-width: var(--dock-control-size); height: var(--dock-control-size); padding: 0; border-radius: 50%; background: transparent; color: var(--muted); justify-content: center; }
-.app-shell .activity-dock .dock-main button.dock-action.dock-hub > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.app-shell .activity-dock .dock-main button.dock-action.dock-hub svg { width: var(--glyph-primary); height: var(--glyph-primary); color: inherit; }
-.app-shell .activity-dock .dock-main button.dock-action.dock-hub:is(:hover, :focus-visible, :active, [aria-expanded="true"]):not(:disabled) { background-color: var(--fill-2); background-clip: content-box; color: var(--ink); }
-.app-shell .activity-dock .dock-main button.dock-action.dock-hub:disabled { color: var(--ink-3); }
-.app-shell .activity-dock .dock-main button:focus-visible { outline-offset: calc(-1 * var(--focus-offset)); }
-.app-shell .activity-dock .dock-main > i { display: none; }
+.app-shell .activity-dock.activity-open { z-index: 46; }
+.app-shell :is(.activity-dock, .canvas-navigation, .dock-main, .dock-group, .nav-tools) > * { flex: none; }
+.app-shell :is(.dock-main, .dock-group, .nav-tools) {
+  display: flex; align-items: center; gap: 4px; height: auto; min-width: 0; margin: 0; padding: 0;
+  border: 0; background: none; box-shadow: none;
+}
+/* Separators are the 16px hairlines of styles.css (.dock-main > i, .canvas-navigation > i). */
+
+/* Every control is a 32px ghost button (boton-produccion.md, «Fantasma»). */
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]) {
+  position: relative; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
+  width: auto; min-width: 32px; height: 32px; min-height: 32px; padding: 0 12px;
+  border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); box-shadow: none; opacity: 1;
+  font: var(--t-control); white-space: nowrap; cursor: pointer;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]) > svg { flex: none; width: 16px; height: 16px; color: inherit; }
+/* The hit area reaches --target (40px, 44px with a coarse pointer) without changing the 32px key. */
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"])::after { content: ""; position: absolute; inset: calc((32px - var(--target)) / 2) 0; }
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]):hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]):active:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+/* On (the tool, the minimap, an open tray or menu): a grey plane, never white. */
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]):is([aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"]) { background: var(--surface-3); color: var(--ink); }
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]):disabled { background: transparent; opacity: .45; cursor: not-allowed; }
+/* Soft focus: edge and halo drawn with box-shadow, no border added. */
+.app-shell :is(.activity-dock, .canvas-navigation) button:not([role="menuitem"]):focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
+/* Icon-only controls are 32 × 32. */
+.app-shell .activity-dock :is(.dock-group > .dock-action:not(.dock-hub), .dock-more),
+.app-shell .canvas-navigation button:is(.nav-tool, .nav-step),
+.app-shell .canvas-navigation > button:not(.zoom-value) { width: 32px; padding: 0; }
+
+/* «Nueva sesión»: the only filled key, 32px, with its shortcut inside in mono. */
+.app-shell .activity-dock .dock-action.dock-primary { height: 32px; padding: 0 12px 0 10px; gap: 8px; border-radius: var(--r-ctl); background: var(--primary); color: var(--primary-ink); }
+.app-shell .activity-dock .dock-action.dock-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-ink); }
+.app-shell .activity-dock .dock-action.dock-primary:active:not(:disabled) { background: var(--primary-press); color: var(--primary-ink); }
+/* Busy: no longer the one light fill; a grey plane with muted ink. */
+.app-shell .activity-dock .dock-action.dock-primary:disabled { background: var(--surface-3); color: var(--ink-3); opacity: 1; }
+.app-shell .activity-dock .dock-kbd { height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: color-mix(in srgb, var(--primary-ink) 62%, transparent); font: var(--t-micro); font-family: var(--mono); opacity: 1; }
+.app-shell .activity-dock .dock-primary:disabled .dock-kbd { color: inherit; }
+
+/* Hubs: icon and name, the icon one step quieter until it is touched. */
+.app-shell .activity-dock .dock-hub:not(.dock-more) { padding: 0 12px 0 10px; }
+.app-shell .activity-dock button.dock-hub > svg { color: var(--ink-3); transition: color var(--ds-dur-1) var(--ds-ease); }
+.app-shell .activity-dock .dock-hub:is(:hover, :focus-visible, [aria-expanded="true"]) > svg { color: inherit; }
+
+/* ---------- Status: «Te necesitan» ----------
+   One ghost button: dot, count in mono, word and, with room, the first reason
+   after a hairline. Amber only in the dot; lime with a beat while work runs;
+   hollow offline; a hollow dot after the count when a source is stale. */
+.app-shell .activity-dock .activity-strip { display: flex; flex: none; min-width: 0; padding: 0; background: none; }
+.app-shell .activity-dock button.activity-notch { justify-content: flex-start; max-width: none; padding: 0 12px 0 10px; color: var(--muted); }
+.app-shell .activity-dock .activity-notch[data-state="attention"] { color: var(--ink); }
+.app-shell .activity-dock .activity-notch[data-state="loading"] { color: var(--ink-3); }
+.app-shell .activity-dock .activity-notch > strong { font: inherit; }
+.app-shell .activity-dock .activity-notch > :is(.notch-dot, .notch-stale) { box-sizing: border-box; display: block; flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--ink-3); }
+.app-shell .activity-dock .activity-notch[data-state="attention"] > .notch-dot { background: var(--attention); }
+.app-shell .activity-dock .activity-notch[data-state="working"] > .notch-dot { background: var(--working); animation: notch-beat 2s var(--ds-ease) infinite; }
+.app-shell .activity-dock .activity-notch[data-state="loading"] > .notch-dot { animation: notch-beat 2s var(--ds-ease) infinite; }
+.app-shell .activity-dock .activity-notch[data-state="offline"] > .notch-dot,
+.app-shell .activity-dock .activity-notch > .notch-stale { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-3); }
+.app-shell .activity-dock .notch-count { color: var(--ink); font: var(--t-code); font-weight: 500; font-variant-numeric: tabular-nums; }
+.app-shell .activity-dock .notch-lead {
+  overflow: hidden; min-width: 0; max-width: 34ch; padding-left: 8px;
+  background: linear-gradient(var(--hairline), var(--hairline)) left center / 1px 16px no-repeat;
+  color: var(--muted); font: var(--t-support); text-overflow: ellipsis;
+}
+.app-shell .activity-dock .notch-lead time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+@keyframes notch-beat { 50% { opacity: .4; } }
+.app-shell.studio-concentration .activity-dock .notch-dot { animation: none; }
+
+/* ---------- Density (useFitDensity): the bars never scroll, they shed text ----------
+   compact: no reason, hubs icon-only, no zoom steps.
+   tight: also no status word and no shortcut; navigation drops the hand, help and separators. */
+.app-shell .activity-dock[data-fit="compact"] .notch-lead,
+.app-shell .activity-dock[data-fit="tight"] :is(.notch-lead, .activity-notch > strong, .dock-kbd) { display: none; }
+.app-shell .activity-dock:is([data-fit="compact"], [data-fit="tight"]) .dock-hub { width: 32px; padding: 0; }
+.app-shell .activity-dock:is([data-fit="compact"], [data-fit="tight"]) .dock-hub > span:not(.bar-tip) { display: none; }
+.app-shell .activity-dock[data-fit="tight"] .activity-notch { padding: 0 10px; }
+.app-shell .canvas-navigation[data-fit="compact"] .nav-step,
+.app-shell .canvas-navigation[data-fit="tight"] :is(.nav-step, .nav-extra),
+.app-shell .canvas-navigation[data-fit="tight"] > i { display: none; }
+
+/* ---------- Navigation: tools, zoom and view ---------- */
+.app-shell .canvas-navigation button.zoom-value { min-width: 56px; padding: 0 8px; color: var(--ink); font: var(--t-code); font-variant-numeric: tabular-nums; }
+.app-shell .canvas-navigation .nav-tool:has(.comment-count) { width: auto; padding: 0 8px; gap: 4px; }
+.app-shell .canvas-navigation .comment-count { position: static; min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: var(--muted); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- Own label: name and shortcut ----------
+   Shown on hover after 400ms or with focus. display: none at rest, so it never
+   changes the density fit. */
+.bar-tip {
+  position: absolute; bottom: calc(100% + 12px); left: 50%; z-index: 3; display: none; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: var(--r-ctl); background: var(--surface-3); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-chrome); font: var(--t-support); white-space: nowrap; pointer-events: none;
+  transform: translateX(-50%);
+}
+.bar-tip > kbd { height: auto; padding: 0; border-radius: 0; background: none; color: var(--muted); font: var(--t-micro); font-family: var(--mono); }
+.bar-tip--end { right: 0; left: auto; transform: none; }
+.app-shell :is(.activity-dock, .canvas-navigation) button:focus-visible > .bar-tip { display: inline-flex; }
+@media (hover: hover) {
+  .app-shell :is(.activity-dock, .canvas-navigation) button:hover > .bar-tip { display: inline-flex; animation: bar-tip-in var(--ds-dur-1) var(--ds-ease) 400ms backwards; }
+}
+.app-shell :is(.activity-dock, .canvas-navigation) button[aria-expanded="true"] > .bar-tip { display: none; }
+@keyframes bar-tip-in { from { opacity: 0; } }
+
+/* ---------- «Más»: 32px rows; ↑ ↓ walk, Esc closes and returns focus, Tab closes ---------- */
+.app-shell .dock-more-menu { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 2; display: grid; gap: 1px; min-width: 224px; padding: 4px; border-radius: var(--r-obj); pointer-events: auto; }
+.app-shell .dock-more-menu > button { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font: var(--t-control); text-align: left; }
+.app-shell .dock-more-menu > button > svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.app-shell .dock-more-menu > button:hover:not(:disabled) { background: var(--surface-3); }
+.app-shell .dock-more-menu > button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
+.app-shell .dock-more-menu > .menu-separator { margin: 4px -4px; }
 
 /* ---------- Tight shelf: Phantom or the inspector take a column ----------
-   The minimap steps aside (the view tools stay bottom right), and readings
-   and search fold to their glyphs. */
+   The minimap steps aside (the view tools stay bottom right) and search folds
+   to its glyph. */
 @media (max-width: 1700px) {
   .app-shell:is(.phantom-chat-open, .studio-inspector-open) .canvas .canvas-view-controls .canvas-minimap { display: none; }
-  .app-shell:is(.phantom-chat-open, .studio-inspector-open) .activity-dock .activity-summary-action > span,
-  .app-shell:is(.phantom-chat-open, .studio-inspector-open) .activity-dock .notch-stale { display: none; }
   .app-shell:is(.phantom-chat-open, .studio-inspector-open) .search-command > span { display: none; }
   .app-shell:is(.phantom-chat-open, .studio-inspector-open) .search-command { padding: 0 10px; }
 }
 
-/* ---------- Panel header: title on the left, three bare round actions ---------- */
+/* ---------- Panel header: title on the left, three bare 28px actions ---------- */
 .app-shell .canvas-node > .node-header .title-button { font-size: calc(14px * var(--map-label-scale, 1)); font-weight: 600; }
-.app-shell .canvas-node > .node-header .icon-button { width: 30px; height: 30px; border-radius: 50%; background: none; color: var(--ink); opacity: .55; }
+.app-shell .canvas-node > .node-header .icon-button { width: 28px; height: 28px; border-radius: var(--r-ctl); background: none; color: var(--ink); opacity: .55; }
 .app-shell .canvas-node > .node-header .icon-button > svg { width: 16px; height: 16px; }
 .app-shell .canvas-node:is(:hover, .selected, .focused) > .node-header .icon-button { opacity: .9; }
-.app-shell .canvas-node > .node-header .icon-button:hover { opacity: 1; background: var(--fill-2); }
-.app-shell .canvas-node > .node-header .icon-button:is(.active, [aria-expanded="true"]) { opacity: 1; background: var(--fill-3); box-shadow: var(--shadow-rim); }
+.app-shell .canvas-node > .node-header .icon-button:hover { opacity: 1; background: var(--surface-3); }
+.app-shell .canvas-node > .node-header .icon-button:active:not(:disabled) { background: var(--surface-2); }
+.app-shell .canvas-node > .node-header .icon-button:is(.active, [aria-pressed="true"], [aria-expanded="true"]) { opacity: 1; background: var(--surface-3); }
 .app-shell .canvas-node > .node-header .icon-button:last-child:hover { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
 
 /* ---------- Toasts: top right under the header, clear of the minimap and zoom ---------- */
@@ -102,58 +183,34 @@
 /* ---------- Floating menus follow the same curve family ---------- */
 .app-shell :is(.canvas-popover, .tool-picker, .panel-index, .context-menu, .activity-tray, .attention-tray) { border-radius: var(--r-isle); }
 
-/* Compactación según el ancho disponible. */
-.app-shell .activity-dock,
-.app-shell .canvas .canvas-view-controls .canvas-navigation { scrollbar-width: none; }
-.app-shell .activity-dock::-webkit-scrollbar,
-.app-shell .canvas .canvas-view-controls .canvas-navigation::-webkit-scrollbar { display: none; }
-.app-shell .activity-dock[data-fit="tight"] .activity-notch strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.app-shell .activity-dock:is([data-fit="compact"], [data-fit="tight"]) .activity-summary-action > span { display: none; }
-.app-shell .activity-dock[data-fit="tight"] { gap: 6px; }
-.app-shell .activity-dock[data-fit="tight"] .dock-main { gap: 4px; overflow-x: auto; }
-.app-shell .canvas .canvas-view-controls .canvas-navigation:is([data-fit="compact"], [data-fit="tight"]) button:is([aria-label="Alejar"], [aria-label="Acercar"]) { display: none; }
-.app-shell .canvas .canvas-view-controls .canvas-navigation[data-fit="tight"] button:is([aria-label="Herramienta de mano"], [aria-label="Gestos y atajos del canvas"]),
-.app-shell .canvas .canvas-view-controls .canvas-navigation[data-fit="tight"] > i { display: none; }
-
-.app-shell :is(.workspace-header, .canvas-navigation, .focus-return, .activity-dock) :is(button, input, kbd) { border: 0; box-shadow: none; }
-.app-shell :is(.workspace-header, .canvas-navigation, .focus-return, .activity-dock) button { transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear; }
-.app-shell :is(.workspace-header, .canvas-navigation, .focus-return, .activity-dock) button:focus-visible { outline: var(--focus-width) solid var(--on); outline-offset: var(--focus-offset); }
-/* Icon controls in the bars rest as ink on the bar; the fill is the state. */
-.app-shell :is(.header-controls .icon-button, .canvas-navigation > button, .workspace-header > .rail-toggle) {
+.app-shell :is(.workspace-header, .focus-return) :is(button, input, kbd) { border: 0; box-shadow: none; }
+.app-shell :is(.workspace-header, .focus-return) button { transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear; }
+.app-shell :is(.workspace-header, .focus-return) button:not(.icon-button):focus-visible { outline: var(--focus-width) solid var(--on); outline-offset: var(--focus-offset); }
+/* The rail toggle rests as ink on the bar; the fill is the state. */
+.app-shell .workspace-header > .rail-toggle {
   width: var(--target); height: var(--target); min-width: var(--target); min-height: var(--target);
   padding: calc((var(--target) - var(--control-size)) / 2); background-color: transparent; background-clip: content-box; border-radius: 50%; color: var(--muted);
 }
-.app-shell :is(.header-controls .icon-button, .canvas-navigation > button, .workspace-header > .rail-toggle):is(:hover, :focus-visible, :active, .active, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) { background-color: var(--fill-2); color: var(--ink); box-shadow: none; }
-.app-shell :is(.workspace-header, .canvas-navigation, .focus-return) button:disabled { background-color: transparent; color: var(--ink-3); opacity: 1; }
-/* The zoom reading is a word, not a key: steady width from tabular figures. */
-.app-shell .canvas-navigation > button.zoom-value {
-  display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none;
-  width: auto; min-width: calc(5ch + 24px); height: var(--control-size); min-height: var(--control-size); padding: 0 10px;
-  background-clip: border-box; border-radius: var(--r-group);
-  font: var(--t-support); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; overflow: visible;
-}
+.app-shell .workspace-header > .rail-toggle:is(:hover, :focus-visible, :active, .active, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) { background-color: var(--fill-2); color: var(--ink); box-shadow: none; }
+.app-shell :is(.workspace-header, .focus-return) button:disabled { background-color: transparent; color: var(--ink-3); opacity: 1; }
 .app-shell :is(.workspace-identity, .focus-return) button { border-radius: var(--r-row); background: transparent; }
 .app-shell :is(.workspace-identity, .focus-return) button:hover:not(:disabled) { background: var(--row-hover); }
 .app-shell :is(.workspace-identity, .focus-return) button:active:not(:disabled) { background: var(--row-press); }
 
-.app-shell .control-segmented { display: inline-flex; align-items: center; flex-wrap: nowrap; height: var(--seg-height); padding: var(--seg-pad); gap: var(--seg-gap); border: 0; border-radius: var(--r-pill); background: var(--control-fill); box-shadow: none; }
-.app-shell .control-segmented > button { position: relative; display: grid; place-items: center; height: calc(var(--seg-height) - 2 * var(--seg-pad)); min-height: 0; min-width: 28px; width: auto; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: none; color: var(--muted); transition: background-color var(--dur-fast) linear; }
+/* ---------- Segmented: a --surface-2 track on --r-ctl; the chosen option is a
+   --surface-3 plane on the concentric --r-mark (6 − 2). No pill, no white key. */
+.app-shell .control-segmented { display: inline-flex; align-items: center; flex-wrap: nowrap; height: var(--seg-height); padding: var(--seg-pad); gap: var(--seg-gap); border: 0; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; }
+.app-shell .control-segmented > button { position: relative; display: grid; place-items: center; height: calc(var(--seg-height) - 2 * var(--seg-pad)); min-height: 0; min-width: 28px; width: auto; padding: 0 12px; border: 0; border-radius: var(--r-mark); background: transparent; box-shadow: none; color: var(--muted); transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear; }
 .app-shell .control-segmented > button::after { content: ""; position: absolute; inset: calc((28px - var(--target)) / 2) 0; }
-.app-shell .control-segmented > button:hover:not(:disabled) { background: var(--row-hover); }
-.app-shell .control-segmented > button:active:not(:disabled) { background: var(--row-press); }
-.app-shell .control-segmented > button:is([aria-checked="true"], [aria-pressed="true"]):not(:disabled) { background: var(--on); color: var(--on-ink); }
-.app-shell .control-segmented > button:is([aria-checked="true"], [aria-pressed="true"]):active:not(:disabled) { background: var(--on-press); }
-.app-shell .control-segmented > button:disabled { background: var(--control-fill); color: var(--ink-3); opacity: 1; }
+.app-shell .control-segmented > button:hover:not(:disabled) { color: var(--ink); }
+.app-shell .control-segmented > button:active:not(:disabled) { background: var(--surface); color: var(--ink); }
+.app-shell .control-segmented > button:is([aria-checked="true"], [aria-pressed="true"]):not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.app-shell .control-segmented > button:disabled { background: transparent; color: var(--ink-3); opacity: 1; }
 
 @media (pointer: coarse) {
   .app-shell { --target: 44px; }
   .app-shell :is(.workspace-header, .focus-return) button { min-height: var(--target); }
   .app-shell .control-segmented > button { min-width: var(--target); }
-  .app-shell .activity-dock { padding-block: 10px; }
-  .app-shell .activity-dock .activity-strip button { min-height: var(--target); }
-  .app-shell .activity-dock .dock-main .dock-action,
-  .app-shell .activity-dock .dock-main button.dock-action.dock-hub { min-width: var(--target); height: var(--target); padding: 2px; background-clip: content-box; }
-  .app-shell .activity-dock .dock-main .dock-action.dock-primary { padding: 2px 18px; background-clip: border-box; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes shell-slide-in {
@@ -165,4 +222,5 @@
 @media (prefers-reduced-motion: reduce) {
   .toast-stack .toast { animation-duration: 0s !important; }
   .app-shell :is(.workspace-header, .canvas-navigation, .focus-return, .activity-dock, .control-segmented) button { transition: none !important; }
+  .app-shell .activity-dock .notch-dot, .bar-tip { animation: none !important; }
 }

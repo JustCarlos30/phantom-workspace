@@ -32,7 +32,7 @@ try {
   await page.reload();
   await page.locator('.app-shell').waitFor();
   for (let i = 0; i < count; i++) {
-    await page.locator('.create-dock').getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click();
     await page.waitForFunction(n => document.querySelectorAll('.status-dot.running').length >= n, i + 1);
   }
   sessions = await invoke('terminal.list', { workspaceId: workspace.id });

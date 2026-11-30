@@ -180,15 +180,15 @@ try {
     await panel.locator('.cv-list button').click();
     await panel.getByRole('heading', { name: 'Excepción y motivo', exact: true }).waitFor();
     await panel.getByLabel('Buscar convenciones', { exact: true }).fill('');
-    await panel.getByLabel('Estado', { exact: true }).selectOption('observed');
-    await panel.getByLabel('Alcance', { exact: true }).selectOption('path');
+    await panel.getByLabel('Estado', { exact: true }).click(); await page.getByRole('option', { name: 'Observada', exact: true }).click();
+    await panel.getByLabel('Alcance', { exact: true }).click(); await page.getByRole('option', { name: 'Ruta', exact: true }).click();
     await until(async () => await panel.locator('.cv-list button').count() === 1, 'intersecting filters');
     await panel.locator('.cv-list button').focus(); await page.keyboard.press('Enter');
     const detail = panel.getByRole('article', { name: 'Detalle de convención' });
     await detail.getByText('Patrón con evidencia. No constituye una obligación.', { exact: true }).waitFor();
     for (const name of ['Qué', 'Cuándo', 'Por qué', 'Cómo comprobar', 'Fuentes y evidencia']) await detail.getByRole('heading', { name, exact: true }).waitFor();
     await detail.scrollIntoViewIfNeeded(); await overflow(panel); await shot(`${width}-observed-detail`);
-    await panel.getByLabel('Alcance', { exact: true }).selectOption('file');
+    await panel.getByLabel('Alcance', { exact: true }).click(); await page.getByRole('option', { name: 'Archivo', exact: true }).click();
     await panel.getByText('Ninguna convención coincide con los filtros.', { exact: true }).waitFor();
     await button(panel, 'Limpiar filtros').click();
     await until(async () => await panel.locator('.cv-list button').count() === 4, 'clear filters');
@@ -201,7 +201,7 @@ try {
   }
 
   await button(surface(), 'Ver Base madre / versiones').click();
-  await surface().getByLabel('Versión consultada', { exact: true }).selectOption('2.0.0');
+  await surface().getByLabel('Versión consultada', { exact: true }).click(); await page.getByRole('option', { name: '2.0.0', exact: true }).click();
   for (const [width, height] of [[1520, 980], [1100, 760]]) {
     await page.setViewportSize({ width, height }); await delay(300);
     await surface().getByLabel('Base madre', { exact: true }).scrollIntoViewIfNeeded();
@@ -209,7 +209,7 @@ try {
   }
   await mode('missing-version'); await refresh();
   await surface().getByText(/La base o versión consultada ya no está en esta lectura/).waitFor();
-  assert.equal(await surface().getByLabel('Versión consultada', { exact: true }).inputValue(), '2.0.0');
+  assert.equal(await surface().getByLabel('Versión consultada', { exact: true }).innerText(), '2.0.0');
   assert.equal(await surface().locator('.cv-list button').count(), 0, 'A missing version is never silently replaced');
   await mode('full'); await refresh();
   await until(async () => await surface().locator('.cv-list button').count() === 4, 'selected version returns');

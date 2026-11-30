@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, ExternalLink, Globe, ImageOff, Link2, MessageCircle, Trash2, X, Copy, RotateCcw, Play, Pause, SkipBack, SkipForward } from 'lucide-react';
-import { commentBrief, referenceURL, timecode } from '../hooks/references.mjs';
+import Select from './Select.jsx';
+import { commentBrief,referenceURL, timecode } from '../hooks/references.mjs';
 import { contentBox, contentPoint, frameAt, stepTime, validateReview } from '../../shared/video-review.mjs';
 
 // A reference on the board: the picture, video or link itself, plus one line
@@ -64,7 +65,7 @@ export default function ReferencePanel({ node, workspace, comments, onChange, on
       <button aria-pressed={mode === 'rect'} disabled={working || missing} onClick={() => { video.current?.pause(); setMode(mode === 'rect' ? '' : 'rect'); }}>Rectángulo</button>
       <button disabled={working || missing || !size} onClick={() => makeDraft({ type: 'point', x: .5, y: .5 })}>Marcar centro</button>
       <button disabled={working} onClick={importVersion}>Importar versión</button>
-      {versions.length > 0 && <label>Comparar <select aria-label="Comparar versión" value={compare} onChange={e => setCompare(e.target.value)}><option value="">Sin comparación</option>{versions.map(n => <option key={n.id} value={n.id}>{n.title} · {n.data.file.slice(0, 8)}</option>)}</select></label>}
+      {versions.length > 0 && <label>Comparar <Select aria-label="Comparar versión" value={compare} onChange={setCompare} options={[{ value: '', label: 'Sin comparación' }, ...versions.map(n => ({ value: n.id, label: `${n.title} · ${n.data.file.slice(0, 8)}` }))]} /></label>}
     </div>}
     {error && <p className="review-error" role="alert">{error}</p>}
     <div ref={surface} className="reference-media" data-marking={mode || undefined} onPointerDown={e => {
@@ -220,10 +221,10 @@ function ReviewFields({ draft, onDraft }) {
   };
   return <div className="review-fields">
     <details className="review-region-fields"><summary>Ajustar región con teclado</summary>
-      <label>Tipo de marca<select aria-label="Tipo de marca" value={r.region.type} onChange={e => update({ region: e.target.value === 'rect' ? { ...r.region, type: 'rect', width: Math.min(.1, 1 - r.region.x), height: Math.min(.1, 1 - r.region.y) } : { type: 'point', x: r.region.x, y: r.region.y } })}><option value="point">Punto</option><option value="rect">Rectángulo</option></select></label>
+      <label>Tipo de marca<Select aria-label="Tipo de marca" size="sm" value={r.region.type} onChange={v => update({ region: v === 'rect' ? { ...r.region, type: 'rect', width: Math.min(.1, 1 - r.region.x), height: Math.min(.1, 1 - r.region.y) } : { type: 'point', x: r.region.x, y: r.region.y } })} options={[{ value: 'point', label: 'Punto' }, { value: 'rect', label: 'Rectángulo' }]} /></label>
       <div className="review-region-grid">{['x', 'y', ...(r.region.type === 'rect' ? ['width', 'height'] : [])].map(key => <label key={key}>{({ x: 'X', y: 'Y', width: 'Ancho', height: 'Alto' })[key]} (0–1)<input aria-label={`Región ${key}`} type="number" min="0" max="1" step="0.01" value={r.region[key]} onChange={e => update({ region: { ...r.region, [key]: Number(e.target.value) } })} /></label>)}</div>
     </details>
-    {r.kind === 'video' && <><label>Alcance<select aria-label="Alcance de revisión" value={r.scope} onChange={e => update({ scope: e.target.value, ...(e.target.value === 'range' ? { end: r.end || r.time + 1 / r.fps } : {}) })}><option value="instant">Este instante</option><option value="range">Tramo desde este instante</option><option value="all">Todas las apariciones (intención)</option></select></label>{r.scope === 'range' && <label>Fin del tramo (segundos)<input aria-label="Fin del tramo" type="number" min={r.time} step="any" value={r.end ?? ''} onChange={e => update({ end: Number(e.target.value) })} /></label>}</>}
+    {r.kind === 'video' && <><label>Alcance<Select aria-label="Alcance de revisión" size="sm" value={r.scope} onChange={v => update({ scope: v, ...(v === 'range' ? { end: r.end || r.time + 1 / r.fps } : {}) })} options={[{ value: 'instant', label: 'Este instante' }, { value: 'range', label: 'Tramo desde este instante' }, { value: 'all', label: 'Todas las apariciones (intención)' }]} /></label>{r.scope === 'range' && <label>Fin del tramo (segundos)<input aria-label="Fin del tramo" type="number" min={r.time} step="any" value={r.end ?? ''} onChange={e => update({ end: Number(e.target.value) })} /></label>}</>}
     <label>Elemento (opcional)<input aria-label="Elemento señalado" placeholder="Ej. ala izquierda del pixel art" maxLength={4096} value={r.element || ''} onChange={e => update({ element: e.target.value })} /></label>
     <label>Fuente editable (opcional)<input aria-label="Fuente editable" placeholder="Ruta o referencia al proyecto fuente" maxLength={4096} value={r.editableSource || ''} onChange={e => update({ editableSource: e.target.value })} /></label>
     <p>La región indica dónde mirar. Las apariciones y el elemento los describes tú. Escribe @phantom para enviarlo al agente.</p>

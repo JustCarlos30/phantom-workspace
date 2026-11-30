@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ExternalLink, RefreshCw, X } from 'lucide-react';
+import Select from './Select.jsx';
 import '../sites.css';
 
 const serviceKey = (project, service) => `${project.workspaceId}:${service.name}`;
@@ -119,9 +120,7 @@ export default function GlobalSites({ api, onClose, onOpenPanel, embedded = fals
     </header>
     <span className="sites-live" aria-live="polite">{projects && (loading ? 'Actualizando servicios.' : 'Servicios actualizados.')}</span>
     <div className="sites-filter">
-      <div><label htmlFor={`${id}-project`}>Proyecto</label><select id={`${id}-project`} value={filter} onChange={e => setFilter(e.target.value)}>
-        <option value="">Todos los proyectos</option>{(projects || []).map(p => <option key={p.workspaceId} value={p.workspaceId}>{p.name}</option>)}
-      </select></div>
+      <div><label htmlFor={`${id}-project`}>Proyecto</label><Select id={`${id}-project`} value={filter} onChange={setFilter} options={[{ value: '', label: 'Todos los proyectos' }, ...(projects || []).map(p => ({ value: p.workspaceId, label: p.name }))]} /></div>
       <div><label htmlFor={`${id}-search`}>Buscar</label><input id={`${id}-search`} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Proyecto o servicio" /></div>
       <button className="button" aria-pressed={runningOnly} onClick={() => setRunningOnly(value => !value)}>Solo en marcha</button>
     </div>

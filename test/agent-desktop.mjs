@@ -28,7 +28,7 @@ try {
   await page.waitForSelector('.agent-identity-toggle');
   await page.locator('.agent-identity-toggle').click();
   await page.getByLabel('Nombre del agente',{exact:true}).fill('Backend · Auth');
-  await page.getByLabel('Card de Phantom',{exact:true}).selectOption('card-rejected');
+  await page.getByLabel('Card de Phantom',{exact:true}).click();await page.getByRole('option',{name:'SYNTHETIC · Rejected card'}).click();
   await page.getByRole('button',{name:'Guardar identidad',exact:true}).click();
   await page.locator('.agent-editor [role="alert"]').filter({hasText:'Card unavailable'}).waitFor();
   assert.equal(await page.getByLabel('Nombre del agente',{exact:true}).inputValue(),'Backend · Auth');
@@ -37,10 +37,10 @@ try {
   await page.locator('.agent-editor [role="alert"]').filter({hasText:'Clipboard denied'}).waitFor();
   await page.evaluate(()=>delete navigator.clipboard.writeText);
   console.log('PASS rejected save and clipboard errors remain visible inside editor with draft intact');
-  await page.getByLabel('Card de Phantom',{exact:true}).selectOption('card-fixture');
-  await page.getByLabel('Sesión OpenCode',{exact:true}).selectOption('ses_fixture');
+  await page.getByLabel('Card de Phantom',{exact:true}).click();await page.getByRole('option',{name:'SYNTHETIC · Autenticación'}).click();
+  await page.getByLabel('Sesión OpenCode',{exact:true}).click();await page.getByRole('option',{name:'SYNTHETIC · Backend'}).click();
   await page.getByLabel('Paso actual',{exact:true}).fill('Validando tokens');
-  await page.getByLabel('Avance declarado',{exact:true}).selectOption('working');
+  await page.getByLabel('Avance declarado',{exact:true}).click();await page.getByRole('option',{name:'Trabajando',exact:true}).click();
   await page.getByRole('button',{name:'Guardar identidad',exact:true}).click();
   await page.locator('.agent-current-step').filter({hasText:'Validando tokens'}).waitFor();
   assert.equal(await page.locator('.agent-identity-toggle').evaluate(el=>el===document.activeElement),true);

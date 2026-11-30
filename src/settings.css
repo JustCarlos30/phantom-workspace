@@ -137,10 +137,10 @@ textarea.st-input { flex: auto; width: 100%; text-align: left; resize: vertical;
 }
 .st-switch:disabled { opacity: .5; cursor: not-allowed; }
 
-.st-seg { display: inline-flex; flex-wrap: wrap; gap: var(--seg-gap); max-width: 100%; padding: var(--seg-pad); border-radius: var(--r-pill); background: var(--control-fill); box-shadow: none; }
-.st-seg button { min-height: 28px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: none; color: var(--muted); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.st-seg { display: inline-flex; flex-wrap: wrap; gap: var(--seg-gap); max-width: 100%; padding: var(--seg-pad); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; }
+.st-seg button { min-height: 28px; padding: 0 11px; border: 0; border-radius: var(--r-mark); background: none; color: var(--muted); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .st-seg button:hover:not(:disabled) { color: var(--ink); }
-.st-seg button[aria-checked="true"] { background: var(--on); color: var(--on-ink); box-shadow: var(--shadow-key); }
+.st-seg button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); box-shadow: none; }
 
 .st-details { display: grid; gap: 1px; background: none; }
 .st .st-list > .st-details { margin-bottom: 0; }

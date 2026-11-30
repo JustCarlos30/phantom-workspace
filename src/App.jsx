@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Blocks, Braces, ChevronDown, Command, ExternalLink, Folder, FolderOpen, GitBranch, Globe, Layers, List, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Square, StickyNote, TerminalSquare, Trash2, Workflow, X, Check, AlertCircle, Box, FileText, Play, Target, EyeOff, Pencil, RotateCcw } from 'lucide-react';
-import Canvas from './components/Canvas';
+import Canvas, { BarTip, roveToolbar } from './components/Canvas';
 import AsciiField from './components/AsciiField.jsx';
 import { PresenceGroup } from './components/Presence';
 import { Inspector } from './components/Inspector';
@@ -35,7 +35,7 @@ import { Image as ImageIcon, Maximize2, Frame, GitMerge, LayoutGrid, ListChecks,
 const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 import { PhantomGlyph as Ghost } from './components/Glyphs';
-import { PluginsIcon, CommandsIcon, SiteIcon } from './components/ShellIcons.jsx';
+import { PluginsIcon, CommandsIcon, SiteIcon, PlusIcon } from './components/ShellIcons.jsx';
 import { PANEL_ICONS } from './components/PanelIcons';
 import { structuralShare } from './hooks/structuralShare';
 import TitiMascot from './components/GengarMascot.jsx';
@@ -81,8 +81,9 @@ const QUICK_TYPES = ['terminal', 'browser', 'note', 'zone'].map(id => TYPES.find
 // rendering) but is no longer offered on its own.
 const LAUNCH_TYPES = TYPES.filter(([type]) => ['terminal', 'browser', 'note', 'zone', 'review', 'video-log'].includes(type) || HUBS[type]);
 const HUB_ACTIONS = HUB_DOCK.map(id => TYPES.find(t => t[0] === id));
-// The creation dock: one weight for every action, the icon names the panel and
-// a short word under it says it. Hints are the launcher's own descriptions.
+// The creation dock: «Nueva sesión» is the one filled key; what you place on
+// the map is icon-only and says its name in its own label. Hints are the
+// launcher's own descriptions.
 const DOCK_ACTIONS = QUICK_TYPES.map(([type, name, , hint]) => [type, name, hint]);
 const DOCK_FIT = ['full', 'compact', 'tight'];
 const label = type => TYPES.find(t => t[0] === type)?.[1] || (type === 'reference' ? 'Referencia' : type);
@@ -170,11 +171,21 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape, true);
+    dockMoreMenu.current?.querySelector('[role="menuitem"]:not(:disabled)')?.focus();
     return () => {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', escape, true);
     };
   }, [dockMore]);
+  // ↑ ↓ walk the menu; Tab closes it and returns to «Más». Esc is handled above.
+  const dockMenuKeys = event => {
+    if (event.key === 'Tab') { event.preventDefault(); setDockMore(false); dockMoreButton.current?.focus(); return; }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault(); event.stopPropagation();
+    const items = [...event.currentTarget.querySelectorAll('[role="menuitem"]:not(:disabled)')], at = items.indexOf(document.activeElement);
+    items[(at + step + items.length) % items.length]?.focus();
+  };
   const [list, setList] = useState(false);
   const [sidebar, setSidebar] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
@@ -725,10 +736,16 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
           <div key="canvas-content" className="sites-canvas-content" inert={sitesOpen}>
            {workspace ? <AgentOpenContext.Provider value={openAgent}><Canvas key={`${workspace.id}:${spaces.active || 'main'}`} workspace={view} terminalActivity={terminalActivity} connection={connection} api={api} refresh={refresh} flush={flush} registerBeforeFlush={registerBeforeFlush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onCamera={onCamera} focused={focused} onFocus={focusPanel} selected={selected} onSelect={setSelected} keyboardMode={keyboardMode} onKeyboardMode={onKeyboardMode} focusRequest={canvasFocusRequest} bindings={bindings} inputBlocked={inputBlocked || sitesOpen} navigationBlocked={overlayNavigationBlocked || railOwnsFocus || (chatOpen && chatOwnsFocus) || sitesOpen} obscured={focusMoving || sitesOpen || browserObscured || !!projectRename.editing} spaceId={spaces.active} renameRequest={renameRequest} onMenu={openMenu} onRelaunch={relaunch} onCloseTerminal={onCloseTerminal} fitRequest={fitRequest} jumpRequest={jumpRequest} onShortcuts={() => setShortcutsOpen(true)} showCharacter={appearance.gengar} /></AgentOpenContext.Provider> : <section className="canvas welcome-canvas"><EmptyState className="canvas-empty" size="hero" icon={appearance.gengar ? <TitiMascot /> : FolderOpen} heading="h1" title="Un espacio para cada proyecto" description="Elige una carpeta de tu equipo. Terminales, páginas y contexto quedan vinculados a ella, listos para volver." actions={<button className="button primary" onClick={openFolder} disabled={busy === 'folder'}>{busy === 'folder' ? <LoaderCircle size={16} className="spinning" /> : <FolderOpen size={16} />} Abrir carpeta</button>} hint="El trabajo vive en tu equipo · No se crean archivos en la carpeta" /></section>}
           {!!busy && busy !== 'folder' && <div key="canvas-busy" className="canvas-busy" role="status"><LoaderCircle size={14} className="spinning" />Preparando {TYPES.some(t => t[0] === busy) ? label(busy).toLowerCase() : 'sesión'}…</div>}
-          {workspace && <div key="create-dock" ref={dockFit} className={`create-dock activity-dock ${tray ? 'activity-open' : ''}`}>
+          {workspace && <div key="create-dock" ref={dockFit} role="toolbar" aria-label="Crear panel" onKeyDown={roveToolbar} className={`create-dock activity-dock ${tray ? 'activity-open' : ''}`}>
             <ActivityNotch activity={activity} open={tray} buttonRef={activityButton} onToggle={toggleActivity} identity={appearance.gengar && view.nodes.some(node => !node.data?.hidden)} />
-            <div className="dock-main" role="toolbar" aria-label="Crear panel" onFocusCapture={event => event.target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })}>{DOCK_ACTIONS.map(([type, name, hint]) => { const Icon = PANEL_ICONS[type], around = type === 'zone' && selected.length > 1; return <button key={type} className={`dock-action${type === 'terminal' ? ' dock-primary' : ''}`} data-type={type} disabled={!!busy} title={`${around ? 'Crear zona alrededor de la selección' : hint}${bindings[`create-${type}`] ? ` · ${formatBinding(bindings[`create-${type}`])}` : ''}`} onClick={() => around ? zoneFromSelection() : onOpenPanel(type)}><Icon size={18} aria-hidden="true" /><span>{type === 'terminal' ? 'Nueva sesión' : name}</span>{type === 'terminal' && bindings['create-terminal'] && <kbd className="dock-kbd">{formatBinding(bindings['create-terminal'])}</kbd>}</button>; })}<i aria-hidden="true" />{HUB_ACTIONS.map(([type, name, Icon, hint]) => <button key={type} className="dock-action dock-hub" data-hub={type} disabled={!!busy} title={hint} onClick={() => onOpenPanel(type)}><Icon size={18} aria-hidden="true" /><span>{name}</span></button>)}<button ref={dockMoreButton} className="dock-action dock-hub dock-more" disabled={!!busy} aria-label="Más" aria-haspopup="menu" aria-expanded={dockMore} onClick={() => setDockMore(value => !value)}><MoreHorizontal size={18} aria-hidden="true" /><span>Más</span></button></div>
-            {dockMore && <div ref={dockMoreMenu} className="dock-more-menu" role="menu" aria-label="Más hubs">{HUB_MORE.map(type => { const Icon = TYPES.find(item => item[0] === type)[2]; return <button key={type} role="menuitem" disabled={!!busy} title={HUBS[type].hint} onClick={() => { onOpenPanel(type); setDockMore(false); }}><Icon size={18} aria-hidden="true" /><span>{HUBS[type].name}</span></button>; })}<button role="menuitem" disabled={!!busy} onClick={() => { setDockMore(false); setTools(true); }}><Layers size={18} aria-hidden="true" /><span>Todas las herramientas</span></button></div>}
+            <div className="dock-main">
+              <i aria-hidden="true" />
+              <button className="dock-action dock-primary" data-type="terminal" aria-label="Nueva sesión" disabled={!!busy} title={DOCK_ACTIONS[0][2]} onClick={() => onOpenPanel('terminal')}><PlusIcon size={16} aria-hidden="true" /><span>Nueva sesión</span>{bindings['create-terminal'] && <kbd className="dock-kbd" aria-hidden="true">{formatBinding(bindings['create-terminal'])}</kbd>}</button>
+              <span className="dock-group" role="group" aria-label="Colocar en el mapa">{DOCK_ACTIONS.slice(1).map(([type, name]) => { const Icon = PANEL_ICONS[type], around = type === 'zone' && selected.length > 1, key = bindings[`create-${type}`]; return <button key={type} className="dock-action" data-type={type} aria-label={name} disabled={!!busy} onClick={() => around ? zoneFromSelection() : onOpenPanel(type)}><Icon size={16} aria-hidden="true" /><BarTip kbd={key && formatBinding(key)}>{around ? 'Zona alrededor de la selección' : name}</BarTip></button>; })}</span>
+              <i aria-hidden="true" />
+              <span className="dock-group" role="group" aria-label="Hubs del proyecto">{HUB_ACTIONS.map(([type, name, Icon, hint]) => <button key={type} className="dock-action dock-hub" data-hub={type} aria-label={name} disabled={!!busy} onClick={() => onOpenPanel(type)}><Icon size={16} aria-hidden="true" /><span>{name}</span><BarTip>{hint}</BarTip></button>)}<button ref={dockMoreButton} className="dock-action dock-hub dock-more" disabled={!!busy} aria-label="Más" aria-haspopup="menu" aria-expanded={dockMore} onClick={() => setDockMore(value => !value)}><MoreHorizontal size={16} aria-hidden="true" /><BarTip end>Más hubs y herramientas</BarTip></button></span>
+            </div>
+            {dockMore && <div ref={dockMoreMenu} className="dock-more-menu" role="menu" aria-label="Más hubs" onKeyDown={dockMenuKeys}>{HUB_MORE.map(type => { const Icon = TYPES.find(item => item[0] === type)[2]; return <button key={type} role="menuitem" disabled={!!busy} title={HUBS[type].hint} onClick={() => { onOpenPanel(type); setDockMore(false); }}><Icon size={16} aria-hidden="true" /><span>{HUBS[type].name}</span></button>; })}<hr className="menu-separator" /><button role="menuitem" disabled={!!busy} onClick={() => { setDockMore(false); setTools(true); }}><Layers size={16} aria-hidden="true" /><span>Todas las herramientas</span></button></div>}
           </div>}
           {workspace && !focused && <button key="panel-index-button" className={`panel-index-button ${list ? 'active' : ''}`} title={`Buscar paneles · ${formatBinding(bindings.panels)}`} onClick={() => { setList(v => !v); setTools(false); }}><List size={14} /><span>{workspace.nodes?.length || 0} paneles</span>{selected.length > 1 && <b>{selected.length} seleccionados</b>}</button>}
           {selected.length > 1 && !focused && <button key="zone-selection" className="zone-selection button" onClick={zoneFromSelection}><Frame size={14} /> Crear zona</button>}

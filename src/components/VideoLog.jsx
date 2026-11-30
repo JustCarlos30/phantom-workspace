@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { ArrowLeft, BookOpen, RefreshCw, Settings } from 'lucide-react';
 import { Button, ErrorNotice, Field } from './PluginPrimitives';
+import Select from './Select.jsx';
 import { inline } from './SkillsMarkdown';
 import { parseBlocks } from '../hooks/skills-model.mjs';
 import { useVideoLog } from '../hooks/useVideoLog';
@@ -36,7 +37,7 @@ export function VideoLog({ workspace, api, plugin, onOpenPanel }) {
     {resource.data?.available === false && <div className="vl-notice" role={resource.data.state === 'inaccessible' ? 'alert' : 'status'}><p>{resource.data.reason}</p><div className="tw-row"><Button onClick={configure}>Abrir configuración</Button><Button onClick={resource.reload} disabled={resource.loading}>Reintentar lectura</Button></div></div>}
     {resource.data?.available && <>
       <p className="vl-source">Fuente: {resource.data.sourcePath}</p>
-      <div className="vl-filters"><Field label="Buscar aprendizajes" hint="Busca también en evidencia, límites y contexto."><input type="search" value={query} onChange={event => view.setQuery(event.target.value)} placeholder="Buscar en la bitácora…" /></Field><Field label="Filtrar por video"><select value={video} onChange={event => view.setVideo(event.target.value)}><option value="">Todos los orígenes</option>{view.videos.map(slug => <option key={slug} value={slug}>{slug}</option>)}<option value="__transversal__">Entradas transversales</option></select></Field></div>
+      <div className="vl-filters"><Field label="Buscar aprendizajes" hint="Busca también en evidencia, límites y contexto."><input type="search" value={query} onChange={event => view.setQuery(event.target.value)} placeholder="Buscar en la bitácora…" /></Field><Field label="Filtrar por video"><Select value={video} onChange={view.setVideo} options={[{ value: '', label: 'Todos los orígenes' }, ...view.videos.map(slug => ({ value: slug, label: slug })), { value: '__transversal__', label: 'Entradas transversales' }]} /></Field></div>
       <p className="vl-count" role="status">{items.length} de {document.insights.length} aprendizajes{video ? ' · filtro de origen activo' : ''}</p>
       {!document.insights.length ? <p className="vl-notice" role="status">{videoLogMessage(resource.data.state)}</p> : !items.length ? <div className="vl-notice" role="status"><p>Sin coincidencias para esta búsqueda y filtro.</p><Button onClick={() => view.showVideo('')}>Limpiar búsqueda y filtro</Button></div> : <div className="vl-layout">
         <section className="vl-list" aria-label="Aprendizajes" ref={list} tabIndex={-1}>

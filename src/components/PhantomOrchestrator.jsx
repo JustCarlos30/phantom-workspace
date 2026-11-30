@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, ArrowUp, ArrowUpRight, ChevronRight, Cpu, Mic, RefreshCw, SquareTerminal, X } from 'lucide-react';
 import { PhantomGlyph } from './Glyphs';
+import Select from './Select.jsx';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivity';
@@ -299,13 +300,10 @@ function AgentDetail({ workspace, api, connected, id, tree, onBack, onSelect }) 
   const children = tree.rows.filter(row => row.depth > 0 && row.agent.parentId === id);
   const parent = view?.parentId ? byId.get(view.parentId) : null;
   const unavailable = view?.unavailable || (detail.availability?.available === false ? detail.availability.reason || 'El historial de este agente no está disponible.' : '');
-  return <section className="pd-agent" aria-label={`Detalle de ${view?.name || 'agente'}`} onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && event.target.tagName !== 'SELECT') { event.preventDefault(); event.stopPropagation(); onBack(); } }}>
+  return <section className="pd-agent" aria-label={`Detalle de ${view?.name || 'agente'}`} onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('.ds-select-root')) { event.preventDefault(); event.stopPropagation(); onBack(); } }}>
     <div className="pd-agent-bar">
       <button type="button" ref={back} className="inc-button is-quiet" onClick={onBack} title="Volver · Esc"><ArrowLeft size={16} aria-hidden="true" />Volver</button>
-      <select className="pd-agent-select" aria-label="Elegir agente" value={id} onChange={event => onSelect(event.target.value)}>
-        {!byId.has(id) && <option value={id}>{view?.name || 'Agente'}</option>}
-        {tree.rows.map(row => <option key={row.id} value={row.id}>{'– '.repeat(row.depth)}{traceView(row.agent, now).name}</option>)}
-      </select>
+      <Select aria-label="Elegir agente" value={id} onChange={onSelect} options={[...(byId.has(id) ? [] : [{ value: id, label: view?.name || 'Agente' }]), ...tree.rows.map(row => ({ value: row.id, label: `${'– '.repeat(row.depth)}${traceView(row.agent, now).name}` }))]} />
     </div>
     <TraceNotice resource={detail} noun="el agente" />
     {unavailable && <p className="tw-muted" role="status">{unavailable}</p>}

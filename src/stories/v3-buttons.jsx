@@ -58,7 +58,7 @@ const PAIRS = [
   ['Con icono', 'Icono de 16 px delante del texto.',
     <button type="button" className="tw-button"><Plus size={16} aria-hidden="true" />Nueva card</button>,
     <button type="button" className="ds-btn ds-btn--secondary"><Plus size={16} aria-hidden="true" />Nueva card</button>],
-  ['Solo icono', 'Hoy es un círculo de 36 px; en v3, un cuadrado de 32 px como los demás controles.',
+  ['Solo icono', 'Desde las barras del lienzo (2026-11-30), .icon-button ya es en producción el cuadrado fantasma de 32 px de v3 (28 px en cabeceras de panel).',
     <button type="button" className="icon-button" aria-label="Actualizar"><RefreshCw size={16} /></button>,
     <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Actualizar"><RefreshCw size={16} /></button>],
   ['Pequeño', 'Para barras de panel y filas densas.',
@@ -120,7 +120,7 @@ export function ButtonsPage({ dir = 'a' }) {
         <div><dt>Tamaños de letra</dt><dd>{count(today, 'size')}</dd><dd>{count(after, 'size')}</dd></div>
         <div><dt>Pesos de letra</dt><dd>{count(today, 'weight')}</dd><dd>{count(after, 'weight')}</dd></div>
       </dl>
-      <p className="v3bt-note" data-v3={dir}>Medido sobre el primario de cada receta. Izquierda, hoy; derecha, v3. Aparte quedan el círculo <code>.icon-button</code> y el primario del dock.</p>
+      <p className="v3bt-note" data-v3={dir}>Medido sobre el primario de cada receta. Izquierda, hoy; derecha, v3. <code>.icon-button</code> y el primario del dock siguen la misma receta desde las barras del lienzo (2026-11-30).</p>
     </section>
 
     <section className="v3bt-section">

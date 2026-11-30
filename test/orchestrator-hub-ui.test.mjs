@@ -207,16 +207,18 @@ test('la línea del supervisor muestra su estado real, llamadas y resumen con ho
 test('cambiar el proyecto seleccionado mueve el destino sin perder el borrador, y se envía a ese proyecto', async () => {
   const page = await render({ width: 900 });
   const target = page.getByRole('combobox', { name: 'Proyecto destino' });
-  assert.equal(await target.inputValue(), 'hub-alfa');
+  assert.match(await target.innerText(), /^Alfa/);
   const box = page.getByRole('textbox', { name: /^Mensaje para / });
   await box.fill('Prioriza la landing antes del cierre');
   await page.evaluate(() => window.hub.select('hub-beta'));
-  await until(async () => (await target.inputValue()) === 'hub-beta');
+  await until(async () => /^Beta/.test(await target.innerText()));
   assert.equal(await box.inputValue(), 'Prioriza la landing antes del cierre', 'el borrador sobrevive al cambio de proyecto');
   assert.match(await box.getAttribute('aria-label'), /Beta · web/);
   await page.evaluate(() => window.hub.select('hub-gamma'));
-  await until(async () => (await target.inputValue()) === 'hub-gamma');
-  await target.selectOption('hub-beta');
+  await until(async () => /^Gamma/.test(await target.innerText()));
+  await target.click();
+  await page.getByRole('option', { name: /^Beta/ }).click();
+  await until(async () => /^Beta/.test(await target.innerText()));
   assert.equal(await box.inputValue(), 'Prioriza la landing antes del cierre');
   await box.press('Enter');
   await until(async () => (await box.inputValue()) === '');
@@ -351,10 +353,10 @@ test('compositor: isla de 720 px centrada, Enviar marfil con borrador y campo de
   const sizes = await page.locator('.oh-controls button').evaluateAll(list => list.map(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]));
   assert.ok(sizes.length >= 2);
   for (const [width, height] of sizes) assert.deepEqual([Math.round(width), Math.round(height)], [36, 36]);
-  assert.equal(await page.getByRole('combobox', { name: 'Proyecto destino' }).evaluate(el => el.tagName), 'SELECT');
+  assert.equal(await page.getByRole('combobox', { name: 'Proyecto destino' }).evaluate(el => el.className), 'ds-select-trigger');
   assert.ok(await field.locator('.oh-target').count() === 1, 'el selector «Para» está dentro de la isla');
   await close(page);
-  results.push('Compositor: isla de máx. 720 px centrada con --composer-fill y foco «luz», campo ≥ 40 px, controles circulares de 36 px, selector «Para» nativo dentro de la isla y Enviar marfil solo con borrador.');
+  results.push('Compositor: isla de máx. 720 px centrada con --composer-fill y foco «luz», campo ≥ 40 px, controles circulares de 36 px, selector «Para» (desplegable propio) dentro de la isla y Enviar marfil solo con borrador.');
 });
 
 const thread = (page, project = 'Alfa') => region(page, new RegExp(`^Conversación de ${project}`));

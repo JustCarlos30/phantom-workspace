@@ -357,11 +357,11 @@ try {
             jump: rect(row.firstElementChild), focus: rect(row.querySelector('.rail-panel-focus')) };
         });
         const controls = [...document.querySelectorAll('.workspace-header button, .canvas-navigation button, .activity-dock button, .rail-panel-focus, .rail-heading button, .rail-system > button')].filter(el => el.getClientRects().length && getComputedStyle(el).display !== 'none').map(el => {
-          const s = getComputedStyle(el), hit = el.closest('.control-segmented') ? getComputedStyle(el, '::after') : null;
+          const s = getComputedStyle(el), hit = el.closest('.control-segmented, .activity-dock, .canvas-navigation') ? getComputedStyle(el, '::after') : null;
           return { name: el.getAttribute('aria-label') || el.textContent, bounds: rect(el), border: ['Top', 'Right', 'Bottom', 'Left'].map(side => s[`border${side}Width`]), shadow: s.boxShadow, scale: s.scale, translate: s.translate, hitHeight: rect(el).height + (hit ? -parseFloat(hit.top) - parseFloat(hit.bottom) : 0) };
         });
         const stage = document.querySelector('.canvas-stage');
-        const seg = document.querySelector('.canvas-navigation .control-segmented');
+        const seg = document.querySelector('.canvas-navigation .nav-tools');
         const primary = dock.querySelector('.dock-primary'), ps = getComputedStyle(primary);
         const host = rail.querySelector('.host-indicator'), mark = rail.querySelector('.project-switcher > summary > .project-initials');
         return { header: rect(document.querySelector('.workspace-header')), rail: rect(rail), padding: ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(rs[`padding${side}`])), window: { width: innerWidth, height: innerHeight }, dock: rect(dock), dockRadius: ds.borderRadius, stage: rect(stage), nav: rect(document.querySelector('.canvas-navigation')), coarse, rows, controls,
@@ -371,25 +371,30 @@ try {
           tokens: Object.fromEntries(['rail-width', 'gutter', 'box-pad', 'row-detail', 'badge-size', 'glyph-primary', 'dock-h', 'dock-clearance', 'seg-height', 'seg-pad', 'seg-gap', 'focus-width'].map(name => [name, rs.getPropertyValue(`--${name}`).trim()])),
           segment: seg && { height: rect(seg).height, padding: getComputedStyle(seg).padding, gap: getComputedStyle(seg).gap, children: [...seg.children].filter(el => getComputedStyle(el).display !== 'none').map(el => rect(el).height) } };
       });
-      assert.deepEqual(measurement.tokens, { 'rail-width': '272px', gutter: '12px', 'box-pad': '12px', 'row-detail': '56px', 'badge-size': '32px', 'glyph-primary': '18px', 'dock-h': '64px', 'dock-clearance': '24px', 'seg-height': '36px', 'seg-pad': '4px', 'seg-gap': '4px', 'focus-width': '2px' });
+      assert.deepEqual(measurement.tokens, { 'rail-width': '272px', gutter: '12px', 'box-pad': '12px', 'row-detail': '56px', 'badge-size': '32px', 'glyph-primary': '18px', 'dock-h': '40px', 'dock-clearance': '24px', 'seg-height': '32px', 'seg-pad': '2px', 'seg-gap': '2px', 'focus-width': '2px' });
       dimension(measurement.header.height, 48, 'Top bar height');
       dimension(measurement.rail.width, 272, 'Rail width'); dimension(measurement.rail.x, 12, 'Rail left'); dimension(measurement.rail.y, 12, 'Rail top');
       for (const padding of measurement.padding) dimension(padding, 12, 'Rail padding');
       assert.ok(Math.abs(measurement.window.height - measurement.rail.bottom - 12) <= 1);
-      dimension(measurement.dock.height, 64, 'Dock height'); assert.equal(measurement.dockRadius, '999px');
+      // Barras del lienzo (2026-11-30): a 40px box on --r-obj for the dock and the navigation.
+      dimension(measurement.dock.height, 40, 'Dock height'); assert.equal(measurement.dockRadius, '10px');
+      dimension(measurement.nav.height, 40, 'Navigation height');
       assert.ok(Math.abs(measurement.window.height - measurement.dock.bottom - 24) <= 1, 'Dock clears the window by 24px');
       assert.ok(measurement.dock.y - measurement.stage.bottom >= 24 - layoutUnit, 'Clipped work stage clears dock by at least 24px');
       assert.ok(measurement.dock.x - measurement.rail.right >= 24 - layoutUnit, 'Dock clears the rail');
-      assert.ok(measurement.nav.x - measurement.dock.right >= 24 - layoutUnit, 'View tools sit right of the dock with at least 24px');
-      dimension(measurement.nav.bottom, measurement.dock.bottom, 'View tools share the dock baseline');
+      if (measurement.nav.bottom <= measurement.dock.y + layoutUnit) dimension(measurement.dock.y - measurement.nav.bottom, 8, 'Without room for one row, the view tools rise 8px above the dock');
+      else {
+        assert.ok(measurement.nav.x - measurement.dock.right >= 24 - layoutUnit, 'View tools sit right of the dock with at least 24px');
+        dimension(measurement.nav.bottom, measurement.dock.bottom, 'View tools share the dock baseline');
+      }
       dimension(measurement.stage.x, measurement.rail.right, 'Working stage excludes the expanded rail');
-      assert.equal(measurement.primary.direction, 'row'); assert.deepEqual(measurement.primary.padding, ['18px', '18px']); assert.equal(measurement.primary.gap, '8px');
-      dimension(measurement.primary.bounds.height, measurement.coarse ? 44 : 40, 'Primary height');
+      assert.equal(measurement.primary.direction, 'row'); assert.deepEqual(measurement.primary.padding, ['10px', '12px']); assert.equal(measurement.primary.gap, '8px');
+      dimension(measurement.primary.bounds.height, 32, 'Primary height');
       const { bounds, icon, label } = measurement.primary;
       dimension(label.x - icon.right, 8, 'Primary icon-label gap');
       dimension(icon.y + icon.height / 2, label.y + label.height / 2, 'Primary contents share a centre line');
-      dimension(icon.x - bounds.x, bounds.right - label.right, 'Primary contents are centred');
-      assert.ok(icon.y >= bounds.y && icon.bottom <= bounds.bottom && label.y >= bounds.y && label.bottom <= bounds.bottom, 'Primary contents fit inside the pill');
+      dimension(icon.x - bounds.x, 10, 'Primary icon sits 10px from its edge');
+      assert.ok(icon.y >= bounds.y && icon.bottom <= bounds.bottom && label.y >= bounds.y && label.bottom <= bounds.bottom, 'Primary contents fit inside the key');
       assert.equal(measurement.host.text, 'Host local conectado'); assert.equal(measurement.host.clipped, false, 'Host status is complete');
       assert.ok(measurement.host.bounds.right <= measurement.host.next.x, 'Host status does not overlap the controls');
       dimension(measurement.projectMark.bounds.width, 32, 'ProjectMark width'); dimension(measurement.projectMark.bounds.height, 32, 'ProjectMark height');
@@ -412,10 +417,11 @@ try {
         if (measurement.coarse) assert.ok(control.hitHeight >= 44 - layoutUnit, `${control.name}: coarse target ${control.hitHeight}`);
       }
       if (measurement.segment) {
+        // The canvas tools are ghost radios in the bar, not a segmented track.
         assert.ok(measurement.segment.children.length >= 2);
-        dimension(measurement.segment.height, 36, 'Segmented height');
-        assert.equal(measurement.segment.padding, '4px'); assert.equal(measurement.segment.gap, '4px');
-        for (const height of measurement.segment.children) dimension(height, 28, 'Segment height');
+        dimension(measurement.segment.height, 32, 'Tool group height');
+        assert.equal(measurement.segment.padding, '0px'); assert.equal(measurement.segment.gap, '4px');
+        for (const height of measurement.segment.children) dimension(height, 32, 'Tool height');
       }
       observations.push({ scene, ...measurement });
     };
@@ -475,26 +481,38 @@ try {
       await page.keyboard.press('Tab');
       const action = create.getByRole('button', { name, exact: true });
       assert.equal(await action.count(), 1, `Dock tool has an accessible name: ${name}`);
-      const reachability = await action.evaluate(el => {
+      const reachability = await action.evaluate((el, name) => {
         const r = el.getBoundingClientRect(), shelf = el.closest('.dock-main').getBoundingClientRect();
         return { focused: document.activeElement === el, tabbable: el.tabIndex >= 0 && !el.disabled, visible: el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
           contained: r.width > 0 && r.height > 0 && r.left >= shelf.left - 1 && r.right <= shelf.right + 1 && r.top >= shelf.top - 1 && r.bottom <= shelf.bottom + 1 && r.left >= 0 && r.right <= innerWidth,
-          named: !!el.getAttribute('title') || el.getAttribute('aria-label') === 'Más' };
-      });
+          // Every key keeps its aria-label; icon keys add their own label (name and shortcut) on focus.
+          named: el.getAttribute('aria-label') === name && (el.matches('.dock-primary') || getComputedStyle(el.querySelector(':scope > .bar-tip')).display !== 'none') };
+      }, name);
       assert.deepEqual(reachability, { focused: true, tabbable: true, visible: true, contained: true, named: true }, `Every dock tool remains reachable by keyboard: ${name}`);
       observations.push({ scene: 'dock-keyboard', name, ...reachability });
     }
+    // ← → Inicio Fin walk the dock as a toolbar.
+    await page.keyboard.press('Home');
+    assert.equal(await page.locator('.activity-notch').evaluate(el => document.activeElement === el), true, 'Home reaches the status control');
+    await page.keyboard.press('End');
+    assert.equal(await page.getByRole('button', { name: 'Más', exact: true }).evaluate(el => document.activeElement === el), true, 'End reaches «Más»');
+    // «Más»: focus enters the menu, ↑ ↓ walk it, Esc closes and returns focus, Tab closes.
     await page.keyboard.press('Enter');
     await page.getByRole('menu', { name: 'Más hubs', exact: true }).waitFor();
-    for (const name of ['Contexto', 'Automatizar', 'Todas las herramientas']) {
-      await page.keyboard.press('Tab');
-      assert.equal(await page.getByRole('menuitem', { name, exact: true }).evaluate(el => document.activeElement === el), true, `Menu item reachable by Tab: ${name}`);
+    for (const [key, name] of [[null, 'Contexto'], ['ArrowDown', 'Automatizar'], ['ArrowDown', 'Todas las herramientas'], ['ArrowDown', 'Contexto'], ['ArrowUp', 'Todas las herramientas']]) {
+      if (key) await page.keyboard.press(key);
+      assert.equal(await page.getByRole('menuitem', { name, exact: true }).evaluate(el => document.activeElement === el), true, `Menu item reachable by arrows: ${name}`);
     }
     await page.keyboard.press('Escape');
     await page.locator('.dock-more-menu').waitFor({ state: 'detached' });
     assert.equal(await page.getByRole('button', { name: 'Más', exact: true }).evaluate(el => document.activeElement === el), true);
     await page.keyboard.press('Enter');
-    for (let index = 0; index < 3; index++) await page.keyboard.press('Tab');
+    await page.getByRole('menu', { name: 'Más hubs', exact: true }).waitFor();
+    await page.keyboard.press('Tab');
+    await page.locator('.dock-more-menu').waitFor({ state: 'detached' });
+    assert.equal(await page.getByRole('button', { name: 'Más', exact: true }).evaluate(el => document.activeElement === el), true, 'Tab closes the menu');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
     const catalogue = page.getByRole('dialog', { name: 'Añadir a la mesa', exact: true });
     await catalogue.waitFor();

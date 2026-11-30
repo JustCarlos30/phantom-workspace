@@ -47,7 +47,7 @@ async function layout(drawer = false) {
   if (!drawer) {
     const canvas = await page.locator('.canvas').boundingBox();
     assert.equal(canvas.x, 0, 'Canvas runs under the rail, edge to edge');
-    for (const selector of ['.canvas-navigation', '.dock-main']) {
+    for (const selector of ['.canvas-navigation', '.create-dock']) {
       const bounds = await page.locator(selector).boundingBox();
       assert.ok(!overlap(rail, bounds), `${selector} clears the rail`);
     }
@@ -229,7 +229,7 @@ try {
   await size(1100, 760); await layout();
   await rail.getByRole('button', { name: 'Personalizar espacio' }).click(); await page.locator('.appearance-panel').waitFor();
   const inspector = await page.locator('.inspector-host').boundingBox();
-  for (const selector of ['.canvas-navigation', '.dock-main']) assert.ok(!overlap(inspector, await page.locator(selector).boundingBox()), `${selector} clears narrow inspector`);
+  for (const selector of ['.canvas-navigation', '.create-dock']) assert.ok(!overlap(inspector, await page.locator(selector).boundingBox()), `${selector} clears narrow inspector`);
   await page.screenshot({ path: path.join(temp, 'sidebar-narrow.png') });
   await page.locator('.inspector-switcher').getByRole('button', { name: 'Cerrar inspector', exact: true }).click();
   checks.push('Desktop/narrow captures, text contrast, long-name truncation, independent overflowing lists and inspector clearance');

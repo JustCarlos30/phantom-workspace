@@ -5,8 +5,9 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-const fields = '.st-input, .st-select, .pc-root .tw-field > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .pc-root .tw-field > textarea, .pc-root .tw-field > select, .sk-root .tw-field > input, .sk-root .tw-field > textarea, .sk-root .tw-field > select';
-const searches = '.pc-search input, .sk-search input, .pc-select select';
+// Los desplegables son <Select> (src/select.css, 32/28 px): ya no se miden con la regla de formularios.
+const fields = '.st-input, .pc-root .tw-field > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .pc-root .tw-field > textarea, .sk-root .tw-field > input, .sk-root .tw-field > textarea';
+const searches = '.pc-search input, .sk-search input';
 
 export async function assertFormGeometry(page, context) {
   await page.mouse.move(0, 0);
@@ -270,7 +271,7 @@ try {
            await page.screenshot({ path: `${screenshot}-replacement-actions.png` });
          }
          if (host === 'canvas' && ['ajustes--voz', 'phantom--nueva-skill'].includes(id)) {
-           for (const selector of id.startsWith('ajustes') ? ['input.st-input:not([type=number])', '.st-select', 'textarea.st-input'] : ['.pc-form input', '.pc-form textarea']) {
+           for (const selector of id.startsWith('ajustes') ? ['input.st-input:not([type=number])', 'textarea.st-input'] : ['.pc-form input', '.pc-form textarea']) {
              const control = page.locator(selector).filter({ visible: true }).first();
              const tag = await control.evaluate(el => el.tagName.toLowerCase());
              await checkNativeStates(page, control, `${key}: ${tag}`, `${screenshot}-${tag}-synthetic`);

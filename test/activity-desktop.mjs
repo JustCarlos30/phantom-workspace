@@ -83,7 +83,7 @@ const tray = () => page.getByRole('dialog', { name: 'Te necesitan' });
 const notch = () => page.locator('.activity-notch');
 async function open() { await notch().click(); await tray().waitFor(); await tray().getByText('Más actividad y diagnósticos', { exact: true }).click(); await tray().getByRole('button', { name: 'Todo y diagnósticos', exact: true }).click(); await tray().locator('.activity-integration-details > summary').click(); }
 async function close() { await tray().getByLabel('Cerrar bandeja de actividad').click(); await tray().waitFor({ state: 'hidden' }); await page.waitForFunction(() => !document.querySelector('#activity-tray')); }
-async function settled() { await poll(() => fixture(() => { const text = document.querySelector('.activity-notch')?.textContent || ''; return !!text && !/Recuperando|desconectado|desactualizado/.test(text); }), 'fuentes recuperadas'); }
+async function settled() { await poll(() => fixture(() => { const notch = document.querySelector('.activity-notch'); return !!notch?.textContent && !['offline', 'loading'].includes(notch.dataset.state) && !notch.querySelector('.notch-stale'); }), 'fuentes recuperadas'); }
 async function viewport(width, height) {
   if (desktop) await desktop.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]);
   await page.setViewportSize({ width, height });
@@ -117,7 +117,7 @@ try {
   await viewport(1520, 980);
   await settled();
   await check('Notch persistente con necesidades reales, sesiones ocultas y estados desconocidos', async () => {
-    assert.match(await notch().innerText(), /Te necesitan\s*2/);
+    assert.match(await notch().innerText(), /2\s*te necesitan/);
      assert.equal(await page.locator('.create-dock .activity-notch').count(), 1);
     assert.match(await page.locator('.rail-panel-label').filter({ hasText: 'Shell abierta' }).innerText(), /En espera/);
     await open();
@@ -135,7 +135,7 @@ try {
       assert.equal(await tray().getByRole('heading', { name: /^Ramas activas/ }).count(), 0);
       await tray().getByRole('button', { name: 'Ir a la sesión', exact: true }).click();
      await page.locator('.canvas-node.focused').filter({ hasText: 'Terminal oculta' }).waitFor();
-     assert.match(await notch().innerText(), /Te necesitan\s*2/);
+     assert.match(await notch().innerText(), /2\s*te necesitan/);
      await page.locator('.activity-strip').getByRole('button', { name: 'Integraciones', exact: true }).click();
       await tray().getByRole('heading', { name: /^Ramas activas/ }).waitFor();
      assert.equal(await tray().getByRole('button', { name: 'Revisar incorporaciones', exact: true }).count(), 1);
@@ -148,7 +148,7 @@ try {
      await tray().waitFor({ state: 'hidden' });
      await notch().click(); await page.getByRole('button', { name: 'Cerrar actividad', exact: true }).click({ position: { x: 5, y: 5 } });
      await tray().waitFor({ state: 'hidden' });
-     assert.match(await notch().innerText(), /Te necesitan\s*2/);
+     assert.match(await notch().innerText(), /2\s*te necesitan/);
    });
   await check('Base explícita, comparación real del bridge y asociaciones verificables', async () => {
     await open(); await tray().getByLabel('Base de integración').fill('main'); await tray().getByRole('button', { name: 'Comparar', exact: true }).click();
@@ -163,7 +163,7 @@ try {
   await check('Marcar leído no aprueba ni resuelve una intervención', async () => {
     await open(); await tray().getByRole('button', { name: 'Marcar como visto', exact: true }).click();
     await poll(async () => (await tray().innerText()).includes('0 sin leer'), 'aviso leído');
-    assert.match(await notch().innerText(), /Te necesitan\s*2/);
+    assert.match(await notch().innerText(), /2\s*te necesitan/);
     assert.equal(await fixture(() => window.__activityFixture.calls.some(c => /approve|merge\.(run|submit|reject)/.test(c.method))), false);
     await close();
   });
@@ -192,7 +192,7 @@ try {
     await page.waitForTimeout(400);
     assert.equal(await fixture(() => window.__activityFixture.calls.filter(c => c.method === 'terminal.list').length), before);
     await fixture(() => { const f = window.__activityFixture; f.tasks.a[0].status = 'completed'; for (let i = 0; i < 30; i++) f.emit({ type: 'tool.status', workspaceId: 'a' }); });
-    await poll(async () => /Te necesitan\s*1/.test(await notch().innerText()), 'actualización por evento');
+    await poll(async () => /1\s*te necesita\b/.test(await notch().innerText()), 'actualización por evento');
     assert.equal(await fixture(() => window.__activityFixture.calls.filter(c => c.method === 'terminal.list').length), before + 1);
   });
   await check('Errores de fuente visibles y retry recupera datos sin falsa confianza', async () => {
@@ -200,13 +200,15 @@ try {
     await open(); await tray().getByText('Fuentes de atención', { exact: true }).click(); await tray().getByText('Fallo de tareas de prueba', { exact: true }).first().waitFor();
     assert.match(await tray().innerText(), /lectura fallida/);
     // A failed source marks the count as old; it never replaces it.
-    assert.match(await notch().innerText(), /Te necesitan\s*1/);
-    assert.match(await notch().innerText(), /desactualizado/);
+    assert.match(await notch().innerText(), /1\s*te necesita\b/);
+    // A stale count keeps its number and gains a hollow dot after it; the label says why.
+    assert.equal(await notch().locator('.notch-stale').count(), 1);
+    assert.match(await notch().getAttribute('aria-label'), /desactualizados/);
     assert.match(await tray().innerText(), /no se pudo leer tareas de Phantom/);
     await fixture(() => { window.__activityFixture.failTasks = false; });
     await tray().getByRole('button', { name: 'Reintentar fuente', exact: true }).first().click();
     await tray().getByText('Fallo de tareas de prueba', { exact: true }).first().waitFor({ state: 'hidden' });
-    await poll(async () => !(await notch().innerText()).includes('desactualizado'), 'conteo confirmado de nuevo');
+    await poll(async () => (await notch().locator('.notch-stale').count()) === 0, 'conteo confirmado de nuevo');
     await close();
   });
    await check('Acciones abren la Card exacta y el inspector Git', async () => {
@@ -311,7 +313,7 @@ try {
     await fixture(() => { const f = window.__activityFixture; f.deferTasks = true; f.tasks.b = [{ id: 'offline', title: 'NO PUBLICAR DESCONECTADA', status: 'blocked' }]; f.emit({ type: 'task.changed', workspaceId: 'b' }); });
     await poll(() => fixture(() => window.__activityFixture.pending.length > 0), 'lectura antes de desconexión');
     await fixture(() => { const f = window.__activityFixture; f.emit({ type: 'connection', status: 'disconnected' }); f.release(); });
-    await poll(async () => (await notch().innerText()).includes('Host desconectado'), 'desconexión visible');
+    await poll(async () => (await notch().innerText()).includes('Sin conexión') && (await notch().getAttribute('data-state')) === 'offline', 'desconexión visible');
     await open(); assert.equal((await tray().innerText()).includes('NO PUBLICAR DESCONECTADA'), false); await close();
     await fixture(() => { const f = window.__activityFixture; f.deferTasks = false; f.tasks.b = []; f.emit({ type: 'connection', status: 'connected' }); });
     await settled();

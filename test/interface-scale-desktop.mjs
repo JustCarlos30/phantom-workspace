@@ -284,7 +284,7 @@ test('Electron laptop scale: 115/125%, controls, terminal, native browser and re
     assert.equal(await page.locator('.canvas-world').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a), before, 'global scale preserves spatial zoom');
     await withinViewport('#interface-scale');
     await page.getByLabel('Cerrar inspector', { exact: true }).click();
-    for (const selector of ['.dock-main', '.canvas-navigation', '.canvas']) await withinViewport(selector);
+    for (const selector of ['.create-dock', '.canvas-navigation', '.canvas']) await withinViewport(selector);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1), false, 'no document overflow');
     const node = nodeView(terminal.id);
     await focusPanel(terminal);

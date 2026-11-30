@@ -33,21 +33,27 @@ const STALE = 'Algunos datos pueden estar desactualizados';
 const workingCount = activity => activity.current ? activity.current.filter(row => row.tone === 'working').length
   : activity.inProgress.filter(item => item.tone === 'working').length + activity.activeSessions.length + activity.integrations.active.filter(item => WORKING.includes(item.status)).length;
 
-// One control: what is waiting on you, or that nothing is.
+// One ghost control: a 6px dot, the count in mono, a word and, when there is
+// room, why the first one waits. Colour lives only in the dot.
 export default function ActivityNotch({ activity, open, onToggle, buttonRef, identity = false }) {
   const fresh = freshness(activity);
   const count = activity.needs.length, working = workingCount(activity);
-  const status = fresh.state === 'offline' ? 'Sin conexión' : fresh.state === 'loading' && !count ? 'Cargando…' : count ? 'Te necesitan' : working ? `${working} en curso` : 'Todo en orden';
-  const shown = count > 0 && fresh.state !== 'offline', busy = !shown && working > 0 && fresh.state !== 'offline';
+  const offline = fresh.state === 'offline', loading = !offline && fresh.state === 'loading' && !count;
+  const state = offline ? 'offline' : loading ? 'loading' : count ? 'attention' : working ? 'working' : 'rest';
+  const shown = state === 'attention', busy = state === 'working', stale = fresh.failing.length > 0;
+  const word = shown ? (count === 1 ? 'te necesita' : 'te necesitan') : busy ? 'en curso' : { offline: 'Sin conexión', loading: 'Cargando…', rest: 'Todo en orden' }[state];
+  const status = busy ? `${working} en curso` : word;
   const total = countTitle(count, 'pendiente', 'pendientes');
-  const lead = leadNeed(activity), leadText = lead ? `${lead.where && lead.where !== lead.headline ? `${lead.where}: ` : ''}${lead.headline}${lead.at ? ` · ${ago(lead.at, activity.now)}` : ''}` : '';
+  const lead = shown ? leadNeed(activity) : null, age = lead?.at ? ago(lead.at, activity.now) : '';
+  const leadText = lead ? `${lead.where && lead.where !== lead.headline ? `${lead.where}: ` : ''}${lead.headline}${age ? ` · ${age}` : ''}` : '';
+  const label = `${shown ? `Te necesitan, ${total}${leadText ? `, ${leadText}` : ''}` : status}${stale ? `. ${STALE}` : ''}`;
   return <div className="activity-strip" role="group" aria-label="Te necesitan">
-    <button ref={buttonRef} className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} aria-label={shown ? `Te necesitan, ${total}${leadText ? `, ${leadText}` : ''}` : status} title={shown ? total : undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
-      {identity ? <PhantomFace mood={activityMood(activity)} size={28} data-identity="dock" /> : <CircleDot className="notch-state-fallback" size={16} aria-hidden="true" />}
-      {busy && <i className="notch-working" aria-hidden="true" />}
-      <strong>{status}</strong>
-      {shown && <b className="notch-count" title={total}>{formatCount(count)}</b>}
-      {fresh.failing.length > 0 && <i className="notch-dot" role="img" aria-label={STALE} title={STALE} />}
+    <button ref={buttonRef} type="button" className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} data-state={state} aria-label={label} title={[shown ? total : '', stale ? STALE : ''].filter(Boolean).join(' · ') || undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
+      {identity ? <PhantomFace mood={activityMood(activity)} size={16} data-identity="dock" /> : <i className="notch-dot" aria-hidden="true" />}
+      {(shown || busy) && <b className="notch-count" aria-hidden="true">{formatCount(shown ? count : working)}</b>}
+      {stale && <i className="notch-stale" aria-hidden="true" />}
+      <strong>{word}</strong>
+      {lead && <span className="notch-lead" aria-hidden="true">{[lead.headline, lead.where !== lead.headline && lead.where].filter(Boolean).join(' · ')}{age && <time> · {age}</time>}</span>}
     </button>
   </div>;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CircleHelp, Hand, Layers, LocateFixed, Map as MapIcon, Maximize, MessageCircle, Minus, MoreHorizontal, MousePointer2, Plus } from 'lucide-react';
+import { CircleHelp, Hand, Layers, Map as MapIcon, Maximize, MessageCircle, Minus, MoreHorizontal, MousePointer2, Plus } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/sidebar-page.css';
@@ -8,7 +8,9 @@ import '../../design-system/v3/dock-page.css';
 import ActivityNotch from '../components/ActivityNotch';
 import { PhantomFace } from '../components/Glyphs';
 import { PANEL_ICONS } from '../components/PanelIcons';
+import { CommentIcon, FitIcon, HandIcon, HelpIcon, MinimapIcon, MinusIcon, PlusIcon, SelectIcon } from '../components/ShellIcons.jsx';
 import { HUBS, HUB_DOCK, HUB_MORE } from '../hooks/hubs.mjs';
+import { COMMANDS, formatBinding } from '../hooks/workspace-commands.mjs';
 import { useFitDensity } from '../hooks/useFitDensity';
 import { activity as baseActivity, need } from './fixtures';
 import { Select } from './v3-select';
@@ -48,38 +50,52 @@ function activityOf(s) {
   };
 }
 
-/* ---------- Hoy: la franja inferior de producción ---------- */
+/* ---------- Hoy: la franja inferior de producción ----------
+   Mismo DOM que src/App.jsx (.create-dock) y src/components/Canvas.jsx
+   (.canvas-navigation) tras «barras del lienzo» (2026-11-30); el CSS es el de
+   producción (shell.css). BarTip y roveToolbar se copian para no montar Canvas. */
+const kbdOf = id => formatBinding(COMMANDS.find(command => command.id === id)?.defaultBinding);
+const BarTipToday = ({ children, kbd, end = false }) => <span className={`bar-tip${end ? ' bar-tip--end' : ''}`} role="tooltip">{children}{kbd && <kbd>{kbd}</kbd>}</span>;
+function roveToday(event) {
+  const step = { ArrowRight: 1, ArrowLeft: -1, Home: 0, End: 0 }[event.key];
+  if (step === undefined || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const items = [...event.currentTarget.querySelectorAll('button:not(:disabled)')].filter(el => !el.closest('[role="menu"]') && el.getClientRects().length);
+  const at = items.indexOf(document.activeElement);
+  if (at < 0) return;
+  event.preventDefault();
+  (event.key === 'Home' ? items[0] : event.key === 'End' ? items.at(-1) : items[(at + step + items.length) % items.length]).focus();
+}
 
-// Mismo montaje que src/App.jsx (.create-dock) y src/components/Canvas.jsx (.canvas-navigation).
 export function DockToday({ scenario = DOCK_SETS['te-necesita'], identity = false }) {
   const fit = useFitDensity(FIT);
-  return <div ref={fit} className="create-dock activity-dock">
+  return <div ref={fit} role="toolbar" aria-label="Crear panel · hoy" onKeyDown={roveToday} className="create-dock activity-dock">
     <ActivityNotch activity={activityOf(scenario)} open={false} onToggle={noop} identity={identity} />
-    <div className="dock-main" role="toolbar" aria-label="Crear panel · hoy">
-      {[['terminal', 'Nueva sesión'], ...QUICK].map(([type, name]) => { const Icon = PANEL_ICONS[type]; return <button key={type} className={`dock-action${type === 'terminal' ? ' dock-primary' : ''}`} data-type={type}><Icon size={18} aria-hidden="true" /><span>{name}</span>{type === 'terminal' && <kbd className="dock-kbd">{NEW_KBD}</kbd>}</button>; })}
+    <div className="dock-main">
       <i aria-hidden="true" />
-      {HUB_DOCK.map(type => { const Icon = PANEL_ICONS[type]; return <button key={type} className="dock-action dock-hub" data-hub={type}><Icon size={18} aria-hidden="true" /><span>{HUBS[type].name}</span></button>; })}
-      <button className="dock-action dock-hub dock-more" aria-label="Más"><MoreHorizontal size={18} aria-hidden="true" /><span>Más</span></button>
+      <button className="dock-action dock-primary" data-type="terminal" aria-label="Nueva sesión"><PlusIcon size={16} aria-hidden="true" /><span>Nueva sesión</span><kbd className="dock-kbd" aria-hidden="true">{kbdOf('create-terminal')}</kbd></button>
+      <span className="dock-group" role="group" aria-label="Colocar en el mapa">{QUICK.map(([type, name]) => { const Icon = PANEL_ICONS[type]; return <button key={type} className="dock-action" data-type={type} aria-label={name}><Icon size={16} aria-hidden="true" /><BarTipToday kbd={kbdOf(`create-${type}`)}>{name}</BarTipToday></button>; })}</span>
+      <i aria-hidden="true" />
+      <span className="dock-group" role="group" aria-label="Hubs del proyecto">{HUB_DOCK.map(type => { const Icon = PANEL_ICONS[type]; return <button key={type} className="dock-action dock-hub" data-hub={type} aria-label={HUBS[type].name}><Icon size={16} aria-hidden="true" /><span>{HUBS[type].name}</span><BarTipToday>{HUBS[type].hint}</BarTipToday></button>; })}<button className="dock-action dock-hub dock-more" aria-label="Más" aria-haspopup="menu" aria-expanded={false}><MoreHorizontal size={16} aria-hidden="true" /><BarTipToday end>Más hubs y herramientas</BarTipToday></button></span>
     </div>
   </div>;
 }
 
+const TOOLS_TODAY = [['select', 'Herramienta de selección', 'Seleccionar', 'V', SelectIcon], ['hand', 'Herramienta de mano', 'Mover el mapa · mantén Espacio', 'H', HandIcon], ['comment', 'Herramienta de comentarios', 'Comentar', 'C', CommentIcon]];
 export function NavToday({ comments = 0, zoom = 79 }) {
   const fit = useFitDensity(FIT);
-  const [tool, setTool] = useState('select');
+  const [tool, setTool] = useState('select'), [minimap, setMinimap] = useState(false);
   return <section className="canvas"><div className="canvas-view-controls">
-    <div ref={fit} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas · hoy">
-      <div className="control-segmented" role="group" aria-label="Herramientas del canvas · hoy">
-        <button aria-label="Herramienta de selección" aria-pressed={tool === 'select'} onClick={() => setTool('select')}><MousePointer2 size={16} /><kbd aria-hidden="true">V</kbd></button>
-        <button aria-label="Herramienta de mano" aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}><Hand size={16} /><kbd aria-hidden="true">H</kbd></button>
-        <button aria-label="Herramienta de comentarios" aria-pressed={tool === 'comment'} onClick={() => setTool('comment')}><MessageCircle size={16} /><kbd aria-hidden="true">C</kbd>{comments > 0 && <b className="comment-count">{comments}</b>}</button>
-      </div><i />
-      <button aria-label="Alejar"><span aria-hidden="true">−</span></button>
-      <button className="zoom-value" aria-label={`Zoom ${zoom}%. Opciones de zoom`}><span>{zoom}</span>%<span aria-hidden="true">▾</span></button>
-      <button aria-label="Acercar"><span aria-hidden="true">+</span></button><i />
-      <button aria-label="Ajustar todos los paneles"><LocateFixed size={16} /></button>
-      <button className="view-toggle" aria-label="Mostrar minimapa" aria-pressed={false}><MapIcon size={16} /></button>
-      <button aria-label="Gestos y atajos del canvas"><span aria-hidden="true">?</span></button>
+    <div ref={fit} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas · hoy" onKeyDown={roveToday}>
+      <div className="nav-tools" role="radiogroup" aria-label="Herramientas del canvas · hoy">{TOOLS_TODAY.map(([id, label, name, key, Icon]) => {
+        const open = id === 'comment' ? comments : 0;
+        return <button key={id} type="button" role="radio" className={`nav-tool${id === 'hand' ? ' nav-extra' : ''}`} aria-label={open ? `${label}, ${open} sin resolver` : label} aria-checked={tool === id} onClick={() => setTool(id)}><Icon size={16} />{open > 0 && <b className="comment-count" aria-hidden="true">{countText(open)}</b>}<BarTipToday kbd={key}>{name}</BarTipToday></button>;
+      })}</div><i aria-hidden="true" />
+      <button type="button" className="nav-step" aria-label="Alejar" disabled={zoom <= 15}><MinusIcon size={16} /><BarTipToday kbd="−">Alejar</BarTipToday></button>
+      <button type="button" className="zoom-value" aria-label={`Zoom ${zoom}%. Opciones de zoom`} aria-expanded={false}><span>{zoom}</span>{' '}%</button>
+      <button type="button" className="nav-step" aria-label="Acercar" disabled={zoom >= 180}><PlusIcon size={16} /><BarTipToday kbd="+">Acercar</BarTipToday></button><i aria-hidden="true" />
+      <button type="button" aria-label="Ajustar todos los paneles"><FitIcon size={16} /><BarTipToday kbd={kbdOf('fit-all')}>Ajustar todos los paneles</BarTipToday></button>
+      <button type="button" className="view-toggle" aria-label="Mostrar minimapa" aria-pressed={minimap} onClick={() => setMinimap(v => !v)}><MinimapIcon size={16} /><BarTipToday>{minimap ? 'Ocultar minimapa' : 'Mostrar minimapa'}</BarTipToday></button>
+      <button type="button" className="nav-extra" aria-label="Gestos y atajos del canvas" aria-expanded={false}><HelpIcon size={16} /><BarTipToday kbd="?" end>Gestos y atajos</BarTipToday></button>
     </div>
   </div></section>;
 }
@@ -183,14 +199,16 @@ export function CanvasNavV3({ zoom: initial = 79, comments = 0, defaultTool = 's
 
 /* ---------- Página Antes / Después ---------- */
 
+// Producción tras «barras del lienzo» (2026-11-30). Antes: píldora de 64 px y caja de 48 px,
+// siete iconos sin nombre, herramienta activa en blanco y − + ? ▾ como caracteres.
 const OBSERVED = [
-  'Dos barras con dos recetas: el dock es una píldora de 64 px y la navegación una caja de 48 px.',
-  'Siete botones de solo icono, todos iguales: no se distingue lo que crea un panel de lo que abre un hub, y ninguno dice su nombre.',
-  '«Te necesitan» y su número quedan separados por un hueco, y no dicen quién ni por qué hasta abrir la bandeja.',
-  'El primario es una píldora de 40 px, más alta que cualquier otro botón de la app.',
-  'La herramienta activa se pinta en blanco: lo más brillante de la pantalla es un modo, no una acción.',
-  'Menos, más, ayuda y el desplegable del zoom son caracteres de texto (− + ? ▾), no iconos.',
-  'Las letras V, H y C ocupan sitio siempre, junto a cada herramienta.',
+  'Una receta para las dos barras, con tokens de producción (shell.css): caja de 40 px, controles de 32 px, radio 10 por fuera y 6 por dentro, hairline con sombra interior y --shadow-chrome.',
+  'El estado es un solo botón fantasma: punto de 6 px, número en mono, palabra y el motivo del primero tras un hairline. El color vive solo en el punto.',
+  '«Nueva sesión» es el único botón lleno, con su atajo dentro en mono; ocupado pasa a plano gris.',
+  'Lo que se coloca en el mapa va solo con icono y su etiqueta; los hubs con icono y nombre; «Más» abre el menú de filas de 32 px.',
+  'La herramienta activa es un plano gris; V, H y C viven en la etiqueta.',
+  'Menos, más, ajustar, minimapa y ayuda son iconos del mismo trazo; el zoom va en mono («79 %»).',
+  'Diferencias con «Después»: el atajo usa el formato de producción (Ctrl+Shift+T), los nombres accesibles siguen siendo los de producción («Herramienta de selección», «Gestos y atajos del canvas») y la etiqueta de «Ajustar» dice «Ajustar todos los paneles».',
 ];
 const CHANGES = [
   'Una sola receta para las dos barras: 40 px de alto, controles de 32 px, radio 10 por fuera y 6 por dentro, hairline y la sombra de lo que flota.',

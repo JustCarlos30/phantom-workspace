@@ -82,7 +82,7 @@ test('shadows use chrome or matte workplane elevations, or a state ring', () => 
       if (/^(none|inherit|initial|unset)$/.test(value)) continue;
       if (name === 'src/settings.css' && value === 'inset 0 1px 0 #ffffff14') continue;
       for (const layer of split(value, ','))
-        if (!/^var\(--shadow-(chrome|rest|float|workplane-rest|workplane-lift|key|well|rim)\)$/.test(layer) && !ring.test(layer)) bad.push(`${name}: box-shadow ${value}`);
+        if (!/^var\(--(?:shadow-(chrome|rest|float|workplane-rest|workplane-lift|key|well|rim)|ds-focus-ring)\)$/.test(layer) && !ring.test(layer)) bad.push(`${name}: box-shadow ${value}`);
     }
   assert.deepEqual(bad, [], 'Use shared object elevation tokens. Zero-offset, zero-blur rings are allowed for state only.');
   const settings = sheets.find(sheet => sheet.name === 'src/settings.css').css;
@@ -93,6 +93,11 @@ test('shadows use chrome or matte workplane elevations, or a state ring', () => 
   for (const name of ['float', 'workplane-lift'])
     assert.equal(rootDeclarations(canvas, `--shadow-${name}`)[0], 'var(--shadow-chrome)');
   for (const name of ['rest', 'workplane-rest', 'key', 'well', 'rim']) assert.equal(rootDeclarations(canvas, `--shadow-${name}`)[0], 'none');
+  // The soft focus halo is itself a zero-offset, zero-blur ring (design-system/v3/tokens.css).
+  assert.equal(rootDeclarations(canvas, '--ds-focus-ring')[0], '0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent)');
+  assert.match(rootDeclarations(canvas, '--ds-focus-ring')[0], ring);
+  assert.equal(rootDeclarations(canvas, '--ds-edge-focus')[0], 'color-mix(in srgb, var(--accent) 55%, transparent)');
+  assert.equal(rootDeclarations(canvas, '--ds-edge-hover')[0], 'color-mix(in srgb, #fff 16%, transparent)');
   for (const name of ['canvas-ui', 'menus']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
     const ring = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, , body]) => /mask-composite:\s*exclude/.test(body));
@@ -262,11 +267,20 @@ test('E3 controls share flat levels, a single segmented recipe and tonal row fee
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const shell = sheets.find(sheet => sheet.name === 'src/shell.css').css;
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
-  for (const [name, value] of Object.entries({ on: '#ededed', 'on-hover': '#ffffff', 'on-press': '#d4d4d4', hairline: 'color-mix(in srgb, #fff 8%, transparent)', 'control-size': '36px', 'dock-control-size': '40px', 'control-fill': '#ffffff14', 'control-hover': '#ffffff1f', 'control-press': '#ffffff0a', 'seg-height': '36px', 'seg-pad': '4px', 'seg-gap': '4px', 'row-hover': '#ffffff0a', 'row-press': '#00000040', 'row-air': '2px', 'row-selected-hover': 'color-mix(in srgb, var(--row-selected), #fff 4%)', 'row-selected-press': 'color-mix(in srgb, var(--row-selected), #000 25%)', 'dur-fast': '120ms', 'dock-h': '64px', 'dock-clearance': '24px', 'dock-pad': '12px', 'dock-gap': '12px', 'focus-width': '2px', 'focus-offset': '2px', divider: '#ffffff12' }))
+  for (const [name, value] of Object.entries({ on: '#ededed', 'on-hover': '#ffffff', 'on-press': '#d4d4d4', hairline: 'color-mix(in srgb, #fff 8%, transparent)', 'control-size': '36px', 'control-fill': '#ffffff14', 'control-hover': '#ffffff1f', 'control-press': '#ffffff0a', 'seg-height': '32px', 'seg-pad': '2px', 'seg-gap': '2px', 'row-hover': '#ffffff0a', 'row-press': '#00000040', 'row-air': '2px', 'row-selected-hover': 'color-mix(in srgb, var(--row-selected), #fff 4%)', 'row-selected-press': 'color-mix(in srgb, var(--row-selected), #000 25%)', 'dur-fast': '120ms', 'dock-h': '40px', 'dock-clearance': '24px', 'focus-width': '2px', 'focus-offset': '2px', divider: '#ffffff12' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
-  assert.match(shell, /\.control-segmented\s*\{[^}]*height: var\(--seg-height\); padding: var\(--seg-pad\); gap: var\(--seg-gap\); border: 0; border-radius: var\(--r-pill\); background: var\(--control-fill\)/);
-  assert.match(shell, /\.control-segmented > button\s*\{[^}]*height: calc\(var\(--seg-height\) - 2 \* var\(--seg-pad\)\)/);
-  assert.match(shell, /\.dock-action\.dock-primary\s*\{[^}]*padding: 0 18px; gap: 8px;[^}]*background: var\(--primary\); color: var\(--primary-ink\)/);
+  // Barras del lienzo (2026-11-30): the 64px pill and its tokens are retired.
+  for (const name of ['dock-control-size', 'dock-pad', 'dock-gap']) assert.deepEqual(rootDeclarations(canvas, `--${name}`), [], `--${name} is retired`);
+  // Segmented: a --surface-2 track on --r-ctl; the chosen option a --surface-3 plane on the concentric --r-mark.
+  assert.match(shell, /\.control-segmented\s*\{[^}]*height: var\(--seg-height\); padding: var\(--seg-pad\); gap: var\(--seg-gap\); border: 0; border-radius: var\(--r-ctl\); background: var\(--surface-2\)/);
+  assert.match(shell, /\.control-segmented > button\s*\{[^}]*height: calc\(var\(--seg-height\) - 2 \* var\(--seg-pad\)\);[^}]*border-radius: var\(--r-mark\)/);
+  assert.match(shell, /\.control-segmented > button:is\(\[aria-checked="true"\], \[aria-pressed="true"\]\):not\(:disabled\) \{ background: var\(--surface-3\); color: var\(--ink\)/);
+  for (const { name, css } of sheets.filter(sheet => !sheet.name.startsWith('src/stories/')))
+    for (const [, selector, body] of css.matchAll(/([^{}]*(?:control-segmented|st-seg)[^{}]*)\{([^}]*)\}/g))
+      assert.doesNotMatch(body, /border-radius: var\(--r-pill\)|background: var\(--on\)/, `${name}: segmented ${selector.trim()} is no pill and no white key`);
+  // «Nueva sesión» is the one filled key: 32px, --r-ctl, primary.
+  assert.match(shell, /\.dock-action\.dock-primary\s*\{\s*height: 32px; padding: 0 12px 0 10px; gap: 8px; border-radius: var\(--r-ctl\); background: var\(--primary\); color: var\(--primary-ink\)/);
+  assert.match(shell, /\.dock-action\.dock-primary:disabled \{ background: var\(--surface-3\); color: var\(--ink-3\)/);
   assert.equal(rootDeclarations(canvas, '--primary')[0], 'var(--accent)');
   const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
   const settings = sheets.find(sheet => sheet.name === 'src/settings.css').css;
@@ -296,6 +310,35 @@ test('E3 controls share flat levels, a single segmented recipe and tonal row fee
     .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
     .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
   for (const state of ['working', 'attention']) assert.ok(1.05 / (luminance(rootDeclarations(canvas, `--badge-${state}`)[0]) + .05) >= 3, `White glyph on ${state} badge retains 3:1`);
+});
+
+test('canvas bars: one 40px recipe, ghost controls, soft focus and a square icon button', () => {
+  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
+  const shell = sheets.find(sheet => sheet.name === 'src/shell.css').css;
+  // .icon-button (whole app) is a 32px ghost square on --r-ctl; on is a grey plane, never white.
+  assert.match(canvas, /\.icon-button \{ width: 32px; height: 32px; padding: 0; border: 0; border-radius: var\(--r-ctl\); background: transparent; box-shadow: none; \}/);
+  assert.match(canvas, /\.icon-button:hover:not\(:disabled\) \{ background: var\(--surface-3\); color: var\(--ink\); \}/);
+  assert.match(canvas, /\.icon-button:active:not\(:disabled\) \{ background: var\(--surface-2\); color: var\(--ink\); \}/);
+  assert.match(canvas, /\.icon-button:is\(\.active, \[aria-pressed="true"\]\) \{ background: var\(--surface-3\); color: var\(--ink\); \}/);
+  for (const { name, css } of sheets.filter(sheet => !sheet.name.startsWith('src/stories/')))
+    for (const [, selector, body] of css.matchAll(/([^{}]*\.icon-button[^{}]*)\{([^}]*)\}/g))
+      if (split(selector, ',').some(part => /(?<!:not\()\.icon-button/.test(part))) assert.doesNotMatch(body, /border-radius: (?:50%|var\(--r-pill\))|background: var\(--on\)/, `${name}: ${selector.trim()} is no circle and no white key`);
+  // Soft focus: edge and halo drawn with box-shadow on .button, .icon-button and both bars.
+  assert.match(canvas, /:is\(\.button, \.icon-button\):focus-visible:not\(:disabled\) \{ outline: 0; box-shadow: inset 0 0 0 1px var\(--ds-edge-focus\), var\(--ds-focus-ring\); \}/);
+  assert.match(shell, /button:not\(\[role="menuitem"\]\):focus-visible \{ outline: 0; box-shadow: inset 0 0 0 1px var\(--ds-edge-focus\), var\(--ds-focus-ring\); \}/);
+  // Every bar control is a 32px ghost button; the active tool, minimap or open tray is a grey plane.
+  assert.match(shell, /button:not\(\[role="menuitem"\]\) \{[^}]*height: 32px;[^}]*border-radius: var\(--r-ctl\); background: transparent; color: var\(--muted\)/);
+  assert.match(shell, /button:not\(\[role="menuitem"\]\):is\(\[aria-checked="true"\], \[aria-pressed="true"\], \[aria-expanded="true"\]\) \{ background: var\(--surface-3\); color: var\(--ink\); \}/);
+  // The own label takes no room at rest, so it never moves the density fit.
+  assert.match(shell, /(?:^|[\s}])\.bar-tip \{[^}]*display: none;/);
+  assert.match(shell, /\.activity-dock\[data-fit="tight"\] :is\(\.notch-lead, \.activity-notch > strong, \.dock-kbd\) \{ display: none; \}/);
+  // Status: amber lives only in the dot.
+  assert.deepEqual([...shell.matchAll(/([^{}]+)\{[^{}]*var\(--attention\)/g)].map(([, selector]) => selector.trim()), ['.app-shell .activity-dock .activity-notch[data-state="attention"] > .notch-dot']);
+  // Navigation glyphs are drawn icons of one stroke, never characters; the tools are radios.
+  const source = readFileSync(path.join(root, 'src/components/Canvas.jsx'), 'utf8');
+  assert.doesNotMatch(source, /<span aria-hidden="true">[−+?▾]<\/span>/);
+  assert.match(source, /role="radiogroup" aria-label="Herramientas del canvas"/);
+  for (const icon of ['MinusIcon', 'PlusIcon', 'HelpIcon']) assert.match(source, new RegExp(`<${icon} size=\\{16\\} />`));
 });
 
 test('object chrome is one flat plane with one ring and accessible opaque material', () => {
@@ -358,8 +401,11 @@ test('workplane elevation aliases share object contact and the canvas exposes en
     assert.deepEqual(declarations(studio, `--shadow-${name}`), [], `studio.css does not redeclare --shadow-${name}`);
   }
   assert.equal(declarations(canvas, '--shadow-chrome').length, 1, '--shadow-chrome is the only floating shadow value');
-  // Resting chrome (dock, navigation) carries no shadow.
-  assert.match(studio, /\.dock-main, \.canvas-navigation\s*\{[^}]*box-shadow: var\(--shadow-rest\)/);
+  // The canvas bars (dock and navigation) float: hairline drawn inset plus the one floating shadow.
+  // Nothing else in studio.css or canvas-ui.css styles them any more.
+  const shell = sheets.find(sheet => sheet.name === 'src/shell.css').css;
+  assert.match(shell, /\.app-shell :is\(\.activity-dock, \.canvas-navigation\) \{[^}]*height: 40px; padding: 4px; border: 0; border-radius: var\(--r-obj\);[^}]*background: var\(--surface\);[^}]*box-shadow: inset 0 0 0 1px var\(--hairline\), var\(--shadow-chrome\)/);
+  assert.doesNotMatch(studio, /\.(?:dock-main|canvas-navigation)\b/);
   assert.match(plane, /filter:\s*none/);
   assert.match(plane, /backdrop-filter:\s*none/);
   assert.doesNotMatch(canvas, /brightness\(\.7\)|saturate\(\.72\)/);
@@ -721,7 +767,10 @@ test('E4 identity reuses Titi, preserves legacy preference keys and stops decora
   assert.match(source('src/components/TitiGhost.jsx'), /useSpriteMotion\(canvasRef, !still && !\['calm', 'asleep'\].includes\(mood\)\)/);
   assert.match(source('src/components/TitiGhost.jsx'), /cancelAnimationFrame\(raf\)/);
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  for (const [name, value] of Object.entries({ 'identity-size': '40px', 'identity-inset': '4px', 'identity-glyph-size': '16px', 'identity-ink': 'var(--on)' })) assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
+  for (const [name, value] of Object.entries({ 'identity-glyph-size': '16px', 'identity-ink': 'var(--on)' })) assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
+  // Barras del lienzo: with Titi on, the face replaces the 6px status dot at icon size.
+  assert.match(source('src/components/ActivityNotch.jsx'), /identity \? <PhantomFace mood=\{activityMood\(activity\)\} size=\{16\} data-identity="dock" \/> : <i className="notch-dot" aria-hidden="true" \/>/);
+  for (const name of ['identity-size', 'identity-inset']) assert.deepEqual(rootDeclarations(canvas, `--${name}`), [], `--${name} is retired`);
 });
 
 test('attention aliases colour only the masked panel ring and compact marks, never surfaces or wells', () => {
