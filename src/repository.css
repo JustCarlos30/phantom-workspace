@@ -23,10 +23,13 @@
 .rp-link:hover { text-decoration: underline; }
 
 /* Buttons & inputs */
-.rp-button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: none; color: var(--ink); font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
-.rp-button:hover:not(:disabled) { background-color: var(--row-hover); }
-.rp-button.is-primary { background: var(--on); color: var(--on-ink); }
-.rp-button.is-primary:hover:not(:disabled) { background: var(--on-hover); color: var(--on-ink); }
+.rp-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: transparent; box-shadow: none; color: var(--ink); font-size: 12px; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.rp-button:hover:not(:disabled) { background-color: var(--surface-3); color: var(--ink); }
+.rp-button:active:not(:disabled) { background-color: var(--surface-2); }
+.rp-button:disabled { opacity: .45; cursor: not-allowed; }
+.rp-button.is-primary { background: var(--primary); color: var(--primary-ink); }
+.rp-button.is-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-ink); }
+.rp-button.is-primary:active:not(:disabled) { background: var(--primary-press); }
 .rp-button.is-wide { width: 100%; justify-content: center; }
 .rp-button kbd { color: inherit; opacity: .7; }
 .rp-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; flex: none; }

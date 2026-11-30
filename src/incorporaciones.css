@@ -44,13 +44,16 @@
 .inc-chip[data-tone="danger"] { --tone: var(--danger); }
 .inc-chip[data-tone="success"] { --tone: var(--success); }
 
-.inc-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
-.inc-button:hover:not(:disabled) { background: var(--row-hover); }
-.inc-button:disabled { opacity: .5; cursor: default; }
-.inc-button.is-primary { background: var(--on); color: var(--on-ink); box-shadow: none; font-weight: 600; }
-.inc-button.is-primary:hover:not(:disabled) { background: var(--on-hover); }
+.inc-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.inc-button:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.inc-button:active:not(:disabled) { background: var(--surface-2); }
+.inc-button:disabled { opacity: .45; cursor: not-allowed; }
+.inc-button.is-primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+.inc-button.is-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-ink); }
+.inc-button.is-primary:active:not(:disabled) { background: var(--primary-press); }
 .inc-button.is-quiet { background: transparent; color: var(--muted); }
-.inc-button.is-quiet:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
+.inc-button.is-quiet:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.inc-button.is-quiet:active:not(:disabled) { background: var(--surface-2); }
 .inc-switch { flex: none; display: flex; align-items: center; width: 44px; height: 26px; padding: 3px; border: 0; border-radius: var(--r-pill); background: var(--fill-3); box-shadow: var(--shadow-well); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
 .inc-switch i { width: 20px; height: 20px; border-radius: 50%; background: var(--on); box-shadow: var(--shadow-key); transition: transform var(--dur-fast) var(--ease-out); }
 .inc-switch[aria-checked="true"] { background: var(--on); }
@@ -130,13 +133,16 @@
 .fh-pre { max-height: 280px; max-width: 100%; margin: 0; overflow: auto; padding: 12px; background: var(--well-terminal); box-shadow: var(--shadow-well); border-radius: var(--r-ctl); font: 11px/1.6 var(--mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .fh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fh-confirm { flex: 1 1 100%; color: var(--ink); }
-.fh-button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--fill-2); color: var(--ink); font: var(--t-control); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
-.fh-button:hover:not(:disabled) { background: var(--fill-3); }
-.fh-button:disabled { opacity: .5; cursor: default; }
-.fh-button.is-primary { background: var(--on); color: var(--on-ink); box-shadow: var(--shadow-key); font-weight: 600; }
-.fh-button.is-primary:hover:not(:disabled) { background: var(--on); }
-.fh-button.is-quiet { background: transparent; color: var(--muted); justify-self: start; width: fit-content; }
-.fh-button.is-quiet:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
+.fh-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.fh-button:hover:not(:disabled) { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--fill-3); }
+.fh-button:active:not(:disabled) { background: var(--surface-2); }
+.fh-button:disabled { opacity: .45; cursor: not-allowed; }
+.fh-button.is-primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+.fh-button.is-primary:hover:not(:disabled) { background: var(--primary-hover); box-shadow: none; }
+.fh-button.is-primary:active:not(:disabled) { background: var(--primary-press); }
+.fh-button.is-quiet { background: transparent; box-shadow: none; color: var(--muted); justify-self: start; width: fit-content; }
+.fh-button.is-quiet:hover:not(:disabled) { background: var(--surface-3); box-shadow: none; color: var(--ink); }
+.fh-button.is-quiet:active:not(:disabled) { background: var(--surface-2); }
 .fh :is(button, summary, pre):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .inc-why { display: grid; gap: 10px; min-width: 0; padding: 0 18px 16px; }
 @media (prefers-reduced-motion: reduce) { .fh-button { transition: none; } }

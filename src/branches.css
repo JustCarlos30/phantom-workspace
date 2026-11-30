@@ -56,18 +56,21 @@ button.br-main:focus-visible { outline-offset: -2px; border-radius: var(--r-ctl)
 .br-chip[data-tone="danger"] { --tone: var(--danger); }
 
 /* Buttons: pills. One filled key per row. */
-.br-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
-.br-button:hover:not(:disabled) { background: var(--row-hover); }
-.br-button:disabled { opacity: .5; cursor: default; }
-.br-button.is-primary { background: var(--on); color: var(--on-ink); box-shadow: none; font-weight: 600; }
-.br-button.is-primary:hover:not(:disabled) { background: var(--on-hover); }
+.br-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.br-button:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.br-button:active:not(:disabled) { background: var(--surface-2); }
+.br-button:disabled { opacity: .45; cursor: not-allowed; }
+.br-button.is-primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+.br-button.is-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-ink); }
+.br-button.is-primary:active:not(:disabled) { background: var(--primary-press); }
 .br-button.is-armed { background: var(--on); color: var(--on-ink); }
-.br-button.is-armed:hover:not(:disabled) { background: var(--on); }
+.br-button.is-armed:hover:not(:disabled), .br-button.is-armed:active:not(:disabled) { background: var(--on); color: var(--on-ink); }
 .br-button.is-quiet { background: transparent; color: var(--muted); }
-.br-button.is-quiet:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
+.br-button.is-quiet:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
 .br-button.is-danger { color: var(--danger); }
-.br-button.is-wide { width: 100%; min-height: 42px; }
-.br-button.is-small { min-height: 28px; padding: 0 12px; }
+.br-button.is-danger:hover:not(:disabled) { color: var(--danger); }
+.br-button.is-wide { width: 100%; height: 32px; }
+.br-button.is-small { height: 28px; padding: 0 10px; }
 .br-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .br-link { padding: 0; border: 0; background: none; color: var(--muted); font: var(--t-support); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .br-link:hover:not(:disabled) { color: var(--ink); }
@@ -113,7 +116,7 @@ button.br-main:focus-visible { outline-offset: -2px; border-radius: var(--r-ctl)
 .br-detail-actions { display: grid; gap: 8px; }
 .br-inline .br-detail-actions { display: flex; flex-wrap: wrap; }
 .br-inline .br-detail-actions:empty { display: none; }
-.br-inline .br-button.is-wide { width: auto; min-height: 36px; }
+.br-inline .br-button.is-wide { width: auto; }
 .br-inline .mp-steps, .br-inline .br-files { max-width: 460px; }
 .br-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: var(--t-support); color: var(--muted); }
 .br-state > span:last-child { min-width: 0; overflow-wrap: anywhere; }

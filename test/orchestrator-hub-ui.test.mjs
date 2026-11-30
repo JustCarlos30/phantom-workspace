@@ -310,19 +310,20 @@ test('filas planas en reposo con disco de 32 px y glifo en el tono del estado', 
 test('una sola acción primaria marfil y encabezados de grupo sin color de estado', async () => {
   const page = await render({ width: 900 });
   const actions = await page.locator('.oh-action:visible').evaluateAll(list => list.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, height: el.getBoundingClientRect().height, shadow: getComputedStyle(el).boxShadow, border: getComputedStyle(el).borderTopWidth })));
-  const primary = await resolve(page, '--primary', 'backgroundColor'), secondary = await resolve(page, '--control-fill', 'backgroundColor');
+  const primary = await resolve(page, '--primary', 'backgroundColor'), secondary = await resolve(page, '--surface-2', 'backgroundColor');
   assert.equal(actions.filter(action => action.background === primary).length, 1, 'exactamente una primaria');
   assert.equal(actions[0].background, primary, 'la primera acción del grupo más urgente es la primaria');
   assert.equal(actions[0].color, await resolve(page, '--primary-ink'));
-  for (const action of actions.slice(1)) assert.equal(action.background, secondary);
-  for (const action of actions) { assert.ok(action.height >= 40, 'objetivo mínimo de 40 px'); assert.equal(action.shadow, 'none'); assert.equal(action.border, '0px'); }
+  for (const action of actions.slice(1)) { assert.equal(action.background, secondary); assert.notEqual(action.shadow, 'none', 'secundario con anillo hairline en box-shadow'); }
+  assert.equal(actions[0].shadow, 'none', 'primario sin anillo');
+  for (const action of actions) { assert.equal(Math.round(action.height), 32, 'alto de 32 px'); assert.equal(action.border, '0px'); }
   const [danger, attention, ink3] = await Promise.all(['--danger', '--attention', '--ink-3'].map(token => resolve(page, token)));
   const titles = await page.locator('.oh-group-title').evaluateAll(list => list.map(el => getComputedStyle(el).color));
   assert.equal(titles.length, 2);
   for (const color of titles) { assert.equal(color, ink3); assert.notEqual(color, danger); assert.notEqual(color, attention); }
   assert.ok(await page.getByRole('heading', { name: /^Te necesita/ }).isVisible());
   await close(page);
-  results.push('Una única acción primaria marfil (primera del grupo más urgente), el resto en --control-fill, todas ≥ 40 px sin sombra ni borde; encabezados de grupo en --ink-3, sin rojo ni ámbar.');
+  results.push('Una única acción primaria marfil (primera del grupo más urgente), el resto en --surface-2 con anillo hairline en box-shadow, todas de 32 px sin borde; encabezados de grupo en --ink-3, sin rojo ni ámbar.');
 });
 
 test('compositor: isla de 720 px centrada, Enviar marfil con borrador y campo de al menos 40 px', async () => {
