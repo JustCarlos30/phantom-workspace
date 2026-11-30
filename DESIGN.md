@@ -183,6 +183,17 @@ Composición aprobada por Carlos y entregada en tres partes (lista, pie, cabecer
 - **Color de estado solo en punto, icono o palabra**; contadores del rail en mono `--t-micro` sin fondo.
 - **Acento por defecto de las preferencias: sigue siendo Marfil (`#f2f0eb`, casi neutro) y no se cambia.** El v3 solo exige que el acento se use en foco, selección y marca.
 
+### Sistema v3 en producción · botones (2026-11-30)
+
+Aprobado por Carlos. Receta única para los botones con texto, con tokens de producción; es la forma de `.ds-btn` (`primitives.css`). Receta completa, variantes y reglas: [design-system/v3/boton-produccion.md](design-system/v3/boton-produccion.md).
+
+- **Base.** `inline-flex` centrado, `gap: 8px`, `height: 32px` (pequeño: 28px y `padding: 0 10px`), `padding: 0 12px`, `border: 0`, `border-radius: var(--r-ctl)`, `font: var(--t-control)`, `white-space: nowrap`. Deshabilitado: `opacity: .45`, `cursor: not-allowed`.
+- **Variantes.** Primario (`--primary`, `--primary-ink`; hover `--primary-hover`, pulsado `--primary-press`); secundario (`--surface-2` con anillo hairline inset; hover `--surface-3`); fantasma (sin caja, conserva `--ink` o `--muted`; hover `--surface-3`); peligro (`--danger` sobre `color-mix(in srgb, var(--danger) 12%, var(--surface))`; hover `--error-bg`).
+- **Reglas.** Ningún botón usa `--r-pill` ni `--shadow-key`. No se añaden declaraciones `border`: el anillo va con `box-shadow` inset. Se conservan nombres de clase, modificadores (`is-wide`, `is-armed`, `aria-pressed`), selectores y las cadenas que buscan los tests. No se toca JSX ni reglas de foco.
+- **Clases que usan la receta (8):** `.button`, `.tw-button`, `.br-button`, `.inc-button`, `.fh-button`, `.rp-button`, `.st-btn`, `.oh-action`.
+- **Presupuesto de bordes (`src/tools.css`).** Si `.tw-button` pierde su `border: 1px solid var(--hairline)`, el presupuesto de `src/tools.css` en `test/design-budget.json` baja en 1 (14 → 13). Sin esa baja, el presupuesto sigue en 14.
+- **Pendientes.** `.icon-button`, el primario del dock y el foco suave (`--ds-edge-focus`, `--ds-focus-ring`) no forman parte de esta entrega.
+
 ### Atención y escala (2026-11-27)
 
 Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la interfaz aguanta sus límites (25 proyectos, 25+ sesiones, 90+ pendientes, 30 tareas). Material opaco, sin blur ni `backdrop-filter`.
