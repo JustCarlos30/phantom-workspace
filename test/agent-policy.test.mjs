@@ -34,6 +34,35 @@ test('la política incluye la regla de corte paralelo exactamente una vez', () =
   for (const needle of ['coordination.maxConcurrency', 'disjoint files', '`dependencies`']) assert.ok(POLICY_HINTS.parallel.includes(needle));
 });
 
+const count = (text, part) => text.split(part).length - 1;
+
+test('carril live: la política lo declara una vez y conserva la regla vigente', () => {
+  const base = { workspaceId: 'w', nodeId: 'n', cwd: '/tree' };
+  for (const sessionId of ['s1', undefined]) {
+    const text = terminalPolicy({ ...base, sessionId });
+    assert.equal(count(text, POLICY_HINTS.live), 1);
+  }
+  for (const needle of ['phantom lane', 'phantom live', 'lane: "live"', 'phantom.policy.json', 'lane: "direct"', 'a registered task before editing']) assert.ok(POLICY_HINTS.live.includes(needle), needle);
+  const { policy } = agentContext({ id: 'w', canonicalPath: '/project' }, { id: 'n', data: { cwd: '/tree' } });
+  for (const key of ['live', 'delegation', 'briefs']) assert.equal(policy[key], POLICY_HINTS[key]);
+});
+
+test('delegación y encargos cortos aparecen una vez y no queda «Register by default»', () => {
+  const text = terminalPolicy({ workspaceId: 'w', nodeId: 'n', sessionId: 's', cwd: '/tree' });
+  assert.equal(count(text, POLICY_HINTS.delegation), 1);
+  assert.equal(count(text, POLICY_HINTS.briefs), 1);
+  assert.ok(!text.includes('Register by default'));
+  assert.ok(!POLICY_HINTS.taskKind.includes('Register by default'));
+  for (const needle of ['lane direct', 'lane coordinated', 'Read-only questions']) assert.ok(text.includes(needle), needle);
+});
+
+test('tareas bloqueadas: la regla (5) guía amend/revise/recover/verify', () => {
+  assert.ok(!POLICY_HINTS.contract.includes('immutable'));
+  for (const needle of ['phantom amend', 'phantom revise', 'phantom recover', 'phantom verify', 'only when that is not enough']) assert.ok(POLICY_HINTS.contract.includes(needle), needle);
+  assert.ok(terminalPolicy({ workspaceId: 'w', nodeId: 'n', cwd: '/tree' }).includes(POLICY_HINTS.contract));
+  assert.ok(phantomInstructions({ name: 'p', canonicalPath: '/tmp/p', nodes: [] }).includes(POLICY_HINTS.contract));
+});
+
 function temporary(t, cleanup = true) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-policy-test-'));
   if (cleanup) t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -278,8 +307,8 @@ test('agent run and runs use host controllers with workspace identity or termina
 test('policy hints distinguish controlled edits from accepted-work Git finalization without bypass', () => {
   const context = agentContext({ id: 'w', canonicalPath: '/project' }, { id: 'n', data: { cwd: '/tree' } });
   assert.deepEqual(context.policy, POLICY_HINTS);
-  assert.match(context.policy.registration, /Before edits.*exact worktree.*writable paths.*acceptance checks/);
-  assert.match(context.policy.execution, /Edits and their tests.*do\/run.*scope and acceptance checks.*without nesting/);
+  assert.match(context.policy.registration, /Outside the live lane, before edits.*exact worktree.*writable paths.*acceptance checks/);
+  assert.match(context.policy.execution, /Outside the live lane, edits and their tests.*do\/run.*scope and acceptance checks.*without nesting/);
   assert.match(context.policy.integration, /After acceptance, the parent may invoke.*agent\.mjs merge ID.*scripts\/branches\.mjs integrate BRANCH.*hooks and integration checks enabled/);
   assert.match(context.policy.integration, /Git finalization belongs to that controller, not do\/run/);
   for (const prohibition of ['merge through harness acceptance checks', 'ask do/run to modify HEAD', 'grant shell to the executor', 'disable hooks or integration checks', 'edit queue state by hand', 'fake completed task status']) {
@@ -292,9 +321,9 @@ test('bootstrap keeps both native authorities and no-bypass guarantees for every
     for (const role of [undefined, 'worker', 'orchestrator']) {
       const policy = terminalPolicy({ workspaceId: 'w', nodeId: 'n', sessionId, cwd: '/tree', branch: 'feature/work', integration: role ? { role, base: 'main' } : undefined });
       assert.match(policy, /before editing create or reuse a native Phantom task.*exact worktree.*scope.*acceptance checks/);
-      assert.match(policy, /Edits and their tests belong to the native Phantom CLI do\/run, with the registered scope and acceptance checks/);
+      assert.match(policy, /Outside the live lane, edits and their tests belong to the native Phantom CLI do\/run, with the registered scope and acceptance checks/);
       assert.match(policy, /After acceptance, the parent may invoke.*agent\.mjs merge ID.*scripts\/branches\.mjs integrate BRANCH.*existing role\/authorization requirements, hooks and integration checks/);
-      assert.match(policy, /does not remove mandatory task registration, scope, acceptance checks or native closure/);
+      assert.match(policy, /does not remove task registration \(or the live-lane record\), scope, acceptance checks or native closure/);
       assert.match(policy, /Acceptance is not proof that a branch has been integrated/);
       assert.match(policy, /Never merge through harness acceptance checks or ask do\/run to modify HEAD/);
       assert.match(policy, /Do not grant shell to the executor for Git finalization/);
