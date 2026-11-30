@@ -44,7 +44,9 @@
 }
 
 /* Dosis 2 · señal: el color del proyecto, sólido, en lo que actúa. */
-.v3k[data-dose="2"] { --k-fill: var(--k-acc); --k-mark: var(--k-proj, var(--k-acc)); --k-mark-ink: #0a0a0a; --accent: var(--k-acc); --identity-ink: var(--k-acc); }
+.v3k[data-dose="2"] { --k-fill: var(--k-acc); --k-mark: var(--k-proj, var(--k-acc)); --k-mark-ink: #0a0a0a; --accent: var(--k-acc); }
+/* Titi no cambia: conserva su tinta neutra en todas las dosis (decisión de Carlos, 2026-11-30). */
+.v3k { --identity-ink: #ededed; }
 .v3k[data-dose="2"][data-accent="lima"] { --k-acc: var(--k-lima); }
 .v3k[data-dose="2"][data-accent="azul"] { --k-acc: var(--k-azul); }
 .v3k[data-dose="2"][data-accent="naranja"] { --k-acc: var(--k-naranja); }
