@@ -124,7 +124,10 @@
   flex-shrink: 0; margin: 0; border-block: var(--row-air) solid transparent; background-clip: padding-box; border-radius: var(--r-row); color: var(--muted);
   transition: background-color var(--dur-fast) linear;
 }
-:is(.rail-attention, .rail-map-action, .rail-panel-row):hover,
+.rail-attention:hover { background-color: var(--row-hover); }
+@media (hover: hover) {
+  :is(.rail-map-action, .rail-panel-row):hover { background-color: var(--row-hover); }
+}
 .rail-panel-row:focus-within { background-color: var(--row-hover); }
 .project-rail :is(.rail-attention, .rail-map-action):active:not(:disabled), .rail-panel-row:has(> button:active:not(:disabled)) { background-color: var(--row-press); }
 .project-rail :is(.rail-attention, .rail-map-action, .rail-panel-row) > svg,
@@ -143,96 +146,125 @@
 /* Selection and attention retain independent, readable signals. */
 .rail-panel-row, .rail-panel-row > button:not(:focus-visible) { outline: 0; }
 .project-rail .rail-panel-row.selected { background-color: var(--row-selected); color: var(--ink); }
-.project-rail .rail-panel-row.selected:hover { background-color: var(--row-selected-hover); }
+@media (hover: hover) { .project-rail .rail-panel-row.selected:hover { background-color: var(--row-selected-hover); } }
 .project-rail .rail-panel-row.selected:has(> button:active:not(:disabled)) { background-color: var(--row-selected-press); }
 .project-rail .rail-attention[aria-expanded=true] { background-color: var(--row-selected); color: var(--ink); box-shadow: none; }
 
-/* ---------- Sessions and resources ---------- */
-.project-rail .rail-panels { display: flex; flex-direction: column; flex: 1; min-height: 80px; margin-top: 0; overflow: hidden; }
+/* ---------- Sessions and resources (sistema v3, entrega 1) ----------
+   One axis: every row has a 24px icon column and --ds-space-3 to the text, so
+   every mark shares one centre and every title one x. State lives in the ink,
+   never in a dot per row; the only colour is the amber flag of a session that
+   needs you. Only the list scrolls. */
+.project-rail .rail-panels {
+  --rail-icon: 24px; --rail-focus: 28px; --rail-text-x: calc(var(--ds-space-2) + var(--rail-icon) + var(--ds-space-3));
+  display: flex; flex-direction: column; flex: 1; min-height: 80px; margin-top: 0; overflow: hidden;
+}
 .rail-panel-group:first-child .rail-heading { margin-top: var(--s-2); }
-.rail-panel-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.rail-panel-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: transparent transparent; scrollbar-gutter: stable;
+  transition: scrollbar-color var(--ds-dur-2) var(--ds-ease);
+}
+.rail-panel-scroll:is(:hover, :focus-within) { scrollbar-color: var(--surface-3) transparent; }
+.rail-panel-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.rail-panel-scroll::-webkit-scrollbar-track { background: transparent; }
+.rail-panel-scroll::-webkit-scrollbar-thumb { border-radius: var(--r-pill); background: transparent; }
+.rail-panel-scroll:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--surface-3); }
 .rail-panel-group { --empty-inset: var(--row-pad); }
-.rail-panel-group + .rail-panel-group { position: relative; margin-top: var(--rail-gap); padding-top: var(--rail-group-inset); }
-.rail-panel-group + .rail-panel-group::before { content: ""; position: absolute; top: 0; left: var(--row-px); right: var(--row-px); height: var(--divider-width); background: var(--divider); transition: opacity var(--dur-fast) linear; }
-.rail-panel-group:has(.rail-session:last-child .rail-panel-row:hover) + .rail-panel-group::before,
-.rail-panel-group:has(nav > .rail-panel-row:first-child:hover)::before { opacity: 0; }
+/* Groups are separated by space alone: no rules between them. */
+.rail-panel-group + .rail-panel-group { margin-top: var(--ds-space-5); }
 .rail-panel-group nav { display: flex; flex-direction: column; gap: 0; }
+.rail-panel-group nav[hidden] { display: none; }
 .project-rail .rail-heading { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 var(--circle-inset) 0 var(--row-pad); font: var(--t-micro); font-weight: 500; color: var(--ink-3); }
 .project-rail .rail-heading > span > svg { display: none; }
 .project-rail .rail-heading > span { display: inline-flex; align-items: center; gap: 8px; opacity: .72; }
 .project-rail .rail-count { font-weight: 400; font-variant-numeric: tabular-nums; }
 .project-rail .rail-heading button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); opacity: .72; }
 .project-rail .rail-heading button:hover { background-color: var(--control-hover); color: var(--ink); opacity: 1; }
-.project-rail .rail-group-label { margin: 0; padding: 0; font: var(--t-micro); font-weight: 500; color: var(--ink-3); }
-/* Each group heading folds its rows; the chevron turns when it is closed. */
+/* Group headings: micro label in --ink-3, a bare count and a chevron that folds. */
+.project-rail .rail-group-label { margin: 0; padding: 0; font: var(--t-micro); color: var(--ink-3); }
 .project-rail .rail-group-label > button {
-  display: flex; align-items: center; gap: 4px; width: 100%; padding: var(--s-2) var(--row-pad) 4px;
-  border-radius: var(--r-row); background: none; color: inherit; font: inherit; text-align: left; opacity: .72;
-  transition: opacity var(--dur-fast) linear;
+  display: flex; align-items: center; gap: var(--ds-space-2); width: 100%; min-height: var(--rail-focus); margin-bottom: var(--ds-space-1); padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; text-align: left;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
 }
-.project-rail .rail-group-label > button:hover { opacity: 1; }
-.project-rail .rail-group-label > button > svg { flex-shrink: 0; width: 14px; height: 14px; transition: transform var(--dur-fast) var(--ease-out); }
+.project-rail .rail-group-label .rail-count { background: none; }
+.project-rail .rail-group-label > button > svg { flex-shrink: 0; width: 14px; height: 14px; margin-left: auto; }
 .project-rail .rail-group-label > button[aria-expanded="false"] > svg { transform: rotate(-90deg); }
-.project-rail .rail-session-group + .rail-session-group > .rail-group-label > button { padding-top: var(--s-3); }
+.project-rail .rail-session-group + .rail-session-group { margin-top: var(--ds-space-5); }
 .project-rail .rail-more {
-  display: flex; align-items: center; width: 100%; min-height: 32px; padding: 0 var(--row-pad);
-  border-radius: var(--r-row); background: none; color: var(--muted); font: var(--t-support); text-align: left;
-  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear;
+  display: flex; align-items: center; width: 100%; min-height: var(--rail-focus); padding: 0 var(--ds-space-2) 0 var(--rail-text-x);
+  border-radius: var(--r-ctl); background: none; color: var(--ink-3); font: var(--t-support); text-align: left;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
 }
-.project-rail .rail-more:hover { background-color: var(--row-hover); color: var(--ink); }
+@media (hover: hover) {
+  .project-rail :is(.rail-group-label > button, .rail-more):hover { background-color: var(--row-hover); color: var(--ink); }
+}
+.project-rail :is(.rail-group-label > button, .rail-more):active:not(:disabled) { background-color: var(--row-press); }
 .project-rail .rail-empty { padding: 4px var(--row-pad) 8px; color: var(--muted); font: var(--t-support); opacity: .72; }
 
-.rail-panel-row { display: flex; align-items: center; height: var(--row-detail); }
-.rail-panel-row > button:first-child { flex: 1; height: 100%; min-height: 0; padding-right: 0; border-radius: inherit; }
-.rail-panel-row > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-panel-row > button > .rail-agent-mark { display: grid; place-items: center; width: var(--badge-size); height: var(--badge-size); flex-shrink: 0; overflow: visible; border-radius: 50%; background: var(--badge-neutral); color: var(--badge-ink); box-shadow: none; transition: background-color 200ms linear; }
-.rail-agent-mark > svg { width: var(--glyph-primary); height: var(--glyph-primary); stroke-width: var(--glyph-stroke); }
-.rail-agent-mark .shell-icon { color: inherit; }
-.rail-session-row[data-state="working"] > button > .rail-agent-mark { background: var(--badge-working); }
-.rail-session-row[data-state="attention"] > button > .rail-agent-mark { background: var(--badge-attention); }
-.rail-monogram { font: var(--t-micro); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; color: inherit; white-space: nowrap; }
-.rail-session-progress { display: block; flex-shrink: 0; width: 100%; height: 2px; overflow: hidden; border-radius: var(--r-pill); background: var(--fill-2); }
-.rail-session-progress > span { display: block; height: 100%; background: var(--ink-3); transition: width 200ms linear; }
-.rail-session-row[data-state="working"] .rail-session-progress > span { background: var(--working); }
-.rail-session-row > button > .rail-panel-label { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 1px; white-space: normal; }
-.rail-panel-label > span:first-child { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--t-control); font-weight: 500; color: var(--ink); }
-.rail-panel-row.selected .rail-panel-label > span:first-child { color: inherit; }
-.rail-session-meta { display: flex; align-items: baseline; min-width: 0; font: var(--t-support); color: var(--muted); }
-/* The state reads first and whole; time follows; the plan yields first. */
-.rail-session-status { flex-shrink: 0; white-space: nowrap; }
-.rail-session-time { flex-shrink: 0; white-space: nowrap; }
-.rail-session-plan { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-session-time::before, .rail-session-plan::before { content: " · "; white-space: pre; }
-.rail-session-resources { padding-left: 37px; }
-.rail-resource-row > button:first-child { font: var(--t-control); font-weight: 400; }
-.rail-panel-focus { display: grid; place-items: center; width: 28px; height: 28px; margin-right: var(--circle-inset); flex-shrink: 0; border-radius: 50%; color: inherit; opacity: 0; transition: opacity var(--dur-fast) linear, background-color var(--dur-fast) linear; }
-.rail-panel-row:is(:hover, :focus-within) .rail-panel-focus, .rail-panel-focus[aria-pressed=true] { opacity: 1; }
-.rail-panel-focus:hover { opacity: 1; background-color: var(--control-hover); }
-@media (hover: none) { .rail-panel-focus { opacity: 1; } }
-
-/* ---------- Compact density: past ten sessions each row is one line ----------
-   Small mark, the title takes every free pixel and one state word sits at its
-   natural width on the right, ending where the heading's search button ends.
-   The full meta stays in the row title and for assistive tech. */
-.project-rail .rail-panels[data-density="compact"] .rail-session-row { position: relative; height: 32px; }
-.project-rail .rail-panels[data-density="compact"] .rail-session-row > button:first-child { gap: var(--s-2); padding-right: var(--row-pad); }
-.project-rail .rail-panels[data-density="compact"] .rail-session-row > button > .rail-agent-mark { width: 24px; height: 24px; }
-.project-rail .rail-panels[data-density="compact"] .rail-session-row .rail-agent-mark > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
-.project-rail .rail-panels[data-density="compact"] .rail-session-row > button > .rail-panel-label { flex-direction: row; align-items: center; gap: var(--s-2); }
-.project-rail .rail-panels[data-density="compact"] .rail-session-row .rail-panel-label > span:first-child { flex: 1 1 auto; min-width: 0; }
-.project-rail .rail-panels[data-density="compact"] .rail-session-progress { width: var(--badge-size); }
-.project-rail .rail-panels[data-density="compact"] .rail-session-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.rail-session-word { flex: none; white-space: nowrap; font: var(--t-support); color: var(--muted); transition: opacity var(--dur-fast) linear; }
-.rail-session-row[data-state="attention"] .rail-session-word { color: var(--ink); font-weight: 500; }
-.project-rail .rail-panels[data-density="compact"] .rail-session-row > .rail-panel-focus { width: 28px; min-width: 28px; height: 28px; padding: 0; }
-/* With a pointer the focus control floats over the word, so the word keeps the
-   content edge; on touch it stays in the row. */
-@media (hover: hover) {
-  .project-rail .rail-panels[data-density="compact"] .rail-session-row > .rail-panel-focus { position: absolute; inset: 0 var(--circle-inset) 0 auto; margin: auto 0; }
-  .rail-panels[data-density="compact"] .rail-session-row:is(:hover, :focus-within) .rail-session-word,
-  .rail-panels[data-density="compact"] .rail-session-row:has(> .rail-panel-focus[aria-pressed=true]) .rail-session-word { opacity: 0; }
+/* Rows: 36px, one line; a session that needs you takes a second line (56px). */
+.project-rail .rail-panels .rail-panel-row {
+  position: relative; display: flex; align-items: center; min-height: 36px; border: 0; border-radius: var(--r-ctl);
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
 }
-.project-rail .rail-map-action { margin-top: var(--s-2); }
+.project-rail .rail-panels .rail-panel-row > button:first-child { flex: 1; align-self: stretch; min-height: 0; gap: var(--ds-space-3); padding: 0 var(--ds-space-2); border-radius: inherit; }
+.rail-panel-row > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-panel-row > button > .rail-agent-mark { display: grid; place-items: center; width: var(--rail-icon); height: var(--rail-icon); flex-shrink: 0; overflow: visible; background: none; color: var(--muted); box-shadow: none; transition: color var(--ds-dur-1) var(--ds-ease); }
+.rail-agent-mark > svg { width: 16px; height: 16px; stroke-width: var(--glyph-stroke); }
+.rail-agent-mark .shell-icon { color: inherit; }
+.rail-panel-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--t-control); color: var(--muted); }
+.project-rail .rail-panel-row.selected .rail-panel-label { color: var(--ink); }
+
+.project-rail .rail-panels .rail-session-row > button:first-child {
+  display: grid; grid-template-columns: var(--rail-icon) minmax(0, 1fr) auto; align-content: center; align-items: center; column-gap: var(--ds-space-3); row-gap: 0;
+}
+.project-rail .rail-panels .rail-session-row[data-state="attention"] { min-height: 56px; }
+/* Working and waiting rise to --ink; rest and finished stay one step back. */
+.rail-session-row:is([data-state="working"], [data-state="attention"]) :is(.rail-panel-label, .rail-agent-mark) { color: var(--ink); }
+.rail-session-row[data-state="attention"] .rail-panel-label { font-weight: 600; }
+.rail-session-row[data-state="working"] > button > .rail-agent-mark { animation: rail-breathe 2.4s ease-in-out infinite; }
+@keyframes rail-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+/* Plan and time, mono on the right; at rest only with hover or focus. */
+.rail-session-meta { flex: none; white-space: nowrap; font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-3); opacity: 0; transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.rail-session-row[data-state="working"] .rail-session-meta, .rail-session-row:focus-within .rail-session-meta { opacity: 1; }
+@media (hover: hover) { .rail-session-row:hover .rail-session-meta { opacity: 1; } }
+@media (hover: none) { .rail-session-meta { opacity: 1; } }
+/* The list's single colour: one amber flag instead of the time. */
+.rail-session-flag { flex: none; width: 6px; height: 6px; margin-right: var(--ds-space-1); border-radius: var(--r-pill); background: var(--attention); }
+.rail-session-reason { grid-column: 2 / -1; font: var(--t-support); color: var(--muted); }
+.rail-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A session's own panels hang one column in, on a hairline guide. */
+.rail-session-resources { position: relative; padding-left: calc(var(--rail-icon) + var(--ds-space-3)); }
+.rail-session-resources::before { content: ""; position: absolute; inset-block: 0; left: calc(var(--ds-space-2) + var(--rail-icon) / 2); width: 1px; background: var(--hairline); }
+.project-rail .rail-panels .rail-resource-row { min-height: 32px; }
+.rail-resource-row > button > .rail-agent-mark { color: var(--ink-3); }
+.rail-resource-row .rail-panel-label { font-weight: 400; }
+
+/* «Enfocar»: a 28px ghost on the right, seen with hover or focus inside the row. */
+.project-rail .rail-panels .rail-panel-focus {
+  position: absolute; inset: 0 var(--ds-space-1) 0 auto; display: grid; place-items: center; width: var(--rail-focus); min-width: var(--rail-focus); height: var(--rail-focus); margin: auto 0; padding: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--muted); opacity: 0;
+  transition: opacity var(--ds-dur-1) var(--ds-ease), background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+.project-rail .rail-panels .rail-panel-focus > svg { width: 16px; height: 16px; }
+.project-rail .rail-panels :is(.rail-panel-row:focus-within .rail-panel-focus, .rail-panel-focus[aria-pressed=true]) { opacity: 1; }
+.project-rail .rail-panels .rail-panel-row:is(:focus-within, :has(> .rail-panel-focus[aria-pressed=true])) > button:first-child { padding-right: calc(var(--rail-focus) + var(--ds-space-2)); }
+@media (hover: hover) {
+  .project-rail .rail-panels .rail-panel-row:hover .rail-panel-focus { opacity: 1; }
+  .project-rail .rail-panels .rail-panel-row:hover > button:first-child { padding-right: calc(var(--rail-focus) + var(--ds-space-2)); }
+  .project-rail .rail-panels .rail-panel-focus:hover { background-color: var(--row-hover); color: var(--ink); }
+}
+@media (hover: none) {
+  .project-rail .rail-panels .rail-panel-focus { opacity: 1; }
+  .project-rail .rail-panels .rail-panel-row > button:first-child { padding-right: calc(var(--rail-focus) + var(--ds-space-2)); }
+}
+.project-rail .rail-panels .rail-panel-focus:active:not(:disabled) { background-color: var(--row-press); }
+.project-rail .rail-panels button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-offset)); }
+
+.project-rail .rail-map-action { min-height: 36px; margin-top: var(--s-2); gap: var(--ds-space-3); padding: 0 var(--ds-space-2); border-radius: var(--r-ctl); transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease); }
+.project-rail .rail-map-action > svg:first-child { width: 16px; height: 16px; margin-inline: 4px; }
 /* «Todo el mapa» is the resting view, not a selection: it never becomes a key. */
 .project-rail .rail-map-action .shell-icon { color: inherit; }
 
@@ -269,13 +301,13 @@
   .project-rail { overflow-y: auto; }
 }
 
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-panel-focus, .space-rename, .space-remove, .rail-system > button) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
+.project-rail :is(.brand .icon-button, .rail-heading button, .space-rename, .space-remove, .rail-system > button) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
 .project-rail .rail-heading { min-height: var(--target); }
 .project-rail :is(.space-select, .open-folder) { min-height: var(--target); height: auto; }
 .project-rail .project-item { min-height: var(--row-detail); }
 .project-rail .rail-collapsed-project { min-height: var(--target); }
-.project-rail :is(.rail-heading button, .rail-panel-focus, .rail-system > button, .space-switcher-trigger) > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
-.project-rail :is(.rail-attention, .rail-map-action) > svg:first-child { width: var(--glyph-primary); height: var(--glyph-primary); }
+.project-rail :is(.rail-heading button, .rail-system > button, .space-switcher-trigger) > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
+.project-rail .rail-attention > svg:first-child { width: var(--glyph-primary); height: var(--glyph-primary); }
 .project-rail .rail-attention.needs-you[aria-expanded=true] { color: var(--ink); }
 .project-rail .rail-bottom > button[aria-pressed=true] { background: var(--fill-3); color: var(--accent); }
 .project-rail :is(.brand .icon-button, .project-item small, .space-select small, kbd, .rail-heading > span, .rail-heading button, .rail-empty, .host-indicator) { opacity: 1; }
@@ -287,8 +319,8 @@
 .project-rail :is(button, summary, input):not(.rail-attention, .rail-map-action) { border: 0; box-shadow: none; scale: none; translate: none; }
 .project-rail :is(button, summary):active:not(:disabled) { scale: none; translate: none; }
 .project-rail :is(.rail-heading button, .rail-system > button) { background-color: var(--control-fill); color: var(--ink); }
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-panel-focus, .rail-system > button):hover:not(:disabled) { background-color: var(--control-hover); }
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-panel-focus, .rail-system > button):active:not(:disabled) { background-color: var(--control-press); }
+.project-rail :is(.brand .icon-button, .rail-heading button, .rail-system > button):hover:not(:disabled) { background-color: var(--control-hover); }
+.project-rail :is(.brand .icon-button, .rail-heading button, .rail-system > button):active:not(:disabled) { background-color: var(--control-press); }
 .project-rail button:disabled { background-color: var(--control-fill); color: var(--ink-3); opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes rail-row-in {
@@ -302,6 +334,7 @@
   .project-rail :is(.rail-panel-row, .project-item, .space-row):nth-child(n+5) { animation-delay: calc(4 * var(--stagger)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .project-rail :is(button, summary, .rail-panel-row, .rail-agent-mark, .rail-session-progress > span) { transition: none !important; }
+  .project-rail :is(button, summary, .rail-panel-row, .rail-agent-mark, .rail-session-meta) { transition: none !important; }
+  .project-rail .rail-agent-mark { animation: none !important; }
   .project-rail :is(.rail-panel-row, .project-item, .space-row) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }

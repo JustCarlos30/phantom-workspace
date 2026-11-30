@@ -56,7 +56,7 @@ async function layout(drawer = false) {
     const projects = el.querySelector('.project-list'), panels = el.querySelector('.rail-panels nav');
     return { rail: el.scrollWidth > el.clientWidth + 1, projects: projects.scrollHeight > projects.clientHeight, panels: panels.scrollHeight > panels.clientHeight,
       rows: [...projects.querySelectorAll('button')].every(row => row.getBoundingClientRect().height >= 36),
-      truncatedNames: ['.project-label strong', '.rail-panel-label>span:first-child'].every(selector => [...el.querySelectorAll(selector)].some(label => label.scrollWidth > label.clientWidth && getComputedStyle(label).textOverflow === 'ellipsis')),
+      truncatedNames: ['.project-label strong', '.rail-panel-label'].every(selector => [...el.querySelectorAll(selector)].some(label => label.scrollWidth > label.clientWidth && getComputedStyle(label).textOverflow === 'ellipsis')),
       horizontal: [projects, panels].some(list => list.scrollWidth > list.clientWidth + 1) };
   });
   assert.deepEqual(overflow, { rail: false, projects: true, panels: true, rows: true, truncatedNames: true, horizontal: false });
@@ -124,9 +124,16 @@ try {
   assert.equal((await invoke('state.get')).activeWorkspaceId, project.id, 'List navigation moves focus without changing projects');
   checks.push('Project selection by keyboard and pointer, empty panel state and accessible paths');
 
-  const lastPanel = rail.locator('.rail-panel-row>button:first-child').last();
-  await rail.locator('.rail-panel-row>button:first-child').first().focus(); await page.keyboard.press('End');
-  assert.equal(await rail.locator('.rail-panel-focus').last().evaluate(el => document.activeElement === el), true);
+  // Sistema v3: «En el mapa» starts folded with its count; open it to reach the 29 map panels.
+  const mapToggle = rail.getByRole('button', { name: 'En el mapa: 29 paneles', exact: true });
+  assert.equal(await mapToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await rail.locator('#rail-map-list .rail-panel-row').count(), 0);
+  await mapToggle.click(); await rail.locator('#rail-map-list .rail-panel-row').first().waitFor();
+  assert.equal(await rail.locator('#rail-map-list .rail-panel-row').count(), 29);
+  const mapList = rail.getByRole('navigation', { name: 'En el mapa' });
+  const lastPanel = mapList.locator('.rail-panel-row>button:first-child').last();
+  await mapList.locator('.rail-panel-row>button:first-child').first().focus(); await page.keyboard.press('End');
+  assert.equal(await mapList.locator('.rail-panel-focus').last().evaluate(el => document.activeElement === el), true);
   await page.keyboard.press('ArrowUp');
   assert.equal(await lastPanel.evaluate(el => document.activeElement === el), true);
   await lastPanel.click();
@@ -142,10 +149,14 @@ try {
   await mapTerminal.hover();
   const row = mapTerminal.locator('..'), badge = row.locator('.rail-agent-mark');
   const bounds = await row.boundingBox(), badgeFill = await badge.evaluate(el => getComputedStyle(el).backgroundColor);
-  assert.ok(Math.abs(bounds.height - 56) <= 1 / 64); assert.ok(Math.abs((await badge.boundingBox()).width - 32) <= 1 / 64);
-  assert.ok(Math.abs((await badge.locator('svg').boundingBox()).width - 18) <= 1 / 64);
-  assert.equal(await row.evaluate(el => getComputedStyle(el).borderRadius), '12px');
-  assert.equal(await row.locator('.rail-session-dot').count(), 0);
+  // One 36px line (56px only when the session needs you), 24px icon column, 16px glyph, no dot or status word.
+  const twoLines = await row.evaluate(el => el.dataset.state === 'attention');
+  assert.ok(Math.abs(bounds.height - (twoLines ? 56 : 36)) <= 1 / 64); assert.ok(Math.abs((await badge.boundingBox()).width - 24) <= 1 / 64);
+  assert.ok(Math.abs((await badge.locator('svg').boundingBox()).width - 16) <= 1 / 64);
+  assert.equal(await row.evaluate(el => getComputedStyle(el).borderRadius), '6px');
+  assert.equal(await row.locator('.rail-session-dot, .rail-session-status').count(), 0);
+  assert.equal(await row.locator('.rail-session-flag').count(), twoLines ? 1 : 0);
+  assert.equal(badgeFill, 'rgba(0, 0, 0, 0)', 'The mark carries no state fill');
   await page.mouse.down();
   assert.deepEqual(await row.boundingBox(), bounds, 'Press never scales or displaces the row');
   assert.equal(await badge.evaluate(el => getComputedStyle(el).backgroundColor), badgeFill);
@@ -160,7 +171,8 @@ try {
     return el.matches(':focus-visible') && style.outlineStyle === 'solid' && style.getPropertyValue('--focus-width').trim() === '2px'
       && width > 0 && Math.abs(width - 2) < 1 / devicePixelRatio;
   }), true, 'Keyboard focus remains visible at the desktop zoom');
-  assert.equal(await row.locator('.rail-session-status').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest('.rail-panel-label').getBoundingClientRect().right + 1), true);
+  assert.equal(await row.evaluate(el => el.querySelector('.rail-panel-label').getBoundingClientRect().right <= el.querySelector('.rail-panel-focus').getBoundingClientRect().left + 1
+    && /Terminal · .+/.test(document.getElementById(el.querySelector('button').getAttribute('aria-describedby'))?.textContent || '')), true, 'Title clears the focus action; provider and state stay in the description');
   await page.mouse.move(700, 20);
   await until(async () => await focusTerminal.evaluate(el => getComputedStyle(el).opacity) === '1', 'Focus-within exposes secondary action');
   assert.equal(await mapTerminal.evaluate(el => document.activeElement === el), true, 'Terminal selection preserves keyboard ownership in the rail');

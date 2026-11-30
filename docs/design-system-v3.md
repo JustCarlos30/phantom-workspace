@@ -221,6 +221,10 @@ Props: `scenario` (conjuntos de límites: `sin-datos`, `un-proveedor`, `claude-c
 
 Resultado medido con 32 sesiones: 8 visibles frente a 7 de hoy; cabecera y pie 33 % del rail frente a 38 %; 7 elementos con color frente a 38.
 
+**En producción (entrega 1 de 3, 2026-11-30): la lista de sesiones y «En el mapa»** de `src/components/SidebarPanels.jsx` y `src/sidebar.css`, con tokens de producción y los de espaciado y movimiento `--ds-space-1..7`, `--ds-dur-1/2` y `--ds-ease` añadidos al `:root` de `src/canvas-ui.css` (a 0 con `prefers-reduced-motion`). Eje de 24px; fila de una línea de 36px con marca de proveedor de 16px, título y tiempo en mono (en reposo solo con hover o foco); «Trabajando» en `--ink` con latido de opacidad; «Te necesita» a 56px con el motivo y un único punto ámbar; plan como «2/5»; estado completo para lectores de pantalla. «Enfocar» es un botón fantasma de 28px visible con hover o foco. Grupos por estado con 24px entre ellos, 5 filas y «Mostrar N más», reposo plegado con más de 10 sesiones; la densidad compacta automática se retiró. Paneles propios solo con la sesión seleccionada, sangrados con guía hairline; «En el mapa» plegado por defecto. Diferencias con la propuesta: se conservan las etiquetas de grupo del modelo («Necesitan tu atención», «Trabajando», «En reposo») y no hay barra de acento en la fila seleccionada ni desvanecido en el scroll.
+
+Quedan: entrega 2, cabecera (`ProjectSwitcher`, espacios, Buscar y Bandeja); entrega 3, pie (`RailUsage`, host) y rail contraído. Agrupar por proyecto no está en producción.
+
 ## 8. Qué NO está hecho y por qué
 
 **Los fundamentos sí están en producción desde el 2026-11-30; lo demás no.**
@@ -231,7 +235,7 @@ Pendientes:
 
 - Acento por defecto de las preferencias: `--accent` de CSS es `#ededed`, pero `defaults.accent` sigue siendo Marfil (`#f2f0eb`) porque `test/appearance-preferences.test.mjs` lo fija y los acentos guardados no se tocan. Falta decidir si se añade un acento neutro por defecto.
 - Decidir cuánto marcar el foco con acento neutro.
-- Llevar el Sidebar a la app (`src/components/SidebarPanels.jsx`, `RailUsage.jsx`, `ProjectSwitcher.jsx`, `src/sidebar.css`).
+- Llevar el Sidebar a la app: la lista de sesiones y «En el mapa» (`SidebarPanels.jsx`) ya está en producción (entrega 1 de 3, 2026-11-30). Faltan la cabecera (`ProjectSwitcher.jsx`, espacios, Bandeja; entrega 2) y el pie (`RailUsage.jsx`, host; entrega 3), además del rail contraído y agrupar por proyecto. Las pruebas de escritorio con Electron (`test/sidebar-*.mjs`) se actualizaron pero no corren en los checks.
 - Botones, texto, color de estado e iconos en producción.
 - Reemplazar los 41 `<select>`.
 - El tinte de acento en las marcas de proyecto no se pudo juzgar: los datos de ejemplo no traen acento.

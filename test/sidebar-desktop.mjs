@@ -43,7 +43,14 @@ try {
     const rail = page.locator('.project-rail');
     assert.equal(await rail.locator('.rail-panel-group').count(), 2);
     assert.equal(await rail.getByRole('navigation', { name: 'Sesiones' }).locator('.rail-panel-row').count(), 1);
+    // Sistema v3: «En el mapa» starts folded with its count and opens on demand.
+    const mapToggle = rail.getByRole('button', { name: 'En el mapa: 2 paneles', exact: true });
+    assert.equal(await mapToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await rail.locator('#rail-map-list .rail-panel-row').count(), 0);
+    await mapToggle.click();
+    assert.equal(await mapToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await rail.getByRole('navigation', { name: 'En el mapa' }).locator('.rail-panel-row').count(), 2);
+    for (const resource of await rail.locator('#rail-map-list .rail-panel-row').all()) assert.ok(Math.abs((await resource.boundingBox()).height - 32) <= 1 / 64, 'Map rows are 32px');
     assert.ok(Math.abs((await rail.boundingBox()).width - 272) <= 1 / 64);
     // Etapa 6·4: no brand label; one selector row «project / space» heads the rail.
     assert.equal(await rail.locator('.rail-head > .project-switcher + .rail-spaces').count(), 1);
@@ -53,14 +60,21 @@ try {
     assert.ok(Math.abs((projectBox.y + projectBox.height / 2) - (spaceBox.y + spaceBox.height / 2)) <= 1, 'Project and space share one row');
     assert.equal(await rail.locator('.rail-head + .rail-attention').count(), 1, 'Attention is the first row under the head');
     const row = rail.locator('.rail-session-row').first();
-    assert.ok(Math.abs((await row.boundingBox()).height - 56) <= 1 / 64);
-    assert.ok(Math.abs((await row.locator('.rail-agent-mark').boundingBox()).width - 32) <= 1 / 64);
-    assert.ok(Math.abs((await row.locator('.rail-agent-mark svg').boundingBox()).width - 18) <= 1 / 64);
-    assert.equal(await rail.locator('.rail-session-dot').count(), 0);
+    // Sistema v3: a session at rest is one 36px line on the shared 24px icon axis.
+    assert.notEqual(await row.getAttribute('data-state'), 'attention');
+    assert.ok(Math.abs((await row.boundingBox()).height - 36) <= 1 / 64);
+    assert.ok(Math.abs((await row.locator('.rail-agent-mark').boundingBox()).width - 24) <= 1 / 64);
+    assert.ok(Math.abs((await row.locator('.rail-agent-mark svg').boundingBox()).width - 16) <= 1 / 64);
+    assert.equal(await rail.locator('.rail-session-dot, .rail-session-status, .rail-session-flag').count(), 0);
+    const axis = await rail.locator('.rail-panels .rail-panel-row').evaluateAll(rows => rows.map(el => {
+      const mark = el.querySelector('.rail-agent-mark').getBoundingClientRect(), text = el.querySelector('.rail-panel-label').getBoundingClientRect();
+      return { center: mark.left + mark.width / 2, text: text.left, nested: !!el.closest('.rail-session-resources') };
+    }).filter(item => !item.nested));
+    for (const item of axis) assert.ok(Math.abs(item.center - axis[0].center) <= 1 / 64 && Math.abs(item.text - axis[0].text) <= 1 / 64, 'Marks share one centre and titles one x');
     const rest = await row.boundingBox();
     await row.locator('button').first().hover(); await page.mouse.down();
     assert.deepEqual(await row.boundingBox(), rest, 'Press keeps the full rectangular row still');
-    assert.equal(await row.evaluate(el => getComputedStyle(el).borderRadius), '12px');
+    assert.equal(await row.evaluate(el => getComputedStyle(el).borderRadius), '6px');
     await page.mouse.up();
     await rail.getByTitle('Revisar navegación · Ver en el mapa', { exact: true }).click();
     await page.locator('.canvas-node.selected').waitFor();
@@ -84,7 +98,8 @@ try {
       assert.ok(bottom.y + bottom.height <= height, 'Utilities stay within the window');
       assert.ok(await rail.locator('.rail-panel-scroll').evaluate(el => el.clientHeight > 40), 'Panel navigation retains usable space');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-      assert.equal(await rail.locator('.rail-session-status').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest('.rail-panel-label').getBoundingClientRect().right + 1), true, 'Status remains readable');
+      assert.equal(await rail.locator('.rail-session-row').first().evaluate(el => el.querySelector('.rail-panel-label').getBoundingClientRect().right <= el.getBoundingClientRect().right + 1
+        && document.getElementById(el.querySelector('button').getAttribute('aria-describedby'))?.textContent.includes('·')), true, 'Title stays inside the row and the state remains available to assistive tech');
       await page.screenshot({ path: path.join(temp, `desktop-${width}.png`) });
     }
     await rail.getByRole('button', { name: 'Contraer barra lateral', exact: true }).click();
