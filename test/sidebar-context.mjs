@@ -102,6 +102,13 @@ try {
   await projectTrigger.click();
   assert.equal(await projectSearch.evaluate(el => document.activeElement === el), true);
   assert.equal(await projects.locator('.project-item[aria-current=true]').count(), 1);
+  // Sistema v3: 36px rows with the 20px mark (one initial) in the 24px column and the field recipe on search.
+  const rowShape = await projects.locator('.project-item').first().evaluate(el => {
+    const row = el.getBoundingClientRect(), mark = el.querySelector('.project-initials'), box = mark.getBoundingClientRect();
+    return { height: Math.round(row.height), mark: Math.round(box.width), slot: Math.round(box.left - row.left - 2), text: mark.textContent.length, fits: mark.scrollWidth <= mark.clientWidth };
+  });
+  assert.deepEqual(rowShape, { height: 36, mark: 20, slot: 8, text: 1, fits: true });
+  assert.equal(await rail.locator('.context-search').evaluate(el => Math.round(el.getBoundingClientRect().height)), 32);
   assert.equal(await projects.locator('.project-list').evaluate(el => el.scrollHeight > el.clientHeight), true);
   await projectSearch.fill('Homónimo');
   assert.equal(await projects.locator('.project-item').count(), 2);

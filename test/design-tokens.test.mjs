@@ -221,6 +221,25 @@ test('rail foot: 32px provider rows, 3px tracks, a 36px system row and a flat si
   assert.match(source, /className=\{`host-indicator \$\{status\}`\} role="status"/);
 });
 
+test('rail head: one 52px block, collapse on hover or focus, Buscar and Bandeja rows on the axis', () => {
+  const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
+  const source = readFileSync(path.join(root, 'src/components/SidebarPanels.jsx'), 'utf8');
+  assert.match(sidebar, /\.app-shell:not\(\.rail-collapsed\) \.project-rail \.rail-head \{[^}]*grid-template-columns: calc\(var\(--ds-space-2\) \+ 24px\) minmax\(0, 1fr\) auto;[^}]*column-gap: var\(--ds-space-3\);[^}]*height: 52px/);
+  assert.match(sidebar, /\.project-switcher > summary \{[^}]*grid-template-columns: 24px minmax\(0, 1fr\) 16px;[^}]*column-gap: var\(--ds-space-3\);[^}]*height: 52px; padding: 0 var\(--ds-space-2\)/);
+  assert.match(sidebar, /\.project-switcher > summary strong \{ font: var\(--t-title\); \}/);
+  assert.match(sidebar, /\.space-switcher-trigger \{[^}]*color: var\(--muted\)/);
+  assert.match(sidebar, /\.space-switcher-trigger strong \{ font: var\(--t-support\); \}/);
+  assert.match(sidebar, /\.project-rail \.rail-head > \.rail-collapse \{ opacity: 0; \}/);
+  assert.match(sidebar, /@media \(hover: hover\) \{ \.project-rail \.rail-head:hover > \.rail-collapse \{ opacity: 1; \} \}/);
+  assert.match(sidebar, /@media \(hover: none\) \{ \.project-rail \.rail-head > \.rail-collapse \{ opacity: 1; \} \}/);
+  assert.match(sidebar, /\.project-rail \.rail-action \{[^}]*gap: var\(--ds-space-3\);[^}]*min-height: 36px; padding: 0 var\(--ds-space-2\)/);
+  assert.match(sidebar, /\.project-rail \.rail-actions \{[^}]*background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) left bottom \/ 100% 1px no-repeat/);
+  assert.match(sidebar, /\.project-rail \.oh-rail-count \{[^}]*color: var\(--attention\); font: var\(--t-micro\); font-family: var\(--mono\)/);
+  // The session heading is a bare count; search moved to the row above the list.
+  assert.match(source, /<div className="rail-heading"><span>\{countTitle\(rows\.length, 'sesión', 'sesiones'\) \|\| 'Sin sesiones'\}<\/span><\/div>/);
+  assert.doesNotMatch(source, /onSearch|Buscar en paneles/);
+});
+
 test('sidebar status text retains AA over its selected neutral surface', () => {
   assert.deepEqual(rootDeclarations('.pixel-field { --attention: transparent; } :root { --attention: #f5c04a; } .pixel-field { --attention: transparent; }', '--attention'), ['#f5c04a']);
   const rgb = tokenColor;

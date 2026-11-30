@@ -52,13 +52,31 @@ try {
     assert.equal(await rail.getByRole('navigation', { name: 'En el mapa' }).locator('.rail-panel-row').count(), 2);
     for (const resource of await rail.locator('#rail-map-list .rail-panel-row').all()) assert.ok(Math.abs((await resource.boundingBox()).height - 32) <= 1 / 64, 'Map rows are 32px');
     assert.ok(Math.abs((await rail.boundingBox()).width - 272) <= 1 / 64);
-    // Etapa 6·4: no brand label; one selector row «project / space» heads the rail.
+    // Sistema v3, entrega 3: one 52px head block — square mark, name over space — with two buttons.
     assert.equal(await rail.locator('.rail-head > .project-switcher + .rail-spaces').count(), 1);
     assert.equal(await rail.locator('.rail-head-separator').count(), 0);
     assert.doesNotMatch(await rail.locator('.rail-head').innerText(), /Phantom\s*Workspace/);
-    const [projectBox, spaceBox] = [await rail.locator('.project-switcher > summary').boundingBox(), await rail.locator('.space-switcher-trigger').boundingBox()];
-    assert.ok(Math.abs((projectBox.y + projectBox.height / 2) - (spaceBox.y + spaceBox.height / 2)) <= 1, 'Project and space share one row');
-    assert.equal(await rail.locator('.rail-head + .rail-attention').count(), 1, 'Attention is the first row under the head');
+    const head = await rail.locator('.rail-head').boundingBox();
+    assert.ok(Math.abs(head.height - 52) <= 1 / 64, 'The head is one 52px block');
+    const mark = rail.locator('.project-switcher > summary > .project-initials');
+    const markBox = await mark.boundingBox();
+    assert.ok(Math.abs(markBox.width - 24) <= 1 / 64 && Math.abs(markBox.height - 24) <= 1 / 64, 'Head mark is 24px');
+    assert.equal(await mark.evaluate(el => getComputedStyle(el).borderRadius), '6px', 'The mark is a rounded square');
+    assert.equal(await mark.innerText(), 'PD', 'Two initials from the project name');
+    assert.equal(await mark.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), true, 'Initials never leave the mark');
+    const [nameBox, spaceBox] = [await rail.locator('.project-switcher > summary strong').boundingBox(), await rail.locator('.space-switcher-trigger').boundingBox()];
+    assert.ok(spaceBox.y >= nameBox.y + nameBox.height - 1, 'The space sits under the name');
+    assert.ok(Math.abs(spaceBox.x + 4 - nameBox.x) <= 1, 'Name and space share the titles\' x');
+    // Two functions, two buttons: the name opens projects, the space line opens spaces.
+    await rail.locator('.space-switcher-trigger').click();
+    await rail.getByRole('navigation', { name: 'Espacios' }).waitFor();
+    assert.equal(await rail.locator('.project-switcher > summary').getAttribute('aria-expanded'), 'false');
+    await page.keyboard.press('Escape');
+    // «Buscar» and «Bandeja» are the two 36px rows under the head, on the list's axis.
+    assert.equal(await rail.locator('.rail-head + .rail-actions > .rail-search + .oh-rail').count(), 1, 'Buscar and Bandeja follow the head');
+    for (const action of await rail.locator('.rail-actions > .rail-action').all()) assert.ok(Math.abs((await action.boundingBox()).height - 36) <= 1 / 64, 'Action rows are 36px');
+    assert.equal(await rail.locator('.rail-heading button').count(), 0, 'Search left the sessions heading');
+    assert.match(await rail.locator('.rail-heading').innerText(), /^1 sesión$/);
     const row = rail.locator('.rail-session-row').first();
     // Sistema v3: a session at rest is one 36px line on the shared 24px icon axis.
     assert.notEqual(await row.getAttribute('data-state'), 'attention');
@@ -84,10 +102,11 @@ try {
     await rail.getByRole('button', { name: 'Ver todo el mapa' }).click();
     await page.locator('.canvas-node.focused').waitFor({ state: 'detached' });
     assert.ok(await screen.evaluate(el => el.isConnected), 'Navigation preserves terminal instance');
-    await rail.locator('.rail-attention').click();
-    await page.locator('#activity-tray').waitFor();
-    await page.getByRole('button', { name: 'Cerrar bandeja de actividad', exact: true }).click();
-    await page.locator('#activity-tray').waitFor({ state: 'detached' });
+    // «Buscar» opens the same panel index as the header button and its shortcut.
+    await rail.locator('.rail-search').click();
+    await page.locator('.panel-index-button.active').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.panel-index-button.active').waitFor({ state: 'detached' });
     await rail.locator('.project-switcher > summary').click();
     await rail.getByRole('navigation', { name: 'Proyectos recientes' }).waitFor();
     await rail.locator('.project-switcher > summary').click();
@@ -117,6 +136,13 @@ try {
     await rail.getByRole('button', { name: 'Contraer barra lateral', exact: true }).click();
     await page.reload();
     await page.locator('.rail-collapsed').waitFor();
+    // Collapsed: the project's 20px mark with one initial, centred in its button, which expands.
+    const collapsedProject = page.locator('.rail-collapsed-project');
+    const [pillBox, pillMark] = [await collapsedProject.boundingBox(), await collapsedProject.locator('.project-initials').boundingBox()];
+    assert.ok(Math.abs(pillMark.width - 20) <= 1 / 64 && Math.abs(pillMark.height - 20) <= 1 / 64, 'Collapsed mark is 20px');
+    assert.ok(Math.abs((pillMark.x + pillMark.width / 2) - (pillBox.x + pillBox.width / 2)) <= 1, 'Collapsed mark is centred');
+    assert.equal(await collapsedProject.locator('.project-initials').innerText(), 'P');
+    assert.match(await collapsedProject.getAttribute('aria-label'), /^Proyecto de desarrollo.* · Expandir barra lateral$/);
     await page.getByRole('button', { name: 'Expandir barra lateral', exact: true }).click();
     await page.locator('.rail-panel-group').first().waitFor();
     assert.deepEqual(errors, []);

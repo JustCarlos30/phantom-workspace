@@ -29,10 +29,13 @@ export const AntesDespues = {
 export const Limites = {
   render: (args, context) => <LimitsPage dir={context.globals.v3dir || 'a'} />,
   play: async ({ canvasElement }) => {
-    // click() sin pointerdown: cada detalle se abre sin cerrar los demás.
-    const triggers = [...canvasElement.querySelectorAll('.v3sp-crop--open .usage-trigger')];
+    // click() sin pointerdown: cada detalle «Uso y conexión» se abre desde la
+    // primera fila de proveedor sin cerrar los demás.
+    const crops = [...canvasElement.querySelectorAll('.v3sp-crop--open')];
+    const triggers = crops.map(crop => crop.querySelector('.rail-usage-row:not(.rail-usage-more)')).filter(Boolean);
+    await expect(triggers.length).toBeGreaterThan(0);
     triggers.forEach(button => button.click());
-    await waitFor(() => expect(canvasElement.querySelectorAll('.v3sp-crop--open .usage-popover').length).toBe(triggers.length));
+    await waitFor(() => expect(canvasElement.querySelectorAll('.v3sp-crop--open .rail-usage-panel').length).toBe(triggers.length));
   },
 };
 

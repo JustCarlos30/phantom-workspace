@@ -1,5 +1,5 @@
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Settings2, X } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Search, Settings2, X } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/states.css';
@@ -52,6 +52,7 @@ const CHANGES = [
 
 /* ---------- Hoy: el rail de producción ---------- */
 
+// Mismo montaje que src/App.jsx (aside#project-rail): cabecera, Buscar y Bandeja, lista y pie.
 function RailToday({ scenario: s, collapsed = false, onCollapse, frameRef, className = '', initialMenu = null }) {
   const [menu, setMenu] = useState(initialMenu);
   const workspace = s.workspace;
@@ -61,29 +62,36 @@ function RailToday({ scenario: s, collapsed = false, onCollapse, frameRef, class
   const toggle = () => onCollapse?.(!collapsed);
   return <div ref={frameRef} className={`v3sp-frame v3sp-before ${className}`}>
     <div className={`app-shell${collapsed ? ' rail-collapsed' : ''}`}>
-      <aside className="project-rail rail-open" aria-label="Navegación del espacio · hoy">
+      <aside className="project-rail rail-open" aria-label="Navegación del espacio · hoy" onClickCapture={stopVoice}>
         <div className="brand rail-head">
           <ProjectSwitcher projects={s.workspaces} active={workspace} open={menu === 'project'} onOpenChange={value => setMenu(value ? 'project' : null)} onSelect={noop} onOpenFolder={noop} busy={false} />
           <Spaces key={workspace.id} spaces={s.spaces.spaces} active={s.spaces.active} nodes={workspace.nodes || []} open={menu === 'space'} onOpenChange={value => setMenu(value ? 'space' : null)} onSelect={noop} onCreate={noop} onRename={noop} onRemove={noop} />
           <button className="rail-collapse icon-button" aria-label={collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'} title={collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'} aria-expanded={!collapsed} onClick={toggle}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button>
           <button className="rail-close icon-button" aria-label="Cerrar proyectos" onClick={noop}><X size={16} /></button>
         </div>
-        {collapsed && <button className="rail-collapsed-project" onClick={toggle} title={workspace.path}><ProjectMark project={workspace} small /><span>{workspace.name}{activeSpace && <em> / {activeSpace.name}</em>}</span></button>}
-        <OrchestratorRailEntry pending={s.hubPending} active={false} onClick={noop} />
-        <SidebarPanels nodes={s.nodes} types={s.types} selected={s.selected} focused={s.focused} sessions={s.sessions} onJump={noop} onFocus={noop} onSearch={noop} onMap={noop} />
-        <RailUsage data={s.limits.data} loading={s.limits.loading} error={s.limits.error} onRefresh={noop} />
-        <div className="rail-bottom">
-          {/* El dictado real abriría el micrófono: se corta el clic antes de llegar al botón. */}
-          <div className="rail-system" onClickCapture={e => { if (e.target.closest('.voice-launcher')) e.stopPropagation(); }}>
-            <span className={`host-indicator ${status}`} title={label} role="status"><i />{label}</span>
-            <VoiceLauncher disabled={status !== 'connected'} />
-            <button className="icon-button" title="Configuración" aria-label="Configuración" onClick={noop}><Settings2 size={16} /></button>
-          </div>
+        {collapsed && <button className="rail-collapsed-project" onClick={toggle} title={workspace.path} aria-label={`${workspace.name}${activeSpace ? ` / ${activeSpace.name}` : ''} · Expandir barra lateral`}><ProjectMark project={workspace} small /></button>}
+        <div className="rail-actions">
+          <button type="button" className="rail-search rail-action" title="Buscar paneles · Ctrl Mayús F" onClick={noop}><span className="rail-action-icon" aria-hidden="true"><Search size={16} /></span><span>Buscar</span><kbd aria-hidden="true">Ctrl Mayús F</kbd></button>
+          <OrchestratorRailEntry pending={s.hubPending} active={false} onClick={noop} />
         </div>
+        <SidebarPanels nodes={s.nodes} types={s.types} selected={s.selected} focused={s.focused} sessions={s.sessions} onJump={noop} onFocus={noop} onMap={noop} />
+        <RailFoot scenario={s} hostLabel={label} />
       </aside>
     </div>
   </div>;
 }
+
+// El pie real (RailUsage) con sus hijos de App: Voz y Configuración.
+export function RailFoot({ scenario: s, hostLabel }) {
+  const status = s.connection.status;
+  return <RailUsage data={s.limits.data} loading={s.limits.loading} error={s.limits.error} onRefresh={noop} connection={s.connection} hostLabel={hostLabel} onRetryHost={noop}>
+    <VoiceLauncher disabled={status !== 'connected'} />
+    <button className="icon-button" title="Configuración" aria-label="Configuración" onClick={noop}><Settings2 size={16} /></button>
+  </RailUsage>;
+}
+
+// El dictado real abriría el micrófono: se corta el clic antes de llegar al botón.
+export const stopVoice = e => { if (e.target.closest?.('.voice-launcher')) e.stopPropagation(); };
 
 /* ---------- Lectura en vivo ---------- */
 

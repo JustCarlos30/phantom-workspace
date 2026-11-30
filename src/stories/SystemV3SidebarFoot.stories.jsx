@@ -1,14 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Settings2 } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/states.css';
 import '../../design-system/v3/sidebar-page.css';
 import '../../design-system/v3/sidebar-foot.css';
 import SidebarPanels from '../components/SidebarPanels';
-import RailUsage from '../components/RailUsage';
-import { VoiceLauncher } from '../components/VoiceProvider';
 import { summarize } from '../hooks/limits-view.mjs';
+import { RailFoot, stopVoice } from './v3-sidebar-page';
 import { SidebarFootV3 } from './v3-sidebar-foot';
 import { buildScenario, LIMIT_SETS } from './v3-sidebar-scenarios';
 
@@ -51,23 +49,18 @@ function Seg({ label, value, options, onChange }) {
   </div>;
 }
 
-function RailTodayFoot({ scenario: s, openUsage }) {
+// Selectores vigentes del pie real: fila de proveedor y fila del host.
+const OPENERS = { proveedor: '.rail-usage-row:not(.rail-usage-more)', host: '.rail-host' };
+
+function RailTodayFoot({ scenario: s, open }) {
   const frame = useRef(null);
-  const status = s.connection.status;
-  const label = HOST_LABEL[status] || 'Conexión no disponible';
-  useEffect(() => { if (openUsage) frame.current?.querySelector('.usage-trigger')?.click(); }, [openUsage]);
+  const label = HOST_LABEL[s.connection.status] || 'Conexión no disponible';
+  useEffect(() => { if (OPENERS[open]) frame.current?.querySelector(OPENERS[open])?.click(); }, [open]);
   return <div ref={frame} className="v3sp-frame v3sp-before">
     <div className="app-shell">
-      <aside className="project-rail rail-open" aria-label="Pie del rail · hoy">
-        <SidebarPanels nodes={[]} types={s.types} selected={[]} focused={null} sessions={{}} onJump={noop} onFocus={noop} onSearch={noop} onMap={noop} />
-        <RailUsage data={s.limits.data} loading={s.limits.loading} error={s.limits.error} onRefresh={noop} />
-        <div className="rail-bottom">
-          <div className="rail-system" onClickCapture={e => { if (e.target.closest('.voice-launcher')) e.stopPropagation(); }}>
-            <span className={`host-indicator ${status}`} title={label} role="status"><i />{label}</span>
-            <VoiceLauncher disabled={status !== 'connected'} />
-            <button className="icon-button" title="Configuración" aria-label="Configuración" onClick={noop}><Settings2 size={16} /></button>
-          </div>
-        </div>
+      <aside className="project-rail rail-open" aria-label="Pie del rail · hoy" onClickCapture={stopVoice}>
+        <SidebarPanels nodes={[]} types={s.types} selected={[]} focused={null} sessions={{}} onJump={noop} onFocus={noop} onMap={noop} />
+        <RailFoot scenario={s} hostLabel={label} />
       </aside>
     </div>
   </div>;
@@ -102,7 +95,7 @@ function FootPage({ dir }) {
     <div className="ds-sbf-cols">
       <section className="ds-sbf-col" aria-label="Hoy · producción">
         <div data-v3={dir} className="ds-sbf-head"><span>Hoy · producción</span><small>El rail real, recortado a su parte baja</small></div>
-        <div className="ds-sbf-stage"><RailTodayFoot key={key} scenario={scenario} openUsage={abrir === 'proveedor'} /></div>
+        <div className="ds-sbf-stage"><RailTodayFoot key={key} scenario={scenario} open={abrir} /></div>
         <div data-v3={dir}><Notes title="Qué se observa" items={OBSERVED} /></div>
       </section>
       <section className="ds-sbf-col" aria-label="Después · v3">
