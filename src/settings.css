@@ -89,15 +89,15 @@ form > .st-group:has(+ .st-error), form > .st-group:has(+ .st-save) { margin-bot
 .st-row-control output { min-width: 40px; color: var(--muted); font: var(--t-support); font-variant-numeric: tabular-nums; text-align: right; }
 .st-thumb { width: 45px; height: 32px; border-radius: var(--r-row); object-fit: cover; }
 
-.st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--control-size); padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--control-fill); color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-fast) linear; }
+.st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: var(--control-fill); color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-fast) linear; }
 .st-btn:not(.is-primary) { background: transparent; }
-.st-btn:hover:not(:disabled) { background: var(--row-hover); }
-.st-btn:active:not(:disabled) { background: var(--row-press); }
+.st-btn:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.st-btn:active:not(:disabled) { background: var(--surface-2); }
 .st-btn.is-primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
 .st-btn.is-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .st-btn.is-primary:active:not(:disabled) { background: var(--primary-press); }
-.st-btn.is-danger { color: var(--danger); }
-.st-btn:disabled { background: var(--control-fill); color: var(--ink-3); opacity: .5; cursor: not-allowed; }
+.st-btn.is-danger, .st-btn.is-danger:hover:not(:disabled) { color: var(--danger); }
+.st-btn:disabled { background: var(--control-fill); color: var(--ink-3); opacity: .45; cursor: not-allowed; }
 .st-file { position: relative; overflow: hidden; }
 .st-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .st-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }

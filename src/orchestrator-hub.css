@@ -50,12 +50,12 @@
 .oh-row-reason { font: var(--t-support); color: var(--muted); overflow-wrap: anywhere; }
 
 .oh-action, .oh-link, .oh-button, .oh-rail { font: var(--t-control); color: var(--ink); border: 0; cursor: pointer; }
-.oh-action, .oh-link { flex: none; min-height: var(--target); padding: 0 16px; border-radius: var(--r-pill); background: var(--control-fill); max-width: 100%; white-space: nowrap; box-shadow: none; }
-.oh-action:hover, .oh-link:hover { background: var(--control-hover); }
-.oh-action.is-primary { background: var(--primary); color: var(--primary-ink); }
-.oh-action.is-primary:hover { background: var(--primary-hover); }
-.oh-link { background: transparent; color: var(--muted); }
-.oh-link:hover { background: var(--control-fill); color: var(--ink); }
+.oh-action, .oh-link { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--surface-2); max-width: 100%; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--hairline); }
+.oh-action:hover, .oh-link:hover { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--fill-3); }
+.oh-action:active, .oh-link:active { background: var(--surface-2); }
+.oh-action.is-primary, .oh-link.is-primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+.oh-action.is-primary:hover, .oh-link.is-primary:hover { background: var(--primary-hover); box-shadow: none; }
+.oh-action.is-primary:active, .oh-link.is-primary:active { background: var(--primary-press); }
 
 .oh-fine { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .oh-fine-item { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; min-width: 0; }

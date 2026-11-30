@@ -1,148 +1,191 @@
 /* Sistema v3 · tarjeta de sesión en el lienzo (prefijo ds-ses-) y sus páginas
    Antes/Después (prefijo v3ss-). Solo Storybook: producción no importa esto.
-   Una sesión es un solo objeto con dos interfaces, Chat y Terminal: comparten
-   cabecera, estado y niveles de zoom; solo cambia el cuerpo.
 
-   Regla del zoom: el cromo se dibuja en píxeles de pantalla. La tarjeta vive
-   en un mundo escalado y cada medida se multiplica por --k (= 1 / zoom), así
-   un texto se lee a su tamaño o no se dibuja; nunca se encoge hasta ser polvo.
+   Una sesión es un solo objeto con dos interfaces, Chat y Terminal: comparten
+   cabecera, plan, estado y niveles de zoom; solo cambia el cuerpo.
+
+   Regla del zoom: la tarjeta se dibuja en píxeles de pantalla. El hueco
+   (.ds-ses-slot) vive en el mundo escalado; la tarjeta se compone a
+   (ancho / k) × (alto / k) y se reescala por k (= 1 / zoom). Así cada nivel
+   es una interfaz propia a tamaño de lectura, no una ventana encogida.
    Niveles (data-tier): full ≥ 70 % · mid 45–70 % · far 25–45 % · dot < 25 %. */
 
+[data-v3] .ds-ses-slot { position: absolute; }
+/* La tarjeta se mide en píxeles de pantalla: lo secundario cede cuando no cabe. */
+@container ses (max-width: 520px) {
+  [data-v3] .ds-ses-head > .ds-ses-reason, [data-v3] .ds-ses-meter { display: none; }
+}
+@container ses (max-width: 260px) {
+  [data-v3] .ds-ses-tile > .ds-ses-step, [data-v3] .ds-ses-tile > footer > .ds-btn { display: none; }
+  [data-v3] .ds-ses-tile h3 { font: var(--t-headline); }
+  [data-v3] .ds-ses-tile > p { -webkit-line-clamp: 1; }
+}
+[data-v3] .ds-ses-slot:hover { z-index: 5; }
 [data-v3] .ds-ses {
-  --k: 1;
-  position: relative; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
-  border: calc(1px * var(--k)) solid var(--hairline); border-radius: calc(var(--r-obj) * var(--k));
-  background: var(--surface); color: var(--ink);
+  position: relative; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; container: ses / inline-size;
+  width: calc(100% / var(--k, 1)); height: calc(var(--h) / var(--k, 1)); transform: scale(var(--k, 1)); transform-origin: 0 0;
+  border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); color: var(--ink); font: var(--t-body);
 }
 /* «Te necesita» es el único estado que tiñe el aro. */
 [data-v3] .ds-ses[data-state="attention"] { border-color: color-mix(in srgb, var(--ds-state-attention) 55%, transparent); }
-[data-v3] .ds-ses.is-selected { border-color: var(--ds-edge-focus); box-shadow: var(--ds-focus-ring); }
+[data-v3] .ds-ses :is(p, ol, ul) { margin: 0; padding: 0; list-style: none; }
+[data-v3] .ds-ses code { font: var(--t-code); }
+[data-v3] .ds-ses .ds-state-dot { flex: none; border-radius: 50%; }
 
-/* ---------- Cabecera: quién, qué, cómo está. Una fila. ---------- */
-[data-v3] .ds-ses-head {
-  position: relative; display: flex; flex: none; align-items: center; gap: calc(var(--ds-space-2) * var(--k));
-  height: calc(40px * var(--k)); padding: 0 calc(var(--ds-space-2) * var(--k)) 0 calc(var(--ds-space-3) * var(--k));
-}
-[data-v3] .ds-ses-glyph { display: inline-grid; flex: none; place-items: center; width: calc(16px * var(--k)); height: calc(16px * var(--k)); color: var(--muted); }
+/* ---------- Cabecera: quién, qué, cómo está, con qué interfaz ---------- */
+[data-v3] .ds-ses-head { position: relative; display: flex; flex: none; align-items: center; gap: var(--ds-space-2); height: 40px; padding: 0 var(--ds-space-2) 0 var(--ds-space-3); }
+[data-v3] .ds-ses-glyph { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 [data-v3] .ds-ses-glyph > svg { width: 100%; height: 100%; }
-[data-v3] .ds-ses-title { overflow: hidden; flex: 0 1 auto; min-width: 0; font: var(--t-headline); font-size: calc(13px * var(--k)); line-height: calc(20px * var(--k)); text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-state { display: inline-flex; flex: none; align-items: center; gap: calc(6px * var(--k)); color: var(--ink); font: var(--t-support); font-size: calc(12px * var(--k)); line-height: calc(16px * var(--k)); white-space: nowrap; }
-[data-v3] .ds-ses-state > .ds-state-dot { width: calc(8px * var(--k)); height: calc(8px * var(--k)); border-radius: 50%; }
-[data-v3] .ds-ses-reason { overflow: hidden; flex: 1 1 0; min-width: 0; color: var(--muted); font: var(--t-support); font-size: calc(12px * var(--k)); line-height: calc(16px * var(--k)); text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-time { flex: none; color: var(--ink-3); font: var(--t-support); font-size: calc(12px * var(--k)); line-height: calc(16px * var(--k)); font-variant-numeric: tabular-nums; }
-/* Acciones: solo al pasar el ratón, con foco o con la tarjeta seleccionada. */
-/* Flotan sobre el final de la fila: ocultas no le quitan sitio al motivo. */
-[data-v3] .ds-ses-actions { position: absolute; top: 0; right: calc(var(--ds-space-2) + 64px); bottom: 0; display: flex; align-items: center; gap: 2px; padding-left: var(--ds-space-3); background: var(--surface); opacity: 0; pointer-events: none; transition: opacity var(--ds-dur-1) var(--ds-ease); }
-[data-v3] .ds-ses:is(:hover, :focus-within, .is-selected) .ds-ses-actions { opacity: 1; pointer-events: auto; }
+[data-v3] .ds-ses-title { overflow: hidden; flex: 0 1 auto; min-width: 48px; font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-role { flex: none; padding: 0 6px; border: 1px solid var(--hairline); border-radius: var(--r-mark); color: var(--muted); font: var(--t-micro); }
+[data-v3] .ds-ses-state { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--ink); font: var(--t-support); white-space: nowrap; }
+[data-v3] .ds-ses-reason { overflow: hidden; flex: 1 1 0; min-width: 0; color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-time { flex: none; margin-left: auto; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-ses-reason + .ds-ses-time { margin-left: 0; }
+/* Acciones: flotan sobre el final de la fila y solo aparecen al pasar el ratón o con foco. */
+[data-v3] .ds-ses-actions { position: absolute; top: 0; right: 72px; bottom: 0; display: flex; align-items: center; gap: 2px; padding-left: var(--ds-space-3); background: var(--surface); opacity: 0; pointer-events: none; transition: opacity var(--ds-dur-1) var(--ds-ease); }
+[data-v3] .ds-ses:is(:hover, :focus-within) .ds-ses-actions { opacity: 1; pointer-events: auto; }
+[data-v3] .ds-ses-iface { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-2); }
+[data-v3] .ds-ses-iface > button { display: grid; place-items: center; width: 26px; height: 24px; border: 0; border-radius: var(--r-mark); background: transparent; color: var(--ink-3); cursor: pointer; }
+[data-v3] .ds-ses-iface > button:hover { color: var(--ink); }
+[data-v3] .ds-ses-iface > button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
+[data-v3] .ds-ses :is(.ds-ses-iface > button, .ds-ses-pick, .ds-ses-planbar):focus-visible { outline: 2px solid var(--ds-edge-focus); outline-offset: 1px; }
 
-/* ---------- Pozo: la salida, pegada a la cabecera ---------- */
-[data-v3] .ds-ses-well {
-  display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; overflow: hidden;
-  padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--hairline); background: var(--well-terminal);
-}
-[data-v3] .ds-ses-well > pre { margin: 0; overflow: hidden; color: var(--muted); font: var(--t-code); white-space: pre; }
-[data-v3] .ds-ses-well > pre > b { color: var(--ink); font-weight: 400; }
+/* ---------- Plan: en qué fase va, siempre a la vista; la traza completa al desplegar ---------- */
+[data-v3] div.ds-ses-planbar { cursor: default; }
+[data-v3] .ds-ses-planbar { box-sizing: border-box; display: flex; flex: none; align-items: center; gap: var(--ds-space-2); width: 100%; min-height: 32px; padding: 0 var(--ds-space-3); border: 0; border-top: 1px solid var(--hairline); background: transparent; color: var(--muted); font: var(--t-support); text-align: left; cursor: pointer; }
+[data-v3] .ds-ses-planbar > b { flex: none; color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-ses-planbar > span.ds-ses-phase { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-planbar > svg { flex: none; }
+[data-v3] .ds-ses-count { flex: none; color: var(--ink-3); font: var(--t-code); font-variant-numeric: tabular-nums; }
+/* Una marca por fase: hecha, en curso, bloqueada o pendiente. */
+[data-v3] .ds-ses-ticks { display: inline-flex; flex: none; gap: 3px; }
+[data-v3] .ds-ses-ticks > i { width: 14px; height: 4px; border-radius: 2px; background: var(--surface-3); }
+[data-v3] .ds-ses-ticks > i[data-s="done"] { background: var(--muted); }
+[data-v3] .ds-ses-ticks > i[data-s="running"] { background: var(--ds-state-working); }
+[data-v3] .ds-ses-ticks > i[data-s="blocked"] { background: var(--ds-state-attention); }
+[data-v3] .ds-ses-ticks > i[data-s="failed"] { background: var(--ds-state-blocked); }
+[data-v3] .ds-ses-trace { display: grid; flex: none; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-3); }
+[data-v3] .ds-ses-trace > li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--ds-space-2); color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-ses-trace > li > svg { align-self: center; color: var(--ink-3); }
+[data-v3] .ds-ses-trace > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-trace > li > code { color: var(--ink-3); }
+[data-v3] .ds-ses-trace > li > small { grid-column: 2 / -1; color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-ses-trace > li[data-s="running"] { color: var(--ink); }
+[data-v3] .ds-ses-trace > li[data-s="running"] > svg { color: var(--ds-state-working); }
+[data-v3] .ds-ses-trace > li[data-s="blocked"] > svg { color: var(--ds-state-attention); }
+[data-v3] .ds-ses-trace > li[data-s="failed"] > svg { color: var(--ds-state-blocked); }
+
+/* ---------- Cuerpo: el hilo (chat) o la salida (terminal) ---------- */
+[data-v3] .ds-ses-body { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: var(--ds-space-2); min-height: 0; overflow: hidden; padding: var(--ds-space-3); border-top: 1px solid var(--hairline); }
+[data-v3] .ds-ses-body.is-well { background: var(--well-terminal); }
+[data-v3] .ds-ses-body > pre { margin: 0; overflow: hidden; color: var(--muted); font: var(--t-code); white-space: pre; }
+[data-v3] .ds-ses-body > pre > b { color: var(--ink); font-weight: 400; }
+[data-v3] .ds-ses-body > p.is-user { align-self: flex-end; max-width: 80%; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--r-group); background: var(--surface-2); color: var(--muted); }
+[data-v3] .ds-ses-empty { margin: auto 0; color: var(--muted); font: var(--t-support); text-align: center; }
 [data-v3] .ds-ses-skel { display: grid; gap: var(--ds-space-2); }
 [data-v3] .ds-ses-skel > i { height: 8px; border-radius: var(--r-mark); background: var(--surface-2); }
-[data-v3] .ds-ses-note { margin: var(--ds-space-3) 0 0; color: var(--muted); font: var(--t-support); }
+/* Pasos, subagentes y encargos: la misma fila. Icono, verbo, objeto, dato. */
+[data-v3] .ds-ses-steps { display: grid; flex: none; gap: 2px; }
+[data-v3] .ds-ses-step { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 24px; color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-ses-step > svg { flex: none; color: var(--ink-3); }
+[data-v3] .ds-ses-step > b { flex: none; color: var(--ink); font-weight: 500; }
+[data-v3] .ds-ses-step > code { overflow: hidden; flex: 0 1 auto; min-width: 0; padding: 0 6px; border-radius: var(--r-mark); background: var(--surface-2); color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-step > span { overflow: hidden; flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-step > small { flex: none; margin-left: auto; color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-ses-step[data-s="running"] > svg { color: var(--ds-state-working); }
+[data-v3] .ds-ses-step[data-s="failed"] > :is(svg, small) { color: var(--ds-state-blocked); }
+[data-v3] .ds-ses-step[data-s="blocked"] > :is(svg, small) { color: var(--ds-state-attention); }
+[data-v3] .ds-ses-step.is-child { margin-left: 22px; padding-left: var(--ds-space-2); border-left: 1px solid var(--hairline); }
+[data-v3] .ds-ses-step.is-sum > b { font-weight: 400; color: var(--muted); }
 
-/* ---------- Pie: dónde trabaja y la acción ---------- */
+/* ---------- Lo que la sesión te pide: se resuelve desde el mapa ---------- */
+[data-v3] .ds-ses-need { display: grid; flex: none; gap: var(--ds-space-2); padding: var(--ds-space-3); border-top: 1px solid var(--hairline); }
+[data-v3] .ds-ses-need > strong { font: var(--t-headline); }
+[data-v3] .ds-ses-need > code { overflow: hidden; padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--r-ctl); background: var(--well-terminal); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-need > p { color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-ses-need > div { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+
+/* ---------- Compositor: escribir, y con qué permisos y modelo ---------- */
+[data-v3] .ds-ses-compose { display: grid; flex: none; gap: var(--ds-space-1); margin: 0 var(--ds-space-2) var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-1) var(--ds-space-3); border: 1px solid var(--hairline); border-radius: var(--r-group); }
+[data-v3] .ds-ses-input { min-height: 20px; color: var(--ink-3); }
+[data-v3] .ds-ses-tools { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: calc(var(--ds-space-2) * -1); }
+[data-v3] .ds-ses-pick { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 0 var(--ds-space-2); border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: var(--t-support); white-space: nowrap; cursor: pointer; }
+[data-v3] .ds-ses-pick:hover { background: var(--surface-2); color: var(--ink); }
+[data-v3] .ds-ses-pick > span { overflow: hidden; text-overflow: ellipsis; }
+[data-v3] .ds-ses-pick > svg { flex: none; }
+[data-v3] .ds-ses-meter { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 0 var(--ds-space-2); color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-ses-meter > i { width: 28px; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--pct), var(--surface-3) var(--pct)); }
+[data-v3] .ds-ses-tools > .ds-ses-right { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
+[data-v3] .ds-ses-send { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--r-ctl); background: var(--ink); color: var(--surface); cursor: pointer; }
+/* Pie de la terminal: dónde trabaja, qué cambió y abrir. */
 [data-v3] .ds-ses-foot { display: flex; flex: none; align-items: center; gap: var(--ds-space-2); min-height: 40px; padding: 0 var(--ds-space-2) 0 var(--ds-space-3); border-top: 1px solid var(--hairline); }
 [data-v3] .ds-ses-where { display: inline-flex; flex: 1; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font: var(--t-support); }
 [data-v3] .ds-ses-where > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-v3] .ds-ses-where > svg { flex: none; }
-[data-v3] .ds-ses-kbd { color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-ses-kbd { flex: none; padding: 0 5px; border: 1px solid var(--hairline); border-radius: var(--r-mark); color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-ses-num { color: var(--muted); font: var(--t-code); font-variant-numeric: tabular-nums; }
 
-/* ---------- Medio (45–70 %): sin pie; el motivo de titular y la salida a tamaño de lectura ---------- */
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-actions, [data-v3] .ds-ses[data-tier="mid"] .ds-ses-foot { display: none; }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-well { justify-content: space-between; padding: calc(var(--ds-space-3) * var(--k)); border-top-width: calc(1px * var(--k)); }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-well > pre { font-size: calc(12px * var(--k)); line-height: calc(18px * var(--k)); }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-reason { display: none; }
-[data-v3] .ds-ses-brief { display: none; margin: 0 0 calc(var(--ds-space-2) * var(--k)); color: var(--ink); font: var(--t-body); font-size: calc(13px * var(--k)); line-height: calc(20px * var(--k)); }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-brief { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* ---------- Medio (45–70 %): «qué está pasando», sin escribir ---------- */
+[data-v3] .ds-ses-now { display: flex; flex: 1; flex-direction: column; gap: var(--ds-space-2); min-height: 0; overflow: hidden; padding: var(--ds-space-3); border-top: 1px solid var(--hairline); }
+[data-v3] .ds-ses-now > h4 { margin: 0; color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-ses-now > p { display: -webkit-box; overflow: hidden; color: var(--ink); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+[data-v3] .ds-ses-chips { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1) var(--ds-space-3); margin-top: auto; color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-ses-chips > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+[data-v3] .ds-ses-chips > span > svg { color: var(--ink-3); }
 
-/* ---------- Lejos (25–45 %): una ficha. Título, estado y motivo. ---------- */
-[data-v3] .ds-ses:is([data-tier="far"], [data-tier="dot"]) { justify-content: flex-start; }
-[data-v3] .ds-ses:is([data-tier="far"], [data-tier="dot"]) :is(.ds-ses-actions, .ds-ses-foot, .ds-ses-well, .ds-ses-time, .ds-ses-reason) { display: none; }
-[data-v3] .ds-ses:is([data-tier="far"], [data-tier="dot"]) .ds-ses-head { flex-wrap: wrap; align-content: flex-start; height: auto; padding: calc(var(--ds-space-2) * var(--k)) calc(var(--ds-space-3) * var(--k)); row-gap: calc(var(--ds-space-1) * var(--k)); }
-[data-v3] .ds-ses[data-tier="far"] .ds-ses-title { flex: 1 1 0; }
-[data-v3] .ds-ses[data-tier="far"] .ds-ses-state { flex-basis: 100%; padding-left: calc(24px * var(--k)); }
-[data-v3] .ds-ses-far { display: none; margin: 0; padding: 0 calc(var(--ds-space-3) * var(--k)) 0 calc((var(--ds-space-3) + 24px) * var(--k)); color: var(--muted); font: var(--t-support); font-size: calc(12px * var(--k)); line-height: calc(16px * var(--k)); }
-[data-v3] .ds-ses[data-tier="far"] .ds-ses-far { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* ---------- Lejos (25–45 %): una ficha con nombre, estado, avance y la acción ---------- */
+[data-v3] .ds-ses-tile { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; padding: var(--ds-space-3); }
+[data-v3] .ds-ses-tile > header { display: flex; align-items: flex-start; gap: var(--ds-space-2); }
+[data-v3] .ds-ses-tile > header > .ds-ses-glyph { margin-top: 2px; }
+[data-v3] .ds-ses-tile h3 { display: -webkit-box; overflow: hidden; flex: 1; margin: 0; font: var(--t-title); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-v3] .ds-ses-tile > p { display: -webkit-box; overflow: hidden; color: var(--muted); font: var(--t-support); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-v3] .ds-ses-tile > .ds-ses-step { min-height: 20px; }
+[data-v3] .ds-ses-tile > footer { display: flex; align-items: center; gap: var(--ds-space-2); margin-top: auto; }
+[data-v3] .ds-ses-tile > footer > .ds-ses-chips { flex: 1; margin: 0; }
+[data-v3] .ds-ses[data-tier="far"] .ds-ses-ticks > i { width: 18px; }
 
-/* ---------- Muy lejos (< 25 %): el punto y el nombre. La palabra solo si te necesita. ---------- */
-[data-v3] .ds-ses[data-tier="dot"] .ds-ses-glyph { display: none; }
-[data-v3] .ds-ses[data-tier="dot"] .ds-ses-state { order: -1; }
-[data-v3] .ds-ses[data-tier="dot"] .ds-ses-state > span:last-child { display: none; }
-[data-v3] .ds-ses[data-tier="dot"] .ds-ses-title { flex: 1 1 0; }
-[data-v3] .ds-ses[data-tier="dot"][data-state="attention"] .ds-ses-state { order: 1; flex-basis: 100%; }
-[data-v3] .ds-ses[data-tier="dot"][data-state="attention"] .ds-ses-state > span:last-child { display: inline; }
+/* ---------- Muy lejos (< 25 %): el estado y el nombre, grandes ---------- */
+[data-v3] .ds-ses-mark { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; padding: var(--ds-space-2) var(--ds-space-3); }
+[data-v3] .ds-ses-mark > .ds-ses-state { font: var(--t-micro); }
+[data-v3] .ds-ses-mark > .ds-ses-state > .ds-state-dot { width: 10px; height: 10px; }
+[data-v3] .ds-ses-mark > h3 { display: -webkit-box; overflow: hidden; margin: 0; font: var(--t-headline); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-v3] .ds-ses-mark > .ds-ses-ticks { margin-top: auto; }
+[data-v3] .ds-ses-mark > .ds-ses-ticks > i { flex: 1; width: auto; }
+
+/* ---------- Asomarse: de lejos, pasar el ratón enseña la sesión a tamaño real ---------- */
+[data-v3] .ds-ses-peek { position: absolute; top: 0; left: calc(100% + 8px * var(--k)); z-index: 6; display: none; width: 320px; transform: scale(var(--k)); transform-origin: 0 0; border: 1px solid var(--ds-edge-hover); border-radius: var(--r-obj); background: var(--surface-2); color: var(--ink); font: var(--t-body); }
+[data-v3] .ds-ses-slot:is(:hover, :focus-within) > .ds-ses-peek, [data-v3] .ds-ses-peek.is-shown { display: grid; }
+[data-v3] .ds-ses-peek > header { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3); }
+[data-v3] .ds-ses-peek > header > b { overflow: hidden; flex: 1; font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-ses-peek > div { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-3); border-top: 1px solid var(--hairline); }
+[data-v3] .ds-ses-peek p { margin: 0; color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-ses-peek .ds-ses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+[data-v3] .ds-ses-peek .ds-ses-hint { color: var(--ink-3); font: var(--t-micro); }
+
+/* En la página de zoom la vista rápida se enseña fija, bajo la ficha. */
+.v3ss-view.has-peek { margin-bottom: 200px; }
+.v3ss-view.has-peek .ds-ses-peek { top: calc(100% + 8px * var(--k)); left: 0; }
+
+/* ---------- Presencia: lo que no te necesita ocupa menos ---------- */
+[data-v3] .ds-ses.is-folded { height: calc(40px); }
+[data-v3] .ds-ses.is-folded .ds-ses-title { color: var(--muted); }
+[data-v3] .ds-ses.is-quiet:is([data-tier="far"], [data-tier="dot"]) { background: transparent; }
+[data-v3] .ds-ses.is-quiet:is([data-tier="far"], [data-tier="dot"]) h3 { color: var(--ink-3); font-weight: 400; }
 
 /* ---------- Abierta: una barra sobre el motor ---------- */
 [data-v3] .ds-ses-bar { display: flex; flex: none; align-items: center; gap: var(--ds-space-2); height: 40px; padding: 0 var(--ds-space-2) 0 var(--ds-space-3); border-top: 1px solid var(--hairline); }
-[data-v3] .ds-ses-bar > .ds-ses-where { flex: 1; }
-[data-v3] .ds-ses-size { color: var(--muted); font: var(--t-code); font-variant-numeric: tabular-nums; }
-[data-v3] .ds-ses.is-open .ds-ses-well { justify-content: flex-start; padding: var(--ds-space-4) var(--ds-space-5); }
-[data-v3] .ds-ses.is-open .ds-ses-well > pre { color: var(--ink); font-size: 14px; line-height: 20px; }
+[data-v3] .ds-ses.is-open .ds-ses-body.is-well { justify-content: flex-start; padding: var(--ds-space-4) var(--ds-space-5); }
+[data-v3] .ds-ses.is-open .ds-ses-body.is-well > pre { color: var(--ink); font-size: 14px; line-height: 20px; }
 [data-v3] .ds-ses-caret { display: inline-block; width: 8px; height: 16px; background: var(--accent); vertical-align: text-bottom; }
-
-/* ---------- Interfaz: Chat o Terminal, en la cabecera ---------- */
-[data-v3] .ds-ses-iface { display: inline-flex; flex: none; gap: 2px; margin-left: auto; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-2); }
-[data-v3] .ds-ses-iface > button { display: grid; place-items: center; width: 26px; height: 24px; border: 0; border-radius: var(--r-mark); background: transparent; color: var(--ink-3); cursor: pointer; }
-[data-v3] .ds-ses-iface > button:hover { color: var(--ink); }
-[data-v3] .ds-ses-iface > button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
-[data-v3] .ds-ses-iface > button:focus-visible { outline: 2px solid var(--ds-edge-focus); outline-offset: 1px; }
-[data-v3] .ds-ses:not([data-tier="full"]) .ds-ses-iface { display: none; }
-
-/* ---------- Cuerpo de chat: lo último que se dijo y dónde escribir ---------- */
-[data-v3] .ds-ses-chat { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: var(--ds-space-3); min-height: 0; overflow: hidden; padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--hairline); }
-[data-v3] .ds-ses-chat > p { margin: 0; color: var(--ink); font: var(--t-body); }
-[data-v3] .ds-ses-chat > p.is-user { align-self: flex-end; max-width: 80%; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--r-group); background: var(--surface-2); color: var(--muted); }
-[data-v3] .ds-ses-empty { margin: auto 0; color: var(--muted); font: var(--t-support); text-align: center; }
-[data-v3] .ds-ses-compose { display: flex; flex: none; align-items: center; gap: var(--ds-space-2); min-height: 40px; margin: 0 var(--ds-space-3) var(--ds-space-3); padding: 0 var(--ds-space-2) 0 var(--ds-space-3); border: 1px solid var(--hairline); border-radius: var(--r-group); color: var(--ink-3); font: var(--t-body); }
-[data-v3] .ds-ses-compose > span:first-child { flex: 1; }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-chat { justify-content: flex-start; padding: calc(var(--ds-space-3) * var(--k)); border-top-width: calc(1px * var(--k)); }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-chat > p { font-size: calc(13px * var(--k)); line-height: calc(20px * var(--k)); }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-chat > p.is-user, [data-v3] .ds-ses[data-tier="mid"] .ds-ses-compose { display: none; }
-[data-v3] .ds-ses:is([data-tier="far"], [data-tier="dot"]) :is(.ds-ses-chat, .ds-ses-compose, .ds-ses-need) { display: none; }
-
-/* ---------- Lo que la sesión te pide: se resuelve desde el mapa ---------- */
-[data-v3] .ds-ses-need { display: grid; flex: none; gap: var(--ds-space-2); padding: var(--ds-space-3) var(--ds-space-4); border-top: 1px solid var(--hairline); background: var(--surface); }
-[data-v3] .ds-ses-need > strong { color: var(--ink); font: var(--t-headline); }
-[data-v3] .ds-ses-need > code { overflow: hidden; padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--r-ctl); background: var(--well-terminal); color: var(--muted); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-need > p { margin: 0; color: var(--muted); font: var(--t-support); }
-[data-v3] .ds-ses-need > div { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-[data-v3] .ds-ses[data-tier="mid"] .ds-ses-need { display: none; }
-/* Con algo que resolver, lo anterior se atenúa: manda la petición. */
-[data-v3] .ds-ses.has-need :is(.ds-ses-well > pre, .ds-ses-chat > p) { opacity: .55; }
-[data-v3] .ds-ses.has-need .ds-ses-chat > p.is-user { display: none; }
-
-/* ---------- Presencia: lo que no te necesita ocupa menos ---------- */
-[data-v3] .ds-ses.is-folded :is(.ds-ses-well, .ds-ses-chat, .ds-ses-compose, .ds-ses-foot, .ds-ses-need, .ds-ses-far) { display: none; }
-[data-v3] .ds-ses.is-folded .ds-ses-title { color: var(--muted); }
-[data-v3] .ds-ses.is-quiet:is([data-tier="far"], [data-tier="dot"]) { background: transparent; }
-[data-v3] .ds-ses.is-quiet:is([data-tier="far"], [data-tier="dot"]) .ds-ses-title { color: var(--ink-3); font-weight: 400; }
-[data-v3] .ds-ses-slot { position: absolute; container-type: inline-size; }
-/* Presencia: «Bloqueada» conserva su palabra muy de lejos, igual que «Te necesita». */
-[data-v3] .ds-ses.is-loud[data-tier="dot"] .ds-ses-state { order: 1; flex-basis: 100%; }
-[data-v3] .ds-ses.is-loud[data-tier="dot"] .ds-ses-state > span:last-child { display: inline; }
-/* Tarjeta estrecha: el motivo baja de la cabecera al cuerpo, como titular. */
-@container (max-width: 460px) {
-  [data-v3] .ds-ses[data-tier="full"] .ds-ses-reason { display: none; }
-  [data-v3] .ds-ses[data-tier="full"]:not(.has-need) .ds-ses-brief { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  [data-v3] .ds-ses[data-tier="full"] .ds-ses-time { margin-left: auto; }
-  [data-v3] .ds-ses[data-tier="full"] .ds-ses-time + .ds-ses-actions + .ds-ses-iface { margin-left: 0; }
-}
-[data-v3] .ds-ses-slot > .ds-ses { position: relative; }
 
 /* ============================ Página ============================ */
 .v3ss-stage { display: flex; flex: 1; align-items: flex-start; justify-content: center; min-width: 0; overflow: auto; padding: var(--ds-space-5) var(--ds-space-4); }
 /* El lienzo: ocupa lo que el mundo escalado ocupa en pantalla. */
 .v3ss-view { position: relative; flex: none; }
 .v3ss-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
-
 .v3ss-before .canvas-world { position: absolute; inset: auto; top: 0; left: 0; transform-origin: 0 0; }
-.v3ss-before .canvas-node.is-entering { animation: none; }
+.v3ss-before .canvas-node { animation: none; }
 
 .v3ss-read { padding: var(--ds-space-4); border-top: 1px solid var(--hairline); color: var(--ink); font: var(--t-body); }
 .v3ss-read h2 { margin: 0 0 var(--ds-space-2); font: var(--t-headline); }
@@ -164,7 +207,6 @@
 .v3ss-cell > p { margin: 0; color: var(--muted); font: var(--t-support); }
 .v3ss-tag { color: var(--ink-3); font: var(--t-micro); }
 
-/* Interacción con el lienzo: tabla de gestos. */
 .v3ss-table { width: 100%; border-collapse: collapse; font: var(--t-support); }
 .v3ss-table :is(th, td) { padding: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; }
 .v3ss-table th { color: var(--ink-3); font: var(--t-micro); }
@@ -176,8 +218,4 @@
 .v3ss-scene { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-4); border-bottom: 1px solid var(--hairline); overflow: auto; }
 .v3ss-scene > header { display: flex; align-items: baseline; gap: var(--ds-space-2); color: var(--ink); font: var(--t-headline); }
 .v3ss-scene > header small { color: var(--muted); font: var(--t-support); }
-.v3ss-scene .v3ss-view { margin-top: var(--ds-space-5); }
-.v3ss-before .canvas-node { animation: none; }
-.v3ss-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ds-space-4) var(--ds-space-5); }
-.v3ss-grid h3 { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0 0 var(--ds-space-1); font: var(--t-headline); }
-.v3ss-grid p { margin: 0; color: var(--muted); font: var(--t-support); }
+.v3ss-scene .v3ss-view { margin-top: var(--ds-space-3); }
