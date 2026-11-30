@@ -31,7 +31,7 @@ try {
   const w = await invoke('workspace.open', { path: temp });
   console.log('Fixture workspace opened');
   await until(() => page.locator('.create-dock').count());
-  await page.locator('.create-dock').getByRole('button', { name: 'Terminal', exact: true }).click();
+  await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click();
   console.log('Terminal creation requested');
   await page.locator('.canvas-node .status-dot.running').waitFor();
   await until(() => page.evaluate(() => document.activeElement?.classList.contains('xterm-helper-textarea')));

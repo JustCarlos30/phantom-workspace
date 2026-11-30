@@ -108,7 +108,7 @@ try {
     await page.evaluate(() => { window.__commandCenterFixture.failSave = false; });
     await center.getByRole('button', { name: 'Reintentar guardado', exact: true }).click();
     await wait(() => center.getByRole('button', { name: 'Pausar', exact: true }).isEnabled(), 'activation');
-    await center.getByLabel('Frecuencia de actualización').selectOption('3000');
+    await center.getByLabel('Frecuencia de actualización').click(); await page.getByRole('option', { name: '3 segundos', exact: true }).click();
     await wait(() => page.evaluate(() => window.__commandCenterFixture.state.workspaces[0].plugins.phantom.refreshMs === 3000), 'persisted interval');
 
     await wait(async () => await center.locator('.cc-task').count() === 2, 'catalog');
@@ -142,9 +142,9 @@ try {
     await input.fill('no-existe-synthetic');
     await center.getByText('No hay tareas que coincidan con estos filtros.').waitFor();
     await input.fill('SYNTHETIC');
-    await center.getByLabel('Filtrar tareas').selectOption('blocked');
+    await center.getByLabel('Filtrar tareas').click(); await page.getByRole('option', { name: 'Bloqueadas', exact: true }).click();
     assert.equal(await center.locator('.cc-task').count(), 1);
-    await center.getByLabel('Filtrar tareas').selectOption('all');
+    await center.getByLabel('Filtrar tareas').click(); await page.getByRole('option', { name: 'Todas', exact: true }).click();
     await input.focus();
     const before = await count();
     const camera = await page.evaluate(() => structuredClone(window.__commandCenterFixture.state.workspaces[0].camera));

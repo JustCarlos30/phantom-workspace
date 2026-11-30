@@ -31,7 +31,7 @@ try {
   const w=await invoke('workspace.open',{path:repo});await page.reload();
   await page.locator('.app-shell').waitFor();
   await page.evaluate(()=>{window.connectionEvents=[];window.phantom.onEvent(e=>{if(e.type==='connection')window.connectionEvents.push(e.status);});});
-  await page.locator('.create-dock').getByRole('button',{name:'Terminal',exact:true}).click();
+  await page.locator('.create-dock').getByRole('button',{name:'Nueva sesión',exact:true}).click();
   await until(async()=>{session=(await invoke('terminal.list',{workspaceId:w.id}))[0];return session?.setup?.status==='installing';});
   assert.equal(session.status,'running');
   await page.getByLabel('Preparación de dependencias',{exact:true}).waitFor();

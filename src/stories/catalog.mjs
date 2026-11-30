@@ -1,6 +1,6 @@
 const groups = {
   Primitivas: [
-    ['EmptyState', 'Panel', '.empty-state'], ['CopyButton', 'Controles', '.md-copy'], ['PluginPrimitives', 'Controles', '.st-switch'], ['Presence', 'Presencia', '.empty-state', 'Composición con Presence y PresenceGroup; providers de transición sin DOM propio.'],
+    ['EmptyState', 'Panel', '.empty-state'], ['CopyButton', 'Controles', '.md-copy'], ['PluginPrimitives', 'Controles', '.st-switch'], ['Presence', 'Presencia', '.empty-state', 'Composición con Presence y PresenceGroup; providers de transición sin DOM propio.'], ['Select', 'Desplegable', '.ds-select-trigger'],
   ],
   Identidad: [['AgentIdentity', 'Agente', '.agent-identity'], ['Glyphs', 'Marcas', '#storybook-root svg'], ['TitiGhost', 'Titi', 'canvas.titi-ghost'], ['ShellIcons', 'Iconos', '#storybook-root svg'], ['GengarMascot', 'Mascota', '.titi-mascot[data-identity="hero"]']],
   Navegación: [['Canvas', 'Lienzo', '.canvas-node'], ['Minimap', 'Minimapa', '.canvas-minimap'], ['Spaces', 'Espacios', '#storybook-root button'], ['ProjectSwitcher', 'Proyectos', '#storybook-root button'], ['SidebarPanels', 'Paneles', '.rail-panels'], ['RailUsage', 'Limites', '.rail-usage'], ['ToolPicker', 'Herramientas', '.tool-picker'], ['CommandPalette', 'Comandos', '.tw-palette'], ['Inspector', 'InspectorContextual', '.tw-inspector'], ['ProjectPicker', 'Selector', '.tw-overlay'], ['ShortcutSettings', 'Atajos', '.tw-overlay']],

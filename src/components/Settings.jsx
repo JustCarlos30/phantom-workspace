@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bot, Check, ChevronLeft, ChevronRight, Folder, GitBranch, Mic, Plug, RefreshCw, Smartphone, Sun, Wrench, X } from 'lucide-react';
 import '../settings.css';
 import { Appearance } from './Appearance';
+import Select from './Select.jsx';
 import MobileSettings from './MobileSettings.jsx';
 import AndroidGatewaySettings from './AndroidGatewaySettings.jsx';
 import { preferredCardMode, rememberPolicy } from './ChatCard';
@@ -336,11 +337,11 @@ function VoiceSettings({ settings, saveSettings, notify }) {
   }, 'Guardado');
   return <form onSubmit={event => { event.preventDefault(); save(); }}>
     <Group title="Dictado">
-      <Row label="Idioma del dictado" htmlFor={`${commandId}-language`}><select id={`${commandId}-language`} className="st-select" value={settings.voiceLanguage ?? 'es'} disabled={op.busy} onChange={event => op.run(() => saveSettings({ voiceLanguage: event.target.value }))}><option value="es">Español</option><option value="en">Inglés</option><option value="auto">Automático</option></select></Row>
+      <Row label="Idioma del dictado" htmlFor={`${commandId}-language`}><Select id={`${commandId}-language`} value={settings.voiceLanguage ?? 'es'} disabled={op.busy} onChange={value => op.run(() => saveSettings({ voiceLanguage: value }))} options={[{ value: 'es', label: 'Español' }, { value: 'en', label: 'Inglés' }, { value: 'auto', label: 'Automático' }]} /></Row>
       <Row label="Vocabulario" htmlFor={`${commandId}-vocabulary`} hint={<span id={`${commandId}-vocabulary-hint`}>Nombres de proyectos y términos (máximo 500 caracteres)</span>}>
         <input id={`${commandId}-vocabulary`} aria-describedby={`${commandId}-vocabulary-hint`} className="st-input" type="text" spellCheck={false} value={form.draft.voiceVocabulary} onChange={event => form.set('voiceVocabulary')(event.target.value)} placeholder="Nombres y términos" />
       </Row>
-      <Row label="Muletillas" htmlFor={`${commandId}-fillers`} hint="Corregir con Claude arregla por contexto las palabras mal oídas (divulgar → divagar) mientras dictas, con tu sesión de Claude Code (o ANTHROPIC_API_KEY si no está instalado); envía el texto a Anthropic. Sin ninguno solo quita titubeos."><select id={`${commandId}-fillers`} className="st-select" value={settings.voiceFillers ?? 'clean'} disabled={op.busy} onChange={event => op.run(() => saveSettings({ voiceFillers: event.target.value }))}><option value="keep">Conservar</option><option value="remove">Quitar</option><option value="clean">Corregir con Claude</option></select></Row>
+      <Row label="Muletillas" htmlFor={`${commandId}-fillers`} hint="Corregir con Claude arregla por contexto las palabras mal oídas (divulgar → divagar) mientras dictas, con tu sesión de Claude Code (o ANTHROPIC_API_KEY si no está instalado); envía el texto a Anthropic. Sin ninguno solo quita titubeos."><Select id={`${commandId}-fillers`} value={settings.voiceFillers ?? 'clean'} disabled={op.busy} onChange={value => op.run(() => saveSettings({ voiceFillers: value }))} options={[{ value: 'keep', label: 'Conservar' }, { value: 'remove', label: 'Quitar' }, { value: 'clean', label: 'Corregir con Claude' }]} /></Row>
       <Row label="Perfil de habla" htmlFor={`${commandId}-profile`} hint={<span id={`${commandId}-profile-hint`}>Frase de ejemplo con tu forma de hablar; Whisper imita su estilo. Vacío usa el perfil mexicano integrado (máximo 400 caracteres).</span>} stack>
         <textarea id={`${commandId}-profile`} aria-describedby={`${commandId}-profile-hint`} className="st-input" rows={3} spellCheck={false} value={form.draft.voiceProfile} onChange={event => form.set('voiceProfile')(event.target.value)} placeholder="Pues, o sea, wey, neta, está chido… makeup, deploy, commit." />
       </Row>
@@ -355,8 +356,8 @@ function VoiceSettings({ settings, saveSettings, notify }) {
         </Row>
       </Details>
       <Row label="Precargar motor" hint="Mantiene Whisper cargado para dictar al instante; desactívalo para no ocupar VRAM"><Switch label="Precargar motor" checked={settings.voicePreload !== false} disabled={op.busy} onChange={voicePreload => op.run(() => saveSettings({ voicePreload }))} /></Row>
-      <Row label="Interpretar comandos con" htmlFor={`${commandId}-intent`}><select id={`${commandId}-intent`} className="st-select" value={settings.voiceIntentProvider ?? 'rules'} disabled={op.busy} onChange={event => op.run(() => saveSettings({ voiceIntentProvider: event.target.value }))}><option value="rules">Reglas locales</option><option value="claude">Claude</option></select></Row>
-      <Row label="Proveedor" htmlFor={`${commandId}-provider`}><select id={`${commandId}-provider`} className="st-select" value={provider} disabled={op.busy} onChange={event => op.run(() => saveSettings({ voiceProvider: event.target.value }))}><option value="auto">Automático</option><option value="local">En este equipo</option><option value="openai">API compatible con OpenAI</option></select></Row>
+      <Row label="Interpretar comandos con" htmlFor={`${commandId}-intent`}><Select id={`${commandId}-intent`} value={settings.voiceIntentProvider ?? 'rules'} disabled={op.busy} onChange={value => op.run(() => saveSettings({ voiceIntentProvider: value }))} options={[{ value: 'rules', label: 'Reglas locales' }, { value: 'claude', label: 'Claude' }]} /></Row>
+      <Row label="Proveedor" htmlFor={`${commandId}-provider`}><Select id={`${commandId}-provider`} value={provider} disabled={op.busy} onChange={value => op.run(() => saveSettings({ voiceProvider: value }))} options={[{ value: 'auto', label: 'Automático' }, { value: 'local', label: 'En este equipo' }, { value: 'openai', label: 'API compatible con OpenAI' }]} /></Row>
       <TextRow label="Modelo" value={form.draft.voiceModel} onChange={form.set('voiceModel')} placeholder="Automático" mono />
       {provider !== 'local' && <TextRow label="URL de la API" type="url" value={form.draft.voiceBaseURL} onChange={form.set('voiceBaseURL')} placeholder="https://api.openai.com/v1" mono />}
       <Details>

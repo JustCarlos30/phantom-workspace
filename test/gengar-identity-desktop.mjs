@@ -21,6 +21,7 @@ import '/src/empty-state.css';
 import '/src/studio.css';
 import '/src/activity.css';
 import '/src/canvas-ui.css';
+import '/src/shell.css';
 const root = createRoot(document.getElementById('root'));
 window.renderFixture = ({ screen = 'welcome', state = 'calm', gengar = true, intensity = .55, concentration = false } = {}) => {
   const now = Date.now();
@@ -127,11 +128,13 @@ try {
      await render({ screen: 'populated', state });
     assert.equal(await page.locator('.activity-notch .phantom-face').getAttribute('data-mood'), mood);
     const face = await page.locator('.activity-notch .phantom-face').evaluate(el => ({ tag: el.tagName, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, src: el.src, opacity: getComputedStyle(el).opacity, filter: getComputedStyle(el).filter, animation: getComputedStyle(el).animationName }));
-     assert.equal(face.tag, 'CANVAS'); assert.equal(face.width, 28); assert.equal(face.height, 28);
+     // Barras del lienzo: with Titi on, the face takes the 6px dot's place at icon size.
+     assert.equal(face.tag, 'CANVAS'); assert.equal(face.width, 16); assert.equal(face.height, 16);
      assert.equal(face.animation, 'none'); assert.equal(face.filter, 'none');
-     await assertSprite('stopped', 28);
+     await assertSprite('stopped', 16);
+     assert.equal(await page.locator('.activity-notch .notch-dot').count(), 0, 'The face replaces the dot');
     const label = await page.locator('.activity-notch').getAttribute('aria-label');
-    assert.ok(label.includes(await page.locator('.activity-notch strong').innerText()));
+    assert.ok(label.toLowerCase().includes((await page.locator('.activity-notch strong').textContent()).toLowerCase()));
     await capture(`face-${state}`);
   }
   await page.locator('.activity-notch').focus();
@@ -140,7 +143,7 @@ try {
   await render({ gengar: false });
    assert.equal(await sprite.count(), 0);
    assert.equal(await page.locator('.activity-notch .phantom-face').count(), 0);
-  assert.equal(await page.locator('.notch-state-fallback').isVisible(), true);
+  assert.equal(await page.locator('.activity-notch .notch-dot').isVisible(), true);
   await capture('hidden');
   await render({ intensity: 0 });
    assert.equal(await sprite.evaluate(el => getComputedStyle(el).opacity), '0');

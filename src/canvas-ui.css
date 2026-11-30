@@ -57,13 +57,14 @@
   --primary-hover: color-mix(in srgb, var(--primary), #fff 12%);
   --primary-press: color-mix(in srgb, var(--primary), #000 12%);
   --control-size: 36px;
-  --dock-control-size: 40px;
   --control-fill: #ffffff14;
   --control-hover: #ffffff1f;
   --control-press: #ffffff0a;
-  --seg-height: 36px;
-  --seg-pad: 4px;
-  --seg-gap: 4px;
+  /* Segmented: track 32 = option 28 + 2px each side; option radius --r-mark
+     is the track's --r-ctl less that 2px. */
+  --seg-height: 32px;
+  --seg-pad: 2px;
+  --seg-gap: 2px;
   --focus-width: 2px;
   --focus-offset: 2px;
   --row-hover: #ffffff0a;
@@ -99,8 +100,6 @@
   --settings-switch-height: 26px;
   --settings-switch-thumb: 20px;
   --settings-slider-height: 32px;
-  --identity-size: 40px;
-  --identity-inset: 4px;
   --identity-glyph-size: 16px;
   --identity-ink: var(--on);
   --rail-group-inset: 20px;
@@ -133,10 +132,9 @@
   --row-detail: 56px;
   --gutter: 12px;
   --rail-width: 272px;
-  --dock-h: 64px;
+  /* The canvas bars: a 40px box (32px controls + 4px padding). */
+  --dock-h: 40px;
   --dock-clearance: 24px;
-  --dock-pad: 12px;
-  --dock-gap: 12px;
   --inspector-width: 320px;
   --dot: color-mix(in srgb, #f2f0eb 5%, transparent);
   /* Three blacks: canvas, well, object. Interior elevation is object + light,
@@ -193,6 +191,11 @@
   --ds-dur-1: 120ms;
   --ds-dur-2: 180ms;
   --ds-ease: cubic-bezier(.2, 0, 0, 1);
+  /* Sistema v3: soft focus (design-system/v3/tokens.css). Drawn with
+     box-shadow, never an added border. */
+  --ds-edge-hover: color-mix(in srgb, #fff 16%, transparent);
+  --ds-edge-focus: color-mix(in srgb, var(--accent) 55%, transparent);
+  --ds-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; }
@@ -228,8 +231,6 @@
 .rail-heading button,
 .rail-bottom>button,
 .search-command,
-.canvas-navigation button,
-.dock-main button,
 .panel-index-button,
 .terminal-message,
 .browser-toolbar button,
@@ -267,7 +268,6 @@
 ::-webkit-scrollbar-thumb,
 .brand-mark,
 .canvas-node,
-.canvas-navigation,
 .browser-preview-label,
 .tool-picker,
 .panel-index,
@@ -279,7 +279,6 @@
 .attention-tray,
 .activity-tray,
 .tw-voice,
-.dock-main,
 .desktop-required .app-mark { border-radius: var(--r-obj); }
 .rail-bottom kbd,
 .path-badge,
@@ -305,7 +304,7 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .app-shell .canvas-region { position: absolute; inset: 0; transition: left var(--dur) var(--ease-out), right var(--dur) var(--ease-out); }
 .app-shell[data-focus-moving] .canvas-region { transition: none; }
 
-.project-rail, .workspace-header, .activity-notch, .dock-main, .canvas-navigation,
+.project-rail, .workspace-header,
 .canvas-minimap, .inspector-host, .focus-return, .canvas-popover, .tool-picker, .panel-index,
 .context-menu, .toast, .canvas-busy, .connection-error {
   background: var(--object-fill) var(--surface);
@@ -314,9 +313,10 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 }
 .canvas-popover, .tool-picker, .panel-index, .context-menu, .toast { box-shadow: var(--shadow-chrome); }
 
-.activity-notch, .dock-main, .toast { position: relative; }
-:is(.canvas-node, .project-rail, .workspace-header, .activity-notch,
-    .dock-main, .activity-dock, .canvas-navigation, .canvas-minimap, .inspector-host,
+.toast { position: relative; }
+/* The canvas bars (dock and navigation) draw their hairline with box-shadow
+   in shell.css; they never take the masked ring. */
+:is(.canvas-node, .project-rail, .workspace-header, .canvas-minimap, .inspector-host,
     .focus-return, .toast, .canvas-busy, .connection-error, .zone-selection,
     .group-selection, .activity-tray, .attention-tray, .tw-palette, .tw-voice,
     .app-dialog, .phantom-chat, .agent-editor)::before {
@@ -365,19 +365,11 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .identity-separator { flex-shrink: 0; color: var(--ink-3); }
 .identity-space { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .header-controls { height: 100%; padding: 0 8px; gap: 4px; margin-left: auto; }
-.header-controls .icon-button { width: 32px; height: 32px; border-radius: var(--r-ctl); }
-.header-controls .icon-button:hover { background: var(--island-hover); }
 .search-command { height: 32px; border-radius: var(--r-ctl); background: var(--island-hover); border-color: transparent; margin-right: 4px; }
 .save-state { padding: 0 8px; }
 @media (max-width: 850px) { .workspace-header { left: var(--gutter); } .workspace-identity { max-width: 60%; } }
 
 .workspace-header { gap: 8px; }
-.activity-strip { flex: 0 1 auto; min-width: 0; padding: 0; background: transparent; border: 0; justify-content: flex-start; }
-.activity-notch { border-radius: var(--r-obj); min-height: 48px; height: 48px; padding: 0 16px; overflow: hidden; white-space: nowrap; }
-.activity-notch > * { flex-shrink: 0; }
-.activity-notch > .notch-detail { flex-shrink: 1; min-width: 0; }
-@media (max-width: 1270px) { .activity-notch > span:not(:first-of-type) { display: none; } }
-@media (max-width: 850px) { .activity-strip { display: none; } }
 .connection-error { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); z-index: 29; border-radius: var(--r-obj); }
 
 /* ---------- Canvas: world-space dot grid ---------- */
@@ -461,26 +453,8 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .focus-return { top: var(--gutter); left: var(--gutter); width: auto; max-width: calc(100% - 340px); height: 48px; padding: 0 16px; border-radius: var(--r-obj); z-index: 29; }
 .focus-return > span { border-left-color: var(--hairline); }
 
-/* ---------- Bottom: create toolbar (center) + view controls (right) ---------- */
-.create-dock { left: 50%; bottom: 16px; transform: translateX(-50%); }
-.dock-main { height: 56px; padding: 8px; gap: 4px; border-radius: var(--r-obj); }
-.dock-main button { height: 40px; padding: 0 12px; gap: 7px; border-radius: var(--r-obj); font-size: 12px; color: var(--muted); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.dock-main button:hover:not(:disabled) { background: var(--island-hover); color: var(--ink); }
-.dock-main button:active:not(:disabled) { background: var(--accent-soft); }
-.dock-main button:first-of-type { background: var(--primary); color: var(--primary-ink); }
-.dock-main button:first-of-type:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-ink); }
-.dock-main button.active { background: var(--accent-soft); color: var(--accent); }
-.dock-main > i { height: 22px; background: var(--hairline); margin: 0 4px; }
-.dock-label { display: none !important; }
-@media (min-width: 851px) and (max-width: 1100px) { .studio-inspector-open .create-dock { left: calc((100% - var(--inspector-width)) / 2); } }
-
-.canvas-navigation { top: auto; bottom: 16px; right: var(--gutter); height: 48px; padding: 8px; gap: 4px; border-radius: var(--r-obj); transition: right var(--dur) var(--ease-out); }
-.canvas-navigation button { height: 32px; min-width: 32px; border-radius: var(--r-ctl); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.canvas-navigation button:hover, .canvas-navigation button[aria-expanded="true"] { background: var(--island-hover); }
-.canvas-navigation .zoom-value { min-width: 64px; }
-.canvas-navigation > i { background: var(--hairline); }
+/* ---------- Bottom: the canvas bars live in shell.css («Barras del lienzo») ---------- */
 .canvas-popover { top: auto; bottom: 76px; right: var(--gutter); border-radius: var(--r-obj); transform-origin: bottom right; animation: materialize var(--dur) var(--ease-out); }
-@media (max-width: 1270px) { .canvas-navigation { top: auto; } .canvas-popover { top: auto; } }
 
 .canvas-minimap { position: absolute; right: var(--gutter); bottom: 76px; z-index: 9; padding: 0; border-radius: var(--r-obj); overflow: hidden; cursor: crosshair; animation: materialize var(--dur) var(--ease-out); transition: right var(--dur) var(--ease-out); touch-action: none; }
 .canvas-minimap svg { display: block; }
@@ -491,12 +465,6 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .minimap-node.selected { stroke: var(--accent); stroke-width: 1.5; }
 .minimap-view { fill: color-mix(in srgb, var(--accent) 8%, transparent); stroke: var(--accent); stroke-width: 1.25; }
 @media (max-height: 640px), (max-width: 700px) { .canvas-minimap { display: none; } }
-
-/* Keep view controls clear of a floating inspector. */
-@media (min-width: 851px) {
-  .studio-inspector-open .canvas-navigation, .studio-inspector-open .canvas-minimap, .studio-inspector-open .canvas-popover { right: calc(var(--gutter) * 2 + var(--inspector-width)); }
-  .studio-focused.studio-inspector-open .canvas-navigation, .studio-focused.studio-inspector-open .canvas-popover { right: var(--gutter); }
-}
 
 /* ---------- Inspector: floating right island ---------- */
 .inspector-host {
@@ -521,21 +489,14 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 /* The entrance fades and rises without blurring text. */
 @keyframes materialize { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-node, .canvas-node.is-dragging, .dock-main button, .canvas-region, .project-rail, .workspace-header, .canvas-navigation, .canvas-minimap { transition: none; }
-  .canvas-node.is-dragging, .dock-main button:hover:not(:disabled) { transform: none; }
+  .canvas-node, .canvas-node.is-dragging, .canvas-region, .project-rail, .workspace-header, .canvas-minimap { transition: none; }
+  .canvas-node.is-dragging { transform: none; }
   .canvas-minimap, .canvas-popover, .tool-picker, .inspector-host { animation: none; }
 }
 
 /* ---------- Layout refinements ---------- */
 .workspace-identity .breadcrumb > button { padding: 0; line-height: 1.25; }
 .workspace-identity .workspace-path { line-height: 1.3; margin-top: 1px; }
-@media (min-width: 851px) {
-  /* Center the create toolbar on the free canvas, not the window. */
-  .app-shell:not(.rail-collapsed) .create-dock { left: calc((var(--rail-width) + var(--gutter) + 100%) / 2); }
-  .studio-inspector-open .create-dock { left: calc((var(--gutter) + 100% - var(--inspector-width) - var(--gutter)) / 2); }
-  .studio-inspector-open:not(.rail-collapsed) .create-dock { left: calc((var(--rail-width) + var(--gutter) * 2 + 100% - var(--inspector-width) - var(--gutter) * 2) / 2); }
-}
-@media (min-width: 851px) and (max-width: 1360px) { .studio-inspector-open .dock-main button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .studio-inspector-open .dock-main button { padding: 0 11px; } }
 .studio-focused .workspace-identity { flex: 0 0 280px; }
 .focus-return { max-width: 280px; }
 .focus-return > span { min-width: 0; }
@@ -552,8 +513,6 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 /* Panel headers share one control size. */
 .node-header .icon-button { width: 28px; height: 28px; }
 
-/* Bottom row never overlaps: labels yield before controls collide. */
-@media (max-width: 1480px) { .dock-main button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .dock-main button { padding: 0 11px; } }
 @media (min-width: 851px) {
   .app-shell:not(.rail-collapsed) .tool-picker { left: calc((var(--rail-width) + var(--gutter) + 100%) / 2); }
   .studio-inspector-open:not(.rail-collapsed) .tool-picker { left: calc((var(--rail-width) + var(--gutter) * 2 + 100% - var(--inspector-width) - var(--gutter) * 2) / 2); }
@@ -657,8 +616,8 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .tw-inspector, .tw-tool-panel, .tw-palette, .tw-voice, .tw-button, .plugin-surface { font-family: inherit; }
 
 /* ---------- Matte islands ---------- */
-.project-rail, .workspace-header, .activity-notch, .dock-main, .canvas-navigation, .canvas-minimap, .inspector-host, .focus-return, .canvas-popover, .tool-picker, .panel-index, .context-menu, .toast, .activity-tray, .attention-tray, .activity-dock, .tw-palette, .tw-voice, .app-dialog { --ink-3: var(--ink-on-glass); --muted: var(--ink-on-glass); }
-.project-rail, .workspace-header, .activity-notch, .dock-main, .canvas-navigation,
+.project-rail, .workspace-header, .canvas-minimap, .inspector-host, .focus-return, .canvas-popover, .tool-picker, .panel-index, .context-menu, .toast, .activity-tray, .attention-tray, .tw-palette, .tw-voice, .app-dialog { --ink-3: var(--ink-on-glass); --muted: var(--ink-on-glass); }
+.project-rail, .workspace-header,
 .canvas-minimap, .inspector-host, .focus-return, .canvas-popover, .tool-picker, .panel-index,
 .context-menu, .toast, .canvas-busy, .zone-selection, .group-selection, .activity-tray, .attention-tray {
   background-color: var(--glass);
@@ -675,7 +634,7 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 /* ---------- Buttons ---------- */
 
 /* ---------- Top bar ---------- */
-.workspace-header, .activity-notch, .focus-return { border-radius: var(--r-obj); }
+.workspace-header, .focus-return { border-radius: var(--r-obj); }
 .breadcrumb { font-size: 12px; gap: 7px; }
 .breadcrumb > button, .project-name-editor > button { font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
 .workspace-path { font-size: 11px; }
@@ -683,8 +642,6 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .search-command { height: 32px; padding: 0 8px 0 11px; border: 0; border-radius: var(--r-ctl); background: var(--fill); font-size: 12px; color: var(--muted); transition: background-color var(--dur-fast) var(--ease-out); }
 .search-command:hover { background: var(--fill-2); color: var(--ink); }
 .save-state { font-size: 11px; }
-.activity-notch { font-size: 12px; transition: background-color var(--dur-fast) var(--ease-out); }
-.activity-notch:hover, .activity-notch[aria-expanded=true] { background-color: var(--glass-thick); border-color: var(--hairline); }
 .attention-button i { top: 5px; right: 6px; width: 6px; height: 6px; }
 .focus-return { font-size: 12px; }
 .focus-return button { font-size: 12px; }
@@ -701,27 +658,13 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .node-glyph > svg { width: calc(14px * var(--map-label-scale, 1)); height: calc(14px * var(--map-label-scale, 1)); }
 .canvas-node.selected .node-glyph { color: var(--accent); }
 .node-header .icon-button { border-radius: var(--r-ctl); }
-.node-header .icon-button:hover { background: var(--fill-2); }
 .mission-chip { border-radius: var(--r-pill); padding: 3px 8px; font-size: 11px; background: var(--fill-2); color: var(--muted); }
 .note-editor { padding: 16px 18px; line-height: 1.65; }
 .inline-name-input, .node-title input, .project-name-editor .inline-name-input { border-radius: var(--r-ctl); background: var(--fill); border-color: var(--accent); }
 .canvas-zone { border-radius: var(--r-isle); }
 .zone-label { border-radius: var(--r-pill); padding: 0 12px 0 10px; }
 
-/* ---------- Dock ---------- */
-.dock-main { height: 56px; padding: 8px; gap: 2px; border-radius: var(--r-isle); }
-.dock-main button { height: 40px; padding: 0 13px; gap: 8px; border-radius: var(--r-obj); font-size: 13px; font-weight: 550; color: var(--muted); }
-.dock-main button:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
-.dock-main button:active:not(:disabled) { background: var(--fill-3); }
-.dock-main button:first-of-type { background: var(--accent-soft); color: var(--accent); }
-.dock-main button:first-of-type:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--accent); }
-.dock-main button.active { background: var(--fill-3); color: var(--ink); }
-.dock-main > i { background: var(--hairline); margin: 0 6px; }
-.canvas-navigation { border-radius: var(--r-obj); }
-.canvas-navigation button { border-radius: var(--r-ctl); }
-.canvas-navigation button:hover, .canvas-navigation button[aria-expanded="true"] { background: var(--fill-2); color: var(--ink); }
-.canvas-navigation button[aria-pressed="true"] { background: var(--fill-3); color: var(--ink); }
-.canvas-navigation > i { background: var(--hairline); }
+/* ---------- Minimap and selection actions ---------- */
 .canvas-minimap { border-radius: var(--r-obj); }
 .zone-selection, .group-selection { border-radius: var(--r-pill); padding: 0 14px; }
 .zone-selection:hover, .group-selection:hover { background-color: var(--glass-thick); border-color: var(--hairline); }
@@ -749,8 +692,7 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .context-menu { width: 248px; padding: 6px; border-radius: var(--r-obj); font-size: 13px; }
 .context-title { padding: 6px 9px 7px; font-size: 11px; }
 .menu-label { flex: 1; text-align: left; }
-.menu-kbd, .dock-kbd { margin-left: auto; padding: 1px 5px; background: var(--fill-2); border-radius: var(--r-mark); font: 500 10px/1.4 inherit; opacity: .55; white-space: nowrap; }
-.dock-kbd { margin-left: 6px; }
+.menu-kbd { margin-left: auto; padding: 1px 5px; background: var(--fill-2); border-radius: var(--r-mark); font: 500 10px/1.4 inherit; opacity: .55; white-space: nowrap; }
 .context-menu > button { gap: 10px; min-height: 30px; padding: 0 9px; border-radius: var(--r-ctl); }
 .context-menu > button:hover { background: var(--fill-2); color: var(--ink); }
 .context-menu > button > svg { color: var(--muted); }
@@ -859,7 +801,6 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .focus-return { max-width: 340px; }
 .focus-return button { white-space: nowrap; flex-shrink: 0; }
 .studio-focused .workspace-identity { flex: 0 0 340px; }
-.activity-notch { justify-content: flex-start; }
 
 /* =====================================================================
    Lienzo (2026-11-11)
@@ -930,19 +871,13 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
     top: var(--top-clear); right: var(--gutter); bottom: var(--gutter); width: var(--inspector-width);
     border: 0; border-radius: var(--r-isle); box-shadow: var(--shadow-chrome);
   }
-  .studio-inspector-open .canvas-navigation, .studio-inspector-open .canvas-minimap, .studio-inspector-open .canvas-popover { right: calc(var(--inspector-width) + var(--gutter) * 2); }
-  .studio-focused.studio-inspector-open :is(.canvas-navigation, .canvas-popover) { right: var(--gutter); }
-
   /* Overlays measured from the top row. */
   .canvas-busy, .connection-error { top: var(--top-clear); }
   .attention-tray { top: calc(var(--top-clear) - 8px); }
 
   /* Centre floating chrome on the canvas the objects leave free. */
-  .app-shell:not(.rail-collapsed) .create-dock,
   .app-shell:not(.rail-collapsed) .tool-picker { left: calc((var(--rail-width) + var(--gutter) + 100%) / 2); }
-  .studio-inspector-open:not(.rail-collapsed) .create-dock,
   .studio-inspector-open:not(.rail-collapsed) .tool-picker { left: calc((var(--rail-width) + 100% - var(--inspector-width)) / 2); }
-  .studio-inspector-open.rail-collapsed .create-dock,
   .studio-inspector-open.rail-collapsed .tool-picker { left: calc((100% - var(--inspector-width) - var(--gutter)) / 2); }
 }
 @media (max-width: 850px) {
@@ -956,49 +891,15 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 }
 
 
-/* Bottom row: one baseline and one gutter for everything that floats. */
-.create-dock, .canvas-navigation { bottom: var(--gutter); }
-.canvas-minimap, .canvas-popover { bottom: calc(var(--gutter) + 48px + 8px); }
-/* The primary action keeps its word; the rest are icons (named for AT) until
-   there is room for every label without touching the view controls. */
-@media (max-width: 1720px) {
-  .dock-main button:not(:first-of-type) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .dock-main button:not(:first-of-type) { padding: 0 11px; }
-}
-.dock-main { height: 52px; padding: 6px; border-radius: var(--r-obj); }
-
 /* Minimap: the view rectangle is a tint, not a second frame inside the frame. */
 .minimap-view { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: none; }
 
-/* Activity and creation share one quiet, bottom-centred working surface. */
-.activity-dock {
-  display: flex; flex-direction: column; max-width: calc(100% - 24px);
-  background-color: var(--glass); background-image: var(--glass-sheen); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter);
-  border: 0; border-radius: var(--r-pill); box-shadow: var(--shadow-rest);
-}
-.activity-dock.activity-open { z-index: 46; }
 @media (min-width: 851px) {
-  .app-shell.studio-focused :is(.create-dock, .tool-picker) { left: 50%; }
+  .app-shell.studio-focused .tool-picker { left: 50%; }
 }
-.activity-dock .activity-strip {
-  display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px;
-  padding: 8px 8px 0; min-height: 48px;
-}
-.activity-dock .activity-strip .activity-notch { height: 44px; min-height: 44px; padding: 0 12px; gap: 8px; }
-.activity-dock .activity-strip button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 30px; min-height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-ctl);
-  background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
-  color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.activity-dock .activity-notch { flex: 1; min-width: 0; }
-.activity-dock .activity-notch strong { overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
-.activity-dock .activity-notch.needs-you strong { color: var(--ink); }
-.activity-dock .activity-strip button:hover, .activity-dock .activity-strip button[aria-expanded=true] { background: var(--fill-2); color: var(--ink); }
-.activity-dock .activity-summary-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.activity-dock .dock-main { justify-content: center; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* What opens above the dock clears its 40px box by 8px. */
 .activity-tray {
-  top: auto; right: auto; bottom: calc(var(--gutter) + var(--dock-h) + 12px);
+  top: auto; right: auto; bottom: calc(var(--dock-clearance) + var(--dock-h) + 8px);
   left: clamp(min(50%, 299px), var(--dock-x), calc(100% - min(50%, 299px))); transform: translateX(-50%);
   max-height: calc(100dvh - var(--top-clear) - 112px);
 }
@@ -1009,64 +910,16 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .activity-filter-check { visibility: hidden; }
 .activity-filters [aria-pressed=true] .activity-filter-check { visibility: visible; color: var(--accent); }
 .activity-tray-scroll > section:first-of-type { border-top: 0; }
-.tool-picker { bottom: calc(var(--gutter) + var(--dock-h) + 12px); max-height: calc(100% - 172px); }
-.zone-selection, .group-selection { bottom: calc(var(--gutter) + var(--dock-h) + 12px); }
+.tool-picker, .zone-selection, .group-selection { bottom: calc(var(--dock-clearance) + var(--dock-h) + 8px); }
+.tool-picker { max-height: calc(100% - 184px); }
 @media (max-width: 650px) {
-  .activity-dock .activity-strip button { padding-inline: 6px; gap: 4px; }
-  .activity-dock .activity-unread { display: none; }
   .activity-filters { padding-inline: 10px; gap: 2px; }
 }
 
-/* ---------- Creation dock: a tool row, not a call to action ----------
-   Every action has the same weight: drawn icon over a short word, like a
-   design tool's toolbar. No tinted pill marks one action as "primary"; the
-   row reads left to right and the word is always there to say what it does. */
-.activity-dock .dock-main { height: auto; gap: 8px; padding: 8px; }
-.activity-dock .dock-main .dock-action {
-  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-width: 64px; height: 52px; padding: 0 10px; border-radius: var(--r-obj);
-  background: transparent; color: var(--muted); font-size: 11px; font-weight: 550; letter-spacing: .005em;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
-}
-.activity-dock .dock-main .dock-action > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; line-height: 1; white-space: nowrap; }
-.activity-dock .dock-main .dock-action svg { transition: color var(--dur-fast) linear; }
-.activity-dock .dock-main .dock-action:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); transform: none; }
-.activity-dock .dock-main .dock-action:hover:not(:disabled) svg { color: inherit; }
-.activity-dock .dock-main .dock-action:active:not(:disabled) { background: var(--control-press); }
-.activity-dock .dock-main .dock-action.active { background: var(--fill-3); color: var(--ink); }
-.activity-dock .dock-main .dock-action.active svg { color: var(--accent); }
-.activity-dock .dock-main .dock-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.activity-dock .dock-main > i { width: 1px; height: 28px; margin: 0 4px; background: var(--hairline); }
-@media (max-width: 760px) {
-  .activity-dock .dock-main .dock-action { min-width: 48px; padding: 0 6px; }
-  .activity-dock .dock-main .dock-more > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .activity-dock .dock-main .dock-action, .activity-dock .dock-main .dock-action svg { transition: none; }
-  .activity-dock .dock-main .dock-action:hover:not(:disabled) svg { translate: none; }
-  .activity-dock .dock-main .dock-action:active:not(:disabled) { scale: none; }
-}
-
-/* Activity strip: what needs you is the only loud thing in the dock. The
-   other readings stay quiet counts until there is something to act on. */
-.activity-dock .activity-strip .activity-notch.needs-you {
-  flex: 0 1 auto; padding-inline: 10px 8px; color: var(--ink);
-}
-.activity-dock .activity-strip .activity-notch.needs-you > svg { color: var(--attention); }
-.activity-dock .activity-strip .activity-notch.needs-you > .notch-dot { background: var(--attention); opacity: 1; }
-.activity-dock .activity-strip .activity-notch.needs-you strong { font-weight: 500; }
-.activity-dock .activity-strip .activity-notch.needs-you:hover, .activity-dock .activity-strip .activity-notch.needs-you[aria-expanded=true] {
-  background: var(--fill-2); color: var(--ink);
-}
-.activity-dock .activity-strip:has(.needs-you) .activity-summary-action { color: var(--muted); }
 /* The ghost in the notch: the brand mark with a mood. Its eyes and grin are
-   the only things that change, and only with real state (Glyphs.jsx). */
+   the only things that change, and only with real state (Glyphs.jsx).
+   Expressions are still: source changes, never a timer, drive the face. */
 .phantom-face { flex-shrink: 0; overflow: visible; }
-/* Expressions are still: source changes, never a timer, drive the face.
-   This also keeps concentration and reduced-motion equally quiet. */
-/* The dock is a little taller with labels; what opens above it clears it. */
-.activity-tray, .tool-picker, .zone-selection, .group-selection { bottom: calc(var(--gutter) + 112px); }
-.tool-picker { max-height: calc(100% - 184px); }
 
 /* =====================================================================
    Focus ladder: background and cards (2026-11-11)
@@ -1198,7 +1051,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
    bottom right on the dock's baseline. The minimap floats over the stage's
    corner just above them. Panning can never put work under the shelf. */
 .app-shell {
-  --canvas-shelf: calc(var(--dock-clearance) * 2 + var(--dock-h)); --shelf-left: 0px; --shelf-right: 0px;
+  --canvas-shelf: calc(var(--dock-clearance) * 2 + var(--dock-h) + var(--nav-lift, 0px)); --shelf-left: 0px; --shelf-right: 0px;
   --tools-column: clamp(264px, 100% - var(--shelf-left) - var(--shelf-right) - var(--gutter) * 2 - 880px, 480px); --nav-space: calc(var(--tools-column) + 24px);
   --shelf-inset: var(--gutter);
   --dock-room: calc(100% - var(--shelf-left) - var(--shelf-right) - var(--shelf-inset) - var(--gutter) - var(--nav-space));
@@ -1209,46 +1062,43 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
   .app-shell.studio-inspector-open { --shelf-right: calc(var(--inspector-width) + var(--gutter)); }
 }
 .app-shell.studio-focused { --shelf-left: 0px; --shelf-right: 0px; --nav-space: 0px; --shelf-inset: var(--gutter); }
+/* When the free canvas (window less rail and inspector) drops under ~1050px the
+   two bars no longer fit on one row: the navigation rises above its baseline
+   and the dock takes the whole row. */
+@media (max-width: 1050px) { .app-shell:not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
+@media (min-width: 851px) and (max-width: 1334px) { .app-shell:not(.rail-collapsed):not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
+@media (min-width: 851px) and (max-width: 1382px) { .app-shell.studio-inspector-open:not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
+@media (min-width: 851px) and (max-width: 1666px) { .app-shell.studio-inspector-open:not(.rail-collapsed):not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
 .canvas-stage { position: absolute; inset: 0 var(--shelf-right) var(--canvas-shelf) var(--shelf-left); overflow: clip; }
 .canvas-view-controls {
-  position: absolute; right: calc(var(--shelf-right) + var(--gutter)); bottom: var(--dock-clearance); z-index: 12;
-  max-width: var(--tools-column); display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+  position: absolute; right: calc(var(--shelf-right) + var(--gutter)); bottom: calc(var(--dock-clearance) + var(--nav-lift, 0px)); z-index: 12;
+  max-width: var(--tools-column); display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
   pointer-events: none;
 }
-.app-shell .canvas .canvas-view-controls .canvas-navigation {
-  position: relative; inset: auto; max-width: 100%; overflow-x: auto; pointer-events: auto;
-}
-.canvas-view-controls .canvas-navigation > * { flex-shrink: 0; }
+.app-shell .canvas .canvas-view-controls .canvas-navigation { position: relative; inset: auto; max-width: 100%; pointer-events: auto; }
 .app-shell .canvas .canvas-view-controls .canvas-minimap {
   position: relative; inset: auto; display: block; flex-shrink: 0; pointer-events: auto;
 }
-.app-shell .canvas .canvas-view-controls .canvas-popover { position: absolute; top: auto; bottom: calc(48px + 12px); right: 0; max-width: none; pointer-events: auto; }
+.app-shell .canvas .canvas-view-controls .canvas-popover { position: absolute; top: auto; bottom: calc(var(--dock-h) + 8px); right: 0; max-width: none; pointer-events: auto; }
 .app-shell .canvas-region .create-dock {
   left: var(--dock-x); bottom: var(--dock-clearance);
   max-width: var(--dock-room);
 }
-.create-dock .dock-main { overflow-x: auto; justify-content: safe center; }
-.create-dock .dock-main > * { flex-shrink: 0; }
-.dock-more-menu { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 1; min-width: 172px; padding: 6px; background: var(--island); border-radius: var(--r-isle); box-shadow: var(--shadow-chrome); pointer-events: auto; }
-.dock-more-menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 10px; border-radius: var(--r-obj); color: var(--ink); text-align: left; }
-.dock-more-menu button:hover:not(:disabled) { background: var(--fill-2); }
 .app-shell .canvas-region :is(.zone-selection, .group-selection) { bottom: calc(var(--canvas-shelf) + 8px); }
 
 /* Controls respond tonally; spatial motion belongs to the objects. */
-:is(.button, .icon-button, .tw-button, .activity-dock .dock-main .dock-action,
-    .dock-main button, .dock-action, .canvas-navigation button, .project-rail button,
-    .header-controls button, .workspace-identity button, .activity-strip button,
+:is(.button, .icon-button, .tw-button, .project-rail button,
+    .header-controls button, .workspace-identity button,
     .focus-return button, .zone-selection, .group-selection, .context-menu > button,
     .tool-item, .canvas-popover button, .panel-index button, .toast button,
     .activity-tray button, .attention-tray button, .tw-palette button,
     .inspector-host button, .app-dialog button, .tw-voice button,
     .pc-agent button, .pc-composer button, .pd-composer button,
     .pc-send, .pc-modes button, .pc-field button, .pd-tabs button) {
-  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear, opacity var(--dur-fast) linear;
+  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear, opacity var(--dur-fast) linear, box-shadow var(--dur-fast) linear;
 }
-:is(.button, .icon-button, .tw-button, .activity-dock .dock-main .dock-action,
-    .dock-main button, .dock-action, .canvas-navigation button, .project-rail button,
-    .header-controls button, .workspace-identity button, .activity-strip button,
+:is(.button, .icon-button, .tw-button, .project-rail button,
+    .header-controls button, .workspace-identity button,
     .focus-return button, .zone-selection, .group-selection, .context-menu > button,
     .tool-item, .canvas-popover button, .panel-index button, .toast button,
     .activity-tray button, .attention-tray button, .tw-palette button,
@@ -1268,13 +1118,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
   background-image: none;
 }
 .pc-modes, .pd-tabs, .tw-tabs { box-shadow: var(--shadow-well); }
-.pc-modes::before, .pd-tabs button[aria-selected="true"],
-.activity-dock .dock-main .dock-action.active, .dock-main button.active,
-.canvas-navigation button:is([aria-pressed="true"], [aria-expanded="true"]) { box-shadow: var(--shadow-key); }
+.pc-modes::before, .pd-tabs button[aria-selected="true"] { box-shadow: var(--shadow-key); }
 .pc-send:active:not(:disabled),
 .pd-tabs button[aria-selected="true"]:active:not(:disabled),
-.activity-dock .dock-main .dock-action.active:active:not(:disabled), .dock-main button.active:active:not(:disabled),
-.canvas-navigation button:is([aria-pressed="true"], [aria-expanded="true"]):active:not(:disabled),
 .pc-modes:has(button[aria-checked="true"]:active:not(:disabled))::before { box-shadow: var(--shadow-well); }
 .pc-modes::before { transition: transform var(--dur-spring) var(--ease-spring), background-color var(--dur) var(--ease-out); }
 
@@ -1309,16 +1155,22 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
 .tw-button.tw-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); box-shadow: inset 0 0 0 1px var(--hairline); }
 .tw-button.tw-danger:hover:not(:disabled) { background: var(--error-bg); box-shadow: inset 0 0 0 1px var(--hairline); }
 .tw-button.tw-danger:active:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
-.icon-button { width: var(--control-size); height: var(--control-size); border-radius: 50%; }
-.icon-button:not(.active):hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
-:is(.tw-button, .button, .icon-button):disabled,
-:is(.tw-button, .button, .icon-button):disabled:hover { background: var(--control-fill); color: var(--ink-3); }
-:is(.tw-button, .button):disabled { opacity: .45; cursor: not-allowed; }
-:is(.tw-button, .button, .icon-button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Icon button (whole app): a 32px ghost square. No box at rest; hover lifts to
+   --surface-3, press drops to --surface-2, on is a grey plane, never white. */
+.icon-button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; box-shadow: none; }
+.icon-button:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.icon-button:active:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.icon-button:is(.active, [aria-pressed="true"]) { background: var(--surface-3); color: var(--ink); }
+:is(.tw-button, .button):disabled,
+:is(.tw-button, .button):disabled:hover { background: var(--control-fill); color: var(--ink-3); }
+:is(.tw-button, .button, .icon-button):disabled { opacity: .45; cursor: not-allowed; }
+.icon-button:disabled, .icon-button:disabled:hover { background: transparent; }
+.tw-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Soft focus (Sistema v3): edge and halo drawn with box-shadow, no border added. */
+:is(.button, .icon-button):focus-visible:not(:disabled) { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 @media (pointer: coarse) {
   :is(.tw-button, .button, .icon-button) { min-height: 44px; min-width: 44px; }
 }
-.icon-button.active,
 .tw-tabs .tw-button[aria-pressed="true"],
 .activity-tray .activity-filters button[aria-pressed=true],
 .tw-palette-results li[aria-selected="true"] button {
@@ -1354,12 +1206,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
 .appearance-panel .interface-scale p, .accent-options button { font: var(--t-support); }
 .breadcrumb > button, .project-name-editor > button, .tool-item strong,
 .index-item strong, .tw-field > label { font: var(--t-control); }
-.app-shell .activity-dock .dock-main button.dock-action { font: var(--t-control); }
 .app-shell button.search-command { font: var(--t-control); }
-.activity-dock .activity-notch { font: var(--t-support); }
-.dock-main button:first-of-type { background: transparent; color: var(--muted); }
-.dock-main button:first-of-type:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
-.dock-main button.active { background: var(--fill-3); color: var(--accent); }
 
 @keyframes materialize-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {

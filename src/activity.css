@@ -1,23 +1,15 @@
 /* «Te necesitan»: one control in the dock and one tray above it. The control
-   says how many decisions wait on you; the tray lists them, most urgent first. */
-.activity-strip { flex-shrink: 0; display: flex; justify-content: center; min-width: 0; padding: 5px 12px; background: var(--rail); z-index: 20; }
-.activity-notch { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 30px; padding: 5px 12px; border: 1px solid var(--hairline); border-radius: 0 0 var(--r-ctl) var(--r-ctl); background: var(--surface); font-size: 11px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.activity-notch:hover, .activity-notch[aria-expanded=true] { background: var(--surface-2); border-color: var(--accent); }
+   (.activity-notch) follows the canvas bars' recipe in shell.css; the tray
+   lists what waits on you, most urgent first. */
 .terminal-activity-status.warning { color: var(--attention); }
-.activity-notch > strong { min-width: 0; overflow-wrap: anywhere; }
-.activity-notch svg { flex-shrink: 0; }
-.activity-notch > .notch-count { box-sizing: content-box; min-width: 3ch; height: 18px; padding: 0 5px; font-variant-numeric: tabular-nums; border-radius: var(--r-pill); color: var(--attention); font: var(--t-micro); font-weight: 600; line-height: 18px; text-align: center; }
-.activity-notch.needs-you > .notch-state-fallback, .activity-notch.needs-you > strong { color: var(--attention); }
-.activity-notch > .notch-working { display: block; flex-shrink: 0; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--working); }
-.activity-notch > .notch-dot { display: block; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--ink-3); opacity: .7; }
 .terminal-activity-status.working { color: var(--working); }
 .terminal-activity-status { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); min-width: 0; line-height: 1.4; }
 .terminal-activity-status i { display: block; width: 5px; height: 5px; border-radius: var(--r-pill); background: currentColor; flex-shrink: 0; }
 .node-header > .terminal-activity-status { max-width: 175px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(10px * var(--map-label-scale, 1)); }
 .rail-panel-label .terminal-activity-status { font-size: 10px; text-align: left; white-space: normal; }
-.activity-notch:focus-visible, .activity-tray button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 850px) { .activity-notch { gap: 6px; padding-inline: 8px; font-size: 10px; } .node-header > .terminal-activity-status { max-width: 120px; } }
-@media (prefers-reduced-motion: reduce) { .activity-notch, .activity-tray { animation: none; transition: none; } }
+.activity-tray button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 850px) { .node-header > .terminal-activity-status { max-width: 120px; } }
+@media (prefers-reduced-motion: reduce) { .activity-tray { animation: none; transition: none; } }
 
 /* The tray: a large title, at most three views, and grouped lists. */
 .activity-tray { position: fixed; z-index: 46; top: 108px; right: 20px; width: min(570px, calc(100vw - 28px)); max-height: calc(100dvh - 126px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-ctl); box-shadow: var(--shadow-float); color: var(--ink); min-width: 0; }

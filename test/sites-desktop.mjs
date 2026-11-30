@@ -78,15 +78,15 @@ try {
   const sites = page.getByRole('region', { name: 'Servicios de todos los proyectos', exact: true });
   await sites.getByText('Sin crear').first().waitFor();
   assert.equal(await sites.getByRole('region', { name: 'Sin Compose', exact: true }).count(), 1);
-  await sites.getByLabel('Proyecto', { exact: true }).selectOption(a.id);
+  await sites.getByLabel('Proyecto', { exact: true }).click(); await sites.getByRole('option', { name: a.name, exact: true }).click();
   assert.equal(await sites.getByRole('region', { name: 'Sin Compose', exact: true }).count(), 0);
   assert.equal(await sites.getByRole('button', { name: /Registro web en/ }).count(), 0);
   assert.equal(await sites.getByRole('button', { name: /Detener web en/ }).count(), 0);
   await sites.getByLabel('Buscar', { exact: true }).fill('ningún-servicio');
   await sites.getByText('No hay resultados con estos filtros.', { exact: true }).waitFor();
   await sites.getByRole('button', { name: 'Quitar filtros' }).click();
-  assert.equal(await sites.getByLabel('Proyecto', { exact: true }).inputValue(), '');
-  await sites.getByLabel('Proyecto', { exact: true }).selectOption(a.id);
+  assert.equal(await sites.getByLabel('Proyecto', { exact: true }).innerText(), 'Todos los proyectos');
+  await sites.getByLabel('Proyecto', { exact: true }).click(); await sites.getByRole('option', { name: a.name, exact: true }).click();
   await sites.getByLabel('Buscar', { exact: true }).fill('web');
   assert.equal(await sites.locator('.sites-service').count(), 1);
   await sites.getByLabel('Buscar', { exact: true }).fill('');

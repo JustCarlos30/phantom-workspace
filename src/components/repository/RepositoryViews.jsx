@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, FileCode2, FileDiff, FolderOpen, GitCommitHorizontal, GitMerge, Pencil, RefreshCw, RotateCcw, Save, Search, SquareTerminal } from 'lucide-react';
 import { ErrorNotice, useResource } from '../PluginPrimitives';
+import Select from '../Select.jsx';
 import { commitsText, filesText, plural } from '../../hooks/branches-model.mjs';
 import { buildFileTree, pruneToChanged, visibleRows } from '../../hooks/file-tree.mjs';
 import { diffStats, parseDiff, parseRefs } from '../../hooks/repo-graph.mjs';
@@ -24,7 +25,7 @@ function usePreviewTheme() {
 }
 
 function ThemeSelector({ theme, onChange }) {
-  return <label className="rp-theme-label">Tema <select aria-label="Tema del código" value={theme} onChange={event => onChange(event.target.value)}><option value="dark">Oscuro</option><option value="light">Claro</option><option value="contrast">Alto contraste</option></select></label>;
+  return <label className="rp-theme-label">Tema <Select aria-label="Tema del código" size="sm" value={theme} onChange={onChange} options={[{ value: 'dark', label: 'Oscuro' }, { value: 'light', label: 'Claro' }, { value: 'contrast', label: 'Alto contraste' }]} /></label>;
 }
 
 function CodeTokens({ text, language }) {

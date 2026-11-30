@@ -129,9 +129,10 @@ try {
   await page.mouse.move(b.x + .25 * b.width, b.y + .4 * b.height); await page.mouse.down();
   await page.mouse.move(b.x + .45 * b.width, b.y + .65 * b.height, { steps: 8 }); await page.mouse.up();
   const draft = page.getByRole('dialog', { name: 'Nuevo comentario', exact: true }); await draft.waitFor();
-  await draft.getByLabel('Alcance de revisión').selectOption('range'); await draft.getByLabel('Fin del tramo', { exact: true }).fill('1.9');
+  const scope = async name => { await draft.getByLabel('Alcance de revisión').click(); await draft.getByRole('option', { name, exact: true }).click(); };
+  await scope('Tramo desde este instante'); await draft.getByLabel('Fin del tramo', { exact: true }).fill('1.9');
   // Switching away from range must remove end, rather than send undefined over IPC.
-  await draft.getByLabel('Alcance de revisión').selectOption('all'); await draft.getByLabel('Alcance de revisión').selectOption('range');
+  await scope('Todas las apariciones (intención)'); await scope('Tramo desde este instante');
   await draft.getByLabel('Fin del tramo', { exact: true }).fill('1.9');
   await draft.getByLabel('Elemento señalado').fill('ala izquierda del pixel art');
   await draft.getByLabel('Fuente editable', { exact: true }).fill('src/ave.aseprite');
@@ -170,7 +171,7 @@ try {
   await panel.getByRole('button', { name: 'Importar versión', exact: true }).click();
   await until(async () => (await invoke('reference.list', { workspaceId: w.id })).length === 2, 'La versión se importa desde la UI');
   const versions = await invoke('reference.list', { workspaceId: w.id }), next = versions.find(n => n.id !== node.id);
-  await panel.getByLabel('Comparar versión').selectOption(next.id); await panel.locator('.review-compare video').waitFor();
+  await panel.getByLabel('Comparar versión').click(); await panel.getByRole('option', { name: `${next.title} · ${next.data.file.slice(0, 8)}`, exact: true }).click(); await panel.locator('.review-compare video').waitFor();
   assert.equal(next.data.previousVersion, node.id); assert.equal((await invoke('comment.list', { workspaceId: w.id }))[0].nodeId, node.id);
   await viewport(1100, 760); await page.screenshot({ path: path.join(temp, 'compact-comparison.png') });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

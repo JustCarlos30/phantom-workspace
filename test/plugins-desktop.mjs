@@ -160,7 +160,7 @@ try {
   await form.getByLabel('Instrucciones (body)', { exact: true }).fill('Read only the disposable fixture. Version two.');
   await button(form, 'Publicar nueva versión').click();
   await until(async () => (await invoke('phantom.detail', { workspaceId: workspace.id, topic: 'skills', id: first.ref.id })).ref.version === '1.0.1', 'native skill publication');
-  await skills.getByLabel('Historial de versiones', { exact: true }).selectOption('all');
+  await skills.getByLabel('Historial de versiones', { exact: true }).click(); await skills.getByRole('option', { name: 'Todas las versiones', exact: true }).click();
   await until(async () => await skills.locator('.plugin-skill-list .plugin-skill').count() === 2, 'immutable skill history');
   const preserved = await invoke('phantom.detail', { workspaceId: workspace.id, topic: 'skills', id: first.ref.id, ref: first.ref });
   assert.deepEqual(preserved, first, 'previous skill revision remains exact');

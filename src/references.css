@@ -16,7 +16,7 @@
 .reference-caption { display: flex; align-items: center; gap: 4px; height: 34px; min-height: 34px; padding: 0 6px 0 12px; border-top: 1px solid var(--hairline); background: var(--surface); }
 .reference-caption input { flex: 1; min-width: 0; height: 26px; border: 0; background: transparent; color: var(--ink); font-size: 12px; }
 .reference-caption input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }
-.reference-caption .icon-button { width: 24px; height: 24px; flex-shrink: 0; }
+.reference-caption .icon-button { width: 28px; height: 28px; flex-shrink: 0; }
 .reference-timeline { position: relative; height: 12px; min-height: 12px; margin: 0 12px; }
 .reference-timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: var(--r-mark); background: var(--fill-3); }
 .reference-timeline button { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--attention); border: 2px solid var(--surface); padding: 0; }
@@ -35,7 +35,7 @@
 .comment-thread { position: absolute; left: 36px; top: -30px; width: 288px; display: flex; flex-direction: column; max-height: 360px; border-radius: var(--r-ctl); background: var(--surface); color: var(--ink); border: 1px solid var(--hairline); box-shadow: var(--shadow-float); cursor: default; }
 .comment-thread header { display: flex; align-items: center; gap: 2px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--hairline); }
 .comment-thread header strong { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.comment-thread header .icon-button { width: 24px; height: 24px; }
+.comment-thread header .icon-button { width: 28px; height: 28px; }
 .comment-time { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--attention); background: var(--fill-2); border-radius: var(--r-mark); padding: 2px 6px; margin-right: 2px; }
 .comment-thread ol { list-style: none; margin: 0; padding: 10px 12px 2px; overflow: auto; display: grid; gap: 10px; }
 .comment-thread li b { font-size: 12px; font-weight: 600; }
@@ -56,7 +56,6 @@
 .comment-composer-hint { display: none; margin: 0 2px; font-size: 11px; line-height: 1.3; color: var(--muted); }
 .comment-composer:focus-within .comment-composer-hint { display: block; }
 @media (prefers-reduced-motion: reduce) { .comment-field, .comment-send { transition: none; } }
-.canvas-navigation button { position: relative; }
 .comment-count { position: absolute; top: -3px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: var(--r-ctl); background: var(--surface-2); color: var(--attention); font-size: 9px; font-weight: 700; line-height: 14px; text-align: center; }
 .comment-hint, .reference-importing { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); border: 1px solid var(--hairline); box-shadow: var(--shadow-float); font-size: 12px; pointer-events: none; white-space: nowrap; }
 .reference-importing { top: 112px; }

@@ -35,23 +35,23 @@ try {
   await page.locator('.canvas-node').first().waitFor();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const canvas = page.locator('.canvas');
-  const segmented = page.getByRole('group', { name: 'Herramientas del canvas', exact: true });
-  const { height: segmentHeight, ...segmentStyle } = await segmented.evaluate(el => {
-    const css = getComputedStyle(el);
-    return { height: el.getBoundingClientRect().height, padding: css.padding, gap: css.gap, radius: css.borderRadius, shadow: css.boxShadow };
-  });
-  assert.ok(Math.abs(segmentHeight - 36) <= 1 / 64);
-  assert.deepEqual(segmentStyle, { padding: '4px', gap: '4px', radius: '999px', shadow: 'none' });
-  const selection = page.getByRole('button', { name: 'Herramienta de selección', exact: true });
-  assert.equal(await selection.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(236, 230, 216)');
+  // Barras del lienzo (2026-11-30): one 40px recipe for the dock and the navigation.
+  await page.getByRole('radiogroup', { name: 'Herramientas del canvas', exact: true }).waitFor();
+  for (const selector of ['.canvas-navigation', '.activity-dock']) {
+    const bar = await page.locator(selector).evaluate(el => ({ height: Math.round(el.getBoundingClientRect().height), radius: getComputedStyle(el).borderRadius, border: getComputedStyle(el).borderTopWidth }));
+    assert.deepEqual(bar, { height: 40, radius: '10px', border: '0px' }, `${selector}: 40px box, --r-obj, hairline without a border`);
+  }
+  const selection = page.getByRole('radio', { name: 'Herramienta de selección', exact: true });
+  assert.equal(await selection.getAttribute('aria-checked'), 'true');
+  const plane = await page.evaluate(() => { const probe = document.createElement('i'); probe.style.background = 'var(--surface-3)'; document.querySelector('.app-shell').append(probe); const value = getComputedStyle(probe).backgroundColor; probe.remove(); return value; });
+  const tool = await selection.evaluate(el => ({ background: getComputedStyle(el).backgroundColor, width: Math.round(el.getBoundingClientRect().width), height: Math.round(el.getBoundingClientRect().height), radius: getComputedStyle(el).borderRadius }));
+  assert.deepEqual(tool, { background: plane, width: 32, height: 32, radius: '6px' }, 'The active tool is a 32px grey plane, never white');
   const buttonBounds = await selection.boundingBox();
   await selection.hover(); await page.mouse.down();
-  assert.deepEqual(await selection.boundingBox(), buttonBounds, 'Segment press is tonal, never spatial');
-  assert.equal(await selection.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(214, 208, 194)');
+  assert.deepEqual(await selection.boundingBox(), buttonBounds, 'Tool press is tonal, never spatial');
   await page.mouse.up();
-  assert.ok(Math.abs((await page.locator('.activity-dock').boundingBox()).height - 64) <= 1 / 64);
   assert.equal(await page.getByRole('button', { name: 'Nueva sesión', exact: true }).count(), 1);
-  checks.push('Flat segmented controls, ivory primary, stable press and 64px dock');
+  checks.push('Two 40px bars, a 32px grey active tool, stable press and one «Nueva sesión»');
   // Mount/ResizeObserver can still reframe the initial camera after the first
   // card appears. Start input checks from a settled, fully visible fixture.
   await page.getByRole('button', { name: 'Ajustar todos los paneles', exact: true }).click();
@@ -87,7 +87,7 @@ try {
   assert.deepEqual(await matrix(), zoomed, 'Mount reframe must not override deliberate zoom');
   checks.push('Cursor-anchored zoom works over panel content');
 
-  await page.getByRole('button', { name: 'Herramienta de mano', exact: true }).click();
+  await page.getByRole('radio', { name: 'Herramienta de mano', exact: true }).click();
   const prior = await matrix();
   await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move(px + 95, py + 55, { steps: 12 }); await page.mouse.up();
   await page.waitForFunction(x => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('.canvas-world')).transform).e - x) < .01, prior.x + 95);
@@ -96,7 +96,7 @@ try {
   assert.ok(Math.abs(panned.y - prior.y - 55) < .01);
   checks.push('Hand tool pans across editable content without moving panels');
 
-  await page.getByRole('button', { name: 'Herramienta de selección', exact: true }).click();
+  await page.getByRole('radio', { name: 'Herramienta de selección', exact: true }).click();
   await canvas.focus();
   await page.keyboard.press('0'); await page.waitForTimeout(250);
   const fitted = await transform();
@@ -197,7 +197,7 @@ try {
   // frames before issuing navigation in the same renderer turn, so these cannot
   // accidentally pass by waiting for the glide to finish first.
   const navigateDuringGlide = async action => {
-    await page.getByRole('button', { name: 'Herramienta de mano', exact: true }).click();
+    await page.getByRole('radio', { name: 'Herramienta de mano', exact: true }).click();
     const r = await canvas.boundingBox();
     await page.mouse.move(r.x + r.width - 120, r.y + 200);
     await page.mouse.down();

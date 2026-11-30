@@ -49,7 +49,6 @@
 ::-webkit-scrollbar-thumb { background-color: #62615e; }
 .button.primary, .tw-button.tw-primary { background: var(--primary); color: var(--primary-ink); }
 .button.primary:hover, .tw-button.tw-primary:hover:not(:disabled) { background: var(--primary-hover); }
-.icon-button:hover { background: var(--surface-2); }
 .project-label { min-width: 0; flex: 1; }
 .project-active-dot { background: var(--accent); flex-shrink: 0; }
 .rail-path-context { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -96,19 +95,7 @@
 .note-editor { background: var(--surface-2); color: var(--ink); }
 .focus-return { color: var(--muted); }
 .focus-return>span { border-color: var(--hairline); }
-.dock-main, .canvas-navigation { background-color: var(--glass); background-image: var(--glass-sheen); box-shadow: var(--shadow-rest); }
-.dock-main { height: 50px; padding: 5px 7px; border-radius: var(--r-obj); }
-.dock-main button { height: 38px; color: var(--muted); }
-.dock-main button:first-of-type { color: var(--ink); }
-.dock-main button:hover { color: var(--ink); background: var(--surface-2); }
-.dock-main button.active { color: var(--accent); background: var(--accent-soft); }
-.canvas-navigation { top: 17px; bottom: auto; right: 20px; height: 42px; padding: 4px; gap: 2px; border-radius: var(--r-ctl); }
-.canvas-navigation button { color: var(--muted); min-width: 32px; height: 32px; border-radius: var(--r-ctl); }
-.canvas-navigation button:hover, .canvas-navigation button[aria-expanded="true"] { color: var(--ink); background: var(--surface-2); }
-.canvas-navigation button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
-.canvas-navigation button:disabled { opacity: .42; }
-.canvas-navigation .zoom-value { display: flex; align-items: center; justify-content: center; min-width: 76px; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.canvas-navigation>i { height: 18px; margin: 0 4px; background: var(--hairline); }
+/* The dock and the canvas navigation (the canvas bars) live in shell.css. */
 /* A permanent compositor layer keeps its old raster while the zoom changes and
    grows with every panel, so text turns pixelated. The world is promoted only
    while it slides (same scale, so the raster stays exact); at rest and on every
@@ -133,13 +120,10 @@
 .canvas-popover dl>div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; }
 .canvas-popover dt { font-size: 11px; color: var(--muted); }
 .canvas-popover dd { margin: 0; font-size: 11px; text-align: right; }
-@media (min-width: 851px) and (max-width: 1100px) { .studio-inspector-open .canvas-popover { right: calc(var(--canvas-inspector-reserve) + 12px); } }
 @media (max-width: 850px) { .canvas-popover { right: 12px; } }
-@media (max-width: 1270px) { .canvas-navigation { top: 62px; } .canvas-popover { top: 112px; } }
 .panel-index-button { background: var(--surface); border-color: transparent; color: var(--muted); box-shadow: var(--shadow-rest); }
 .panel-index-button:hover { border-color: transparent; color: var(--ink); background: var(--surface-2); }
 .panel-index-button.active { border-color: transparent; color: var(--accent); background: var(--accent-soft); }
-.create-dock { left: 50%; bottom: 22px; }
 .inspector-switcher select { background: var(--surface-2); }
 .tool-picker-list>button { color: var(--muted); }
 .index-search, .app-dialog>label input { background: var(--bg); border-color: var(--hairline); }
@@ -206,15 +190,8 @@
 .appearance-footer p { font-size: 11px; margin-bottom: 16px; }
 .appearance-footer .button { font-size: 11px; }
 @media (min-width: 1450px) { .project-rail { width: 240px; } }
-@media (max-width: 1270px) { .dock-label { display: none; } .create-dock { left: 50%; } }
-@media (max-width: 1100px) { .project-rail { width: 210px; } .create-dock { left: 50%; } .inspector-host { box-shadow: var(--shadow-chrome); } }
-@media (min-width: 851px) and (max-width: 1100px) {
-  .studio-inspector-open { --canvas-inspector-reserve: calc(var(--inspector-width) + var(--gutter)); }
-  .studio-inspector-open .create-dock { left: calc((100% - var(--canvas-inspector-reserve)) / 2); }
-  .studio-inspector-open .canvas-navigation { right: calc(var(--canvas-inspector-reserve) + 12px); }
-}
-@media (min-width: 851px) and (max-width: 1000px) { .studio-inspector-open .dock-main button>span { display: none; } }
-@media (max-width: 850px) { .project-rail { width: 248px; top: 12px; left: 12px; margin: 0; transform: translateX(calc(-100% - 24px)); visibility: hidden; transition: transform 180ms ease-out, visibility 180ms; } .project-rail.rail-open { visibility: visible; transform: translateX(0); } .rail-scrim { background: #070a1199; } .workspace-header { padding: 0 13px; } .create-dock { left: 50%; } .canvas-navigation { right: 12px; } }
+@media (max-width: 1100px) { .project-rail { width: 210px; } .inspector-host { box-shadow: var(--shadow-chrome); } }
+@media (max-width: 850px) { .project-rail { width: 248px; top: 12px; left: 12px; margin: 0; transform: translateX(calc(-100% - 24px)); visibility: hidden; transition: transform 180ms ease-out, visibility 180ms; } .project-rail.rail-open { visibility: visible; transform: translateX(0); } .rail-scrim { background: #070a1199; } .workspace-header { padding: 0 13px; } }
 @media (hover: none) { .rail-panel-focus { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .canvas-region::before { transition: none; } }
 

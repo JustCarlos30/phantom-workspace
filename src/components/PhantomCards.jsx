@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check, GitBranch, Clock, Columns3, ExternalLink, FileText, Layers, LayoutDashboard, Pause, Play, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Square, X, XCircle } from 'lucide-react';
 import { Button, Field, ErrorNotice, DataView, useResource, useOperation } from './PluginPrimitives';
+import Select from './Select.jsx';
 import { itemsOf, contractOf, stateOf, refOf, goalOf, emptyCardForm, cardFormOf, buildCardInput, cardActions, executionFacts } from '../hooks/plugin-model.mjs';
 import { ZONES, STATUS, buildDesk, changedStatuses, statusMap, statusLabel, statusTone, relative, duration, lastLine, budgetText, argvText, runsOf, parseCommand, commandOf, budgetFieldsOf, budgetJsonOf, checkResult, eventLabel, eventDetails, phaseOf, titleOf, humanTitleOf, briefOf, storyOf, sectionsOf, runSummary, groupByCause, tailOf } from '../hooks/phantom-desk.mjs';
 import { cardLocations } from '../hooks/branches-model.mjs';
@@ -384,7 +385,7 @@ export function PhantomCards({ workspace, api, refresh, notify, onOpenPanel, nod
       <div className="pc-title"><Layers size={16} aria-hidden="true" /><div><h2>Cards</h2>
         <p className={stale ? 'is-stale' : ''}>{source.loading && !source.data ? 'Leyendo Phantom…' : paused ? 'Lectura en pausa' : source.error ? `Sin conexión · última lectura ${relative(source.observedAt, now) || 'ninguna'}` : !visible ? 'En pausa mientras el panel no se ve' : `Leído ${relative(source.observedAt, now)} · cada ${POLL_MS / 1000} s`}</p></div></div>
       <label className="pc-search"><Search size={14} aria-hidden="true" /><input type="search" aria-label="Buscar por objetivo o ID" placeholder="Buscar objetivo, ID o ruta" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} /></label>
-      {scattered && <label className="pc-select pc-place"><GitBranch size={14} aria-hidden="true" /><select aria-label="Filtrar por rama o worktree" value={place} onChange={e => setPlace(e.target.value)}><option value="">Todas las ramas · {items.length}</option>{places.map(item => <option key={item.key} value={item.key}>{item.label} · {item.count}</option>)}</select></label>}
+      {scattered && <label className="pc-select pc-place"><GitBranch size={14} aria-hidden="true" /><Select aria-label="Filtrar por rama o worktree" value={place} onChange={setPlace} options={[{ value: '', label: `Todas las ramas · ${items.length}` }, ...places.map(item => ({ value: item.key, label: `${item.label} · ${item.count}` }))]} /></label>}
       <div className="pc-views" role="group" aria-label="Vista">
         <button type="button" aria-pressed={view === 'desk'} onClick={() => setView('desk')}><LayoutDashboard size={14} aria-hidden="true" />Mesa</button>
         <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><Columns3 size={14} aria-hidden="true" />Tablero</button>

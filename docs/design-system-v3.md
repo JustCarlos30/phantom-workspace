@@ -4,7 +4,7 @@ Memoria del proyecto para quien continúe (humano o agente). Los valores de las 
 
 ## 1. Qué es y estado
 
-El v3 es el sistema de diseño que vive en Storybook como capa aparte. Desde el **2026-11-30** (decisión de Carlos: el v3 manda en producción) sus **fundamentos están en producción**: superficies, tinta neutra, primario, borde, radios, dos sombras, roles de texto y Geist/Geist Mono, escritos como valores en `src/canvas-ui.css`, `src/studio.css` y `src/terminal.css` (ver «Sistema v3 en producción · fundamentos» en `DESIGN.md`). Producción sigue sin importar nada de `design-system/v3`. **El Sidebar completo está en producción** desde el 2026-11-30 (tres entregas: lista, pie y cabecera; ver sección 7), escrito con tokens de producción. **Los botones con texto están en producción** desde el 2026-11-30 (receta en `design-system/v3/boton-produccion.md`; ver «Sistema v3 en producción · botones» en `DESIGN.md`): `.button`, `.tw-button`, `.br-button`, `.inc-button`, `.fh-button`, `.rp-button`, `.st-btn` y `.oh-action`. Quedan pendientes `.icon-button`, el primario del dock y el foco suave. Las demás primitivas y el desplegable siguen solo en el portal.
+El v3 es el sistema de diseño que vive en Storybook como capa aparte. Desde el **2026-11-30** (decisión de Carlos: el v3 manda en producción) sus **fundamentos están en producción**: superficies, tinta neutra, primario, borde, radios, dos sombras, roles de texto y Geist/Geist Mono, escritos como valores en `src/canvas-ui.css`, `src/studio.css` y `src/terminal.css` (ver «Sistema v3 en producción · fundamentos» en `DESIGN.md`). Producción sigue sin importar nada de `design-system/v3`. **El Sidebar completo está en producción** desde el 2026-11-30 (tres entregas: lista, pie y cabecera; ver sección 7), escrito con tokens de producción. **Los botones con texto están en producción** desde el 2026-11-30 (receta en `design-system/v3/boton-produccion.md`; ver «Sistema v3 en producción · botones» en `DESIGN.md`): `.button`, `.tw-button`, `.br-button`, `.inc-button`, `.fh-button`, `.rp-button`, `.st-btn` y `.oh-action`. **Las barras del lienzo están en producción** desde el 2026-11-30 (ver «Sistema v3 en producción · barras del lienzo» en `DESIGN.md`): el dock de crear y la navegación del lienzo siguen la receta de `design-system/v3/dock.css` (caja de 40 px, controles fantasma de 32 px, control de estado con el color solo en el punto, «Nueva sesión» como único lleno, etiqueta propia, densidades), escrita con tokens de producción en `src/shell.css`; con ellas llegaron `.icon-button` como cuadrado fantasma de 32 px, el segmentado sin píldora (`.control-segmented`, `.st-seg`) y el foco suave (`--ds-edge-hover`, `--ds-edge-focus`, `--ds-focus-ring` en el `:root` de `src/canvas-ui.css`) en las dos barras, `.icon-button` y `.button`. Las demás primitivas y el desplegable siguen solo en el portal.
 
 Primera fase cerrada el **2026-11-30**: fundamentos, primitivas, desplegable, estados y Sidebar, aprobados por Carlos en el portal.
 
@@ -231,7 +231,7 @@ Diferencias con la propuesta: el selector de la propuesta es un único botón; e
 
 ## 8. Qué NO está hecho y por qué
 
-**Los fundamentos, el Sidebar completo y los botones con texto sí están en producción desde el 2026-11-30; lo demás no.**
+**Los fundamentos, el Sidebar completo, los botones con texto y las barras del lienzo (con `.icon-button`, el segmentado y el foco suave) sí están en producción desde el 2026-11-30; lo demás no.**
 
 La primera «Parte 1 · fundamentos en producción» (2026-11-28, commit `d2cd5e3`, task_aeea6d4a) se retiró al integrar porque chocaba con el «Refinamiento de UI» de `main`. Carlos decidió el 2026-11-30 que el v3 manda: los fundamentos se rehicieron sobre la estructura de `main` (un solo sitio para los planos, tintes con `color-mix`, aliases de sombra, radios concéntricos) cambiando solo los valores. «Trabajando» sigue en lima, y atención, peligro y éxito no cambian. `--ink-3` queda en `#909090` en producción (el `#8f8f8f` del portal da 4,49:1 sobre `--surface-3`).
 
@@ -241,18 +241,18 @@ Hecho y decidido (2026-11-30): fundamentos y Sidebar en producción; el acento p
 
 Pendientes (lo que falta de verdad):
 
-- Botones con texto: hechos en producción (2026-11-30). Pendientes: `.icon-button` y el primario del dock.
+- Botones con texto, `.icon-button`, el primario del dock, las dos barras del lienzo y el foco suave en esas piezas: hechos en producción (2026-11-30). Del dock quedan Titi «a la derecha de la barra» y el dock callado en reposo.
+- El foco suave en el resto de controles (campos, filas, `.tw-button`, menús fuera del dock).
 - Texto, color de estado e iconos en el resto de pantallas.
 - Reemplazar los 41 `<select>` nativos por el desplegable propio.
 - Datos crudos en pantalla («## Título» sin renderizar, «Fuente: blocked», «hace 331 días»).
 - Pantallas sin antes/después: chat, tarjeta de terminal, Cards, Git, Configuración, Centro de mando, lienzo.
 - Piezas que faltan en el portal: menú contextual, diálogo, pestañas, tooltip, toast, tabla.
-- El foco suave (`--ds-edge-focus`, `--ds-focus-ring`) en los controles de producción.
 - Sidebar, abierto: agrupar por proyecto, barra de acento en la fila seleccionada y desvanecido del scroll; `test/empty-states-desktop.mjs` aún pulsa el botón «Buscar en paneles» del encabezado retirado.
 
 ## 9. Cómo continuar
 
-Orden propuesto: **texto → color de estado → iconos → selects** (fundamentos, Sidebar y botones con texto ya están en producción; de los botones quedan `.icon-button`, el primario del dock y el foco suave).
+Orden propuesto: **texto → color de estado → iconos → selects** (fundamentos, Sidebar, botones con texto y barras del lienzo —con `.icon-button`, segmentado y foco suave— ya están en producción).
 
 Reglas de trabajo aprendidas:
 
@@ -260,5 +260,6 @@ Reglas de trabajo aprendidas:
 - Ningún valor suelto fuera de tokens.
 - Verificar con capturas además de los checks: los checks no ven cómo se ve.
 - Un solo encargo a la vez por worktree.
-- Las pruebas de escritorio se corren con `setsid timeout -k 5 120 node test/<nombre>.mjs` y necesitan `/tmp/opencode`. Las tres del rail (`sidebar-desktop`, `sidebar-floating`, `sidebar-context`) pasaron tras cada entrega del Sidebar.
+- Las pruebas de escritorio se corren con `setsid timeout -k 5 120 node test/<nombre>.mjs` y necesitan `/tmp/opencode`. Las tres del rail (`sidebar-desktop`, `sidebar-floating`, `sidebar-context`) pasaron tras cada entrega del Sidebar. Las de las barras del lienzo (`canvas-controls`, `design-capture`, `activity-desktop`, `gengar-identity-desktop`, `solid-workplanes-desktop`, `studio-desktop`, `desktop-motion`, `desktop-smoke`…) se actualizaron sin ejecutarse: hay que correrlas a mano.
+- Al llevar una pieza a producción, la franja «Hoy» de su página de Storybook pasa a copiar el DOM nuevo y la capa «Después» de `design-system/v3/rules.css` pierde lo que producción ya hace.
 - No pasar el objeto `context` de Storybook como prop de React: rompe el render.

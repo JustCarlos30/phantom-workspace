@@ -22,6 +22,28 @@ comparación con lo anterior está en `src/stories/v3-buttons.jsx`.
 - Pequeño: `height: 28px`, `padding: 0 10px`.
 - Deshabilitado: `opacity: .45`, `cursor: not-allowed`.
 
+## Botón de solo icono (`.icon-button`, toda la app)
+
+Desde las barras del lienzo (2026-11-30). Es la forma de `.ds-btn--ghost.ds-btn--icon`.
+
+- Base: `width: 32px`, `height: 32px`, `padding: 0`, `border: 0`,
+  `border-radius: var(--r-ctl)`, `background: transparent`, `box-shadow: none`.
+  Sin caja en reposo; conserva su color de texto.
+- Hover: `background: var(--surface-3)`, `color: var(--ink)`.
+- Pulsado: `background: var(--surface-2)`, `color: var(--ink)`.
+- Activo (`.active`, `aria-pressed="true"`): plano gris `var(--surface-3)` con
+  `--ink`; nunca `--on` (blanco).
+- Deshabilitado: `opacity: .45`, `cursor: not-allowed`, fondo transparente.
+- Denso: donde ya medía menos (cabeceras de panel, filas densas, pie de
+  referencia, cabecera de hilos de comentario) queda en `28px` con el mismo radio.
+- Foco suave: `outline: 0` y `box-shadow: inset 0 0 0 1px var(--ds-edge-focus),
+  var(--ds-focus-ring)`, igual que `.button`. Los tokens viven en el `:root` de
+  `src/canvas-ui.css`.
+
+Los controles de las barras del lienzo (dock y navegación) usan la misma receta
+fantasma de 32 px con su propio selector en `src/shell.css`; allí lo activo
+incluye también `aria-checked` y `aria-expanded`.
+
 ## Reglas al migrar una hoja
 
 - Ningún botón usa `var(--r-pill)` ni sombras de elevación (`--shadow-key`).

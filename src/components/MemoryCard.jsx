@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, GitBranch, BadgeCheck, FlaskConical, CircleHelp, Clock, Copy, Check, History, Link } from 'lucide-react';
 import './../memory.css';
 import Markdown from './Markdown.jsx';
+import Select from './Select.jsx';
 import { Button, Field, DataView, ErrorNotice, useOperation, useResource } from './PluginPrimitives.jsx';
 import { kindMeta, scopeLabel, spaceLabel, memoryView, revisionsOf, lineDiff } from '../hooks/memory-view.mjs';
 
@@ -38,7 +39,7 @@ export function MemoryForm({ existing, workspace, api, refresh, notify, onSaved 
       <Field label={`Cuerpo en Markdown · ${form.body.length}/6000`}><textarea required maxLength={6000} rows={6} value={form.body} onChange={e => patch('body', e.target.value)} /></Field>
       <Button aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? 'Ocultar vista previa' : 'Vista previa Markdown'}</Button>
       {preview && <div className="mem-body mem-preview"><Markdown source={form.body} /></div>}
-      <div className="mem-form-grid"><Field label="Alcance"><input required value={form.scope} onChange={e => patch('scope', e.target.value)} /></Field><Field label="Espacio"><select value={form.space} onChange={e => patch('space', e.target.value)}><option value="workspace">Workspace</option><option value="project">Proyecto</option></select></Field></div>
+      <div className="mem-form-grid"><Field label="Alcance"><input required value={form.scope} onChange={e => patch('scope', e.target.value)} /></Field><Field label="Espacio"><Select value={form.space} onChange={v => patch('space', v)} options={[{ value: 'workspace', label: 'Workspace' }, { value: 'project', label: 'Proyecto' }]} /></Field></div>
       <Field label="Caducidad (hora local, opcional)"><input type="datetime-local" value={form.expiresAt} onChange={e => patch('expiresAt', e.target.value)} /></Field>
       <Field label="Evidencia · una ruta por línea" hint="Hasta 12 rutas. Phantom registra sus hashes y fecha de observación."><textarea rows={3} value={form.evidence} onChange={e => patch('evidence', e.target.value)} /></Field>
     </fieldset>
@@ -57,7 +58,7 @@ function MemoryHistory({ resource }) {
     {resource.loading && <p role="status">Leyendo historial…</p>}
     <ErrorNotice error={resource.error} retry={resource.reload} />
     {resource.data?.available === false && <p className="mem-warning">{resource.data.reason || 'Historial no disponible.'}</p>}
-    {revisions.length > 0 ? <><Field label="Revisión"><select value={current?.revision ?? ''} onChange={e => setSelection(e.target.value)}>{revisions.map((r, i) => <option key={`${r.revision}:${i}`} value={r.revision}>Revisión {r.revision} · {date(r.at)}</option>)}</select></Field>
+    {revisions.length > 0 ? <><Field label="Revisión"><Select value={current?.revision ?? ''} onChange={setSelection} options={revisions.map(r => ({ value: r.revision, label: `Revisión ${r.revision} · ${date(r.at)}` }))} /></Field>
       <p className="mem-muted">{previous ? `Cambios de r${previous.revision} a r${current?.revision}` : 'Primera revisión frente a documento vacío'}{current?.reason ? ` · ${current.reason}` : ''}</p>
       <dl className="mem-revision-meta">{[['Título', 'title'], ['Tipo', 'kind'], ['Alcance', 'scope'], ['Espacio', 'space'], ['Estado', 'state'], ['Caducidad', 'expiresAt']].filter(([, key]) => current?.[key] !== previous?.[key]).map(([label, key]) => <div key={key}><dt>{label}</dt><dd>{String(previous?.[key] ?? '—')} → {String(current?.[key] ?? '—')}</dd></div>)}</dl>
       <pre className="mem-diff" aria-label="Diferencias del cuerpo por líneas">{lineDiff(previous?.body, current?.body).map((line, i) => <span className={`mem-diff-${line.type}`} key={i}><span aria-label={line.type === 'add' ? 'Añadida' : line.type === 'del' ? 'Eliminada' : 'Sin cambios'}>{line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' '}</span> {line.text}{'\n'}</span>)}</pre>

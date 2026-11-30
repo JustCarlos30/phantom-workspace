@@ -3,6 +3,7 @@ import { Check, Sun } from 'lucide-react';
 import { ACCENTS, BACKGROUNDS } from '../hooks/useAppearance';
 import { INTERFACE_SCALES } from '../hooks/interfaceScale';
 import { Group, Row, Switch } from './PluginPrimitives';
+import Select from './Select.jsx';
 
 // Apariencia, as a category of Configuración: every change applies at once.
 export function Appearance({ appearance, update, reset, workspace, interfaceScale }) {
@@ -28,9 +29,7 @@ export function Appearance({ appearance, update, reset, workspace, interfaceScal
   return <div className="st-appearance">
     {interfaceScale && <Group title="Interfaz">
       <Row label="Tamaño" hint="Toda la app y las terminales, en este equipo" htmlFor="interface-scale">
-        <select id="interface-scale" className="st-select" value={interfaceScale.scale} disabled={interfaceScale.loading} aria-busy={interfaceScale.loading} onChange={event => interfaceScale.update(Number(event.target.value))}>
-          {INTERFACE_SCALES.map(scale => <option key={scale} value={scale}>{scale}%{scale === 115 ? ' (predeterminado)' : ''}</option>)}
-        </select>
+        <Select id="interface-scale" value={interfaceScale.scale} disabled={interfaceScale.loading} onChange={interfaceScale.update} options={INTERFACE_SCALES.map(scale => ({ value: scale, label: `${scale}%${scale === 115 ? ' (predeterminado)' : ''}` }))} />
       </Row>
       {interfaceScale.error && <p className="st-error" role="alert">{interfaceScale.error}</p>}
     </Group>}

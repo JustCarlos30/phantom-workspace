@@ -1,6 +1,6 @@
 ---
 name: Phantom Workspace
-description: Negro profundo, aro único, sesión por dentro y dictado en el campo; etapas 1–5 del sistema visual v2.
+description: Negro profundo, aro único, sesión por dentro y dictado en el campo; etapas 1–5 del sistema visual v2 y, del v3 en producción, fundamentos, Sidebar, botones y barras del lienzo.
 colors:
   accent: "#ededed"
   accent-soft: "color-mix(in srgb, var(--accent) 17%, transparent)"
@@ -109,6 +109,28 @@ components:
     rounded: "{rounded.ctl}"
     padding: "0 14px"
     height: "34px"
+  canvas-bar:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.obj}"
+    padding: "4px"
+    height: "40px"
+  dock-primary:
+    backgroundColor: "var(--primary)"
+    textColor: "{colors.primary-ink}"
+    rounded: "{rounded.ctl}"
+    padding: "0 12px 0 10px"
+    height: "32px"
+  icon-button:
+    backgroundColor: "transparent"
+    textColor: "{colors.muted}"
+    rounded: "{rounded.ctl}"
+    width: "32px"
+    height: "32px"
+  segmented:
+    backgroundColor: "{colors.surface-2}"
+    rounded: "{rounded.ctl}"
+    padding: "2px"
+    height: "32px"
   tool-button-primary:
     backgroundColor: "{colors.on}"
     textColor: "{colors.on-ink}"
@@ -165,7 +187,7 @@ Decisión de Carlos del 2026-11-30: el v3 manda en producción. Fuente de verdad
 - **Tinta neutra.** `--ink #ededed`, `--muted #a1a1a1`, `--ink-3 #909090` (el `#8f8f8f` del portal da 4,49:1 sobre `--surface-3`; se sube un paso para AA), `--terminal-ink` y `--prose-ink #ededed`.
 - **Primario y acento.** `--on #ededed`, `--on-ink #0a0a0a`, `--on-hover #ffffff`, `--on-press #d4d4d4`. `--accent` de CSS por defecto `#ededed`; los acentos guardados (Azul, Naranja, Verde, Rojo, Marfil) no cambian. El acento solo marca foco de teclado, aro del objeto seleccionado y marca.
 - **Borde y radios.** `--hairline` blanco 8 %. `--r-mark 4px`, `--r-ctl`/`--r-row 6px`, `--r-obj`/`--r-isle 10px`; `--r-group: max(4px, calc(var(--r-obj) - var(--box-pad)))` porque el padding (12 px) supera al radio.
-- **Dos sombras.** Reposo sin sombra (`--shadow-rest`, `--shadow-workplane-rest: none`); lo flotante (menús, popovers, paleta, panel seleccionado o arrastrado) usa `--shadow-chrome: 0 8px 24px rgb(0 0 0 / .32)` mediante `--shadow-float` y `--shadow-workplane-lift`. Dock, navegación y rail descansan sin sombra.
+- **Dos sombras.** Reposo sin sombra (`--shadow-rest`, `--shadow-workplane-rest: none`); lo flotante (menús, popovers, paleta, panel seleccionado o arrastrado) usa `--shadow-chrome: 0 8px 24px rgb(0 0 0 / .32)` mediante `--shadow-float` y `--shadow-workplane-lift`. El rail descansa sin sombra; desde las barras del lienzo (2026-11-30) el dock y la navegación flotan con `--shadow-chrome`.
 - **Texto y fuentes.** Display 20/28·600, Título 14/20·600, Headline 13/20·600, Lectura 13/20·400, Control 13/20·500, Apoyo 12/16·400, Micro 11/16·500, Código 12/18·400 mono. Geist y Geist Mono locales (`assets/fonts`, `@font-face` en `src/studio.css`) encabezan `--sans` y `--mono`; xterm conserva su `fontFamily`.
 - **No cambia.** `--working` lima, `--attention`, `--danger`, `--success` y la regla de atención N1–N3.
 - **Qué se conserva de «Cromo plano, material y lienzo».** La estructura: un solo sitio para los planos (`canvas-ui.css`), tintes con `color-mix`, aliases de sombra declarados una vez en `:root`, radios concéntricos, sin blur y sin cajas dentro de cajas. **Se deroga:** los hex `#020203`/`#040405`/`#0b0b0c`, la tinta y el primario marfil, los radios 12/24, la sombra única en reposo e Inter como primera familia.
@@ -192,7 +214,25 @@ Aprobado por Carlos. Receta única para los botones con texto, con tokens de pro
 - **Reglas.** Ningún botón usa `--r-pill` ni `--shadow-key`. No se añaden declaraciones `border`: el anillo va con `box-shadow` inset. Se conservan nombres de clase, modificadores (`is-wide`, `is-armed`, `aria-pressed`), selectores y las cadenas que buscan los tests. No se toca JSX ni reglas de foco.
 - **Clases que usan la receta (8):** `.button`, `.tw-button`, `.br-button`, `.inc-button`, `.fh-button`, `.rp-button`, `.st-btn`, `.oh-action`.
 - **Presupuesto de bordes (`src/tools.css`).** Si `.tw-button` pierde su `border: 1px solid var(--hairline)`, el presupuesto de `src/tools.css` en `test/design-budget.json` baja en 1 (14 → 13). Sin esa baja, el presupuesto sigue en 14.
-- **Pendientes.** `.icon-button`, el primario del dock y el foco suave (`--ds-edge-focus`, `--ds-focus-ring`) no forman parte de esta entrega.
+- **Después.** `.icon-button`, el primario del dock y el foco suave (`--ds-edge-focus`, `--ds-focus-ring`) llegaron con «Sistema v3 en producción · barras del lienzo (2026-11-30)».
+
+### Sistema v3 en producción · barras del lienzo (2026-11-30)
+
+Mandato de Carlos del 2026-11-30: integrar en la app lo que el v3 tiene en Storybook. Especificación: `src/stories/v3-dock.jsx` (`DockV3`, `CanvasNavV3`) y `design-system/v3/dock.css`, escrita con tokens de producción en `src/shell.css` (bloque «barras del lienzo»). Componentes: `src/App.jsx` (`.create-dock`), `src/components/ActivityNotch.jsx` y `src/components/Canvas.jsx` (`.canvas-navigation`).
+
+- **Una receta para las dos barras.** `.activity-dock` y `.canvas-navigation`: caja de 40 px (controles de 32 + 4 de relleno), radio `--r-obj` fuera y `--r-ctl` dentro, `background: var(--surface)`, hairline con `box-shadow: inset 0 0 0 1px var(--hairline)` y la sombra flotante `--shadow-chrome`; sin borde ni aro enmascarado. Separadores hairline de 16 px (`.dock-main > i`, `.canvas-navigation > i`). Se retiran la píldora de 64 px, la caja de 48 px y los tokens `--dock-control-size`, `--dock-pad`, `--dock-gap`, `--identity-size`, `--identity-inset`; `--dock-h` pasa a 40 px.
+- **Controles.** Todo control es un botón fantasma de 32 px (`boton-produccion.md`): sin caja en reposo, hover `--surface-3`, pulsado `--surface-2`, activo (`aria-checked`, `aria-pressed`, `aria-expanded`) en plano gris `--surface-3`, nunca blanco; deshabilitado `.45`. Los de solo icono miden 32 × 32. El área táctil llega a `--target` (40/44 px) con un `::after`.
+- **Control de estado** (`.activity-notch`, `data-state`): un botón con punto de 6 px, número en mono (`--t-code`, tope 99+), palabra («te necesita»/«te necesitan», «N en curso», «Cargando…», «Sin conexión», «Todo en orden») y, si cabe, el motivo del primero (`.notch-lead`: qué pide · dónde · desde cuándo, de `leadNeed`) tras un hairline. El color vive solo en el punto: ámbar si te necesitan, lima con latido si hay trabajo, hueco sin conexión; dato desactualizado = punto hueco tras el número (`.notch-stale`) y la causa en `aria-label` y `title`. Con Titi, la cara de 16 px sustituye al punto. Se conservan `aria-label`, `aria-expanded`, `aria-controls` y `onToggle('needs')`; con la bandeja abierta queda en plano gris.
+- **Crear.** «Nueva sesión» (`.dock-primary`, `aria-label="Nueva sesión"`) es el único botón lleno: `--primary`/`--primary-ink`, 32 px, `--r-ctl`, icono más y su atajo dentro en mono (`.dock-kbd`, tinta primaria al 62 %); ocupado (`busy`) pasa a `--surface-3` con `--ink-3`. Dos grupos (`.dock-group`) separados por hairline: «Colocar en el mapa» (Navegador, Nota, Zona; solo icono, crea zona alrededor de la selección) y «Hubs del proyecto» (icono + nombre, icono en `--ink-3` hasta el hover) más «Más» (solo icono) con su menú de filas de 32 px: ↑ ↓ recorren, Esc cierra y devuelve el foco, Tab cierra y vuelve a «Más».
+- **Etiqueta propia** (`.bar-tip`, `role="tooltip"`): los botones de solo icono de las dos barras dicen su nombre y su atajo en mono al pasar el ratón (400 ms) o con foco; `display: none` en reposo para no alterar la densidad. El `aria-label` se conserva; los botones dejan el `title` nativo.
+- **Navegación.** Herramientas (Seleccionar V, Mover el mapa H, Comentar C) como radios fantasma en un `radiogroup` «Herramientas del canvas»; la activa en `--surface-3` con su glifo sólido; V/H/C pasan a la etiqueta; el contador de comentarios va en mono junto al icono (`.comment-count`). Menos, más, ajustar, minimapa y ayuda son iconos de `ShellIcons.jsx` del mismo trazo (`MinusIcon`, `PlusIcon`, `HelpIcon` nuevos), no caracteres; el zoom va en mono con cifras tabulares («79 %», ancho mínimo 56 px); alejar y acercar se apagan en los límites. Los popovers de zoom y de ayuda no cambian.
+- **Densidades** (`useFitDensity`, sin scroll). Dock: `compact` suelta el motivo y los nombres de los hubs; `tight` además la palabra de estado y el atajo. Navegación: `compact` suelta alejar/acercar; `tight` además la mano, la ayuda y los separadores. ← → Inicio Fin recorren cada barra (`role="toolbar"`; el dock entero es la barra «Crear panel»).
+- **Posición.** El dock sigue centrado abajo y la navegación abajo a la derecha sobre la misma línea de base; si el lienzo libre baja de unos 1050 px (1334 con rail, 1382 con inspector, 1666 con ambos), la navegación sube 8 px encima y el dock toma toda la fila.
+- **`.icon-button` (toda la app).** Cuadrado fantasma de 32 px, `--r-ctl`, sin caja en reposo; hover `--surface-3`, pulsado `--surface-2`, activo (`.active`, `aria-pressed`) en plano gris. Donde ya medía menos queda en 28 px: cabeceras de panel, pie de referencia y cabecera de hilos de comentario. Receta en `design-system/v3/boton-produccion.md`.
+- **Segmentado.** `.control-segmented` y `.st-seg` dejan la píldora: pista `--surface-2` de radio `--r-ctl` (32 px, padding 2) y opción marcada `--surface-3` con radio interior concéntrico `--r-mark`. En `chat.css` no cambia nada; en `phantom-chat.css` la pestaña marcada de `.pd-tabs` pasa de marfil a `--surface-3`; en `settings.css` solo `.st-seg`.
+- **Foco suave.** `--ds-edge-hover`, `--ds-edge-focus` y `--ds-focus-ring` en el `:root` de `src/canvas-ui.css` (valores de `design-system/v3/tokens.css`). Controles de las dos barras, filas del menú «Más», `.icon-button` y `.button` dibujan `box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring)`, sin sumar borde.
+- **Bordes por hoja** (`drawnEdges`): `activity.css` 2 → 1 (el notch deja `border: 1px solid var(--hairline)`); `canvas-ui.css` 7, `shell.css` 0, `studio.css` 5, `styles.css` 24, `references.css` 8, `settings.css` 2, `phantom-chat.css` 0, `hubs.css` 0 y `identity.css` 0 sin cambio.
+- **No es de esta entrega.** Titi «a la derecha de la barra» y el dock callado en reposo.
 
 ### Atención y escala (2026-11-27)
 
@@ -200,8 +240,8 @@ Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la
 
 - Niveles y canal: **N3 Bloqueante** (pide permiso o decisión, bloqueado, error que detiene): aro y etiqueta ámbar del panel y contador «Ahora». **N2 Revisión** (terminó, espera tu turno): etiqueta del panel, sin ámbar. **N1 Actividad** (trabajando): lima `--working` en la marca, sin contador. **N0 Ruido** (pasos y logs): solo dentro de la sesión, nunca en chrome.
 - Una señal por evento y canal: el mismo pendiente no se repite en cabecera del nodo, grupo, contador y toast.
-- La píldora «Ahora» del dock es el único contador global de «te necesitan»; está en el dock con el rail visible, contraído o compacto. El rail conserva solo la lista de sesiones y la cabecera no tiene campana.
-- Contadores del rail y de la píldora «Ahora» topados en «99+»; el total exacto va en `title` y en el nombre accesible. La Bandeja del orquestador conserva su propio contador.
+- El control de estado del dock («Ahora», `.activity-notch`; ya no es una píldora desde el 2026-11-30) es el único contador global de «te necesitan»; está en el dock con el rail visible, contraído o compacto. El rail conserva solo la lista de sesiones y la cabecera no tiene campana.
+- Contadores del rail y del control de estado del dock topados en «99+»; el total exacto va en `title` y en el nombre accesible. La Bandeja del orquestador conserva su propio contador.
 - Grupos del rail y de la bandeja de actividad colapsables; a partir de 6 elementos se muestran los primeros y «Mostrar N más».
 - Con más de 10 sesiones el rail pasa a densidad compacta. (Derogado el 2026-11-30: la densidad compacta automática se retiró; con más de 10 sesiones el reposo se pliega.)
 - Con más de 8 pendientes la bandeja se agrupa por causa.
@@ -256,7 +296,7 @@ En el sidebar, la base es `--surface` opaca con `--object-fill`; selección es `
 
 Tokens del sidebar: glifo principal 18 px/trazo 1,75, secundario 16 px; disco plano de 32 px; target de escritorio 40 px y táctil 44 px; fila de sesión/recurso 56 px y utilitaria 44 px. Ritmo 4/8/12/16 px. Las ventanas bajas conservan estos targets y permiten scroll. Los logos SVG mantienen sus siluetas compartidas y se centran en el disco; los sprites pixelados conservan sus dimensiones enteras. ARIA, foco, teclado y callbacks permanecen en los controles existentes.
 
-Estas reglas y el frontmatter prevalecen sobre las descripciones históricas de materiales, colores, tipografía, teclas y rail. Los checks del contrato corresponden al controlador. `design-capture design-v2-e3` incorpora estados sintéticos identificados, hover/pulsado/selección, rail de 272, filas de 56, discos de 32, glifos de 18, estado sin clipping, dock de 64 y aire de 24; también ventana 1100 × 760 y puntero grueso. Las capturas son evidencia únicamente después de ejecutarse el check.
+Estas reglas y el frontmatter prevalecen sobre las descripciones históricas de materiales, colores, tipografía, teclas y rail. Los checks del contrato corresponden al controlador. `design-capture design-v2-e3` incorpora estados sintéticos identificados, hover/pulsado/selección, rail de 272, filas de 56, discos de 32, glifos de 18, estado sin clipping, dock de 40 (antes 64; barras del lienzo, 2026-11-30) y aire de 24; también ventana 1100 × 760 y puntero grueso. Las capturas son evidencia únicamente después de ejecutarse el check.
 
 `node test/design-capture.mjs <etiqueta>` construye con Vite y `root`/`outDir` absolutos del worktree, y exige que los artefactos locales coincidan con la salida generada antes de lanzar Electron. Registra el hash de HEAD y carga todas sus fuentes CSS/JS/JSX/MJS de `src` como «antes»; reconstruye después las fuentes actuales con otro perfil aislado. Conserva escenas de ajustes, atención sintética, materiales, pozos neutros y estados E2, y añade las mediciones E3. Los archivos son `/tmp/opencode/design-<etiqueta>-before-*.png` y `/tmp/opencode/design-<etiqueta>-*.png`; solo son evidencia tras ejecutar el check. El detector de pintura mide el rail real, con el umbral previo. El cierre de procesos propios y el plazo total están acotados; un fallo restaura el build actual.
 
@@ -280,7 +320,7 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 |---|---|---|
 | `--r-ctl` / `--r-row` | 6 px | Controles y realce rectangular de filas (v3, 2026-11-30; antes 12 px) |
 | `--r-obj` | 10 px | Objetos: paneles, menús, popovers, barras (v3; antes 24 px) |
-| `--r-isle` | 10 px | Islas que flotan: rail, inspector, paleta; dock en píldora (v3; antes 24 px) |
+| `--r-isle` | 10 px | Islas que flotan: rail, inspector, paleta (v3; antes 24 px). Dock y navegación usan `--r-obj` desde las barras del lienzo |
 | `--r-mark` | 4 px | Marcas de menos de 20 px: kbd, casilla, scrollbar. No es una superficie |
 | `--r-pill` | 999 px | Chips y estados. No es una superficie |
 | `--bg` / `--terminal-bg` | `#0a0a0a` / `var(--well)` | Lienzo y terminal |
@@ -303,17 +343,18 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--glass-sheen` | `var(--object-fill)` | Imagen lisa del objeto |
 | `--ink-3` / `--muted` | `#909090` / `#a1a1a1`; `--ink` `#ededed`; los menús conservan estos tres niveles también en chrome | Metadatos, texto secundario e iconos en reposo |
 | `--ink-on-glass` | `#a1a1a1`; más clara con transparencia reducida o contraste aumentado | Tinta secundaria local del chrome |
-| `--on` / `--on-ink` | `#ededed` / `#0a0a0a` | Primaria y segmento seleccionado |
+| `--on` / `--on-ink` | `#ededed` / `#0a0a0a` | Primaria (el segmento seleccionado es `--surface-3` desde el 2026-11-30) |
 | `--on-hover` / `--on-press` | `#ffffff` / `#d4d4d4` | Feedback de primaria |
 | `--sans` / `--mono` | `"Geist", "Inter", "SF Pro Text", … sans-serif` / `"Geist Mono", "Monaspace Neon", … monospace` | Familias; Geist y Geist Mono locales (`assets/fonts`) |
 | `--t-display` / `--t-title` / `--t-headline` / `--t-body` | `600 20px/28px` / `600 14px/20px` / `600 13px/20px` / `400 13px/20px` | Roles de texto (v3; mínimo 11 px) |
 | `--t-control` / `--t-support` / `--t-micro` / `--t-code` | `500 13px/20px` / `400 12px/16px` / `500 11px/16px` / `400 12px/18px` mono | Controles, apoyo, micro y código |
 | `--control-fill` / `--control-hover` / `--control-press` | `#ffffff14` / `#ffffff1f` / `#ffffff0a` | Secundaria plana |
 | `--row-hover` / `--row-press` | `#ffffff0a` / `#00000040` | Fila completa, sin movimiento |
-| `--control-size` / `--dock-control-size` | 36 / 40 px | Diámetros pintados; área de interacción independiente |
-| `--seg-height` / `--seg-pad` / `--seg-gap` | 36 / 4 / 4 px | Segmentos de 28 px, radio píldora |
+| `--control-size` | 36 px | Buscador y Bandeja de la barra superior; área de interacción independiente (`--dock-control-size` retirado el 2026-11-30) |
+| `--seg-height` / `--seg-pad` / `--seg-gap` | 32 / 2 / 2 px | Pista `--surface-2` en `--r-ctl`, opciones de 28 px en `--r-mark` (barras del lienzo; antes 36/4/4 y píldora) |
 | `--rail-width` / `--gutter` | 272 / 12 px | Rail expandido y margen exterior |
-| `--dock-h` / `--dock-clearance` | 64 / 24 px | Alto de dock y aire inferior/con paneles |
+| `--dock-h` / `--dock-clearance` | 40 / 24 px | Caja de las barras del lienzo (32 + 4 + 4) y aire inferior (antes 64; `--dock-pad` y `--dock-gap` retirados) |
+| `--ds-edge-hover` / `--ds-edge-focus` / `--ds-focus-ring` | blanco 16 % / acento 55 % / `0 0 0 3px` acento 18 % | Foco suave del v3, dibujado con `box-shadow` |
 | `--workplane` | `var(--surface)` | Base opaca de conversación/terminal |
 | `--workplane-wash` | `var(--object-fill)` | Mismo plano liso del chrome |
 | `--well` | `#0f0f0f` | Pozo opaco del chat lateral |
@@ -400,7 +441,7 @@ Estados de una rama, y solo estos: Trabajando · Sin guardar · Lista · En cola
 ## Material y planos · Etapa 1
 
 - **Bases opacas.** Tres planos (v3, 2026-11-30; antes `#020203`/`#040405`/`#0b0b0c`): lienzo `#0a0a0a`, pozo `#0f0f0f`, objeto `#141414`; relleno interior `--surface` + blanco 4 % y selección de fila `--surface` + blanco 9 % (`color-mix`). Solo `canvas-ui.css` declara la paleta; `studio.css` la hereda. El fallback de xterm usa `#0f0f0f` (`--terminal-bg: var(--well)`), conservando cursor, selección, preferencias y ANSI.
-- **Objeto común.** Rail, paneles, inspector, dock y flotantes usan `--object-fill`: un plano liso `--surface`, sin degradado ni brillo (2026-11-28). `--glass`, `--glass-thick`, `--workplane` y `--menu` son aliases de `--surface`; `--glass-sheen` y `--workplane-wash` son aliases de la imagen. No se asigna una imagen a `background-color`. Radio exterior 10 px (v3; antes 24 px); dock conserva píldora. Cabeceras y `.node-body` transparentes dejan ver el material.
+- **Objeto común.** Rail, paneles, inspector, dock y flotantes usan `--object-fill`: un plano liso `--surface`, sin degradado ni brillo (2026-11-28). `--glass`, `--glass-thick`, `--workplane` y `--menu` son aliases de `--surface`; `--glass-sheen` y `--workplane-wash` son aliases de la imagen. No se asigna una imagen a `background-color`. Radio exterior 10 px (v3; antes 24 px). Dock y navegación son barras de 40 px en `--surface` con hairline por `box-shadow` inset, sin el aro enmascarado (barras del lienzo, 2026-11-30). Cabeceras y `.node-body` transparentes dejan ver el material.
 - **Aro único.** Pseudo-elemento `::before`, absoluto, `inset:0`, radio heredado, padding de 1 px, z-index 3 y `pointer-events:none`. Fondo `linear-gradient(var(--object-edge-top), var(--object-edge-bottom))`, blanco al 26 % arriba y 7 % abajo. Máscara `linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)`, `-webkit-mask-composite:xor; mask-composite:exclude`. Sustituye el borde exterior; no se añade outline de selección. Los elementos interiores del dock no duplican su aro. Los menús son propiedad de `src/menus.css` y restablecen el aro neutro aunque se abran dentro de un panel seleccionado.
 - **Selección y foco.** El panel seleccionado aclara el mismo aro a 36 %/10 %, sin aumentar su grosor ni añadir halo. Overview conserva la compensación de zoom semántico. Las acciones y sus focos siguen operativos; el centro transparente de la máscara no cubre texto ni controles. Seleccionar un panel no atenúa ni filtra la lectura de sus vecinos.
 - **Contacto.** Derogado el 2026-11-30 (v3): la sombra `0 1px 2px #000, 0 16px 32px -16px #000` en todos los objetos pasa a `--shadow-chrome: 0 8px 24px rgb(0 0 0 / .32)` solo en lo flotante; el reposo no lleva sombra. Sin backdrop-filter, aura ni resplandor del material. Las elevaciones anteriores son aliases y los tokens de relieve de control son `none`.
@@ -425,11 +466,11 @@ El material es el de E1; rail, controles y dock adoptan E3. Configuración adopt
 - El canvas va de borde a borde; `--gutter` es 12 px. En foco, los insets del rail e inspector reducen el ancho disponible sin desplazar un plano completo fuera del viewport. El dock reserva su aire propio de 24 px.
 - **Rail:** 272 px, radio 10 px (v3), padding 12 px, gap 8 px y top/bottom/left de 12 px. La lista usa el alto disponible y scroll; contraído conserva su píldora. `src/sidebar.css` es dueño del interior. Derogado el 2026-11-30 (v3 Sidebar): las filas de 56 px con insignia de 32 y el disco de estado, y la cabecera de dos líneas de 56 px con «Te necesitan» como primera fila. Hoy, sobre un eje de iconos de 24 px: **cabecera de 52 px en un bloque** (`.brand.rail-head`) con marca cuadrada de 24 px, nombre del proyecto en `--t-title` y debajo el espacio en `--t-support`; siguen siendo dos botones (proyecto y espacio, menús anclados al rail) y contraer solo aparece con hover o foco. Bajo ella, filas **Buscar** y **Bandeja** de 36 px y un único hairline. **Sesión de una línea de 36 px**, y de 56 px solo cuando te necesita (motivo en tinta normal y un único punto ámbar); sin texto de estado ni punto por fila. Grupos por estado («Necesitan tu atención», «Trabajando», «En reposo») con 5 filas y «Mostrar N más»; «En el mapa» plegado por defecto. **Pie** con una fila por proveedor y estado del host en una palabra; el detalle abre en el panel lateral «Uso y conexión». Título de una línea con elipsis y original accesible. Las filas descansan directamente sobre el rail.
 - **Hover y pulsado:** rectángulo a todo el ancho, radio `--r-row` 6 px (v3; antes 12 px) y aire de 2 px arriba/abajo. Hover `#ffffff0a`, pulsado `#00000040`, selección `--row-selected` (`--surface-3`; antes `#1d1d20`), selección-hover mezcla blanca al 4 %, selección-pulsado negra al 25 %. Transición tonal de 120 ms linear; no escala, desplazamiento ni cambio de insignia. El estado y `aria-current` se conservan. Clic sigue llamando `onJump`; la acción de maximizar llama `onFocus` por separado. Doble clic de cabecera y propiedad PTY conservan sus contratos.
-- **Controles del shell:** `src/shell.css` gobierna fila superior, navegación y dock. Primario marfil/tinta oscura, secundario circular de 36 px con un paso de relleno (40 en dock), fantasma transparente hasta hover. Ningún control recibe aro, borde visible o sombra de tecla. El foco de teclado conserva outline de 2 px; filas y acciones dentro de scroll lo dibujan hacia dentro para evitar recortes. Los objetivos efectivos siguen en 40/44 px, independientes del diámetro pintado. `control-segmented` comparte pista de 36, padding/gap de 4, segmentos de 28 y radio píldora entre las herramientas del canvas y la primitiva `Segmented`: seleccionado marfil, pulsado `--on-press`; no seleccionado `--row-hover`/`--row-press`. Disabled conserva bloqueo, relleno `--control-fill` y tinta `--ink-3`.
+- **Controles del shell:** `src/shell.css` gobierna fila superior, navegación y dock. En las barras del lienzo, todo control es un botón fantasma de 32 px en `--r-ctl` y el único lleno es «Nueva sesión» (ver «Sistema v3 en producción · barras del lienzo»). Ningún control recibe aro, borde visible o sombra de tecla. El foco de teclado de las barras, `.icon-button` y `.button` es el foco suave (borde `--ds-edge-focus` y halo `--ds-focus-ring` con `box-shadow`); el resto de la fila superior conserva outline de 2 px. Los objetivos efectivos siguen en 40/44 px, independientes del tamaño pintado. `control-segmented` (y `.st-seg`) es una pista `--surface-2` de 32 px en `--r-ctl`, padding y gap de 2 y opciones de 28 en `--r-mark`: seleccionada `--surface-3` con tinta plena; pulsada `--surface`. Disabled conserva bloqueo y tinta `--ink-3`. Las herramientas del canvas ya no son un segmentado: son radios fantasma dentro de la barra.
 - **Fila superior:** una sola barra de 48 px (`--bar`) con el material y el aro de los objetos, desde el borde del rail hasta el margen derecho; identidad («proyecto / espacio» en una línea, ruta en el `title`) y controles son grupos sin caja. «Guardado» es un check silencioso; guardando y errores muestran el texto. En modo foco y con el rail contraído la identidad se oculta y la barra se reduce a los controles, alineada a la derecha, sin cubrir «Volver al mapa» ni la cabecera del panel; mide siempre `--bar` de alto. `--top-clear` es la primera línea libre.
 - **Inspector:** contrapeso del rail, 320 px. Configuración ocupa top/right/bottom 12 px; las otras herramientas mantienen su cabecera y posición bajo los controles.
-- **Franja inferior:** `.canvas-stage` reserva `2 × --dock-clearance + --dock-h` (112 px) en mapa y en foco: un solo nivel. Dock y navegación quedan fuera del recorte; la cámara no coloca contenido interactivo bajo esas islas. El minimapa flota sobre la esquina inferior derecha del escenario y puede ocultarse. La franja conserva la atmósfera, sin otra caja. El grupo de herramientas cede antes que el dock: `--tools-column` es lo que sobra tras un dock completo (264–480 px), y el grupo baja a `compact`/`tight` antes de que el dock pierda la muesca de actividad.
-- **Dock:** objeto píldora único de 64 px, a 24 px del borde inferior y con al menos 24 px libres frente a los paneles. Padding/gap de 12 px; «Nueva sesión» primaria de 40 px, padding 0/18 y gap 8; acciones secundarias circulares de 40. Se conserva el catálogo completo de creación/hubs/Más, con scroll de acciones cuando falta ancho y menú fuera del recorte. En mapa ocupa solo su fila, centrado (`--dock-x`) en el espacio a la izquierda de la navegación; su `max-width` resta la reserva de la navegación y 24 px de separación, y ambos se pliegan por `data-fit` antes de solaparse. En foco se centra en todo el ancho. Con Phantom o inspector (≤1700 px) el minimapa se oculta y la navegación sigue abajo a la derecha. El área táctil de los controles crece a 44 px sin reducir el tamaño del dock.
+- **Franja inferior:** `.canvas-stage` reserva `2 × --dock-clearance + --dock-h` (88 px; 136 px cuando la navegación sube encima) en mapa y en foco: un solo nivel. Dock y navegación quedan fuera del recorte; la cámara no coloca contenido interactivo bajo esas barras. El minimapa flota sobre la esquina inferior derecha del escenario y puede ocultarse. El grupo de herramientas cede antes que el dock: `--tools-column` es lo que sobra tras un dock completo (264–480 px), y el grupo baja a `compact`/`tight` antes de que el dock pierda el control de estado.
+- **Dock:** barra de 40 px (receta en «Sistema v3 en producción · barras del lienzo»), a 24 px del borde inferior y con al menos 24 px libres frente a los paneles. Se conserva el catálogo completo de creación/hubs/Más, sin scroll: la densidad (`useFitDensity`) suelta texto y el menú queda fuera del recorte. En mapa ocupa su fila, centrado (`--dock-x`) en el espacio a la izquierda de la navegación, que comparte línea de base; si el lienzo libre (ventana menos rail e inspector) baja de unos 1050 px, la navegación sube 8 px encima del dock y el dock toma toda la fila (`--nav-space: 0`, `--nav-lift`). En foco se centra en todo el ancho. Con Phantom o inspector (≤1700 px) el minimapa se oculta. El área táctil de los controles crece a 40/44 px con un `::after` sin cambiar los 32 px pintados.
 
 ### Insignias y paleta · Etapa 3
 
@@ -574,9 +615,9 @@ Pendiente: el nodo orquestador de cada proyecto sigue listándose como una sesi�
 
 ## Notch
 
-`ActivityNotch.jsx` muestra el estado del proyecto junto a integraciones, límites y avisos. Conserva el conteo ante lecturas antiguas o fallidas y añade «desactualizado» con la causa. El texto principal es «Host desconectado», «Recuperando actividad…», el número que necesita al usuario, «En curso» o «Actividad». Abrir el notch muestra la bandeja de pendientes; no resuelve nada. El ámbar distingue atención y el texto acompaña siempre al sprite o a su glifo de respaldo.
+`ActivityNotch.jsx` es el control de estado del dock (receta completa en «Sistema v3 en producción · barras del lienzo»): un botón fantasma con punto de 6 px, número en mono, palabra («te necesita»/«te necesitan», «N en curso», «Cargando…», «Sin conexión», «Todo en orden») y, si cabe, el motivo del primero. Conserva el conteo ante lecturas antiguas o fallidas: un punto hueco tras el número y la causa en el nombre accesible y el `title`. Abrir el notch muestra la bandeja de pendientes; no resuelve nada.
 
-El notch usa texto en `--ink` y una marca ámbar en el punto o glifo, sin anillo ni tinte ámbar de superficie; hover y apertura usan relleno neutro `--fill-2`.
+El color vive solo en el punto (ámbar, lima con latido, hueco sin conexión); el texto queda en `--ink` o `--muted`, sin anillo ni tinte de superficie; hover `--surface-3`, pulsado `--surface-2` y con la bandeja abierta queda en plano gris `--surface-3`.
 
 **Bandeja «Te necesitan» · Etapa 6·5.** Pendientes / En curso / Hoy son un segmento plano sin pozo: activa con `--row-hover` y tinta plena, las demás en `--muted`; el contador de pendientes es solo texto ámbar. Cada `.activity-item` es una fila tonal de radio `--r-row`, transparente en reposo y `--row-hover` al pasar, sin caja ni borde. Las acciones son planas (`--row-hover` al pasar) y la única primaria es marfil `--on`/`--on-ink`, sin `--shadow-key`. «Decide ahora» ya no incluye tareas bloqueadas o fallidas: solo lo que espera una respuesta tuya. «Se atoraron» las agrupa por causa, entre «Decide ahora» y «Cuando puedas», con el total como numeral en `--muted` (no ámbar) y una fila plegada por causa; solo hay una fila abierta en toda la bandeja, y al abrirla muestra el siguiente paso y hasta cinco tareas con «Ver tarea». Oculta las que tienen sucesora o cuyo alcance ya recibió cambios, y no entra en el contador: el contador compartido (pestaña, título y muesca del dock) solo cuenta decisiones.
 
@@ -590,16 +631,16 @@ El notch usa texto en `--ink` y una marca ámbar en el punto o glifo, sin anillo
 - `src/settings.css` sin cambio de recuento: `.st :is(.st-input, .st-select)` pasa de relleno a aro de 1 px (12 %→40 % al enfocar, sin anillo de foco grueso); `.st-btn` secundario plano; Guardar sigue siendo la única primaria.
 - Ramas e Incorporaciones (0 bordes): `.br-filter` es segmento plano (activo `--row-hover`, no marfil); `.br-button`/`.inc-button` planos y `.is-primary` marfil sin `--shadow-key`.
 
-**Presupuesto vigente tras trasladar 6·1–6·6.** Material, isla del compositor, dock, rail, bandeja/centro de mando, acento, foco «luz», contador de contexto y cita ya están integrados. Recuento con `drawnEdges` sobre las hojas actuales: `activity` 2, `branches` 0, `canvas-ui` 7, `chat` 6, `agent-identity` 3, `incorporaciones` 0, `markdown-table` 4, `memory` 4, `menus` 0, `phantom-chat` 0, `plugins` 7, `references` 8, `repository` 9, `research-reader` 1, `sidebar` 1, `settings` 2, `skills` 4, `studio` 5, `styles` 24, `terminal` 1, `tools` 14, `video-log` 4, `video-review` 3; el resto 0. Es exactamente lo que fija `test/design-budget.json`: los deltas de 6·1–6·6 ya están absorbidos y no queda holgura ni delta pendiente. Los tests de tokens verifican el recuento.
+**Presupuesto vigente tras trasladar 6·1–6·6.** Material, isla del compositor, dock, rail, bandeja/centro de mando, acento, foco «luz», contador de contexto y cita ya están integrados. Recuento con `drawnEdges` sobre las hojas actuales (al día con las barras del lienzo, 2026-11-30): `activity` 1, `branches` 0, `canvas-ui` 7, `chat` 6, `agent-identity` 3, `incorporaciones` 0, `markdown-table` 4, `memory` 4, `menus` 0, `phantom-chat` 0, `plugins` 7, `references` 8, `repository` 9, `research-reader` 1, `sidebar` 1, `settings` 2, `skills` 4, `studio` 5, `styles` 24, `terminal` 1, `tools` 13, `video-log` 4, `video-review` 3; el resto 0. Es exactamente lo que fija `test/design-budget.json`: los deltas de 6·1–6·6 ya están absorbidos y no queda holgura ni delta pendiente. Los tests de tokens verifican el recuento.
 
-`activityMood` prioriza `asleep` (host desconectado), `unsure` (fuente no fresca), `grin` (necesita al usuario), `working` (trabajo real) y `calm` (reposo). `PhantomFace` renderiza el rig existente `TitiGhost` en canvas HiDPI, cuerpo `--identity-ink:var(--on)` y render pixelado. El notch del dock recibe la identidad solo en una escena poblada con personaje habilitado: 28×28 px y margen izquierdo de 4 px. En vacío o con «Mostrar Titi» apagado usa `CircleDot`; texto y acciones de actividad permanecen disponibles. El rail no añade otra mascota.
+`activityMood` prioriza `asleep` (host desconectado), `unsure` (fuente no fresca), `grin` (necesita al usuario), `working` (trabajo real) y `calm` (reposo). `PhantomFace` renderiza el rig existente `TitiGhost` en canvas HiDPI, cuerpo `--identity-ink:var(--on)` y render pixelado. El notch del dock recibe la identidad solo en una escena poblada con personaje habilitado: la cara de 16×16 px sustituye al punto de estado (2026-11-30; antes 28×28 px). En vacío o con «Mostrar Titi» apagado usa el punto de 6 px; texto y acciones de actividad permanecen disponibles. El rail no añade otra mascota.
 
 ## Acento · Etapa 6·6
 
 El acento de Apariencia (`--accent`, marfil por defecto) significa «tú y tu acción»; los colores de estado significan «el agente». Por eso nunca comparten papel.
 
 - **Sí:** `--primary: var(--accent)` con `--primary-ink: #141414` (AA ≥ 6,7:1 sobre todos los acentos) en enviar del compositor (`.pc-send`), «Nueva sesión» (`.dock-primary`), `.st-btn.is-primary`, `.button.primary` y primarias de diálogo; hover/pulsado `--primary-hover`/`--primary-press` (mezcla 12 % con blanco/negro). `caret-color: var(--accent)` en compositor, paleta y campos de Configuración; foco, enlaces de prosa y selección.
-- **Nunca:** estados (`--working`, `--attention`, `--danger`, `--success`), superficies, texto de lectura, iconos de herramientas, interruptores y segmentados (marfil `--on`). `test/design-tokens.test.mjs` prohíbe `var(--accent|--primary)` en selectores de estado e interruptor.
+- **Nunca:** estados (`--working`, `--attention`, `--danger`, `--success`), superficies, texto de lectura, iconos de herramientas, interruptores (marfil `--on`) y segmentados (plano `--surface-3`). `test/design-tokens.test.mjs` prohíbe `var(--accent|--primary)` en selectores de estado e interruptor.
 
 ## Movimiento
 

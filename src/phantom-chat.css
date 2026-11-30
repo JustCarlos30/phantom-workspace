@@ -83,8 +83,7 @@
 .pd-tabs button { position: relative; flex: 1; min-width: 0; }
 .app-shell .pd-tabs.control-segmented { display: flex; box-sizing: border-box; margin: 8px var(--gutter) 0; width: auto; }
 .app-shell .pd-tabs.control-segmented > button { display: flex; justify-content: center; gap: 8px; }
-.app-shell .pd-tabs.control-segmented > button[aria-selected="true"] { background: var(--on); color: var(--on-ink); }
-.app-shell .pd-tabs.control-segmented > button[aria-selected="true"]:active { background: var(--on-press); }
+.app-shell .pd-tabs.control-segmented > button[aria-selected="true"] { background: var(--surface-3); color: var(--ink); }
 .pd-tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-tabs button[aria-selected="true"] > svg { color: inherit; }
 .pd-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

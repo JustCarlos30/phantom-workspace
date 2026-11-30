@@ -1,96 +1,6 @@
-/* Sistema v3 · Desplegable propio (sustituye al <select> nativo).
-   Solo tokens; los --ds-* los define tokens.css y aquí llevan respaldo.
-   Se anima color, borde, sombra, opacidad y transform; nunca tamaño ni layout. */
+/* Sistema v3 · página «Desplegable». El componente vive en src/select.css (producción);
+   aquí solo queda lo que la página de la story necesita: campo y demo. */
 
-[data-v3] .ds-select-root { position: relative; display: block; min-width: 0; }
-
-/* ---------- Disparador: misma caja que el Campo de texto ---------- */
-[data-v3] .ds-select-trigger {
-  display: flex; align-items: center; gap: var(--ds-space-2, 8px);
-  width: 100%; height: var(--ds-ctl-h, 32px); padding: 0 var(--ds-ctl-px, 10px);
-  border: 1px solid var(--hairline); border-radius: var(--r-ctl);
-  background: var(--surface-2); color: var(--ink); font: var(--t-body); text-align: left;
-  box-shadow: none; outline: 0; cursor: pointer;
-  transition: border-color var(--ds-dur-2, 180ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1)),
-              box-shadow var(--ds-dur-2, 180ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1));
-}
-[data-v3] .ds-select-root[data-size="sm"] .ds-select-trigger { height: var(--ds-ctl-h-sm, 28px); font: var(--t-support); }
-[data-v3] .ds-select-trigger:hover:not(:disabled) { border-color: var(--ds-edge-hover, color-mix(in srgb, #fff 16%, transparent)); }
-[data-v3] .ds-select-trigger:focus-visible,
-[data-v3] .ds-select-trigger[aria-expanded="true"] {
-  border-color: var(--ds-edge-focus, color-mix(in srgb, var(--accent) 55%, transparent));
-  box-shadow: var(--ds-focus-ring, 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent));
-}
-/* hallazgo 5: el error colorea solo el borde y el punto del mensaje. */
-[data-v3] .ds-select-trigger[aria-invalid="true"] { border-color: color-mix(in srgb, var(--danger) 70%, transparent); }
-[data-v3] .ds-select-trigger[aria-invalid="true"]:is(:focus-visible, [aria-expanded="true"]) {
-  border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
-}
-[data-v3] .ds-select-trigger:disabled { opacity: .45; cursor: not-allowed; }
-
-[data-v3] .ds-select-value { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-[data-v3] .ds-select-placeholder { color: var(--ink-3); }
-[data-v3] .ds-select-icon { flex: none; color: var(--muted); }
-[data-v3] .ds-select-chevron {
-  flex: none; margin-left: auto; color: var(--ink-3);
-  transition: transform var(--ds-dur-2, 180ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1));
-}
-[data-v3] .ds-select-trigger[aria-expanded="true"] .ds-select-chevron { transform: rotate(180deg); }
-
-/* ---------- Menú ---------- */
-[data-v3] .ds-select-menu {
-  position: absolute; left: 0; top: calc(100% + var(--ds-space-1, 4px)); z-index: 20;
-  display: flex; flex-direction: column;
-  min-width: 100%; width: max-content; max-width: 360px; max-height: 280px;
-  padding: var(--ds-space-1, 4px);
-  border: 1px solid var(--hairline); border-radius: var(--r-obj);
-  background: var(--surface); box-shadow: var(--shadow-float); color: var(--ink);
-  animation: ds-select-in var(--ds-dur-2, 180ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1));
-}
-[data-v3] .ds-select-menu[data-placement="top"] { top: auto; bottom: calc(100% + var(--ds-space-1, 4px)); animation-name: ds-select-in-up; }
-@keyframes ds-select-in { from { opacity: 0; transform: translateY(-4px); } }
-@keyframes ds-select-in-up { from { opacity: 0; transform: translateY(4px); } }
-
-[data-v3] .ds-select-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-
-/* Buscador interior: radio concéntrico (menú − padding). */
-[data-v3] .ds-select-search {
-  display: flex; align-items: center; gap: var(--ds-space-2, 8px); flex: none;
-  height: var(--ds-ctl-h-sm, 28px); padding: 0 var(--ds-space-2, 8px); margin-bottom: var(--ds-space-1, 4px);
-  border-bottom: 1px solid var(--hairline); color: var(--ink-3);
-}
-[data-v3] .ds-select-search input {
-  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0;
-  background: transparent; color: var(--ink); font: var(--t-body);
-}
-[data-v3] .ds-select-search input::placeholder { color: var(--ink-3); }
-
-/* ---------- Opciones ---------- */
-[data-v3] .ds-select-option {
-  display: flex; align-items: center; gap: var(--ds-space-2, 8px);
-  height: var(--ds-row-h, 32px); padding: 0 var(--ds-space-2, 8px);
-  border-radius: max(4px, calc(var(--r-obj) - var(--ds-space-1, 4px)));
-  color: var(--muted); font: var(--t-body); white-space: nowrap; cursor: pointer;
-  transition: background-color var(--ds-dur-1, 120ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1)),
-              color var(--ds-dur-1, 120ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1));
-}
-[data-v3] .ds-select-option[data-active] { background: var(--surface-3); color: var(--ink); }
-[data-v3] .ds-select-option[aria-selected="true"] { color: var(--ink); font: var(--t-control); }
-[data-v3] .ds-select-option[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; }
-[data-v3] .ds-select-option[aria-disabled="true"][data-active] { background: transparent; }
-[data-v3] .ds-select-option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-[data-v3] .ds-select-option-hint { flex: none; color: var(--ink-3); font: var(--t-support); }
-/* El hueco del check existe siempre: los hints quedan alineados. */
-[data-v3] .ds-select-check { flex: none; color: var(--ink); visibility: hidden; }
-[data-v3] .ds-select-option[aria-selected="true"] .ds-select-check { visibility: visible; }
-
-[data-v3] .ds-select-group + .ds-select-group {
-  margin-top: var(--ds-space-1, 4px); padding-top: var(--ds-space-1, 4px); border-top: 1px solid var(--hairline);
-}
-[data-v3] .ds-select-group-label { padding: var(--ds-space-1, 4px) var(--ds-space-2, 8px); color: var(--ink-3); font: var(--t-micro); }
-[data-v3] .ds-select-empty { padding: var(--ds-space-2, 8px); color: var(--ink-3); font: var(--t-support); }
-
-/* ---------- Campo: etiqueta → control → mensaje ---------- */
 [data-v3] .ds-select-field { display: flex; flex-direction: column; min-width: 0; }
 [data-v3] .ds-select-label { margin-bottom: var(--ds-field-gap, 6px); color: var(--muted); font: var(--t-support); }
 [data-v3] .ds-select-msg {
@@ -104,8 +14,3 @@
 [data-v3] .ds-select-spec { display: flex; flex-direction: column; gap: var(--ds-space-3, 12px); margin: 0; }
 [data-v3] .ds-select-spec--tall { min-height: 384px; }
 [data-v3] .ds-select-spec figcaption { order: -1; color: var(--ink-3); font: var(--t-micro); }
-
-@media (prefers-reduced-motion: reduce) {
-  [data-v3] :is(.ds-select-trigger, .ds-select-chevron, .ds-select-option) { transition: none; }
-  [data-v3] .ds-select-menu { animation: none; }
-}

@@ -62,7 +62,7 @@ test('canvas usa el host y las coordenadas mundo incluso al mover cámara y view
   assert.deepEqual(await page.evaluate(() => window.fixture.events), [['open', 'n1']]);
 });
 
-test('compacto conserva búsqueda y selección con selector nativo y sin lista horizontal', async t => {
+test('compacto conserva búsqueda y selección con el desplegable y sin lista horizontal', async t => {
   const page = await render({ canvas: true, placement: { width: 420, height: 650 } });
   t.after(() => page.close());
   const panel = await openPanel(page);
@@ -72,16 +72,19 @@ test('compacto conserva búsqueda y selección con selector nativo y sin lista h
   const search = page.getByRole('searchbox', { name: 'Buscar archivos' });
   await search.fill('MATH');
   const select = page.getByRole('combobox', { name: 'Archivo seleccionado' });
-  assert.deepEqual(await select.locator('option:not([disabled])').allTextContents(), ['src/util/math.js']);
-  await select.selectOption('src/util/math.js');
+  await select.click();
+  assert.deepEqual(await page.getByRole('option').allInnerTexts(), ['src/util/math.js']);
+  await page.getByRole('option', { name: 'src/util/math.js' }).click();
   await page.waitForFunction(() => document.querySelector('.tf-path')?.textContent === 'src/util/math.js');
   assert.match(await page.locator('.tf-file-state').innerText(), /sin commit/);
   assert.doesNotMatch(await panel.innerText(), /sin guardar|guardado\s*guardado/);
   await search.fill('ningún-archivo');
-  assert.equal(await select.locator('option:not([disabled])').count(), 0);
+  await select.click();
+  assert.equal(await page.getByRole('option').count(), 0);
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator('.tf-path').innerText(), 'src/util/math.js', 'buscar no cambia el archivo en revisión');
   await search.fill('');
-  assert.equal(await select.inputValue(), 'src/util/math.js');
+  assert.match(await select.innerText(), /src\/util\/math\.js/);
   const overflow = await panel.evaluate(el => ({ width: el.clientWidth, scrollWidth: el.scrollWidth, detail: el.querySelector('.tf-scroll').clientHeight }));
   assert.ok(overflow.scrollWidth <= overflow.width);
   assert.ok(overflow.detail >= 64);

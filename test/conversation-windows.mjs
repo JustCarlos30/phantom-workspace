@@ -242,7 +242,8 @@ process.stdout.write('PTY_FIXTURE_READY\\r\\n');
       await name.press('Control+Shift+Enter');
       assert.equal(await page.locator('.canvas-node.focused').count(), 0, 'editor owns keys, including canvas focus shortcut');
       // Force actual host validation/catalog failure without replacing IPC.
-      await page.getByLabel('Card de Phantom', { exact: true }).selectOption('card_error');
+      await page.getByLabel('Card de Phantom', { exact: true }).click();
+      await page.getByRole('option', { name: 'Card para error sintético' }).click();
       failCatalog = true;
       const editor = panel().locator('.agent-editor');
       const bounds = await editor.boundingBox();
@@ -253,7 +254,7 @@ process.stdout.write('PTY_FIXTURE_READY\\r\\n');
       await page.getByRole('button', { name: 'Guardar identidad', exact: true }).click();
       await editor.getByRole('alert').waitFor();
       assert.equal(await name.inputValue(), `Borrador ${label}`);
-      assert.equal(await page.getByLabel('Card de Phantom', { exact: true }).inputValue(), 'card_error');
+      assert.match(await page.getByLabel('Card de Phantom', { exact: true }).innerText(), /Card para error sintético/);
       assert((await editor.getByRole('alert').innerText()).includes('Fallo sintético de guardado'));
       assert.deepEqual((await workspace()).camera, camera); assert.equal(writes.length, count);
       await page.screenshot({ path: path.join(temp, `editor-${label}.png`) });
