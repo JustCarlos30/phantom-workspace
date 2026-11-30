@@ -2,11 +2,11 @@
 name: Phantom Workspace
 description: Negro profundo, aro único, sesión por dentro y dictado en el campo; etapas 1–5 del sistema visual v2.
 colors:
-  accent: "#f2f0eb"
+  accent: "#ededed"
   accent-soft: "color-mix(in srgb, var(--accent) 17%, transparent)"
   action: "#c6f135"
-  bg: "#020203"
-  surface: "#0b0b0c"
+  bg: "#0a0a0a"
+  surface: "#141414"
   surface-2: "color-mix(in srgb, var(--surface), #fff 4%)"
   surface-3: "color-mix(in srgb, var(--surface), #fff 9%)"
   menu: "var(--surface)"
@@ -21,10 +21,10 @@ colors:
   selected-edge-top: "color-mix(in srgb, #fff 36%, transparent)"
   selected-edge-bottom: "color-mix(in srgb, #fff 10%, transparent)"
   menu-edge: "color-mix(in srgb, #fff 13%, transparent)"
-  ink: "#f2f0eb"
-  muted: "#a8a6a0"
-  ink-3: "#8b8983"
-  hairline: "color-mix(in srgb, #fff 10%, transparent)"
+  ink: "#ededed"
+  muted: "#a1a1a1"
+  ink-3: "#909090"
+  hairline: "color-mix(in srgb, #fff 8%, transparent)"
   fill: "color-mix(in srgb, #fff 5%, transparent)"
   fill-2: "color-mix(in srgb, #fff 9%, transparent)"
   fill-3: "color-mix(in srgb, #fff 14%, transparent)"
@@ -33,11 +33,11 @@ colors:
   glass-thick: "var(--surface)"
   glass-filter: "none"
   glass-sheen: "var(--object-fill)"
-  ink-on-glass: "#a8a6a0"
-  on: "#ece6d8"
-  on-ink: "#141414"
-  on-hover: "#f6f1e6"
-  on-press: "#d6d0c2"
+  ink-on-glass: "#a1a1a1"
+  on: "#ededed"
+  on-ink: "#0a0a0a"
+  on-hover: "#ffffff"
+  on-press: "#d4d4d4"
   control-fill: "#ffffff14"
   control-hover: "#ffffff1f"
   control-press: "#ffffff0a"
@@ -50,12 +50,13 @@ colors:
   badge-attention: "#b5872f"
   workplane: "var(--surface)"
   workplane-wash: "var(--object-fill)"
-  well: "#040405"
+  well: "#0f0f0f"
   well-raised: "var(--surface)"
   well-terminal: "var(--well)"
   rail: "var(--surface)"
   terminal-bg: "var(--well)"
-  terminal-ink: "#e1dfda"
+  terminal-ink: "#ededed"
+  prose-ink: "#ededed"
   primary-ink: "#141414"
   note: "var(--surface-2)"
   danger: "#f27670"
@@ -67,20 +68,23 @@ colors:
   mission-bg: "var(--fill-2)"
   mission-ink: "var(--muted)"
 typography:
-  sans: '"Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
-  display: "600 24px/30px var(--sans)"
-  title: "600 15px/20px var(--sans)"
-  headline: "600 14px/22px var(--sans)"
-  body: "400 14px/20px var(--sans)"
-  control: "500 14px/20px var(--sans)"
+  sans: '"Geist", "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+  mono: '"Geist Mono", "Monaspace Neon", "GeistMono Nerd Font", "JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", "Liberation Mono", monospace'
+  display: "600 20px/28px var(--sans)"
+  title: "600 14px/20px var(--sans)"
+  headline: "600 13px/20px var(--sans)"
+  body: "400 13px/20px var(--sans)"
+  control: "500 13px/20px var(--sans)"
   support: "400 12px/16px var(--sans)"
-  micro: "500 12px/16px var(--sans)"
+  micro: "500 11px/16px var(--sans)"
+  code: "400 12px/18px var(--mono)"
 rounded:
   mark: "4px"
-  ctl: "12px"
-  row: "12px"
-  obj: "24px"
-  isle: "24px"
+  ctl: "6px"
+  row: "6px"
+  obj: "10px"
+  isle: "10px"
+  group: "max(4px, calc(var(--r-obj) - var(--box-pad)))"
   pill: "999px"
 spacing:
   compact: "4px"
@@ -153,6 +157,19 @@ Este documento describe las etapas 1–5 de [docs/design-v2.md](docs/design-v2.m
 
 ## Reglas
 
+### Sistema v3 en producción · fundamentos (2026-11-30)
+
+Decisión de Carlos del 2026-11-30: el v3 manda en producción. Fuente de verdad de los valores: `design-system/v3/tokens.css` y [docs/design-system-v3.md](docs/design-system-v3.md).
+
+- **Superficies.** Lienzo `--bg #0a0a0a`, pozo `--well #0f0f0f` (también `--well-terminal` y `--terminal-bg`), objeto `--surface #141414`. `--surface-2` y `--surface-3` siguen siendo tintes del objeto (blanco 4 % y 9 %, ≈ `#1d1d1d` y `#292929`).
+- **Tinta neutra.** `--ink #ededed`, `--muted #a1a1a1`, `--ink-3 #909090` (el `#8f8f8f` del portal da 4,49:1 sobre `--surface-3`; se sube un paso para AA), `--terminal-ink` y `--prose-ink #ededed`.
+- **Primario y acento.** `--on #ededed`, `--on-ink #0a0a0a`, `--on-hover #ffffff`, `--on-press #d4d4d4`. `--accent` de CSS por defecto `#ededed`; los acentos guardados (Azul, Naranja, Verde, Rojo, Marfil) no cambian. El acento solo marca foco de teclado, aro del objeto seleccionado y marca.
+- **Borde y radios.** `--hairline` blanco 8 %. `--r-mark 4px`, `--r-ctl`/`--r-row 6px`, `--r-obj`/`--r-isle 10px`; `--r-group: max(4px, calc(var(--r-obj) - var(--box-pad)))` porque el padding (12 px) supera al radio.
+- **Dos sombras.** Reposo sin sombra (`--shadow-rest`, `--shadow-workplane-rest: none`); lo flotante (menús, popovers, paleta, panel seleccionado o arrastrado) usa `--shadow-chrome: 0 8px 24px rgb(0 0 0 / .32)` mediante `--shadow-float` y `--shadow-workplane-lift`. Dock, navegación y rail descansan sin sombra.
+- **Texto y fuentes.** Display 20/28·600, Título 14/20·600, Headline 13/20·600, Lectura 13/20·400, Control 13/20·500, Apoyo 12/16·400, Micro 11/16·500, Código 12/18·400 mono. Geist y Geist Mono locales (`assets/fonts`, `@font-face` en `src/studio.css`) encabezan `--sans` y `--mono`; xterm conserva su `fontFamily`.
+- **No cambia.** `--working` lima, `--attention`, `--danger`, `--success` y la regla de atención N1–N3.
+- **Qué se conserva de «Cromo plano, material y lienzo».** La estructura: un solo sitio para los planos (`canvas-ui.css`), tintes con `color-mix`, aliases de sombra declarados una vez en `:root`, radios concéntricos, sin blur y sin cajas dentro de cajas. **Se deroga:** los hex `#020203`/`#040405`/`#0b0b0c`, la tinta y el primario marfil, los radios 12/24, la sombra única en reposo e Inter como primera familia.
+
 ### Atención y escala (2026-11-27)
 
 Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la interfaz aguanta sus límites (25 proyectos, 25+ sesiones, 90+ pendientes, 30 tareas). Material opaco, sin blur ni `backdrop-filter`.
@@ -171,9 +188,9 @@ Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la
 Aprobado por Carlos el 2026-11-27 (fases 3 a 5). Dirección «opaco estructurado»: sin blur ni `backdrop-filter`. Tres capas: lienzo, objeto opaco y una sola capa flotante de control.
 
 - **Un fondo por grupo de controles.** Los controles agrupados comparten un único fondo; nada de cajas dentro de cajas. Los iconos no llevan relleno en reposo: el relleno aparece solo en hover, pulsado o activo.
-- **Radios concéntricos.** Radio del hijo = radio del padre − su padding (p. ej. `--r-group: calc(var(--r-obj) - var(--box-pad))`).
-- **Tres negros y objeto plano.** Lienzo `#020203`, pozo `#040405`, objeto `#0b0b0c`; los interiores son tintes del objeto con `color-mix` (blanco 4 % y 9 %). Sin degradado vertical ni brillo por objeto. Se conservan el aro de 1 px y la sombra de contacto.
-- **Una sombra.** `--shadow-chrome` es el único valor; `--shadow-rest`, `--shadow-float` y las elevaciones de trabajo son aliases declarados una sola vez en `:root`.
+- **Radios concéntricos.** Radio del hijo = radio del padre − su padding, con suelo de 4 px (`--r-group: max(4px, calc(var(--r-obj) - var(--box-pad)))`).
+- **Tres planos y objeto plano.** Lienzo, pozo y objeto (valores v3 en la sección de 2026-11-30); los interiores son tintes del objeto con `color-mix` (blanco 4 % y 9 %). Sin degradado vertical ni brillo por objeto. Se conserva el aro de 1 px.
+- **Sombras por alias.** `--shadow-chrome` es el único valor de sombra (flotante); `--shadow-rest`, `--shadow-float` y las elevaciones de trabajo son aliases declarados una sola vez en `:root` (reposo `none`).
 - **Lienzo.** Nivel de detalle intermedio para que el cromo del nodo siga legible a zoom bajo, e indicadores en el borde de la vista que señalan lo bloqueante fuera de pantalla. Los implementan otros encargos de esta misma card.
 
 ### Paleta negra y menús (2026-11-16)

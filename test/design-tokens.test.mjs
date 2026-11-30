@@ -55,7 +55,8 @@ const tokenColor = (name, depth = 0) => {
 const relativeLuminance = values => values.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
   .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
 const hexOf = values => `#${values.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
-const BLACKS = { bg: '#020203', well: '#040405', surface: '#0b0b0c' };
+// Sistema v3 (DESIGN.md, 2026-11-30): canvas, well and object planes.
+const BLACKS = { bg: '#0a0a0a', well: '#0f0f0f', surface: '#141414' };
 
 test('radii come from the three shapes', () => {
   const allowed = /^(var\(--r-(mark|ctl|row|group|obj|isle|pill)\)|var\(--voice-bar-radius\)|0|50%|inherit|\d*\.?\d+em|calc\(var\(--r-(mark|ctl|obj|isle)\) (- 1px|\* var\(--ov(, 1)?\))\))$/;
@@ -66,8 +67,11 @@ test('radii come from the three shapes', () => {
         if (!allowed.test(part)) bad.push(`${name}: border-radius ${value}`);
   assert.deepEqual(bad, [], 'Use --r-ctl (control), --r-obj (object) or --r-isle (island); --r-mark and --r-pill for marks and chips.');
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  for (const name of ['obj', 'isle']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '24px');
-  for (const name of ['ctl', 'row']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '12px');
+  for (const name of ['obj', 'isle']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '10px');
+  for (const name of ['ctl', 'row']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '6px');
+  assert.equal(rootDeclarations(canvas, '--r-mark')[0], '4px');
+  // Concentric interior radius never goes negative: --r-obj (10px) is smaller than --box-pad (12px).
+  assert.equal(rootDeclarations(canvas, '--r-group')[0], 'max(4px, calc(var(--r-obj) - var(--box-pad)))');
 });
 
 test('shadows use chrome or matte workplane elevations, or a state ring', () => {
@@ -85,10 +89,10 @@ test('shadows use chrome or matte workplane elevations, or a state ring', () => 
   const contacts = [...settings.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => declarations(body, 'box-shadow').includes('inset 0 1px 0 #ffffff14'));
   assert.deepEqual(contacts.map(([, selector]) => selector.trim()), ['.st-slider'], 'Only the approved slider has inner contact');
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  assert.equal(rootDeclarations(canvas, '--shadow-chrome')[0], '0 1px 2px #000, 0 16px 32px -16px #000');
-  for (const name of ['rest', 'float', 'workplane-rest', 'workplane-lift'])
+  assert.equal(rootDeclarations(canvas, '--shadow-chrome')[0], '0 8px 24px rgb(0 0 0 / .32)');
+  for (const name of ['float', 'workplane-lift'])
     assert.equal(rootDeclarations(canvas, `--shadow-${name}`)[0], 'var(--shadow-chrome)');
-  for (const name of ['key', 'well', 'rim']) assert.equal(rootDeclarations(canvas, `--shadow-${name}`)[0], 'none');
+  for (const name of ['rest', 'workplane-rest', 'key', 'well', 'rim']) assert.equal(rootDeclarations(canvas, `--shadow-${name}`)[0], 'none');
   for (const name of ['canvas-ui', 'menus']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
     const ring = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, , body]) => /mask-composite:\s*exclude/.test(body));
@@ -146,9 +150,22 @@ export { drawnEdges, sheets };
 
 test('approved type roles use local families and three weights', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
-  for (const [role, value] of Object.entries({ display: '600 24px/30px', title: '600 15px/20px', headline: '600 14px/22px', body: '400 14px/20px', control: '500 14px/20px', support: '400 12px/16px', micro: '500 12px/16px' })) {
+  for (const [role, value] of Object.entries({ display: '600 20px/28px', title: '600 14px/20px', headline: '600 13px/20px', body: '400 13px/20px', control: '500 13px/20px', support: '400 12px/16px', micro: '500 11px/16px' })) {
     assert.equal(rootDeclarations(canvas, `--t-${role}`)[0], `${value} var(--sans)`);
   }
+  assert.equal(rootDeclarations(canvas, '--t-code')[0], '400 12px/18px var(--mono)');
+  // Geist and Geist Mono are bundled locally and lead each stack; the rest stays as fallback.
+  const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
+  const faces = [...studio.matchAll(/@font-face\s*\{([^}]+)\}/g)].map(match => match[1]);
+  for (const [family, file] of [['Geist', 'Geist-Variable.woff2'], ['Geist Mono', 'GeistMono-Variable.woff2']]) {
+    const face = faces.find(body => declarations(body, 'font-family')[0] === `"${family}"`);
+    assert.ok(face, `@font-face ${family}`);
+    assert.match(face, new RegExp(`url\\('\\.\\./assets/fonts/${file}'\\)`));
+    assert.equal(declarations(face, 'font-weight')[0], '100 900');
+    assert.equal(declarations(face, 'font-display')[0], 'swap');
+  }
+  assert.match(rootDeclarations(studio, '--sans')[0], /^"Geist", .+sans-serif$/);
+  assert.match(rootDeclarations(sheets.find(sheet => sheet.name === 'src/terminal.css').css, '--mono')[0], /^"Geist Mono", .+monospace$/);
   for (const { name, css } of sheets) assert.doesNotMatch(css, /@import\s+url\([^)]*https?:|@font-face[^}]*https?:/i, name);
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
   assert.match(sidebar, /\.rail-session-status\s*\{[^}]*flex-shrink: 0;[^}]*white-space: nowrap/);
@@ -158,7 +175,7 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
   const source = readFileSync(path.join(root, 'src/components/SidebarPanels.jsx'), 'utf8');
-  for (const [name, value] of Object.entries({ bg: '#020203', surface: '#0b0b0c', 'surface-2': 'color-mix(in srgb, var(--surface), #fff 4%)', 'surface-3': 'color-mix(in srgb, var(--surface), #fff 9%)', 'glyph-primary': '18px', 'glyph-secondary': '16px', 'glyph-stroke': '1.75', target: '40px', 'row-simple': '44px', 'row-detail': '56px', 'rail-width': '272px', 'badge-size': '32px', gutter: '12px', 'rail-group-inset': '20px', 'rail-gap': '8px', 'row-selected': 'var(--surface-3)' })) {
+  for (const [name, value] of Object.entries({ bg: BLACKS.bg, surface: BLACKS.surface, 'surface-2': 'color-mix(in srgb, var(--surface), #fff 4%)', 'surface-3': 'color-mix(in srgb, var(--surface), #fff 9%)', 'glyph-primary': '18px', 'glyph-secondary': '16px', 'glyph-stroke': '1.75', target: '40px', 'row-simple': '44px', 'row-detail': '56px', 'rail-width': '272px', 'badge-size': '32px', gutter: '12px', 'rail-group-inset': '20px', 'rail-gap': '8px', 'row-selected': 'var(--surface-3)' })) {
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
   }
   assert.doesNotMatch(rootDeclarations(canvas, '--glass-tint')[0], /--accent/);
@@ -195,7 +212,7 @@ test('E3 controls share flat levels, a single segmented recipe and tonal row fee
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const shell = sheets.find(sheet => sheet.name === 'src/shell.css').css;
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
-  for (const [name, value] of Object.entries({ on: '#ece6d8', 'on-hover': '#f6f1e6', 'on-press': '#d6d0c2', 'control-size': '36px', 'dock-control-size': '40px', 'control-fill': '#ffffff14', 'control-hover': '#ffffff1f', 'control-press': '#ffffff0a', 'seg-height': '36px', 'seg-pad': '4px', 'seg-gap': '4px', 'row-hover': '#ffffff0a', 'row-press': '#00000040', 'row-air': '2px', 'row-selected-hover': 'color-mix(in srgb, var(--row-selected), #fff 4%)', 'row-selected-press': 'color-mix(in srgb, var(--row-selected), #000 25%)', 'dur-fast': '120ms', 'dock-h': '64px', 'dock-clearance': '24px', 'dock-pad': '12px', 'dock-gap': '12px', 'focus-width': '2px', 'focus-offset': '2px', divider: '#ffffff12' }))
+  for (const [name, value] of Object.entries({ on: '#ededed', 'on-hover': '#ffffff', 'on-press': '#d4d4d4', hairline: 'color-mix(in srgb, #fff 8%, transparent)', 'control-size': '36px', 'dock-control-size': '40px', 'control-fill': '#ffffff14', 'control-hover': '#ffffff1f', 'control-press': '#ffffff0a', 'seg-height': '36px', 'seg-pad': '4px', 'seg-gap': '4px', 'row-hover': '#ffffff0a', 'row-press': '#00000040', 'row-air': '2px', 'row-selected-hover': 'color-mix(in srgb, var(--row-selected), #fff 4%)', 'row-selected-press': 'color-mix(in srgb, var(--row-selected), #000 25%)', 'dur-fast': '120ms', 'dock-h': '64px', 'dock-clearance': '24px', 'dock-pad': '12px', 'dock-gap': '12px', 'focus-width': '2px', 'focus-offset': '2px', divider: '#ffffff12' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
   assert.match(shell, /\.control-segmented\s*\{[^}]*height: var\(--seg-height\); padding: var\(--seg-pad\); gap: var\(--seg-gap\); border: 0; border-radius: var\(--r-pill\); background: var\(--control-fill\)/);
   assert.match(shell, /\.control-segmented > button\s*\{[^}]*height: calc\(var\(--seg-height\) - 2 \* var\(--seg-pad\)\)/);
@@ -231,8 +248,8 @@ test('object chrome is one flat plane with one ring and accessible opaque materi
   assert.equal(declarations(tokens, '--glass-sheen')[0], 'var(--object-fill)');
   for (const [name, value] of Object.entries({ 'object-top': 'var(--surface)', 'object-bottom': 'var(--surface)', 'object-sheen': 'none', 'object-fill': 'var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))', 'object-ring-width': '1px', 'object-edge-top': 'color-mix(in srgb, #fff 26%, transparent)', 'object-edge-bottom': 'color-mix(in srgb, #fff 7%, transparent)', 'object-ring': 'linear-gradient(var(--object-edge-top), var(--object-edge-bottom))', 'selected-edge-top': 'color-mix(in srgb, #fff 36%, transparent)', 'selected-edge-bottom': 'color-mix(in srgb, #fff 10%, transparent)' }))
     assert.equal(declarations(tokens, `--${name}`)[0], value);
-  assert.equal(declarations(tokens, '--on')[0], '#ece6d8');
-  assert.equal(declarations(tokens, '--on-ink')[0], '#141414');
+  assert.equal(declarations(tokens, '--on')[0], '#ededed');
+  assert.equal(declarations(tokens, '--on-ink')[0], '#0a0a0a');
   const chrome = declarations(tokens, '--shadow-chrome')[0];
   assert.doesNotMatch(chrome, /\binset\b/);
   assert.equal(declarations(tokens, '--ease-spring')[0], 'var(--ease-settle)');
@@ -273,14 +290,16 @@ test('workplane elevation aliases share object contact and the canvas exposes en
   const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
   const plane = canvas.match(/\.canvas \.canvas-node\[data-type="terminal"\]\s*\{([^}]+)\}/)?.[1];
   assert.ok(plane);
-  // One shadow: every elevation alias is declared once, at :root, as --shadow-chrome.
+  // Two shadows: rest is none, floating is --shadow-chrome; every alias is declared once, at :root.
   assert.doesNotMatch(plane, /--shadow-(?:rest|float)\s*:/);
   assert.match(plane, /box-shadow:\s*var\(--shadow-workplane-rest\)/);
-  for (const name of ['rest', 'float', 'workplane-rest', 'workplane-lift']) {
-    assert.deepEqual(declarations(canvas, `--shadow-${name}`), ['var(--shadow-chrome)'], `--shadow-${name} has a single declaration`);
+  for (const [name, value] of Object.entries({ rest: 'none', 'workplane-rest': 'none', float: 'var(--shadow-chrome)', 'workplane-lift': 'var(--shadow-chrome)' })) {
+    assert.deepEqual(declarations(canvas, `--shadow-${name}`), [value], `--shadow-${name} has a single declaration`);
     assert.deepEqual(declarations(studio, `--shadow-${name}`), [], `studio.css does not redeclare --shadow-${name}`);
   }
-  assert.equal(declarations(canvas, '--shadow-chrome').length, 1, '--shadow-chrome is the only shadow value');
+  assert.equal(declarations(canvas, '--shadow-chrome').length, 1, '--shadow-chrome is the only floating shadow value');
+  // Resting chrome (dock, navigation) carries no shadow.
+  assert.match(studio, /\.dock-main, \.canvas-navigation\s*\{[^}]*box-shadow: var\(--shadow-rest\)/);
   assert.match(plane, /filter:\s*none/);
   assert.match(plane, /backdrop-filter:\s*none/);
   assert.doesNotMatch(canvas, /brightness\(\.7\)|saturate\(\.72\)/);
@@ -351,7 +370,7 @@ test('workplanes and wells are opaque without blur and composer height never ani
   const tokens = canvas.match(/:root\s*\{([^}]+)\}/)[1];
   assert.equal(declarations(tokens, '--workplane')[0], 'var(--surface)');
   assert.equal(declarations(tokens, '--workplane-wash')[0], 'var(--object-fill)');
-  for (const [token, value] of Object.entries({ well: '#040405', 'well-raised': 'var(--surface)', 'well-terminal': 'var(--well)', 'terminal-bg': 'var(--well)' })) {
+  for (const [token, value] of Object.entries({ well: BLACKS.well, 'well-raised': 'var(--surface)', 'well-terminal': 'var(--well)', 'terminal-bg': 'var(--well)' })) {
     assert.deepEqual(declarations(canvas, `--${token}`), [value], `--${token} is declared once and stays opaque in every preference`);
   }
   assert.match(canvas, /\.canvas \.canvas-node\[data-type="terminal"\]\s*\{[^}]*background-color:\s*var\(--workplane\);[^}]*background-image:\s*var\(--workplane-wash\)/);
@@ -382,7 +401,7 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
   const source = ['src/components/ChatCard.jsx', 'src/components/chat/ChatPermissions.jsx', 'src/components/chat/ChatPickers.jsx', 'src/components/chat/ChatTools.jsx'].map(file => readFileSync(path.join(root, file), 'utf8')).join('\n');
-  for (const [name, value] of Object.entries({ 'session-row-height': '64px', 'choice-col': '20px', 'radio-dot': '8px', 'activity-row-height': '40px', 'activity-row-py': '8px', 'progress-height': '4px', 'progress-track': '#2c2c2d', 'quote-width': '2px', 'quote-inset': '12px', 'quote-gap': '8px', 'composer-field-min': '40px', 'composer-gap': '12px', 'prose-ink': '#d9d6cf', 't-code': '400 12px/16px var(--mono)' }))
+  for (const [name, value] of Object.entries({ 'session-row-height': '64px', 'choice-col': '20px', 'radio-dot': '8px', 'activity-row-height': '40px', 'activity-row-py': '8px', 'progress-height': '4px', 'progress-track': '#2c2c2d', 'quote-width': '2px', 'quote-inset': '12px', 'quote-gap': '8px', 'composer-field-min': '40px', 'composer-gap': '12px', 'prose-ink': '#ededed', 't-code': '400 12px/18px var(--mono)' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
   assert.match(source, /AGENT_MODES\.filter\(mode => enabled\.includes\(mode.id\)\)/);
   assert.equal(rootDeclarations(canvas, '--panel-header-session')[0], '56px');
@@ -536,8 +555,8 @@ test('deep black planes step up in order and menus share the object material', (
   const level = name => Math.round(tokenColor(name)[0] * 255);
   const ladder = ['bg', 'terminal-bg', 'surface', 'surface-2', 'surface-3'].map(name => relativeLuminance(tokenColor(name)));
   assert.deepEqual(ladder, [...ladder].sort((a, b) => a - b), 'Planes must step from the black canvas upwards.');
-  assert.ok(level('bg') <= 8, 'The canvas stays black.');
-  assert.ok(level('surface-3') <= 36, 'No plane rises into grey.');
+  assert.ok(level('bg') <= 10, 'The canvas stays near black.');
+  assert.ok(level('surface-3') <= 42, 'No plane rises into mid grey.');
   assert.match(menus, /background-color: var\(--menu\)/);
   // canvas-ui.css is the single source of truth; studio.css inherits the planes.
   for (const name of ['bg', 'well', 'surface', 'surface-2', 'surface-3', 'terminal-bg', 'well-terminal']) {
@@ -603,7 +622,7 @@ test('stable badge palette is defined, rail uses state and active switches stay 
 test('E4 settings use flat groups, inset dividers and borderless aligned controls', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const css = sheets.find(sheet => sheet.name === 'src/settings.css').css;
-  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'calc(var(--r-obj) - var(--box-pad))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '44px', 'settings-switch-height': '26px', 'settings-switch-thumb': '20px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
+  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'max(4px, calc(var(--r-obj) - var(--box-pad)))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '44px', 'settings-switch-height': '26px', 'settings-switch-thumb': '20px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
   assert.match(css, /\.inspector-host\.settings-sheet\s*\{[^}]*inset: var\(--gutter\) var\(--gutter\) var\(--gutter\) auto;[^}]*width: min\(var\(--inspector-width\)/);
   assert.match(css, /\.st-list\s*\{[^}]*border: 0; border-radius: var\(--r-group\); background: var\(--interior-flat\); box-shadow: none/);
@@ -677,12 +696,14 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
   assert.match(canvas, /\.canvas-node\[data-panel-state="attention"\]::before\s*\{\s*background: var\(--attention-ring\)/);
 });
 
-test('ivory fallback agrees across CSS, preferences and terminal without losing saved accents or ANSI', () => {
+test('neutral CSS fallback agrees between CSS and terminal without losing saved accents or ANSI', () => {
   const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
-  for (const [name, color] of Object.entries({ attention: '#f5c04a', success: '#65ba83', working: '#c6f135', action: '#c6f135', danger: '#f27670', accent: '#f2f0eb' })) {
+  for (const [name, color] of Object.entries({ attention: '#f5c04a', success: '#65ba83', working: '#c6f135', action: '#c6f135', danger: '#f27670', accent: '#ededed' })) {
     assert.equal(rootDeclarations(studio, `--${name}`)[0], color);
   }
+  // Saved preferences keep their key and hex: Marfil stays #f2f0eb and remains the preference default.
   assert.equal(defaults.accent, 'ivory');
+  assert.deepEqual(ACCENTS.map(([key, , color]) => [key, color]), [['blue', '#5b9cff'], ['orange', '#f3a45b'], ['green', '#65ba83'], ['red', '#f27670'], ['ivory', '#f2f0eb']]);
   for (const value of [undefined, null, '', 'missing']) {
     assert.equal(accentColor(value), '#f2f0eb');
     assert.equal(normalizeAppearance({ accent: value }).accent, 'ivory');
@@ -694,13 +715,13 @@ test('ivory fallback agrees across CSS, preferences and terminal without losing 
   const body = source.match(/function phantomTheme\(\) \{([\s\S]*?)\n\}/)[1];
   const theme = tokens => Function('getComputedStyle', 'document', body)(() => ({ getPropertyValue: name => tokens[name] || '' }), { documentElement: {} });
   const fallback = theme({});
-  assert.equal(fallback.cursor, '#f2f0eb');
-  assert.equal(fallback.background, '#040405');
+  assert.equal(fallback.cursor, rootDeclarations(studio, '--accent')[0]);
+  assert.equal(fallback.background, BLACKS.well);
   // --terminal-bg aliases the well, so getComputedStyle hands xterm the same hex.
   assert.equal(rawToken('terminal-bg'), 'var(--well)');
   assert.equal(fallback.background, hexOf(tokenColor('terminal-bg')));
   assert.equal(fallback.foreground, rootDeclarations(studio, '--terminal-ink')[0]);
-  assert.equal(fallback.selectionBackground, '#f2f0eb4d');
+  assert.equal(fallback.selectionBackground, '#ededed4d');
   const personal = theme({ '--accent': '#f27670', '--terminal-bg': '#151515', '--terminal-ink': '#f2f0eb' });
   assert.equal(personal.cursor, '#f27670');
   assert.equal(personal.background, '#151515');

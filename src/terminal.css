@@ -2,7 +2,7 @@
    One quiet identity row, a full-bleed output well, a slim footer. Who answers
    (Claude · OpenCode · Terminal) is a segmented control with neutral chrome. */
 :root {
-  --mono: "Monaspace Neon", "GeistMono Nerd Font", "JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --mono: "Geist Mono", "Monaspace Neon", "GeistMono Nerd Font", "JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", "Liberation Mono", monospace;
   --pt-working: var(--working);
   --pt-blocked: var(--attention);
   --pt-review: var(--success);
