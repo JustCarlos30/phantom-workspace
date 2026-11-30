@@ -100,6 +100,20 @@ test('avisos: con hijos abiertos no hay aviso stalled; al cerrarse vuelve el umb
   h.watch.stop();
 });
 
+test('avisos: respuesta larga del modelo no sale como stalled; tras 3x sale long-reply una vez', async () => {
+  const events = [ev(0, 'run.started'), ev(1, 'task.running'), ev(2, 'model.requested')];
+  const h = harness(now => summarizeRunHealth(events, now));
+  h.watch.track(target);
+  h.at(NOTICE_STALL_MS * 2); await h.watch.tick();
+  assert.equal(h.sent.length, 0);
+  h.at(NOTICE_STALL_MS * 3 + 5_000); await h.watch.tick();
+  assert.deepEqual(h.sent.map(s => s.kind), ['long-reply']);
+  assert.ok(h.sent[0].message.startsWith(NOTICE_HEAD) && h.sent[0].message.includes('esperando una respuesta larga del modelo; no es un atasco confirmado'));
+  h.at(NOTICE_STALL_MS * 4); await h.watch.tick();
+  assert.equal(h.sent.length, 1);
+  h.watch.stop();
+});
+
 test('aviso de presupuesto ampliado: cabecera, qué y a cuánto, y relanzar', () => {
   const tokens = amendNotice('task_1', { action: 'amend', expanded: 'tokens', maxTokens: 1350000 });
   assert.ok(tokens.startsWith(NOTICE_HEAD)); assert.match(tokens, /tokens a 1350000/); assert.match(tokens, /agent\.mjs run task_1/);

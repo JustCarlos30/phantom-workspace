@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { phantomRunIds, summarizePhantomRun, summarizePhantomActivity, turnRunIds, linkedRunBadge, phantomCallKind, phantomCallSummary, PHANTOM_CALL_LABEL } from './phantom-run-link.mjs';
+import { phantomRunIds, summarizePhantomRun, summarizePhantomActivity, turnRunIds, linkedRunBadge, phantomCallKind, phantomCallSummary, foreignTaskOf, PHANTOM_CALL_LABEL } from './phantom-run-link.mjs';
 
 const id = 'task_12345678-1234-1234-1234-123456789abc';
 const card = 'card_abcdef12-1234-1234-1234-123456789abc';
@@ -27,6 +27,14 @@ test('phantomCallSummary devuelve vacío si no es una llamada Phantom', () => {
   assert.equal(phantomCallSummary(shell('ls -la')), '');
   assert.equal(phantomCallSummary({ type: 'text', text: 'hola' }), '');
   assert.equal(phantomCallSummary(undefined), '');
+});
+
+test('foreignTaskOf reconoce una tarea de otro proyecto con o sin nombre', () => {
+  assert.deepEqual(foreignTaskOf(new Error('Phantom task belongs to another workspace: Mi App')), { project: 'Mi App' });
+  assert.deepEqual(foreignTaskOf("Error invoking remote method 'host': Error: Phantom task belongs to another workspace: Mi App"), { project: 'Mi App' });
+  assert.deepEqual(foreignTaskOf({ message: 'Phantom task belongs to another workspace' }), { project: null });
+  assert.equal(foreignTaskOf(new Error('No disponible')), null);
+  assert.equal(foreignTaskOf(undefined), null);
 });
 
 test('turnRunIds une ids sin duplicar y conserva el orden', () => {

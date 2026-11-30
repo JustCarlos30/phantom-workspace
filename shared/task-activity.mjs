@@ -41,6 +41,7 @@ export const TYPE_TABLE = Object.freeze({
   'recovery.reconciled': Object.freeze({ activityOnly: true }),
   'git.committed': Object.freeze({ activityOnly: true }),
   'integration.publication_intended': Object.freeze({ activityOnly: true }),
+  'model.requested': Object.freeze({ activityOnly: true, awaiting: 'model' }),
 });
 
 /** Tipos que solo cuentan como actividad (no cambian estado ni fase). */
@@ -92,7 +93,7 @@ export function createTaskProjection() {
 
     if (spec.activityOnly) {
       stats.activityOnly += 1;
-      out.activity.push(ref);
+      out.activity.push(spec.awaiting ? { ...ref, awaiting: spec.awaiting } : ref);
       return out;
     }
 

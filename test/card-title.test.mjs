@@ -29,6 +29,15 @@ test('handles absent goals and a generic heading alone', () => {
   for (const goal of [null, undefined, '', '\n \n', '## Título']) assert.equal(cardTitleOf(goal), '');
 });
 
+test('salta encabezados genéricos en mayúsculas solo al inicio', () => {
+  assert.equal(cardTitleOf('CONTEXTO. El chat falla. OBJETIVO. Arreglarlo.'), 'El chat falla. OBJETIVO. Arreglarlo.');
+  assert.equal(cardTitleOf('OBJETIVO:\nCONTEXTO:\nArreglar el login.\nLuego docs'), 'Arreglar el login. Luego docs');
+  assert.equal(cardTitleOf('## CONTEXTO. Algo'), 'Algo');
+  assert.equal(cardTitleOf('CONTEXTO.'), 'CONTEXTO.');
+  assert.equal(cardTitleOf('BUG: algo'), 'BUG: algo');
+  assert.equal(cardTitleOf('Contexto. X'), 'Contexto. X');
+});
+
 test('flattens control characters and spaces and limits to 512 characters', () => {
   assert.equal(cardTitleOf(' BUG\tvisual:\u0000 algo\n con   detalle '), 'BUG visual: algo con detalle');
   assert.equal(cardTitleOf('x'.repeat(600)), 'x'.repeat(512));

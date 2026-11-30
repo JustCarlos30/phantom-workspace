@@ -86,7 +86,28 @@ test('returns an idle summary without events', () => {
 });
 
 test('ignores unrelated event types', () => {
-  const result = summarizeRunHealth([event(0, 'run.started'), event(200, 'model.requested', { model: 'x' })], start + 200_000);
+  const result = summarizeRunHealth([event(0, 'run.started'), event(200, 'engine.connected', { model: 'x' })], start + 200_000);
   assert.equal(result.idleMs, 200_000);
   assert.equal(result.stalled, true);
+  assert.equal(result.awaitingModel, false);
+});
+
+test('awaitingModel: respuesta larga mide el umbral 3x desde la petición', () => {
+  const events = [event(0, 'run.started'), event(1, 'task.running'), event(10, 'model.requested')];
+  const soon = summarizeRunHealth(events, start + 100_000);
+  assert.equal(soon.awaitingModel, true);
+  assert.equal(soon.idleMs, 90_000);
+  assert.equal(soon.stalled, false);
+  const long = summarizeRunHealth(events, start + 10_000 + STALL_THRESHOLD_MS + 1000);
+  assert.equal(long.stalled, false);
+  assert.equal(long.activity, 'respuesta larga en curso');
+  const over = summarizeRunHealth(events, start + 10_000 + STALL_THRESHOLD_MS * 3);
+  assert.equal(over.stalled, true);
+});
+
+test('awaitingModel: un evento relevante posterior o el fin del run lo limpian', () => {
+  const base = [event(0, 'run.started'), event(1, 'task.running'), event(10, 'model.requested')];
+  assert.equal(summarizeRunHealth([...base, event(20, 'action.intended', { tool: 'bash' })], start + 30_000).awaitingModel, false);
+  assert.equal(summarizeRunHealth([...base, event(20, 'task.completed')], start + 30_000).awaitingModel, false);
+  assert.equal(summarizeRunHealth([event(0, 'run.started'), event(1, 'task.running'), event(5, 'model.requested', {}, 'old'), event(10, 'run.started', {}, 'new')], start + 30_000).awaitingModel, false);
 });

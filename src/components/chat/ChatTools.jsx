@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, ChevronRight, Clock, Cpu, FileText, Globe, ListChecks, LoaderCircle, MessageCircleQuestion, Pencil, Search, SquareTerminal, Wrench, X } from 'lucide-react';
 import ToolOutput from '../ToolOutput';
 import { PhantomGlyph } from '../Glyphs';
-import { phantomCallKind, PHANTOM_CALL_LABEL, phantomCallSummary, summarizePhantomRun, summarizePhantomActivity } from '../../hooks/phantom-run-link.mjs';
+import { phantomCallKind, PHANTOM_CALL_LABEL, phantomCallSummary, foreignTaskOf, summarizePhantomRun, summarizePhantomActivity } from '../../hooks/phantom-run-link.mjs';
 import { itemsOf } from '../../hooks/plugin-model.mjs';
 import { livePollDelay } from '../../hooks/poll-schedule.mjs';
 import { delegateView } from '../../hooks/delegation-model.mjs';
@@ -124,8 +124,9 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, inte
         setState({ ...summary, activity: summarizePhantomActivity(activity, detail.contract?.workspace || detail.task?.contract?.workspace), model: summary.model || activity?.model });
         live = summary.live;
         arm();
-      } catch {
-        if (!disposed) setState({ error: true });
+      } catch (error) {
+        const foreign = foreignTaskOf(error);
+        if (!disposed) setState(foreign ? { foreign: true, project: foreign.project } : { error: true });
       }
     };
     const arm = () => {
@@ -138,10 +139,11 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, inte
     refresh();
     return () => { disposed = true; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisibility); };
   }, [api, workspaceId, id, attempt]);
-  const view = state && !state.error ? delegateView({ ...state, id }) : null, tone = view?.tone ?? null;
+  const view = state && !state.error && !state.foreign ? delegateView({ ...state, id }) : null, tone = view?.tone ?? null;
   useEffect(() => { onTone?.(id, tone); }, [onTone, id, tone]);
   useEffect(() => () => onTone?.(id, null), [onTone, id]);
   if (!state) return null;
+  if (state.foreign) return <p className="pc-phantom-note">El encargo <code>{id.slice(0, 13)}</code> pertenece a otro proyecto{state.project ? ` («${state.project}»)` : ''}; su seguimiento se ve desde ese proyecto.</p>;
   if (state.error) return <p className="pc-phantom-warning" role="alert">Seguimiento Phantom no disponible para <code>{id.slice(0, 13)}</code>. <button type="button" className="pc-phantom-open" onClick={() => setAttempt(n => n + 1)}>Reintentar</button></p>;
   const stepList = (activity, latest = false) => <ol className="pc-subagent-steps" ref={latest ? stepsRef : undefined} aria-label="Pasos del encargo">
     {activity.hidden > 0 && <li className="pc-subagent-hidden">{activity.hidden} pasos anteriores</li>}

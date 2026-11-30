@@ -125,7 +125,8 @@ export const cardTitleOf = goal => {
     while (lines.length && !lines[0].trim()) lines.shift();
   }
   if (lines.length) lines[0] = lines[0].replace(/^\s*#{1,6}[ \t]+/, '');
-  return lines.join('\n').replace(/[\x00-\x1f\x7f\s]+/g, ' ').trim().slice(0, 512);
+  const flat = lines.join('\n').replace(/[\x00-\x1f\x7f\s]+/g, ' ').trim();
+  return (flat.replace(/^(?:\p{Lu}{5,}[.:]\s+)+(?=\S)/u, '') || flat).slice(0, 512);
 };
 
 // A terminal owns its worktree, so an open Phantom task registered on exactly

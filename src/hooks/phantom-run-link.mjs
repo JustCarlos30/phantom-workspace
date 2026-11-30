@@ -94,6 +94,15 @@ export function phantomRunIds(part) {
   return [...new Set(found)];
 }
 
+// A task of another project: null for any other error, else { project } (null when the owner is unknown). Tolerates IPC prefixes.
+export function foreignTaskOf(error) {
+  const message = typeof error === 'string' ? error : typeof error?.message === 'string' ? error.message : '';
+  const match = /belongs to another workspace(?::[^\S\n]*([^\n]*))?/i.exec(message);
+  if (!match) return null;
+  const project = (match[1] || '').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, 80);
+  return { project: project || null };
+}
+
 // One entry per task id for the whole turn, in first-seen order.
 export const turnRunIds = parts => [...new Set((parts || []).flatMap(phantomRunIds))];
 

@@ -26,7 +26,8 @@ export const ZONES = [
 
 // Title: the line under "## Título" if present; otherwise the first line or sentence.
 export function titleOf(goal, max = 90) {
-  const text = String(goal || '').trim();
+  const original = String(goal || '').trim();
+  const text = original.replace(/^(?:\p{Lu}{5,}[.:]\s+)+(?=\S)/u, '') || original;
   const lines = text.split(/\r?\n/);
   const heading = lines.findIndex(line => /^#{1,6}\s*t[ií]tulo\s*$/i.test(line.trim()));
   let title = heading >= 0 ? lines.slice(heading + 1).find(line => line.trim() && !/^#{1,6}\s/.test(line.trim())) || '' : '';

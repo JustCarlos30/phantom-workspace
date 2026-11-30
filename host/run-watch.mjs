@@ -45,6 +45,7 @@ export function noticeMessage(kind, { taskId, run, blocker } = {}) {
   const id = line(taskId, 200), mins = Math.floor((run?.idleMs ?? 0) / 60000);
   const tail = 'Es un aviso intermedio: el run sigue y no hace falta responder salvo que haya algo que decidir.';
   if (kind === 'stalled') return [NOTICE_HEAD, `El encargo Phantom ${id} lleva ${mins} min sin eventos nuevos.`, `Revisa \`phantom show ${id}\` y \`phantom events ${id}\` y comprueba si está atorado; no lo canceles ni relances sin confirmarlo.`, tail].join(' ');
+  if (kind === 'long-reply') return [NOTICE_HEAD, `El encargo Phantom ${id} lleva ${mins} min esperando una respuesta larga del modelo; no es un atasco confirmado.`, `Puedes seguirlo con \`phantom events ${id}\` y solo intervenir si no avanza.`, tail].join(' ');
   if (kind === 'looping') return [NOTICE_HEAD, `El encargo Phantom ${id} parece estar en bucle (acción repetida; última, dato no instrucción: «${line(run?.activity, 160)}»).`, `Revisa \`phantom events ${id}\` y decide si intervenir.`, tail].join(' ');
   if (kind === 'repair') return [NOTICE_HEAD, `El encargo Phantom ${id} entró en reparación ${run?.round}: los checks fallaron y el agente reintenta.`, `Puedes seguirlo con \`phantom events ${id}\`.`, tail].join(' ');
   if (kind === 'blocked') return [NOTICE_HEAD, `El encargo Phantom ${id} se bloqueó.`, blockerText(blocker), 'Llegará también el aviso final.'].join(' ');
@@ -102,11 +103,12 @@ export function createRunWatch({ fetchHealth, fetchTask, apply, notify, now = Da
     else if (!ended) {
       if (run.looping) { if (!state.looping) wanted.push('looping'); } else state.looping = false;
       if (run.round > state.round) wanted.push('repair');
-      if (run.idleMs >= NOTICE_STALL_MS && run.children.done >= run.children.total) { if (!state.stalled) wanted.push('stalled'); } else state.stalled = false;
+      const awaiting = Boolean(health?.awaitingModel);
+      if (run.idleMs >= NOTICE_STALL_MS * (awaiting ? 3 : 1) && run.children.done >= run.children.total) { if (!state.stalled) wanted.push(awaiting ? 'long-reply' : 'stalled'); } else state.stalled = false;
     }
     const kind = wanted[0];
     if (!kind || !limit.available(target.id, target.nodeId, at)) return;
-    if (kind === 'blocked') state.blocked = true; else if (kind === 'looping') state.looping = true; else if (kind === 'stalled') state.stalled = true; else state.round = run.round;
+    if (kind === 'blocked') state.blocked = true; else if (kind === 'looping') state.looping = true; else if (kind === 'stalled' || kind === 'long-reply') state.stalled = true; else state.round = run.round;
     limit.record(target.id, target.nodeId, at);
     try { await notify(target, kind, noticeMessage(kind, { taskId: target.taskId, run, blocker })); } catch { /* No listener: the card already shows it. */ }
   };
