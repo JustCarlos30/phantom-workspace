@@ -202,7 +202,8 @@ try {
   await page.locator('.inspector-switcher').getByRole('button', { name: 'Cerrar inspector', exact: true }).click();
   await rail.getByRole('button', { name: /Comandos/ }).click();
   await page.getByRole('combobox', { name: 'Buscar paneles y herramientas' }).waitFor(); await page.keyboard.press('Escape');
-  await rail.getByRole('status').filter({ hasText: 'Host local conectado' }).waitFor();
+  await rail.getByRole('status').filter({ hasText: 'Conectado' }).waitFor();
+  assert.equal(await rail.locator('.rail-bottom .rail-host').getAttribute('title'), 'Host local conectado');
   assert.equal(await rail.getByRole('button', { name: 'Abrir carpeta', exact: true }).isEnabled(), true);
   checks.push('Appearance changes, real Plugins panel, settings, commands, folder and connection access');
 
