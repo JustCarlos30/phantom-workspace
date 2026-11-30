@@ -26,6 +26,15 @@ El modo de desarrollo escucha en **127.0.0.1:6006**. El build escribe `storybook
 
 Las propuestas de consolidación están separadas del estándar vigente. `DESIGN.md` sigue siendo la referencia de diseño; el catálogo no cambia contratos de producción.
 
+## Sistema v3 (propuesta)
+
+Las páginas «Sistema v3» muestran una propuesta de sistema de diseño; producción no la usa. La barra de Storybook tiene dos menús propios:
+
+- **Vista** (`v3view`): Hoy, Después, Lado a lado o Apilado. Compara cualquier story con su versión v3.
+- **Dirección** (`v3dir`): A (Monocromo quieto), B (Lienzo con atmósfera) o C (Editorial cálido). La capa se activa con `data-v3`.
+
+Tokens en `design-system/v3/`. Reglas, piezas y estado en [design-system-v3.md](design-system-v3.md).
+
 ## CSS y assets
 
 `productionStyles()` en `scripts/storybook-inventory.mjs` carga primero las tres hojas compartidas de `main.jsx` (styles, tools, empty-state), recorre con AST las importaciones estáticas de `src/App.jsx` y deriva el orden de sus capas, incluidas las dependencias de componentes. Vite genera un módulo **solo de imports CSS**: no se importa ni monta App. Se conservan las capas studio/activity/canvas/terminal/chat/sidebar/shell/panels y el cierre de menús del grafo real. Los assets originales se empaquetan por imports y `staticDirs`.

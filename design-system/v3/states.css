@@ -1,0 +1,139 @@
+/* Sistema v3 · estados de sesión y de pantalla (prefijo ds-state-).
+   Reutiliza ds-chip, ds-dot, ds-row, ds-panel… de primitives.css y añade solo
+   lo que falta. Usa los tokens --ds-* de tokens.css con su respaldo; no los
+   redefine. Espaciado solo con --ds-space-*. */
+
+[data-v3] {
+  --ds-state-working: #c6f135;
+  --ds-state-attention: var(--attention, #f5c04a);
+  --ds-state-blocked: var(--danger, #f27670);
+  --ds-state-done: var(--success, #65ba83);
+  --ds-state-idle: var(--ink-3);
+}
+/* Decisión pendiente: Trabajando en lima o en gris claro. */
+[data-v3] [data-working="gray"] { --ds-state-working: #d4d4d4; }
+
+/* ---------- Punto · 8px; el color vive aquí ---------- */
+[data-v3] .ds-state-dot { box-sizing: border-box; width: 8px; height: 8px; background: var(--ds-state-idle); }
+[data-v3] .ds-state-dot[data-state="working"] { background: var(--ds-state-working); animation: ds-state-pulse 2s ease-in-out infinite; }
+[data-v3] .ds-state-dot[data-state="attention"] { background: var(--ds-state-attention); }
+[data-v3] .ds-state-dot[data-state="blocked"] { background: var(--ds-state-blocked); }
+[data-v3] .ds-state-dot[data-state="done"] { background: var(--ds-state-done); }
+[data-v3] .ds-state-dot[data-state="idle"] { background: var(--ds-state-idle); }
+/* Sin conexión no tiene color: punto hueco. */
+[data-v3] .ds-state-dot[data-state="offline"] { border: 1.5px solid var(--ds-state-idle); background: var(--surface); }
+@keyframes ds-state-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* La palabra en tinta normal; el motivo detrás, atenuado. */
+[data-v3] .ds-state-word { color: var(--ink); font-weight: 500; }
+[data-v3] .ds-state-inline { display: inline-flex; flex: none; align-items: center; gap: var(--ds-space-2, 8px); color: var(--ink); font: var(--t-support); white-space: nowrap; }
+[data-v3] .ds-state-reason { overflow: hidden; flex: 1; min-width: 0; color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Página ---------- */
+[data-v3] .ds-state-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3, 12px); }
+[data-v3] .ds-state-rules { display: grid; gap: var(--ds-space-2, 8px); margin: 0; list-style: none; padding: var(--ds-box-pad, 16px); border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .ds-state-rules > li { display: flex; gap: var(--ds-space-3, 12px); color: var(--ink); }
+[data-v3] .ds-state-rules > li > span:first-child { flex: none; width: var(--ds-space-4, 16px); color: var(--ink-3); font: var(--t-code); }
+[data-v3] .ds-state-swatch { display: inline-flex; align-items: center; gap: var(--ds-space-2, 8px); color: var(--muted); font: var(--t-code); white-space: nowrap; }
+
+/* Un estado en sus cuatro sitios. Sin caja exterior: así el panel de dentro
+   conserva su radio sin repetirlo. */
+[data-v3] .ds-state-spec { display: grid; gap: var(--ds-space-4, 16px); }
+[data-v3] .ds-state-spec + .ds-state-spec { padding-top: var(--ds-space-5, 24px); border-top: 1px solid var(--hairline); }
+[data-v3] .ds-state-spec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-2, 8px) var(--ds-space-3, 12px); }
+[data-v3] .ds-state-spec-head .ds-state-inline { font: var(--t-headline); }
+[data-v3] .ds-state-spec-head p { color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-state-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--ds-space-4, 16px) var(--ds-space-5, 24px); }
+[data-v3] .ds-state-place { display: grid; gap: var(--ds-space-2, 8px); align-content: start; min-width: 0; }
+[data-v3] .ds-state-place > figcaption { color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-state-place > div { display: flex; align-items: center; min-width: 0; }
+
+/* Fila: el punto se apoya en el icono del objeto. */
+[data-v3] .ds-state-icon { position: relative; display: inline-flex; flex: none; color: var(--muted); }
+[data-v3] .ds-state-icon > .ds-state-dot { position: absolute; right: -3px; bottom: -3px; box-shadow: 0 0 0 2px var(--surface); }
+[data-v3] .ds-state-place .ds-row { min-height: var(--ds-row-h-lg, 40px); }
+
+/* Cabecera: «Te necesita» es el único que tiñe el aro del panel. */
+[data-v3] .ds-state-panel { transition: border-color var(--ds-dur-1, 120ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1)); }
+[data-v3] .ds-state-panel[data-state="attention"] { border-color: color-mix(in srgb, var(--ds-state-attention) 45%, transparent); }
+[data-v3] .ds-state-panel .ds-panel-head h3 { overflow: hidden; flex: none; max-width: 45%; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Línea viva del hilo. */
+[data-v3] .ds-state-live {
+  display: flex; align-items: center; gap: var(--ds-space-2, 8px); width: 100%; min-width: 0;
+  min-height: var(--ds-row-h, 32px); padding: 0 var(--ds-ctl-px, 10px); border-radius: var(--r-ctl);
+  background: var(--surface-2); color: var(--ink); font: var(--t-body);
+}
+[data-v3] .ds-state-live-text { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-state-time { flex: none; color: var(--ink-3); font: var(--t-code); }
+
+/* Así no / así sí. */
+[data-v3] .ds-state-dont { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--ds-space-3, 12px); }
+[data-v3] .ds-state-case { display: grid; gap: var(--ds-space-3, 12px); align-content: start; padding: var(--ds-box-pad-sm, 12px) var(--ds-box-pad, 16px) var(--ds-box-pad, 16px); border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .ds-state-case > figcaption { display: inline-flex; align-items: center; gap: var(--ds-space-1, 4px); color: var(--ink-3); font: var(--t-micro); }
+[data-v3] .ds-state-case-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2, 8px) var(--ds-space-3, 12px); min-height: var(--ds-ctl-h, 32px); }
+[data-v3] .ds-state-case-body .ds-btn { margin-left: auto; }
+[data-v3] .ds-state-bad-amber { color: var(--ds-state-attention); }
+[data-v3] .ds-state-bad-raw { color: var(--muted); font: var(--t-code); }
+
+/* ---------- Pantalla · los cuatro estados de un panel ---------- */
+[data-v3] .ds-state-pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-5, 24px); }
+[data-v3] .ds-state-pair > .ds-state-place { max-width: 100%; }
+[data-v3] .ds-state-pair > .ds-state-place[data-w="360"] { width: 360px; }
+[data-v3] .ds-state-pair > .ds-state-place[data-w="720"] { width: 720px; }
+[data-v3] .ds-state-body { position: relative; min-height: 208px; border-top: 1px solid var(--hairline); }
+/* Radio de fila 6 = panel 10 − relleno 4. */
+[data-v3] .ds-state-list { display: grid; gap: 2px; padding: var(--ds-space-1, 4px); }
+[data-v3] .ds-state-list .ds-row { min-height: var(--ds-row-h-lg, 40px); }
+
+/* Vacío */
+[data-v3] .ds-state-empty { display: grid; justify-items: center; align-content: center; gap: var(--ds-space-2, 8px); min-height: inherit; padding: var(--ds-space-6, 32px) var(--ds-space-5, 24px); text-align: center; }
+[data-v3] .ds-state-empty > svg { color: var(--ink-3); }
+[data-v3] .ds-state-empty h3 { margin: 0; color: var(--ink); font: var(--t-headline); }
+[data-v3] .ds-state-empty p { max-width: 34ch; margin: 0; color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-state-empty .ds-btn { margin-top: var(--ds-space-2, 8px); }
+
+/* Cargando: la forma de la fila real; el brillo recorre las filas con opacidad. */
+[data-v3] .ds-state-skel { display: grid; gap: 2px; padding: var(--ds-space-1, 4px); }
+[data-v3] .ds-state-skel-row { display: flex; align-items: center; gap: var(--ds-space-3, 12px); min-height: var(--ds-row-h-lg, 40px); padding: 0 var(--ds-ctl-px, 10px); }
+[data-v3] .ds-state-skel-text { display: grid; flex: 1; gap: var(--ds-space-2, 8px); }
+[data-v3] .ds-state-bone {
+  display: block; flex: none; width: var(--w, 100%); height: 8px; border-radius: var(--r-mark, 4px); background: var(--surface-3);
+  animation: ds-state-shimmer 1600ms ease-in-out infinite; animation-delay: calc(var(--i, 0) * 160ms);
+}
+[data-v3] .ds-state-bone[data-shape="icon"] { width: 16px; height: 16px; }
+[data-v3] .ds-state-bone[data-shape="meta"] { width: 40px; }
+@keyframes ds-state-shimmer { 0%, 100% { opacity: .45; } 40% { opacity: 1; } }
+[data-v3] .ds-state-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Error */
+[data-v3] .ds-state-error { display: grid; gap: var(--ds-space-3, 12px); align-content: start; padding: var(--ds-box-pad, 16px); }
+[data-v3] .ds-state-error-head { display: flex; align-items: center; gap: var(--ds-space-2, 8px); }
+[data-v3] .ds-state-error-head > svg { flex: none; color: var(--ds-state-blocked); }
+[data-v3] .ds-state-error h3 { margin: 0; color: var(--ink); font: var(--t-headline); }
+[data-v3] .ds-state-error p { margin: 0; color: var(--muted); font: var(--t-body); }
+[data-v3] .ds-state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2, 8px); }
+[data-v3] .ds-state-error .ds-disclosure { min-width: 0; }
+/* Radio 4 = mínimo; el pozo va dentro del relleno de 16. */
+[data-v3] .ds-state-trace {
+  margin: var(--ds-space-2, 8px) 0 0; padding: var(--ds-space-3, 12px); overflow-x: auto; border-radius: var(--r-mark, 4px);
+  background: var(--well); color: var(--muted); font: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Sin conexión: banda de una línea sobre el contenido atenuado. */
+[data-v3] .ds-state-band {
+  display: flex; align-items: center; gap: var(--ds-space-2, 8px); min-height: var(--ds-row-h-lg, 40px);
+  padding: var(--ds-space-1, 4px) var(--ds-space-1, 4px) var(--ds-space-1, 4px) var(--ds-space-3, 12px);
+  border-bottom: 1px solid var(--hairline); background: var(--surface-2); color: var(--ink); font: var(--t-support);
+  animation: ds-state-in var(--ds-dur-2, 180ms) var(--ds-ease, cubic-bezier(.2, 0, 0, 1));
+}
+[data-v3] .ds-state-band > svg { flex: none; color: var(--muted); }
+[data-v3] .ds-state-band-text { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-state-band .ds-btn { margin-left: auto; }
+[data-v3] .ds-state-dim { opacity: .45; }
+@keyframes ds-state-in { from { opacity: 0; transform: translateY(-4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-v3] :is(.ds-state-dot, .ds-state-bone, .ds-state-band) { animation: none; }
+  [data-v3] .ds-state-panel { transition: none; }
+}

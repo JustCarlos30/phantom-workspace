@@ -1,0 +1,70 @@
+/* Sistema v3 · página Antes/Después del sidebar (prefijo v3sp-).
+   La raíz de la página NO lleva data-v3: la columna «Hoy» monta el rail de
+   producción con su CSS. Barra, rótulos, lecturas y la columna «Después» son
+   islas con data-v3 y usan los tokens ds-. Las reglas que tocan clases de
+   producción están acotadas a .v3sp-before. */
+
+.v3sp { display: flex; flex-direction: column; min-height: 100vh; margin: -24px; background: var(--bg); color: var(--ink); }
+@media (max-width: 600px) { .v3sp { margin: -12px; } }
+
+/* ---------- Barra de controles ---------- */
+.v3sp-bar { position: relative; z-index: 40; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-2) var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--hairline); background: var(--surface); color: var(--ink); font: var(--t-body); }
+.v3sp-title { margin: 0 var(--ds-space-2) 0 0; align-self: center; font: var(--t-title); }
+.v3sp-ctl { display: grid; gap: var(--ds-field-gap); }
+.v3sp-ctl-label { color: var(--muted); font: var(--t-support); }
+.v3sp-ctl .ds-select-root { width: 144px; }
+.v3sp-notes--row { padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--hairline); background: var(--surface); }
+.v3sp-notes { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4); margin: 0; color: var(--muted); font: var(--t-support); }
+.v3sp-notes b { color: var(--ink); font-weight: 500; }
+
+/* ---------- Dos columnas a la misma altura ---------- */
+.v3sp-cols { display: grid; flex: 1 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); min-height: 720px; }
+.v3sp-col { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.v3sp-col + .v3sp-col { border-left: 1px solid var(--hairline); }
+.v3sp-col-head { display: flex; align-items: baseline; gap: var(--ds-space-2); min-width: 0; padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--hairline); color: var(--ink); font: var(--t-headline); }
+.v3sp-col-head small { overflow: hidden; min-width: 0; color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+.v3sp-stage { display: flex; min-width: 0; min-height: 0; }
+
+/* Marco del rail: contiene el position absolute/fixed de producción. */
+.v3sp-frame { position: relative; z-index: 2; flex: none; width: 272px; height: 100%; contain: layout; transform: translateZ(0); }
+.v3sp-frame--fixed { height: 720px; }
+
+.v3sp-before > .app-shell { position: absolute; inset: 0; overflow: visible; background: transparent; }
+.v3sp-before .app-shell .project-rail { position: absolute; inset: 0 auto 0 0; width: var(--rail-width); transform: none; visibility: visible; }
+.v3sp-before .app-shell.rail-collapsed .project-rail { bottom: auto; width: auto; }
+/* El decorador del catálogo también es .app-shell sin .rail-collapsed y activa
+   la rejilla de cabecera abierta; aquí se devuelve la fila del modo contraído. */
+.v3sp-before .app-shell.rail-collapsed .project-rail .rail-head { display: flex; }
+
+.v3sp-after .ds-sb { height: 100%; }
+
+/* ---------- Lectura ---------- */
+.v3sp-read { flex: 1; min-width: 0; overflow: auto; padding: var(--ds-space-3) var(--ds-space-4); border-left: 1px solid var(--hairline); color: var(--ink); font: var(--t-body); }
+.v3sp-section + .v3sp-section { margin-top: var(--ds-space-4); padding-top: var(--ds-space-3); border-top: 1px solid var(--hairline); }
+.v3sp-h { margin: 0; font: var(--t-headline); }
+.v3sp-sub { margin: 0 0 var(--ds-space-2); color: var(--ink-3); font: var(--t-micro); }
+.v3sp-dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-1) var(--ds-space-3); margin: 0; }
+.v3sp-dl dt { color: var(--muted); font: var(--t-support); }
+.v3sp-dl dd { margin: 0; font: var(--t-code); font-variant-numeric: tabular-nums; text-align: right; }
+.v3sp-sizes { margin: var(--ds-space-2) 0 0; color: var(--ink-3); font: var(--t-code); }
+.v3sp-list { display: grid; gap: var(--ds-space-1); margin: var(--ds-space-2) 0 0; padding-left: var(--ds-space-4); color: var(--muted); font: var(--t-support); }
+
+/* ---------- Límites: rejilla de conjuntos ---------- */
+.v3sp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; gap: var(--ds-space-6); padding: var(--ds-space-4); }
+.v3sp-cell { display: grid; grid-auto-rows: auto; align-content: start; gap: var(--ds-space-2); min-width: 0; overflow: visible; }
+.v3sp-cell-head { display: grid; gap: var(--ds-space-1); color: var(--ink); font: var(--t-headline); }
+.v3sp-cell-head small { color: var(--muted); font: var(--t-support); }
+.v3sp-tag { margin: 0; color: var(--ink-3); font: var(--t-micro); }
+.v3sp-empty { margin: 0; color: var(--ink-3); font: var(--t-support); }
+.v3sp-before .v3sp-crop.project-rail { position: relative; inset: auto; width: var(--rail-width); max-width: 100%; height: auto; }
+.v3sp-before .v3sp-crop--open.project-rail { height: 560px; justify-content: flex-end; overflow: visible; }
+.v3sp-foot-only .ds-sb { height: auto; }
+.v3sp-foot-only .ds-sb > :not(.ds-sb-foot), .v3sp-foot-only .ds-sb-system { display: none; }
+.v3sp-foot-only .ds-sb-foot { border-top: 0; }
+
+/* ---------- Proyectos: tres conjuntos lado a lado ---------- */
+.v3sp-trio { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-6); padding: var(--ds-space-4); overflow-x: auto; }
+.v3sp-trio-col { display: grid; align-content: start; gap: var(--ds-space-2); min-width: 0; }
+.v3sp-pair { display: grid; grid-template-columns: repeat(2, 272px); align-items: start; gap: var(--ds-space-4); }
+.v3sp-pair-side { display: grid; gap: var(--ds-space-2); min-width: 0; }
+.v3sp-pair .v3sp-frame--fixed { height: 720px; }

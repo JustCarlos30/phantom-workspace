@@ -1,0 +1,252 @@
+/* Sistema de diseño v3 · primitivas (prefijo ds-).
+   Solo tokens de tokens.css: ningún padding, gap, margin, alto, radio, duración
+   ni color suelto. Bordes de 1px (borde fino) y opacidad .45 de deshabilitado
+   son las únicas constantes.
+   Las clases .is-hover, .is-active e .is-focus fuerzan ese estado en la matriz
+   del catálogo; el estado real es :hover, :active y :focus-visible.
+   Hover y pulsado van en :where() para que el foco gane siempre. */
+
+/* ---------- Movimiento común ----------
+   Solo color, borde, sombra, opacidad y transform; nunca medidas. */
+[data-v3] :is(.ds-btn, .ds-input, .ds-search, .ds-search > svg, .ds-seg > button, .ds-switch, .ds-switch > span, .ds-chip, .ds-row, .ds-disclosure > summary, .ds-disclosure > summary > svg) {
+  transition:
+    background-color var(--ds-dur-1) var(--ds-ease),
+    color var(--ds-dur-1) var(--ds-ease),
+    opacity var(--ds-dur-1) var(--ds-ease),
+    border-color var(--ds-dur-2) var(--ds-ease),
+    box-shadow var(--ds-dur-2) var(--ds-ease),
+    transform var(--ds-dur-2) var(--ds-ease);
+}
+
+@keyframes ds-enter { from { opacity: 0; transform: translateY(calc(-1 * var(--ds-space-1))); } }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+@keyframes ds-pulse { 50% { opacity: .4; } }
+[data-v3] .ds-spin { animation: ds-spin var(--ds-dur-spin) linear infinite; }
+
+/* ---------- Foco ----------
+   Suave (por defecto): borde --ds-edge-focus + halo --ds-focus-ring.
+   Las piezas sin borde propio (fila, segmento, disclosure) dibujan el borde
+   con una sombra interior para no sumar 1px a su caja. */
+[data-v3] :is(.ds-btn, .ds-input, .ds-switch, button.ds-chip):is(:focus-visible, .is-focus),
+[data-v3] .ds-search:is(:focus-within, .is-focus) {
+  outline: 0; border-color: var(--ds-edge-focus); box-shadow: var(--ds-focus-ring);
+}
+[data-v3] :is(.ds-seg > button, .ds-row, .ds-disclosure > summary):is(:focus-visible, .is-focus) {
+  outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring);
+}
+/* Solo borde: sin halo. */
+[data-v3][data-focus="borde"], [data-v3] [data-focus="borde"] { --ds-focus-ring: 0 0 0 0 transparent; }
+/* Marcado: contorno de 2px separado 2px. */
+[data-focus="marcado"] :is(.ds-btn, .ds-input, .ds-switch, button.ds-chip, .ds-seg > button, .ds-row, .ds-disclosure > summary):is(:focus-visible, .is-focus),
+[data-focus="marcado"] .ds-search:is(:focus-within, .is-focus) {
+  outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none;
+}
+
+/* ---------- Botón ---------- */
+[data-v3] .ds-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2);
+  height: var(--ds-ctl-h); padding: 0 var(--ds-space-3); border: 1px solid transparent; border-radius: var(--r-ctl);
+  background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap;
+  cursor: pointer; box-shadow: none; user-select: none;
+}
+[data-v3] .ds-btn > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); }
+/* Con icono delante, ese lado se acerca al borde (equilibrio óptico). */
+[data-v3] .ds-btn:not(.ds-btn--icon):has(> svg:first-child) { padding-inline-start: var(--ds-ctl-px); }
+[data-v3] .ds-btn--sm { height: var(--ds-ctl-h-sm); padding: 0 var(--ds-ctl-px); }
+[data-v3] .ds-btn--sm:not(.ds-btn--icon):has(> svg:first-child) { padding-inline-start: var(--ds-space-2); }
+[data-v3] .ds-btn--icon { width: var(--ds-ctl-h); padding: 0; }
+[data-v3] .ds-btn--icon.ds-btn--sm { width: var(--ds-ctl-h-sm); }
+
+/* Primario: al pulsar baja a --on-press, sin escalar. */
+[data-v3] .ds-btn--primary { background: var(--primary); color: var(--primary-ink); }
+[data-v3] .ds-btn--primary:where(:hover, .is-hover):enabled { background: var(--primary-hover); }
+[data-v3] .ds-btn--primary:where(:active, .is-active):enabled { background: var(--primary-press); }
+
+[data-v3] .ds-btn--secondary { background: var(--surface-2); border-color: var(--hairline); }
+[data-v3] .ds-btn--secondary:where(:hover, .is-hover):enabled { background: var(--surface-3); border-color: var(--ds-edge-hover); }
+[data-v3] .ds-btn--secondary:where(:active, .is-active):enabled { background: var(--surface-2); border-color: var(--ds-edge-hover); }
+
+[data-v3] .ds-btn--ghost { color: var(--muted); }
+[data-v3] .ds-btn--ghost:where(:hover, .is-hover):enabled { background: var(--surface-3); color: var(--ink); }
+[data-v3] .ds-btn--ghost:where(:active, .is-active):enabled { background: var(--surface-2); color: var(--ink); }
+
+/* El peligro tiñe la palabra; el relleno queda casi neutro. */
+[data-v3] .ds-btn--danger { background: var(--danger-soft); border-color: var(--hairline); color: var(--danger); }
+[data-v3] .ds-btn--danger:where(:hover, .is-hover):enabled { background: var(--error-bg); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+[data-v3] .ds-btn--danger:where(:active, .is-active):enabled { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+
+[data-v3] .ds-btn:disabled { cursor: not-allowed; opacity: .45; }
+/* Cargando: opacidad plena y mismo ancho; el icono gira. */
+[data-v3] .ds-btn[aria-busy="true"] { cursor: progress; opacity: 1; }
+
+/* ---------- Campo y buscador · una receta ---------- */
+[data-v3] .ds-field { display: grid; min-width: 220px; }
+[data-v3] .ds-label { margin-bottom: var(--ds-field-gap); color: var(--muted); font: var(--t-support); }
+[data-v3] :is(.ds-help, .ds-field-msg) { margin-top: var(--ds-help-gap); color: var(--muted); font: var(--t-support); }
+/* El error colorea solo el punto y el borde; el mensaje entra con opacidad y 4px. */
+[data-v3] .ds-field-msg { display: flex; align-items: center; gap: var(--ds-space-2); animation: ds-enter var(--ds-dur-2) var(--ds-ease) both; }
+[data-v3] .ds-field-msg::before { content: ""; flex: none; width: var(--ds-dot); height: var(--ds-dot); border-radius: var(--r-pill); background: var(--danger); }
+
+[data-v3] :is(.ds-input, .ds-search) {
+  height: var(--ds-ctl-h); border: 1px solid var(--hairline); border-radius: var(--r-ctl);
+  background-color: var(--surface-2); color: var(--ink); font: var(--t-body); box-shadow: none;
+}
+[data-v3] .ds-input { width: 100%; padding: 0 var(--ds-ctl-px); outline: 0; }
+[data-v3] :is(.ds-input, .ds-search input)::placeholder { color: var(--ink-3); opacity: 1; }
+[data-v3] .ds-input:where(:hover, .is-hover):enabled,
+[data-v3] .ds-search:where(:hover, .is-hover):not([data-disabled="true"]) { border-color: var(--ds-edge-hover); }
+/* Foco: un paso más claro, además del borde y el halo. */
+[data-v3] .ds-input:is(:focus, .is-focus), [data-v3] .ds-search:is(:focus-within, .is-focus) { background-color: var(--surface-3); }
+[data-v3] .ds-input[aria-invalid="true"], [data-v3] .ds-search[data-invalid="true"],
+[data-v3] .ds-input[aria-invalid="true"]:is(:focus, .is-focus), [data-v3] .ds-search[data-invalid="true"]:is(:focus-within, .is-focus) {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+}
+[data-v3] .ds-input:disabled, [data-v3] .ds-search[data-disabled="true"] { opacity: .45; cursor: not-allowed; }
+[data-v3] .ds-search[data-disabled="true"] input { cursor: not-allowed; }
+
+[data-v3] .ds-search { display: flex; align-items: center; gap: var(--ds-space-2); min-width: 240px; padding: 0 var(--ds-ctl-px); color: var(--ink-3); }
+[data-v3] .ds-search > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); }
+[data-v3] .ds-search:is(:focus-within, .is-focus) > svg { color: var(--muted); }
+[data-v3] .ds-search input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0;
+  background: transparent; color: var(--ink); font: var(--t-body); box-shadow: none;
+}
+[data-v3] .ds-search input::-webkit-search-cancel-button { display: none; }
+
+/* ---------- Segmentado ----------
+   Alto total 32 = segmento 28 + relleno (32 − 28) / 2 por lado.
+   Radio concéntrico: exterior --r-ctl (6) − relleno (2) = --r-mark (4). */
+[data-v3] .ds-seg {
+  display: inline-flex; padding: calc((var(--ds-ctl-h) - var(--ds-ctl-h-sm)) / 2);
+  border-radius: var(--r-ctl); background: var(--surface-2);
+}
+[data-v3] .ds-seg > button {
+  height: var(--ds-ctl-h-sm); padding: 0 var(--ds-space-3); border: 0; border-radius: var(--r-mark);
+  background: transparent; color: var(--muted); font: var(--t-control); cursor: pointer; box-shadow: none;
+}
+[data-v3] .ds-seg > button:where(:hover, .is-hover):enabled { color: var(--ink); }
+[data-v3] .ds-seg > button:where(:active, .is-active):enabled { background: var(--surface); color: var(--ink); }
+[data-v3] .ds-seg > button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
+[data-v3] .ds-seg[aria-disabled="true"] { opacity: .45; }
+[data-v3] .ds-seg > button:disabled { cursor: not-allowed; }
+
+/* ---------- Interruptor · píldora permitida ---------- */
+[data-v3] .ds-switch-field { display: inline-flex; align-items: center; gap: var(--ds-space-2); color: var(--ink); font: var(--t-body); cursor: pointer; }
+[data-v3] .ds-switch-field:has(.ds-switch:disabled) { color: var(--muted); cursor: not-allowed; }
+[data-v3] .ds-switch {
+  position: relative; flex: none; width: var(--ds-switch-w); height: var(--ds-switch-h); padding: 0;
+  border: 1px solid var(--hairline); border-radius: var(--r-pill); background: var(--surface-3); cursor: pointer; box-shadow: none;
+}
+/* Pulgar centrado: mismo margen arriba, abajo y a los lados (descontado el borde). */
+[data-v3] .ds-switch > span {
+  position: absolute; inset-block: 0; left: calc((var(--ds-switch-h) - var(--ds-thumb)) / 2 - 1px); margin-block: auto;
+  width: var(--ds-thumb); height: var(--ds-thumb); border-radius: var(--r-pill); background: var(--muted);
+}
+[data-v3] .ds-switch:where(:hover, .is-hover):enabled { border-color: var(--ds-edge-hover); }
+[data-v3] .ds-switch:where(:hover, .is-hover):enabled > span { background: var(--ink); }
+[data-v3] .ds-switch:where(:active, .is-active):enabled { background: var(--surface-2); }
+[data-v3] .ds-switch[aria-checked="true"] { border-color: transparent; background: var(--primary); }
+[data-v3] .ds-switch[aria-checked="true"] > span { transform: translateX(calc(var(--ds-switch-w) - var(--ds-switch-h))); background: var(--primary-ink); }
+[data-v3] .ds-switch[aria-checked="true"]:where(:hover, .is-hover):enabled { background: var(--primary-hover); }
+[data-v3] .ds-switch[aria-checked="true"]:where(:hover, .is-hover):enabled > span { background: var(--primary-ink); }
+[data-v3] .ds-switch[aria-checked="true"]:where(:active, .is-active):enabled { background: var(--primary-press); }
+[data-v3] .ds-switch:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- Chip · píldora; el color va solo en el punto ---------- */
+[data-v3] .ds-chip {
+  display: inline-flex; align-items: center; gap: var(--ds-space-2); height: var(--ds-chip-h);
+  padding: 0 var(--ds-ctl-px) 0 var(--ds-space-2); border: 1px solid var(--hairline); border-radius: var(--r-pill);
+  background: var(--surface-2); color: var(--ink); font: var(--t-micro); white-space: nowrap; box-shadow: none;
+}
+[data-v3] .ds-chip-count { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Chip de filtro (button): seleccionable. */
+[data-v3] button.ds-chip { color: var(--muted); cursor: pointer; }
+[data-v3] button.ds-chip:where(:hover, .is-hover):enabled { border-color: var(--ds-edge-hover); background: var(--surface-3); color: var(--ink); }
+[data-v3] button.ds-chip:where(:active, .is-active):enabled { background: var(--surface-2); color: var(--ink); }
+[data-v3] button.ds-chip[aria-pressed="true"] { border-color: var(--selected-edge-top); background: var(--surface-3); color: var(--ink); }
+[data-v3] button.ds-chip:disabled { opacity: .45; cursor: not-allowed; }
+
+[data-v3] .ds-dot { flex: none; width: var(--ds-dot); height: var(--ds-dot); border-radius: var(--r-pill); background: var(--ds-state-idle); }
+[data-v3] .ds-dot[data-tone="working"] { background: var(--ds-state-working); animation: ds-pulse var(--ds-dur-pulse) var(--ds-ease) infinite; }
+[data-v3] .ds-dot[data-tone="attention"] { background: var(--ds-state-attention); }
+[data-v3] .ds-dot[data-tone="danger"] { background: var(--ds-state-blocked); }
+[data-v3] .ds-dot[data-tone="success"] { background: var(--ds-state-done); }
+[data-v3] .ds-dot[data-tone="idle"] { background: var(--ds-state-idle); }
+
+/* ---------- Fila de lista ----------
+   Una línea: --ds-row-h-lg (40) o compacta --ds-row-h (32).
+   Dos líneas: 20 + 16 de texto + --ds-space-1 arriba y abajo = 44. */
+[data-v3] .ds-list { display: grid; width: 100%; max-width: 720px; }
+[data-v3] .ds-row {
+  display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: var(--ds-row-h-lg);
+  padding: var(--ds-space-1) var(--ds-space-3); border: 0; border-radius: var(--r-row);
+  background: transparent; color: var(--muted); font: var(--t-body); text-align: left; cursor: pointer; box-shadow: none;
+}
+[data-v3] .ds-row--sm { min-height: var(--ds-row-h); padding-block: 0; }
+[data-v3] .ds-row > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); }
+[data-v3] .ds-row:where(:hover, .is-hover):enabled { background: var(--surface-2); }
+[data-v3] .ds-row:where(:active, .is-active):enabled { background: var(--surface-3); }
+[data-v3] .ds-row[aria-current="true"] { background: var(--row-selected); color: var(--ink); }
+[data-v3] .ds-row[aria-current="true"] > svg { color: var(--accent); }
+[data-v3] .ds-row[aria-current="true"]:where(:hover, .is-hover):enabled { background: var(--row-selected-hover); }
+[data-v3] .ds-row[aria-current="true"]:where(:active, .is-active):enabled { background: var(--row-selected-press); }
+[data-v3] .ds-row:disabled { opacity: .45; cursor: not-allowed; }
+[data-v3] .ds-row-text { display: grid; flex: 1; min-width: 0; }
+[data-v3] .ds-row-title { overflow: hidden; color: var(--ink); font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-row--sm .ds-row-title { font: var(--t-control); }
+[data-v3] .ds-row-support { overflow: hidden; color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-row-meta { flex: none; color: var(--ink-3); font: var(--t-code); }
+
+/* ---------- Panel y cabecera ----------
+   El icono de la cabecera, el de las filas y el texto del cuerpo caen en la
+   misma vertical: --ds-box-pad = relleno de la lista (--ds-space-1) + relleno
+   de la fila (--ds-space-3); y el título, con el texto de las filas.
+   Las acciones quedan a igual distancia del borde superior y del derecho:
+   (--ds-row-h-lg − --ds-ctl-h-sm) / 2 = 6; radio --r-obj (10) − 6 = --r-mark (4). */
+[data-v3] .ds-panel { width: 100%; max-width: 720px; border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); }
+[data-v3] .ds-panel-head {
+  display: flex; align-items: center; gap: var(--ds-space-3); min-height: var(--ds-row-h-lg);
+  padding: 0 calc((var(--ds-row-h-lg) - var(--ds-ctl-h-sm)) / 2) 0 var(--ds-box-pad); color: var(--muted);
+}
+[data-v3] .ds-panel-head:not(:last-child) { border-bottom: 1px solid var(--hairline); }
+[data-v3] .ds-panel-head > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); }
+[data-v3] .ds-panel-head h3 { margin: 0; color: var(--ink); font: var(--t-title); }
+[data-v3] .ds-panel-path { overflow: hidden; flex: 1; min-width: 0; color: var(--ink-3); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+[data-v3] .ds-panel-actions { display: inline-flex; margin-left: auto; }
+[data-v3] .ds-panel-actions .ds-btn { border-radius: var(--r-mark); }
+[data-v3] .ds-panel-actions .ds-btn--ghost { color: var(--ink-3); }
+[data-v3] .ds-panel-body { padding: var(--ds-box-pad); color: var(--muted); font: var(--t-body); }
+[data-v3] .ds-panel > .ds-list { max-width: none; padding: var(--ds-space-1); }
+
+/* ---------- Disclosure · chevron propio ----------
+   El texto de la lista se alinea con el del resumen:
+   --ds-space-2 + icono 16 + --ds-space-2 = --ds-space-6. */
+[data-v3] .ds-disclosure { min-width: 260px; color: var(--ink); font: var(--t-body); }
+[data-v3] .ds-disclosure > summary {
+  display: flex; align-items: center; gap: var(--ds-space-2); height: var(--ds-row-h); padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); font: var(--t-control); cursor: pointer; list-style: none; user-select: none;
+}
+[data-v3] .ds-disclosure > summary::-webkit-details-marker { display: none; }
+[data-v3] .ds-disclosure > summary:where(:hover, .is-hover) { background: var(--surface-2); }
+[data-v3] .ds-disclosure > summary:where(:active, .is-active) { background: var(--surface-3); }
+[data-v3] .ds-disclosure > summary > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); color: var(--muted); }
+[data-v3] .ds-disclosure[open] > summary > svg { transform: rotate(90deg); }
+[data-v3] .ds-disclosure > ul {
+  margin: var(--ds-space-1) 0 0; padding: 0 0 0 var(--ds-space-6); color: var(--muted); font: var(--t-code); list-style: none;
+  animation: ds-enter var(--ds-dur-2) var(--ds-ease) both;
+}
+[data-v3] .ds-disclosure li + li { margin-top: var(--ds-space-1); }
+
+/* ---------- Estado vacío ---------- */
+[data-v3] .ds-empty {
+  display: grid; justify-items: center; width: 100%; max-width: 340px; padding: var(--ds-space-6) var(--ds-space-5);
+  border: 1px solid var(--hairline); border-radius: var(--r-obj); background: var(--surface); text-align: center;
+}
+[data-v3] .ds-empty-icon {
+  display: grid; place-items: center; width: var(--ds-ctl-h); height: var(--ds-ctl-h); margin-bottom: var(--ds-space-3);
+  border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink-3);
+}
+[data-v3] .ds-empty-icon > svg { width: var(--ds-icon); height: var(--ds-icon); }
+[data-v3] .ds-empty h3 { margin: 0; color: var(--ink); font: var(--t-headline); }
+[data-v3] .ds-empty p { margin: var(--ds-space-1) 0 0; color: var(--muted); font: var(--t-support); }
+[data-v3] .ds-empty > .ds-btn { margin-top: var(--ds-space-4); }

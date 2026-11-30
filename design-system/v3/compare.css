@@ -1,0 +1,51 @@
+/* Marco de comparación hoy/después. Solo Storybook. */
+.v3c-compare {
+  display: grid;
+  background: #27272a;
+  gap: 1px;
+}
+
+.v3c-lado {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: 100vh;
+}
+
+.v3c-apilado {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.v3c-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #09090b;
+}
+
+.v3c-lado .v3c-frame {
+  overflow: auto;
+}
+
+.v3c-label {
+  position: sticky;
+  top: 0;
+  z-index: 2147483000;
+  flex: none;
+  margin: 0;
+  padding: 4px 12px;
+  border-bottom: 1px solid #27272a;
+  background: #18181b;
+  color: #d4d4d8;
+  font: 500 11px/16px system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+}
+
+/* contain hace que position:fixed quede dentro del marco */
+.v3c-body {
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 0;
+  contain: layout paint;
+}

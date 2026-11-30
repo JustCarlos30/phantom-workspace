@@ -1,0 +1,202 @@
+/* Sistema de diseño v3 · reglas.
+   Solo lo que tokens.css no resuelve. Todo bajo [data-v3]: cada selector copia
+   el de producción y le antepone [data-v3], que suma exactamente un atributo de
+   especificidad; así gana sin depender del orden de carga y sin !important.
+   No toca el layout de xterm ni el tamaño del host de terminal. */
+
+/* hallazgo 2: superficies planas y aro de 1px.
+   Resuelto por tokens: --object-fill, --glass-sheen y --workplane-wash planos;
+   --object-ring de un solo color, así el aro por máscara de .canvas-node, rail,
+   barra superior, dock, menús, isla del compositor, .pc-session-pop y .tf-panel
+   ya es un borde plano de 1px; --composer-light-top transparente apaga el brillo
+   de .pc-field::after y .oh-field::after. Aquí, los degradados escritos a mano. */
+[data-v3] .st-slider { background: var(--surface-3); box-shadow: none; }
+[data-v3] .st-slider-fill { background: var(--on); }
+[data-v3] .pt-card[data-agent="working"] > .pt-card-screen { background-image: none; }
+
+/* hallazgo 1: src/menus.css fija --muted y --ink-3 en hexadecimal sobre los
+   menús; se devuelven a las tintas de la dirección. Doble atributo: la regla de
+   producción ya pesa dos clases. */
+[data-v3][data-v3] :is(.context-menu-panel, .context-menu, .pc-agent-menu, .pc-models, .pc-effort-menu, .pc-context-panel, .dock-more-menu, .canvas-popover, .tool-picker, .panel-index, .usage-popover) {
+  --muted: var(--ink-on-glass); --ink-3: inherit;
+}
+
+/* hallazgo 3: botones y campos con píldora o círculo → var(--r-ctl).
+   Conservan la píldora: chips de estado, switches, puntos y avatares. */
+[data-v3] .activity-tray button:not(.icon-button),
+[data-v3] .br-filter, [data-v3] .br-button,
+[data-v3] .inc-button, [data-v3] .inc-review-actions button, [data-v3] .fh-button,
+[data-v3] .usage-trigger, [data-v3] .usage-refresh,
+[data-v3] .app-shell .canvas-node .tw-content .tw-button,
+[data-v3] .app-shell .sk-notice button,
+[data-v3] .app-shell .browser-toolbar input,
+[data-v3] .pc-agent-trigger, [data-v3] .pc-session-chip, [data-v3] .pc-model,
+[data-v3] .pc-models input, [data-v3] button.pc-context, [data-v3] .pc-permission,
+[data-v3] .pc-decision-actions button, [data-v3] .pc-reasoning,
+[data-v3] .pc-queue > header > button,
+[data-v3] .pc-phantom-attempts .pc-subagent-more > summary,
+[data-v3] .oh-action, [data-v3] .oh-link, [data-v3] .oh-target select, [data-v3] .oh-button,
+[data-v3] .command-center .cc-toolbar .tw-button,
+[data-v3] .rp-button, [data-v3] .st-btn, [data-v3] .st-slider,
+[data-v3] .app-shell .canvas-navigation .zoom-value,
+[data-v3] .app-shell .canvas-navigation > .zoom-value,
+[data-v3] .app-shell .activity-dock .activity-strip button,
+[data-v3] .app-shell .activity-dock .dock-main .dock-action.dock-primary,
+[data-v3] .app-shell .activity-dock .dock-main .dock-action.dock-hub,
+[data-v3] .rail-collapsed-project,
+[data-v3] .dock-main button,
+[data-v3] .pt-focus .terminal-setup button, [data-v3] .pt-focus .terminal-message button,
+[data-v3] .terminal-history-end,
+[data-v3] .pc-composer-tools .tf-badge {
+  border-radius: var(--r-ctl);
+}
+/* hallazgo 3: botones de solo icono, también var(--r-ctl). */
+[data-v3] .icon-button, [data-v3] .br-icon, [data-v3] .oh-icon,
+[data-v3] .oh-controls .oh-icon, [data-v3] .oh-send,
+[data-v3] .pc-icon, [data-v3] .pc-send, [data-v3] .phantom-chat-mic,
+[data-v3] .voice-activity button, [data-v3] .st-close,
+[data-v3] .app-shell .browser-toolbar button,
+[data-v3] .app-shell .header-controls .icon-button,
+[data-v3] .app-shell .canvas-navigation button,
+[data-v3] .app-shell .canvas-node > .node-header .icon-button,
+[data-v3] .app-shell .activity-dock .dock-main button.dock-action.dock-hub,
+[data-v3] .project-rail .brand .icon-button,
+[data-v3] .project-rail .rail-heading button,
+[data-v3] .project-rail :is(.space-rename, .space-remove),
+[data-v3] .project-rail .rail-bottom > button,
+[data-v3] .rail-panel-focus, [data-v3] .rail-system > button,
+[data-v3] .project-rail :is(.brand .icon-button, .rail-heading button, .rail-panel-focus, .space-rename, .space-remove, .rail-system > button),
+[data-v3] .pc.pc .pc-composer :is(.pc-controls, .pc-composer-tools, .pc-composer-send) > :is(.pc-icon, .phantom-chat-mic, .pc-send) {
+  border-radius: var(--r-ctl);
+}
+/* hallazgo 3: teclas y una isla que eran píldora. */
+[data-v3] .app-shell .search-command kbd, [data-v3] .project-rail kbd { border-radius: var(--r-mark); }
+[data-v3] .app-shell .activity-dock { border-radius: var(--r-isle); }
+
+/* hallazgo 4: ningún texto por debajo de 11px. Solo selectores cuyo tamaño
+   efectivo en producción es menor; los que otra hoja ya sube a 11–12px
+   (.activity-notch, .zoom-value, .dock-main button, .save-state…) no se tocan.
+   Las etiquetas escaladas de la vista general (calc(10px * var(--ov))) siguen
+   el zoom del lienzo y quedan fuera. */
+[data-v3] kbd, [data-v3] .terminal-activity-status,
+[data-v3] .rail-panel-label .terminal-activity-status,
+[data-v3] .menu-kbd, [data-v3] .dock-kbd, [data-v3] .index-group-title,
+[data-v3] .pc-context-bands li > small, [data-v3] .pc-context-facts dt,
+[data-v3] .mp-label, [data-v3] .mp-missing-list i,
+[data-v3] .tw-project-picker .tw-project-current,
+[data-v3] .pd-tabs b, [data-v3] .pc-new, [data-v3] .comment-count,
+[data-v3] .rp-count, [data-v3] .rp-side-badges, [data-v3] .rp-graph.is-compact .rp-graph-head,
+[data-v3] .rp-same, [data-v3] .rp-status-label,
+[data-v3] .research-reader-source small, [data-v3] .research-reader-source em,
+[data-v3] .research-reader-help, [data-v3] .sk-tag, [data-v3] .workspace-path,
+[data-v3] .background-upload small, [data-v3] .grid-toggle small,
+[data-v3] .path-badge, [data-v3] .search-command kbd,
+[data-v3] .empty-hint, [data-v3] .canvas-navigation > span, [data-v3] .dock-label,
+[data-v3] .panel-index-button, [data-v3] .panel-index-button b, [data-v3] .group-selection,
+[data-v3] .terminal-location, [data-v3] .terminal-location > span:nth-child(3),
+[data-v3] .tool-picker-list small, [data-v3] .index-type, [data-v3] .index-item small,
+[data-v3] .attention-item small, [data-v3] .project-path-details, [data-v3] .rail-bottom kbd {
+  font-size: 11px;
+}
+/* hallazgo 5: color solo en el punto, el icono o la palabra de estado.
+   Centro de mando, Cards, Ramas e Incorporaciones: motivo, bloqueo y fuente
+   pasan a --muted; un punto de 6px conserva el tono. */
+[data-v3] .cc-stale, [data-v3] .cc-blocked,
+[data-v3] .pc-title p.is-stale, [data-v3] .pc-close-errors,
+[data-v3] .pc-zone-decide .pc-card-reason, [data-v3] .pc-card-reason.is-alert,
+[data-v3] .br-warning, [data-v3] .br-notice.is-ok, [data-v3] .br-notice.is-warn,
+[data-v3] .inc-ok, [data-v3] .inc-conflict {
+  color: var(--muted);
+  --v3-tone: var(--attention);
+}
+[data-v3] :is(.br-notice.is-ok, .inc-ok) { --v3-tone: var(--success); }
+[data-v3] .inc-conflict { --v3-tone: var(--danger); }
+/* En .cc-freshness el ::before ya es el separador «· »: allí solo cambia la tinta. */
+[data-v3] :is(.cc-stale:not(.cc-freshness > *), .cc-blocked, .pc-title p.is-stale, .br-warning, .inc-ok, .inc-conflict)::before,
+[data-v3] .br-notice:is(.is-ok, .is-warn) > :first-child::before {
+  content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 6px;
+  vertical-align: middle; border-radius: var(--r-pill); background: var(--v3-tone);
+}
+/* Títulos de «¿Qué pasó?»: tinta normal; el punto del paso fallido ya da el tono. */
+[data-v3] .fh[data-kind] .fh-title, [data-v3] .mp-step[data-state="fail"] .mp-label { color: var(--ink); }
+
+/* hallazgo 6: un segmentado con una sola receta. Pista --surface-2 radio 8px;
+   opción activa --surface-3 con tinta plena, sin marfil.
+   Cubre .st-seg, Mesa/Tablero (.pc-views), Chat/Terminal (.pc-modes y
+   .pd-tabs son .control-segmented), Pendientes/En curso/Hoy, .hub-tabs,
+   .tw-tabs, .sk-segments y .pc-tablist. */
+[data-v3] .app-shell .control-segmented, [data-v3] .st-seg, [data-v3] .pc-views,
+[data-v3] .hub-tabs, [data-v3] .app-shell .canvas-node .tw-tabs, [data-v3] .tw-tabs,
+[data-v3] .sk-segments, [data-v3] .app-shell .sk-segments, [data-v3] .pc-tablist,
+[data-v3] .activity-tray.needs-tray .activity-filters {
+  padding: 2px; gap: 2px; border-radius: var(--r-group); background: var(--surface-2); box-shadow: none;
+}
+[data-v3] .app-shell .control-segmented > button, [data-v3] .st-seg button,
+[data-v3] .pc-views button, [data-v3] .hub-tabs button,
+[data-v3] .app-shell .canvas-node .tw-content .tw-tabs .tw-button,
+[data-v3] .sk-segment, [data-v3] .app-shell .sk-segment, [data-v3] .pc-tablist button,
+[data-v3] .activity-tray.needs-tray .activity-filters button {
+  border-radius: var(--r-ctl); background: transparent; box-shadow: none; color: var(--muted);
+}
+[data-v3] .app-shell .control-segmented > button:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"]):not(:disabled),
+[data-v3] .app-shell .pd-tabs.control-segmented > button[aria-selected="true"],
+[data-v3] .st-seg button[aria-checked="true"], [data-v3] .pc-views button[aria-pressed="true"],
+[data-v3] .hub-tabs button[aria-selected="true"],
+[data-v3] .app-shell .canvas-node .tw-content .tw-tabs .tw-button[aria-pressed="true"],
+[data-v3] .tw-tabs .tw-button[aria-pressed="true"],
+[data-v3] .sk-segment[aria-selected="true"], [data-v3] .app-shell .sk-segment[aria-selected="true"],
+[data-v3] .pc-tablist button[aria-selected="true"],
+[data-v3] .activity-tray.needs-tray .activity-filters button[aria-pressed="true"],
+[data-v3] .activity-tray .activity-filters button[aria-pressed=true] {
+  background: var(--surface-3); color: var(--ink); box-shadow: none;
+  --muted: inherit; --ink-3: inherit;
+}
+
+/* hallazgo 6: buscadores y campos de texto con una sola receta. */
+[data-v3] :is(.app-shell .search-command, .br-search, .plugin-surface .pc-search, .plugin-surface .sk-search, .rp-search, .tool-search, .index-search),
+[data-v3] :is(.tw-field > input, .tw-field > select, .tw-field > textarea, .st .st-input, .st .st-select, .cc-filters input, .cc-filters select, .br-root .br-field input, .app-shell .browser-toolbar input, .pc-models input) {
+  min-height: 32px; border: 1px solid var(--hairline); border-radius: var(--r-ctl);
+  background: var(--surface-2); box-shadow: none;
+}
+[data-v3] :is(.app-shell .search-command, .br-search, .plugin-surface .pc-search, .plugin-surface .sk-search, .rp-search, .tool-search, .index-search),
+[data-v3] :is(.tw-field > input, .tw-field > select, .st .st-input:not(textarea), .st .st-select, .cc-filters input, .cc-filters select, .br-root .br-field input, .app-shell .browser-toolbar input, .pc-models input) {
+  height: 32px;
+}
+[data-v3] :is(.br-search, .plugin-surface .pc-search, .plugin-surface .sk-search, .rp-search, .tool-search, .index-search):focus-within,
+[data-v3] :is(.tw-field > input, .tw-field > select, .tw-field > textarea, .st .st-input, .st .st-select, .cc-filters input, .cc-filters select, .br-root .br-field input, .app-shell .browser-toolbar input, .pc-models input):focus-visible {
+  outline: 0; border-color: var(--focus-ink); box-shadow: none;
+}
+/* hallazgo 6: un solo foco de teclado, con la tinta de la dirección. */
+[data-v3] :focus-visible { outline-color: var(--focus-ink); }
+
+/* hallazgo 8: listas de filas de texto con ancho de lectura. El hilo del chat
+   ya lo tiene (.pc-column usa --composer-max, 720px). */
+[data-v3] .command-center .cc-list, [data-v3] .cc-detail, [data-v3] .pc-contract { max-width: 880px; }
+
+/* hallazgo 9: sin triángulo nativo de <details> ni marcas unicode; un chevron
+   dibujado que gira al abrir. Los summary que ya traen icono SVG no lo suman. */
+[data-v3] summary { list-style: none; }
+[data-v3] summary::-webkit-details-marker { display: none; }
+[data-v3] details > summary:not(:has(svg))::after {
+  content: ""; display: inline-block; flex: none; width: 5px; height: 5px; margin: 0 2px 2px 8px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg); transition: transform var(--dur-fast) var(--ease-out); vertical-align: middle;
+}
+[data-v3] details[open] > summary:not(:has(svg))::after { content: ""; transform: rotate(45deg); }
+[data-v3] .research-reader-group summary::before { content: none; }
+/* ▾ del zoom: el glifo se oculta y se dibuja el mismo chevron. */
+[data-v3] .zoom-value > span[aria-hidden="true"] { font-size: 0; }
+[data-v3] .zoom-value > span[aria-hidden="true"]::before {
+  content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 2px 3px 6px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+/* ✓ ✗ de los checks de Cards: el glifo se oculta y queda un punto de estado. */
+[data-v3] .pc-check-mark { display: inline-grid; place-items: center; height: 20px; font-size: 0; }
+[data-v3] .pc-check-mark::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
+
+/* hallazgo 10: discos de color de la navegación de Configuración → neutros. */
+[data-v3] .st-ico, [data-v3] .st-ico[data-tone] { background: var(--surface-3); color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-v3] details > summary:not(:has(svg))::after { transition: none; }
+}
