@@ -182,6 +182,20 @@
   --t-control: 500 13px/20px var(--sans);
   --t-support: 400 12px/16px var(--sans);
   --t-micro: 500 11px/16px var(--sans);
+  /* Sistema v3: spacing and motion, same names and values as the portal. */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 24px;
+  --ds-space-6: 32px;
+  --ds-space-7: 48px;
+  --ds-dur-1: 120ms;
+  --ds-dur-2: 180ms;
+  --ds-ease: cubic-bezier(.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; }
 }
 
 

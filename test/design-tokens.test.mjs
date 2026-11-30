@@ -168,7 +168,8 @@ test('approved type roles use local families and three weights', () => {
   assert.match(rootDeclarations(sheets.find(sheet => sheet.name === 'src/terminal.css').css, '--mono')[0], /^"Geist Mono", .+monospace$/);
   for (const { name, css } of sheets) assert.doesNotMatch(css, /@import\s+url\([^)]*https?:|@font-face[^}]*https?:/i, name);
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
-  assert.match(sidebar, /\.rail-session-status\s*\{[^}]*flex-shrink: 0;[^}]*white-space: nowrap/);
+  // The session row's only right-hand text (plan and time) keeps its width and uses the micro mono role.
+  assert.match(sidebar, /\.rail-session-meta\s*\{[^}]*flex: none;[^}]*white-space: nowrap;[^}]*font: var\(--t-micro\); font-family: var\(--mono\)/);
 });
 
 test('sidebar keeps neutral selection, compact status and consistent control sizes', () => {
@@ -180,14 +181,30 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   }
   assert.doesNotMatch(rootDeclarations(canvas, '--glass-tint')[0], /--accent/);
   assert.match(sidebar, /\.rail-panel-row\.selected\s*\{[^}]*background-color: var\(--row-selected\);[^}]*color: var\(--ink\)/);
-  assert.match(sidebar, /\.rail-session-meta\s*\{[^}]*color: var\(--muted\)/);
-  assert.doesNotMatch(sidebar, /rail-session-dot|\.rail-session-status\s*\{[^}]*color: var\(--(?:attention|working)\)/);
+  // Sistema v3: one-line rows; state is ink, never a status word or a dot per row.
+  assert.match(sidebar, /\.rail-session-meta\s*\{[^}]*color: var\(--ink-3\)/);
+  assert.match(sidebar, /\.rail-session-row:is\(\[data-state="working"\], \[data-state="attention"\]\) :is\(\.rail-panel-label, \.rail-agent-mark\) \{ color: var\(--ink\)/);
+  assert.match(sidebar, /\.rail-panels \.rail-panel-row\s*\{[^}]*min-height: 36px/);
+  assert.match(sidebar, /\.rail-session-row\[data-state="attention"\] \{ min-height: 56px/);
+  assert.doesNotMatch(sidebar + source, /rail-session-(?:dot|status|word|time|plan|progress)|data-density/);
+  for (const [, selector, body] of sidebar.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/rail-(?:session|panel|resource|agent|group|more)/.test(selector)) continue;
+    assert.doesNotMatch(body, /(?<![-\w])color:\s*var\(--(?:attention|working|danger|success)\)/, `No state colour in row text: ${selector.trim()}`);
+  }
+  // The single colour of the list is one amber flag, drawn only for a session that needs you.
+  assert.deepEqual([...sidebar.matchAll(/([^{}]+)\{[^{}]*background: var\(--attention\)/g)].map(([, selector]) => selector.trim()), ['.rail-session-flag']);
+  assert.match(source, /row\.needsYou \? <span className="rail-session-flag" aria-hidden="true" \/> : meta &&/);
+  assert.equal(source.match(/rail-session-flag/g).length, 1);
+  // The reason appears only when the session needs you.
+  assert.match(source, /\{row\.needsYou && <span className="rail-session-reason" aria-hidden="true">\{row\.statusLabel\}<\/span>\}/);
   assert.doesNotMatch(sidebar, /box-shadow: 0 0 0 2px var\(--(?:attention|working)\)/);
   assert.match(sidebar, /@media \(pointer: coarse\)[\s\S]*--target: 44px/);
-  assert.match(source, /className="rail-session-status">\{row.statusLabel\}/);
   assert.match(source, /aria-current=\{active \? 'true' : undefined\}/);
-  assert.match(source, /row\.providerLabel[\s\S]*className="rail-session-status">\{row.statusLabel\}[\s\S]*row\.time &&/);
+  // Assistive tech still hears provider · state · plan · time through a visually hidden description.
   assert.match(source, /aria-describedby=\{`rail-meta-\$\{row.id\}`\}/);
+  assert.match(source, /<span id=\{`rail-meta-\$\{row.id\}`\} className="rail-sr">\{\[row\.providerLabel, row\.statusLabel, row\.plan\?\.label, row\.time\]\.filter\(Boolean\)\.join\(' · '\)\}<\/span>/);
+  assert.match(sidebar, /\.rail-sr\s*\{[^}]*position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\)/);
+  assert.match(source, /title=\{`\$\{row\.fullTitle\} · Ver en el mapa`\}/);
 });
 
 test('sidebar status text retains AA over its selected neutral surface', () => {
@@ -227,7 +244,17 @@ test('E3 controls share flat levels, a single segmented recipe and tonal row fee
     for (const [, selector, body] of css.matchAll(/([^{}]*(?:working|attention|danger|success|st-switch|st-seg)[^{}]*)\{([^}]*)\}/g))
       assert.doesNotMatch(body, /var\(--(?:accent|primary)\)/, `${name}: state/switch selector ${selector.trim()} must not use the accent`);
   assert.match(sidebar, /border-block: var\(--row-air\) solid transparent; background-clip: padding-box; border-radius: var\(--r-row\)/);
-  assert.match(sidebar, /\.rail-panel-group[^{}]*::before\s*\{[^}]*height: var\(--divider-width\); background: var\(--divider\)/);
+  // Sistema v3: rail groups are separated by 24px of space, never by a rule.
+  assert.doesNotMatch(sidebar, /\.rail-panel-group[^{}]*::before/);
+  assert.match(sidebar, /\.rail-panel-group \+ \.rail-panel-group \{ margin-top: var\(--ds-space-5\)/);
+  assert.match(sidebar, /\.rail-session-group \+ \.rail-session-group \{ margin-top: var\(--ds-space-5\)/);
+  for (const [name, value] of Object.entries({ 'ds-space-1': '4px', 'ds-space-2': '8px', 'ds-space-3': '12px', 'ds-space-4': '16px', 'ds-space-5': '24px', 'ds-space-6': '32px', 'ds-space-7': '48px', 'ds-dur-1': '120ms', 'ds-dur-2': '180ms', 'ds-ease': 'cubic-bezier(.2, 0, 0, 1)' }))
+    assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
+  assert.match(canvas, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{ --ds-dur-1: 0ms; --ds-dur-2: 0ms; \}/);
+  // Pointer hover only where a pointer hovers; the list alone scrolls, with a thin stable bar.
+  assert.match(sidebar, /@media \(hover: hover\) \{\s*:is\(\.rail-map-action, \.rail-panel-row\):hover \{ background-color: var\(--row-hover\)/);
+  assert.match(sidebar, /\.rail-panel-scroll \{[^}]*scrollbar-width: thin;[^}]*scrollbar-gutter: stable/);
+  assert.match(sidebar, /\.rail-panel-scroll::-webkit-scrollbar \{ width: 8px/);
   for (const value of declarations(sidebar + shell, '(?:scale|translate)')) assert.equal(value, 'none');
   assert.match(canvas, /\.pc-send, \.pc-modes button, \.pc-field button, \.pd-tabs button\):active:not\(:disabled\)\s*\{\s*scale: none/);
   assert.match(shell, /@media \(pointer: coarse\)[\s\S]*--target: 44px/);
@@ -542,10 +569,15 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   for (const state of ['working', 'error', 'success']) assert.match(canvas, new RegExp(`\\.canvas-node\\.pulse-${state}\\s*\\{\\s*--pulse:`));
   for (const name of ['canvas-ui', 'terminal', 'chat', 'phantom-chat', 'sidebar', 'studio']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
-    // The thread's live mark and verb shine (chat.css) and the header's working mark (canvas-ui.css) are the only loops allowed.
+    // The thread's live mark and verb shine (chat.css), the header's working mark (canvas-ui.css)
+    // and the rail's working session mark (sidebar.css, opacity only) are the only loops allowed.
     const loops = [...css.matchAll(/animation\s*:\s*([\w-]+)[^;}]*\binfinite\b/g)].map(match => match[1]);
-    assert.deepEqual(loops.filter(loop => !(name === 'chat' && ['pc-live', 'pc-shine'].includes(loop)) && !(name === 'canvas-ui' && loop === 'panel-state-breathe')), [], `${name}: no continuous material/status animation`);
+    assert.deepEqual(loops.filter(loop => !(name === 'chat' && ['pc-live', 'pc-shine'].includes(loop)) && !(name === 'canvas-ui' && loop === 'panel-state-breathe') && !(name === 'sidebar' && loop === 'rail-breathe')), [], `${name}: no continuous material/status animation`);
   }
+  const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
+  assert.match(sidebar, /\.rail-session-row\[data-state="working"\] > button > \.rail-agent-mark \{ animation: rail-breathe 2\.4s ease-in-out infinite; \}/);
+  assert.match(sidebar, /@keyframes rail-breathe \{ 0%, 100% \{ opacity: \.55; \} 50% \{ opacity: 1; \} \}/);
+  assert.match(sidebar, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.project-rail \.rail-agent-mark \{ animation: none !important; \}/);
 });
 
 test('deep black planes step up in order and menus share the object material', () => {
@@ -670,7 +702,7 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
       if (!aliases.has(name) && usesAttention(value)) { aliases.add(name); changed = true; }
     }
   } while (changed);
-  const marks = /(?:\.rail-session-dot\.warning|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
+  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
   const bad = [];
   for (const { name, css } of sheets) for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const declaration of body.split(';')) {
