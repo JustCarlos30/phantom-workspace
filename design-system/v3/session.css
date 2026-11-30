@@ -228,6 +228,20 @@
 [data-v3] .ds-ses .ds-state-dot[data-state="done"] { animation: ses-pop 420ms var(--ds-ease) 1; }
 [data-v3] .ds-ses-state > span:last-child, [data-v3] .ds-ses-reason { animation: ses-word var(--ds-dur-2) var(--ds-ease) both; }
 [data-v3] .ds-ses[data-state="working"] .ds-ses-state > span:last-child { animation: ses-shine 2200ms linear infinite; }
+/* Desfase: nada late a la vez. Cada paso entra más tarde que el anterior y con otro compás que la cabecera;
+   cada tarjeta del lienzo lleva además su propio retraso (--ses-lag) para que dos sesiones no vayan al unísono. */
+[data-v3] .ds-ses-slot:nth-child(3n + 2) { --ses-lag: -900ms; }
+[data-v3] .ds-ses-slot:nth-child(3n) { --ses-lag: -1700ms; }
+[data-v3] .ds-ses[data-state="working"]::before, [data-v3] .ds-ses[data-state="working"] .ds-ses-state > span:last-child, [data-v3] .ds-ses[data-state="attention"], [data-v3] .ds-ses .ds-state-dot { animation-delay: var(--ses-lag, 0ms); }
+[data-v3] .ds-ses-step[data-s="running"] > b { animation-duration: 2800ms; animation-delay: calc(var(--ses-lag, 0ms) - 600ms); }
+[data-v3] .ds-ses-step[data-s="running"] > svg { animation-delay: calc(var(--ses-lag, 0ms) - 500ms); }
+[data-v3] .ds-ses-step[data-s="running"]:nth-child(2n) > b { animation-delay: calc(var(--ses-lag, 0ms) - 1500ms); }
+[data-v3] .ds-ses-step[data-s="running"]:nth-child(2n) > svg { animation-delay: calc(var(--ses-lag, 0ms) - 1100ms); }
+[data-v3] .ds-ses-step[data-s="running"]:nth-child(3n) > b { animation-delay: calc(var(--ses-lag, 0ms) - 2300ms); }
+[data-v3] .ds-ses-step[data-s="running"]:nth-child(3n) > svg { animation-delay: calc(var(--ses-lag, 0ms) - 1600ms); }
+[data-v3] .ds-ses-step[data-s="running"]:nth-child(4n) > b { animation-delay: calc(var(--ses-lag, 0ms) - 1000ms); }
+[data-v3] .ds-ses-step[data-s="running"]:nth-child(4n) > svg { animation-delay: calc(var(--ses-lag, 0ms) - 200ms); }
+[data-v3] .ds-ses-ticks > i[data-s="running"] { animation-delay: calc(var(--ses-lag, 0ms) - 800ms); }
 @keyframes ses-trace { to { --ses-angle: 360deg; } }
 @keyframes ses-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ses-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
