@@ -11,11 +11,15 @@ import { V3Page } from './v3-portal';
    (mismos mínimos, niveles de detalle y reglas de selección) y añade lo
    propuesto: imán a 8 px, guías de alineación, ocho asas, flechas y Esc. */
 
-const GRID = 24, SNAP = 8, GUIDE = 6, MIN_ZOOM = .15, MAX_ZOOM = 1.8;
+const GRID = 24, GUIDE = 6, MIN_ZOOM = .15, MAX_ZOOM = 1.8;
 const MIN = { terminal: [400, 240], note: [320, 240], reference: [180, 150], zone: [240, 160] };
 const WORDS = { working: 'Trabajando', attention: 'Te necesita', blocked: 'Bloqueada', done: 'Lista', idle: 'En reposo' };
 const ICONS = { terminal: SquareTerminal, note: StickyNote, reference: ImageIcon };
 const HANDLES = ['n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se'];
+const NEXT_STATE = { working: 'attention', attention: 'done', done: 'idle', idle: 'working' };
+// Colores de proyecto de ejemplo para el matiz del fondo; en producción sería el acento del proyecto.
+const TINTS = [null, '#7c8cff', '#4fb8a0', '#d98a5f'];
+const BACKGROUNDS = [['liso', 'Liso'], ['puntos', 'Puntos'], ['escala', 'Escala']];
 const START = { x: 24, y: 40, zoom: .85 };
 const NODES = [
   { id: 'zona', type: 'zone', title: 'Sistema v3', x: 40, y: 96, width: 1000, height: 648 },
@@ -55,18 +59,19 @@ function align(box, others, zoom) {
   return out;
 }
 
-function State({ state }) {
-  return <span className="ds-state-inline"><span className="ds-dot ds-state-dot" data-state={state} aria-hidden="true" />{WORDS[state]}</span>;
+function State({ state, onCycle }) {
+  const content = <><span className="ds-dot ds-state-dot" data-state={state} aria-hidden="true" />{WORDS[state]}</>;
+  return onCycle ? <button type="button" className="ds-state-inline cv-state" title="Cambiar de estado (solo en la maqueta)" onClick={onCycle}>{content}</button> : <span className="ds-state-inline">{content}</span>;
 }
 
 /* Un panel. `force` fija un estado para la matriz de «Comportamiento». */
-export function PanelView({ node, selected, single, dragging, fresh, force = '', measure, style }) {
+export function PanelView({ node, selected, single, dragging, fresh, force = '', measure, style, onCycle }) {
   const Icon = ICONS[node.type];
   return <article className={`cv-node ${selected ? 'is-selected' : ''} ${single ? 'is-single' : ''} ${dragging ? 'is-dragging' : ''} ${fresh ? 'is-fresh' : ''} ${force}`} data-id={node.id} data-state={node.state} aria-label={node.title} style={style || { left: node.x, top: node.y, width: node.width, height: node.height }}>
     <header className="cv-head">
       <Icon aria-hidden="true" />
       <span className="cv-title">{node.title}</span>
-      {node.state && <State state={node.state} />}
+      {node.state && <State state={node.state} onCycle={onCycle} />}
       {node.now && <span className="cv-now">{node.now}</span>}
       <span className="cv-actions">
         <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" aria-label="Enfocar panel"><Maximize2 /></button>
@@ -104,7 +109,8 @@ export function LienzoPage({ dir = 'a' }) {
   const [tool, setTool] = useState('select'), [spaceHeld, setSpaceHeld] = useState(false), [magnet, setMagnet] = useState(true), [minimap, setMinimap] = useState(true);
   const [live, setLive] = useState(null), [marquee, setMarquee] = useState(null), [size, setSize] = useState({ width: 1280, height: 720 });
   const [navigating, setNavigating] = useState(false), [fresh, setFresh] = useState(null), [keyboard, setKeyboard] = useState(false);
-  const state = useRef({}); state.current = { nodes, camera, selected, tool, magnet, size };
+  const [background, setBackground] = useState('escala'), [alive, setAlive] = useState(true), [tint, setTint] = useState(0), [snapStep, setSnapStep] = useState(8), [drop, setDrop] = useState(null);
+  const state = useRef({}); state.current = { nodes, camera, selected, tool, magnet, size, snapStep };
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
@@ -174,7 +180,7 @@ export function LienzoPage({ dir = 'a' }) {
   const move = e => {
     const g = gesture.current; if (!g) return;
     const sx = e.clientX - g.sx, sy = e.clientY - g.sy, zoom = g.camera.zoom, snapping = state.current.magnet && !e.altKey;
-    const snap = value => snapping ? Math.round(value / SNAP) * SNAP : Math.round(value);
+    const unit = state.current.snapStep, snap = value => snapping ? Math.round(value / unit) * unit : Math.round(value);
     if (g.kind === 'pan') { setCamera({ ...g.camera, x: g.camera.x + sx, y: g.camera.y + sy }); return; }
     if (g.kind === 'select') {
       const r = root.current.getBoundingClientRect(), box = { x: Math.min(g.sx, e.clientX) - r.left, y: Math.min(g.sy, e.clientY) - r.top, width: Math.abs(sx), height: Math.abs(sy) };
@@ -236,7 +242,7 @@ export function LienzoPage({ dir = 'a' }) {
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (arrow && current.length) {
       e.preventDefault(); setKeyboard(true);
-      const step = e.shiftKey ? GRID : SNAP;
+      const step = e.shiftKey ? GRID : state.current.snapStep;
       setNodes(all.map(n => current.includes(n.id) ? { ...n, x: n.x + arrow[0] * step, y: n.y + arrow[1] * step } : n));
     }
   };
@@ -244,13 +250,30 @@ export function LienzoPage({ dir = 'a' }) {
 
   const addNote = () => {
     const { camera: c, size: view } = state.current, id = `nota-${++serial.current}`;
-    const x = Math.round(((view.width / 2 - c.x) / c.zoom - 180) / SNAP) * SNAP, y = Math.round(((view.height / 2 - c.y) / c.zoom - 120) / SNAP) * SNAP;
+    const unit = state.current.snapStep, x = Math.round(((view.width / 2 - c.x) / c.zoom - 180) / unit) * unit, y = Math.round(((view.height / 2 - c.y) / c.zoom - 120) / unit) * unit;
     setNodes(all => [...all, { id, type: 'note', title: 'Nota nueva', x, y, width: 360, height: 240, text: 'Entra con opacidad y 4 px de recorrido, y queda seleccionada.' }]);
     setSelected([id]); setFresh(id);
   };
+  const cycle = id => setNodes(all => all.map(n => n.id === id ? { ...n, state: NEXT_STATE[n.state], now: '' } : n));
+  // Soltar archivos: el fondo marca dónde caerá la referencia, ya ajustada al imán.
+  const landing = e => {
+    const r = root.current.getBoundingClientRect(), { camera: c, snapStep: unit } = state.current;
+    return { x: Math.round(((e.clientX - r.left - c.x) / c.zoom - 152) / unit) * unit, y: Math.round(((e.clientY - r.top - c.y) / c.zoom - 120) / unit) * unit, width: 304, height: 240 };
+  };
+  const dragOver = e => { if (!e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const next = landing(e); setDrop(old => old?.x === next.x && old?.y === next.y ? old : next); };
+  const dropFiles = e => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    const id = `ref-${++serial.current}`, name = e.dataTransfer.files[0]?.name || 'archivo';
+    setNodes(all => [...all, { id, type: 'reference', title: name.replace(/\.[^.]+$/, ''), caption: name, ...landing(e) }]);
+    setSelected([id]); setFresh(id); setDrop(null);
+  };
   const reset = () => { setNodes(NODES); setSelected([]); setFresh(null); navigate(START); };
 
-  const step = gridStep(GRID, camera.zoom), lod = lodOf(camera.zoom);
+  const step = gridStep(GRID, camera.zoom), lod = lodOf(camera.zoom), worldStep = step / camera.zoom, halo = worldStep * 4;
+  // La rejilla se retira al alejar: primero los puntos finos, después los mayores.
+  const fadeMinor = clamp((camera.zoom - .3) / .3, 0, 1), fadeMajor = clamp((camera.zoom - .15) / .2, 0, 1);
+  const mod = value => ((value % worldStep) + worldStep) % worldStep;
   const marks = useMemo(() => nodes.filter(n => n.state === 'attention').map(n => {
     const left = n.x * camera.zoom + camera.x, top = n.y * camera.zoom + camera.y, w = n.width * camera.zoom, h = n.height * camera.zoom;
     if (left < size.width && left + w > 0 && top < size.height && top + h > 0) return null;
@@ -270,11 +293,11 @@ export function LienzoPage({ dir = 'a' }) {
     : <>Arrastra una cabecera · arrastra el fondo para seleccionar · <b>Espacio</b> mueve el mapa</>;
 
   // El contenedor lleva data-v3 para que las reglas «[data-v3] .cv» alcancen a la raíz.
-  return <div data-v3={dir} style={{ display: 'contents' }}><div ref={root} tabIndex={0} className="cv" data-tool={tool === 'hand' || spaceHeld ? 'hand' : 'select'} data-gesture={live?.kind} data-navigating={navigating || undefined} aria-label="Lienzo v3 de ejemplo"
-    style={{ '--cv-inv': 1 / camera.zoom, '--cv-label': labelScale(camera.zoom), '--cv-grid': `${step}px`, '--cv-gx': `${camera.x}px`, '--cv-gy': `${camera.y}px` }}
+  return <div data-v3={dir} style={{ display: 'contents' }}><div ref={root} tabIndex={0} className="cv" data-bg={background} data-alive={alive || undefined} data-tint={TINTS[tint] ? '' : undefined} onDragOver={dragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }} onDrop={dropFiles} data-tool={tool === 'hand' || spaceHeld ? 'hand' : 'select'} data-gesture={live?.kind} data-navigating={navigating || undefined} aria-label="Lienzo v3 de ejemplo"
+    style={{ '--cv-inv': 1 / camera.zoom, '--cv-label': labelScale(camera.zoom), '--cv-grid': `${step}px`, '--cv-gx': `${camera.x}px`, '--cv-gy': `${camera.y}px`, '--cv-wstep': `${worldStep}px`, '--cv-halo': `${halo}px`, '--cv-fade-minor': fadeMinor, '--cv-fade-major': fadeMajor, ...(TINTS[tint] ? { '--cv-project': TINTS[tint] } : {}) }}
     onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onKeyDown={key} onKeyUp={keyUp} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) { space.current = false; setSpaceHeld(false); } }}>
     <div className="cv-world" data-lod={lod} style={{ transform: `translate(${Math.round(camera.x)}px, ${Math.round(camera.y)}px) scale(${camera.zoom})` }}>
-      {nodes.map(node => {
+      {[...nodes.filter(n => n.type === 'zone'), ...nodes.filter(n => n.type !== 'zone')].map(node => {
         const isSelected = selected.includes(node.id), dragging = live?.kind === 'move' && live.ids.includes(node.id), single = isSelected && selected.length === 1 && !live;
         const measure = live?.ids?.[0] === node.id && live.kind === 'resize' ? live.text : live?.kind === 'move' && live.lead === node.id ? live.text : null;
         if (node.type === 'zone') return <section key={node.id} className={`cv-zone ${isSelected ? 'is-selected' : ''} ${single ? 'is-single' : ''} ${dragging ? 'is-dragging' : ''}`} data-id={node.id} aria-label={`Zona: ${node.title}`} style={{ left: node.x, top: node.y, width: node.width, height: node.height }}>
@@ -282,8 +305,14 @@ export function LienzoPage({ dir = 'a' }) {
           {HANDLES.map(handle => <span key={handle} className="cv-handle" data-handle={handle} />)}
           {measure && <span className="cv-measure">{measure}</span>}
         </section>;
-        return <PanelView key={node.id} node={node} selected={isSelected} single={single} dragging={dragging} fresh={fresh === node.id} force={isSelected && keyboard && !live ? 'is-focus' : ''} measure={measure} />;
+        // Halo: los puntos del fondo alrededor del panel, alineados con la rejilla del mundo.
+        const left = node.x - halo, top = node.y - halo;
+        return <React.Fragment key={node.id}>
+          <span className="cv-aura" aria-hidden="true" data-state={node.state} data-selected={isSelected || undefined} data-dragging={dragging || undefined} style={{ left, top, width: node.width + halo * 2, height: node.height + halo * 2, backgroundPosition: `${-mod(left)}px ${-mod(top)}px` }} />
+          <PanelView node={node} selected={isSelected} single={single} dragging={dragging} fresh={fresh === node.id} force={isSelected && keyboard && !live ? 'is-focus' : ''} measure={measure} onCycle={() => cycle(node.id)} />
+        </React.Fragment>;
       })}
+      {drop && <span className="cv-drop" aria-hidden="true" style={{ left: drop.x, top: drop.y, width: drop.width, height: drop.height }} />}
       {live?.guides?.map(g => <span key={g.axis} className="cv-guide" data-axis={g.axis} style={g.axis === 'x' ? { left: g.at, top: g.from, height: g.to - g.from } : { top: g.at, left: g.from, width: g.to - g.from }} />)}
     </div>
     {marquee && <div className="cv-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />}
@@ -294,11 +323,23 @@ export function LienzoPage({ dir = 'a' }) {
     <div className="cv-bar cv-top" data-cv-ui>
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" onClick={addNote}><Plus />Nota</button>
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={magnet} title="Imán: rejilla de 8 px y guías de alineación. Alt lo suelta mientras arrastras." onClick={() => setMagnet(on => !on)}><Magnet />Imán</button>
+      <div className="ds-seg cv-seg-text" role="radiogroup" aria-label="Paso del imán">
+        {[8, 24].map(value => <button key={value} type="button" role="radio" aria-checked={snapStep === value} disabled={!magnet} title={value === 24 ? 'El imán cae en los puntos de la rejilla' : 'Imán fino, tres pasos por punto'} onClick={() => setSnapStep(value)}>{value} px</button>)}
+      </div>
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" aria-label="Restablecer el ejemplo" title="Restablecer" onClick={reset}><RotateCcw /></button>
       <i aria-hidden="true" />
       <span className="cv-hud" role="status">{hud}</span>
     </div>
 
+    <div className="cv-bar cv-ground" data-cv-ui role="toolbar" aria-label="Fondo del lienzo">
+      <span className="cv-hud">Fondo</span>
+      <div className="ds-seg cv-seg-text" role="radiogroup" aria-label="Rejilla">
+        {BACKGROUNDS.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={background === value} onClick={() => setBackground(value)}>{label}</button>)}
+      </div>
+      <i aria-hidden="true" />
+      <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={alive} title="El fondo responde a los estados: los puntos alrededor de cada panel laten, se encienden o lanzan una onda" onClick={() => setAlive(on => !on)}>Vivo</button>
+      <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={!!TINTS[tint]} title="Matiz del proyecto en el fondo. Cada clic prueba otro color de ejemplo" onClick={() => setTint(index => (index + 1) % TINTS.length)}>Matiz</button>
+    </div>
     {minimap && <Minimap nodes={nodes} camera={camera} size={size} selected={selected} onCenter={(x, y) => setCamera(c => ({ ...c, x: size.width / 2 - x * c.zoom, y: size.height / 2 - y * c.zoom }))} />}
     <div className="cv-bar cv-tools" data-cv-ui role="toolbar" aria-label="Navegación del lienzo">
       <div className="ds-seg" role="radiogroup" aria-label="Herramienta">
@@ -361,6 +402,23 @@ const GESTURES = [
   ['Sesión que te necesita fuera de pantalla', 'Marca en el borde más cercano; un clic lleva la cámara hasta ella.', 'Hoy · ahora con el título'],
 ];
 
+const GROUND = [
+  ['Plano y más oscuro', 'El fondo es --bg, un paso por debajo de los paneles, sin viñeta ni degradados.'],
+  ['Rejilla con escala', 'Puntos finos y uno mayor cada cuatro. Con el imán a 24 px, el panel cae donde hay un punto.'],
+  ['Se retira al alejar', 'Bajo 60 % los puntos finos se apagan; bajo 35 %, también los mayores. La vista general queda limpia.'],
+  ['Responde al gesto', 'Al mover o redimensionar la rejilla sube un paso; al soltar archivos marca dónde caerá la referencia.'],
+  ['Zonas como suelo', 'Un tinte al 4 % dentro de la zona; al arrastrarla sube al 8 %.'],
+  ['Matiz del proyecto', 'El color del proyecto al 5 % en el fondo y en la tinta de los puntos. Opcional.'],
+];
+const GROUND_STATES = [
+  ['Seleccionado', 'Los puntos alrededor del panel se encienden en tinta clara.', 'Fijo'],
+  ['Arrastrando', 'El halo va con el panel a plena intensidad y la rejilla entera sube.', 'Mientras dura el gesto'],
+  ['Trabajando', 'Los puntos de alrededor toman el color de trabajo y laten despacio.', 'Latido de 2 s'],
+  ['Te necesita', 'Halo ámbar tenue y una onda de puntos que sale del panel hacia fuera.', 'Onda cada 2,4 s'],
+  ['Lista', 'Dos ondas verdes al terminar y después silencio.', 'Dos veces'],
+  ['En reposo', 'Nada: el fondo no se mueve si no hay nada que decir.', '—'],
+];
+
 function Spec({ title, text, node, lod, guide, ...view }) {
   const scale = lod ? .42 : .8, label = labelScale(scale);
   return <figure className="cv-spec">
@@ -396,6 +454,21 @@ export function ComportamientoPage({ dir = 'a' }) {
     </section>
 
     <section className="v3p-section">
+      <h2>El fondo</h2>
+      <p className="v3p-note">Lo más quieto de la pantalla, pero no inerte. En la maqueta, la barra «Fondo» cambia la rejilla y apaga o enciende cada efecto; un clic en la palabra de estado de un panel lo hace pasar al siguiente.</p>
+      <table className="cv-table">
+        <thead><tr><th>Mejora</th><th>Cómo queda</th></tr></thead>
+        <tbody>{GROUND.map(([name, text]) => <tr key={name}><td>{name}</td><td style={{ whiteSpace: 'normal' }}>{text}</td></tr>)}</tbody>
+      </table>
+      <h3>Los estados llegan al fondo</h3>
+      <table className="cv-table">
+        <thead><tr><th>Estado</th><th>Qué hace el fondo alrededor del panel</th><th>Movimiento</th></tr></thead>
+        <tbody>{GROUND_STATES.map(([name, text, motion]) => <tr key={name}><td>{name}</td><td>{text}</td><td>{motion}</td></tr>)}</tbody>
+      </table>
+      <p className="v3p-note">El movimiento solo anima opacidad y máscara, nunca medidas. Con «reducir movimiento» el halo queda fijo y no hay ondas.</p>
+    </section>
+
+    <section className="v3p-section">
       <h2>Gestos</h2>
       <table className="cv-table">
         <thead><tr><th>Gesto</th><th>Qué pasa</th><th>Estado</th></tr></thead>
@@ -410,6 +483,8 @@ export function ComportamientoPage({ dir = 'a' }) {
         <li><span>2</span><span>«Trabajando»: solo el punto con pulso, o conservar el trazo animado del borde de producción.</span></li>
         <li><span>3</span><span>Tinta de selección en la dirección A: blanco al 60 % como aquí, o el acento del proyecto.</span></li>
         <li><span>4</span><span>Sombra al seleccionar: aquí se retira; producción la usa para levantar el panel activo.</span></li>
+        <li><span>5</span><span>Fondo vivo: cuánto movimiento es demasiado con muchas sesiones trabajando a la vez. Aquí cada panel late por su cuenta.</span></li>
+        <li><span>6</span><span>Color en el fondo: el halo usa el color del estado, lo que estira la regla «el color va solo en el punto».</span></li>
       </ol>
     </section>
   </V3Page>;

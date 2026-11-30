@@ -7,7 +7,12 @@
 
 [data-v3] .cv {
   --cv-select: var(--focus-ink);
-  --cv-dot: color-mix(in srgb, var(--ink) 20%, transparent);
+  /* Tinta de los puntos: la del proyecto si hay matiz. --cv-boost sube mientras
+     se arrastra; --cv-fade-* (0–1) los retira al alejar el zoom. */
+  --cv-dot-ink: color-mix(in srgb, var(--cv-project, var(--ink)) 45%, var(--ink));
+  --cv-dot: color-mix(in srgb, var(--cv-dot-ink) calc((18% + 16% * var(--cv-boost)) * var(--cv-fade-minor, 1)), transparent);
+  --cv-dot-major: color-mix(in srgb, var(--cv-dot-ink) calc((34% + 16% * var(--cv-boost)) * var(--cv-fade-major, 1)), transparent);
+  --cv-floor: var(--cv-project, var(--ink));
   --cv-edge: 0 0 0 calc(1px * var(--cv-inv, 1)) var(--hairline);
   --cv-edge-hover: 0 0 0 calc(1px * var(--cv-inv, 1)) var(--ds-edge-hover);
   --cv-edge-selected: 0 0 0 calc(1.5px * var(--cv-inv, 1)) var(--cv-select);
@@ -17,7 +22,58 @@
   background-size: var(--cv-grid, 24px) var(--cv-grid, 24px);
   background-position: var(--cv-gx, 0) var(--cv-gy, 0);
   color: var(--ink); font: var(--t-body); user-select: none; touch-action: none;
+  transition: --cv-boost var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease);
 }
+@property --cv-boost { syntax: "<number>"; inherits: true; initial-value: 0; }
+/* ---------- Fondo ----------
+   liso: sin rejilla. puntos: rejilla fina. escala: un punto mayor cada cuatro,
+   que cae sobre un punto fino (por eso se desplaza paso y medio). */
+[data-v3] .cv[data-bg="liso"] { background-image: none; }
+[data-v3] .cv[data-bg="escala"] {
+  background-image: radial-gradient(circle, var(--cv-dot-major) 1.25px, transparent 1.75px), radial-gradient(circle, var(--cv-dot) 1px, transparent 1.5px);
+  background-size: calc(var(--cv-grid, 24px) * 4) calc(var(--cv-grid, 24px) * 4), var(--cv-grid, 24px) var(--cv-grid, 24px);
+  background-position: calc(var(--cv-gx, 0px) - var(--cv-grid, 24px) * 1.5) calc(var(--cv-gy, 0px) - var(--cv-grid, 24px) * 1.5), var(--cv-gx, 0) var(--cv-gy, 0);
+}
+/* El fondo responde: al mover o redimensionar, la rejilla sube un paso. */
+[data-v3] .cv:is([data-gesture="move"], [data-gesture="resize"]) { --cv-boost: 1; }
+/* Matiz del proyecto: apenas perceptible en el fondo y en los puntos. */
+[data-v3] .cv[data-tint] { background-color: color-mix(in srgb, var(--cv-project) 5%, var(--bg)); }
+
+/* ---------- Halo · los puntos del fondo alrededor de cada panel ----------
+   Una rejilla propia, alineada con la del mundo, que solo se ve cerca del
+   panel (máscara que se desvanece en --cv-halo). El estado decide tinta y
+   movimiento: seleccionado se enciende, trabajando late, te necesita lanza
+   ondas, lista lanza dos y calla. */
+[data-v3] .cv-aura {
+  --cv-aura-ink: var(--ink);
+  position: absolute; opacity: 0; pointer-events: none;
+  background-image: radial-gradient(circle, var(--cv-aura-ink) calc(1.25px * var(--cv-inv, 1)), transparent calc(1.75px * var(--cv-inv, 1)));
+  background-size: var(--cv-wstep, 24px) var(--cv-wstep, 24px);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--cv-halo), #000 calc(100% - var(--cv-halo)), transparent), linear-gradient(transparent, #000 var(--cv-halo), #000 calc(100% - var(--cv-halo)), transparent);
+  mask-composite: intersect;
+  transition: opacity var(--ds-dur-2) var(--ds-ease);
+}
+[data-v3] .cv:not([data-alive]) .cv-aura, [data-v3] .cv[data-bg="liso"] .cv-aura { display: none; }
+[data-v3] .cv-aura[data-state="working"] { --cv-aura-ink: var(--ds-state-working); opacity: .55; animation: cv-breathe var(--ds-dur-pulse) ease-in-out infinite; }
+[data-v3] .cv-aura[data-state="attention"] { --cv-aura-ink: var(--ds-state-attention); opacity: .3; }
+/* «Lista» no deja halo fijo: solo la onda (el elemento es visible, sin puntos propios). */
+[data-v3] .cv-aura[data-state="done"] { --cv-aura-ink: var(--ds-state-done); opacity: 1; background-image: none; }
+[data-v3] .cv-aura[data-selected] { opacity: .6; animation: none; }
+[data-v3] .cv-aura[data-dragging] { opacity: 1; animation: none; }
+/* Onda: un anillo de puntos que sale de debajo del panel y se apaga al llegar al borde del halo. */
+[data-v3] .cv-aura:is([data-state="attention"], [data-state="done"])::after {
+  content: ""; position: absolute; inset: 0; opacity: 0;
+  background-image: radial-gradient(circle, var(--cv-aura-ink) calc(1.5px * var(--cv-inv, 1)), transparent calc(2px * var(--cv-inv, 1)));
+  background-size: var(--cv-wstep, 24px) var(--cv-wstep, 24px); background-position: inherit;
+  mask-image: radial-gradient(closest-side, transparent 58%, #000 78%, transparent 100%); mask-repeat: no-repeat; mask-position: center; mask-size: 60% 60%;
+  animation: cv-ripple 2400ms var(--ds-ease) infinite;
+}
+[data-v3] .cv-aura[data-state="done"]::after { animation-iteration-count: 2; }
+@keyframes cv-breathe { 50% { opacity: .15; } }
+@keyframes cv-ripple { 0% { opacity: 0; mask-size: 60% 60%; } 25% { opacity: 1; } 100% { opacity: 0; mask-size: 104% 104%; } }
+
+/* Destino al soltar archivos: dónde caerá la referencia. */
+[data-v3] .cv-drop { position: absolute; z-index: 5; border-radius: var(--r-obj); background: color-mix(in srgb, var(--cv-select) 6%, transparent); outline: calc(1px * var(--cv-inv, 1)) dashed var(--cv-select); pointer-events: none; animation: ds-enter var(--ds-dur-1) var(--ds-ease) both; }
 @media (max-width: 600px) { [data-v3] .cv { margin: -12px; } }
 [data-v3] .cv[data-tool="hand"] { cursor: grab; }
 [data-v3] .cv[data-gesture="pan"] { cursor: grabbing; }
@@ -101,9 +157,9 @@
 [data-v3] .cv-marquee { position: absolute; z-index: 8; border: 1px solid var(--cv-select); border-radius: var(--r-mark); background: color-mix(in srgb, var(--cv-select) 8%, transparent); pointer-events: none; }
 
 /* ---------- Zona · el color va solo en el punto de la etiqueta ---------- */
-[data-v3] .cv-zone { position: absolute; border-radius: var(--r-isle); background: color-mix(in srgb, var(--surface) 45%, transparent); box-shadow: var(--cv-edge); pointer-events: none; }
+[data-v3] .cv-zone { position: absolute; border-radius: var(--r-isle); background: color-mix(in srgb, var(--cv-floor) 4%, transparent); box-shadow: var(--cv-edge); pointer-events: none; }
 [data-v3] .cv-zone.is-selected { box-shadow: var(--cv-edge-selected); }
-[data-v3] .cv-zone.is-dragging { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+[data-v3] .cv-zone.is-dragging { background: color-mix(in srgb, var(--cv-floor) 8%, transparent); }
 [data-v3] .cv-zone > * { pointer-events: auto; }
 [data-v3] .cv-zone-label {
   position: absolute; bottom: 100%; left: 0; display: inline-flex; align-items: center; gap: var(--ds-space-2);
@@ -112,7 +168,7 @@
   transform: scale(var(--cv-label, 1)); transform-origin: 0 100%;
 }
 [data-v3] .cv-zone-label:hover, [data-v3] .cv-zone.is-selected > .cv-zone-label { color: var(--ink); }
-[data-v3] .cv-zone-label > i { width: var(--ds-dot); height: var(--ds-dot); border-radius: var(--r-pill); background: var(--accent); }
+[data-v3] .cv-zone-label > i { width: var(--ds-dot); height: var(--ds-dot); border-radius: var(--r-pill); background: var(--cv-project, var(--accent)); }
 [data-v3] .cv-zone-label > b { color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
 
 /* ---------- Niveles de detalle ----------
@@ -141,6 +197,11 @@
 [data-v3] .cv-bar .ds-seg > button > svg, [data-v3] .cv-bar .ds-btn > svg { width: var(--ds-icon); height: var(--ds-icon); }
 [data-v3] .cv-bar > i { width: 1px; height: var(--ds-space-4); margin: 0 var(--ds-space-1); background: var(--hairline); }
 [data-v3] .cv-bar .ds-btn[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
+[data-v3] .cv-bar .cv-seg-text > button { width: auto; padding: 0 var(--ds-space-2); height: var(--ds-ctl-h-sm); font-variant-numeric: tabular-nums; }
+[data-v3] .cv-ground { left: var(--ds-space-4); bottom: var(--ds-space-4); }
+[data-v3] .cv-ground > .cv-hud { padding-inline: var(--ds-space-2); }
+[data-v3] button.cv-state { padding: 0; border: 0; background: none; cursor: pointer; }
+[data-v3] button.cv-state:focus-visible { outline: 0; border-radius: var(--r-mark); box-shadow: var(--ds-focus-ring); }
 [data-v3] .cv-tools { right: var(--ds-space-4); bottom: var(--ds-space-4); }
 [data-v3] .cv-zoom { min-width: var(--ds-space-7); font-variant-numeric: tabular-nums; }
 [data-v3] .cv-top { top: var(--ds-space-4); left: var(--ds-space-4); max-width: calc(100% - var(--ds-space-6)); }
@@ -189,4 +250,8 @@
 @media (prefers-reduced-motion: reduce) {
   [data-v3] .cv[data-navigating], [data-v3] .cv[data-navigating] .cv-world, [data-v3] .cv-node, [data-v3] .cv-actions { transition: none; }
   [data-v3] .cv-node.is-fresh { animation: none; }
+  /* Sin movimiento: el halo queda fijo y la onda no sale; el estado sigue en el punto. */
+  [data-v3] .cv, [data-v3] .cv-aura { transition: none; }
+  [data-v3] .cv-aura, [data-v3] .cv-aura::after, [data-v3] .cv-drop { animation: none; }
+  [data-v3] .cv-aura[data-state="done"] { opacity: 0; }
 }
