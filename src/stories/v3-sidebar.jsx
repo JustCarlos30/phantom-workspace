@@ -1,14 +1,35 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Inbox, Layers, Mic, PanelLeftClose, Plus, Search, Settings, WifiOff } from 'lucide-react';
+import { ChevronDown, Inbox, Layers, PanelLeftClose, Plus, Search, Settings, WifiOff } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/states.css';
 import '../../design-system/v3/sidebar.css';
+import '../../design-system/v3/sidebar-foot.css';
 import { buildSessionRows, groupSessionRows, projectStatus, statusWord, visibleSessionRows } from '../hooks/sidebarModel.mjs';
-import { freshness, summarize } from '../hooks/limits-view.mjs';
+import { summarize } from '../hooks/limits-view.mjs';
 import { countTitle, formatCount } from '../hooks/attention-levels.mjs';
-import { ProviderGlyph, providerKey } from '../components/Glyphs';
-import { ProjectMark } from '../components/ProjectSwitcher';
+import { ProviderGlyph } from '../components/Glyphs';
+import { accentColor } from '../hooks/useAppearance';
+import { SidebarFootV3 } from './v3-sidebar-foot';
+
+/* Marca propia: cuadrado redondeado; 'md' dos iniciales, 'sm' una. */
+function projectInitials(name, size) {
+  const words = String(name || '').split(/[\s\-_./\\]+/).filter(Boolean);
+  const text = words.length > 1 ? words.slice(0, 2).map(w => w[0]).join('') : (words[0] || 'P').slice(0, 2);
+  const out = text.toUpperCase();
+  return size === 'sm' ? out.slice(0, 1) : out;
+}
+
+function projectAccent(project) {
+  const a = project?.accent;
+  if (!a || typeof a !== 'string') return null;
+  return /^(#|rgb|hsl|var\()/.test(a) ? a : accentColor(a);
+}
+
+function ProjectBadge({ project, size = 'sm' }) {
+  const accent = projectAccent(project);
+  return <span className="ds-sb-badge" data-size={size} style={accent ? { '--ds-sb-badge-accent': accent } : undefined} title={project?.name} aria-hidden="true">{projectInitials(project?.name, size)}</span>;
+}
 
 const GROUP_LABELS = { attention: 'Te necesitan', working: 'Trabajando', rest: 'Resto' };
 const SHORTCUT = 'Ctrl ⇧ F';
@@ -103,11 +124,11 @@ function Group({ label, rows, ctx, defaultOpen = true }) {
 function ProjectNode({ project, rows, needs, defaultOpen, ctx, empty }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  return <section className="ds-sb-group ds-sb-proj">
+  return <section className="ds-sb-group ds-sb-proj" data-open={open || undefined}>
     <button type="button" className="ds-sb-row ds-sb-proj-head" data-quiet={needs > 0 ? undefined : ''} data-sb-nav="" aria-expanded={open} aria-controls={id} aria-label={`${project?.name || 'Proyecto'}: ${countTitle(rows.length, 'sesión', 'sesiones') || 'sin sesiones'}${needs ? `, ${needs} te ${needs === 1 ? 'necesita' : 'necesitan'}` : ''}`} onClick={() => setOpen(v => !v)}>
-      <span className="ds-sb-mark ds-sb-mark--sm"><ProjectMark project={project} /></span>
+      <ProjectBadge project={project} size="sm" />
       <span className="ds-sb-title">{project?.name}</span>
-      {needs > 0 && <span className="ds-sb-needs"><Dot state="attention" />{formatCount(needs)}</span>}
+      {needs > 0 && <span className="ds-sb-needs"><i className="ds-sb-needs-dot" aria-hidden="true" />{formatCount(needs)}</span>}
       <ChevronDown size={16} className="ds-sb-chev" aria-hidden="true" />
     </button>
     {open && (rows.length ? <Rows id={id} rows={rows} ctx={ctx} /> : empty)}
@@ -131,53 +152,6 @@ function MapSection({ resources, types, selected, onSelect }) {
     </button>
     {open && <ul id={id} className="ds-sb-list">{resources.map(node => <ResourceRow key={node.id} node={node} types={types} selected={selected === node.id} onSelect={onSelect} />)}</ul>}
   </section>;
-}
-
-/* ---------- Límites ---------- */
-
-function windowName(key) {
-  return key === 'session' ? '5 h' : key === 'weekly' ? 'Sem' : '';
-}
-
-function LimitRow({ row, staleText }) {
-  const off = !row.available || row.percent == null;
-  const full = off ? null : row.windows.find(w => w.percent >= 100);
-  const meters = row.rail.length ? row.rail : [{ key: 'peak', label: '', percent: row.percent, tone: row.tone }];
-  const stale = row.stale ? row.staleSince || 'sin lectura' : staleText;
-  const title = off ? row.retry || row.reason || undefined : row.windows.map(w => `${w.label}: ${w.percent} %${w.reset ? ` · reinicia ${w.reset}` : ''}`).join('\n');
-  return <li className="ds-sb-limit" title={title}>
-    <span className="ds-sb-ic"><ProviderGlyph provider={providerKey(row.id, 'agent')} size={16} /></span>
-    <span className="ds-sb-limit-name" data-full={full ? true : undefined}>{row.label}</span>
-    {off ? <span className="ds-sb-limit-none">{row.status === 'rate_limited' ? 'En espera' : row.status === 'error' ? 'Error' : 'Sin sesión'}</span>
-      : full ? <span className="ds-sb-limit-full">{full.reset ? `Límite · reinicia ${full.reset}` : 'Límite alcanzado'}</span>
-      : <span className="ds-sb-meters">{meters.map(w => <span key={w.key} className="ds-sb-meter">
-        {windowName(w.key) && <span className="ds-sb-meter-label">{windowName(w.key)}</span>}
-        <span className="ds-sb-track" data-tone={w.tone} role="img" aria-label={`${w.label || 'Uso'}: ${w.percent} %`}><i style={{ '--p': `${Math.min(100, Math.max(0, w.percent))}%` }} /></span>
-      </span>)}</span>}
-    {!off && !full && (stale
-      ? <span className="ds-sb-limit-stale" aria-label={`Dato desactualizado, ${stale}`}><Dot state="offline" />{stale}</span>
-      : <span className="ds-sb-pct" data-tone={row.percent > 70 ? row.tone : undefined}>{row.percent}%</span>)}
-  </li>;
-}
-
-function Limits({ limits, onRetry }) {
-  const { data, loading, error } = limits || {};
-  const [more, setMore] = useState(false);
-  const rows = useMemo(() => summarize(data), [data]);
-  const fresh = useMemo(() => freshness(data), [data]);
-  if (error) return <div className="ds-sb-limit-error" role="alert">
-    <span>No se pudieron leer los límites</span>
-    <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" data-sb-nav="" onClick={onRetry}>Reintentar</button>
-  </div>;
-  if (!data) return loading ? <p className="ds-sb-limit-error" role="status">Leyendo límites…</p> : null;
-  const staleText = fresh.stale && !rows.some(r => r.stale) ? (fresh.text || '').replace(/^Actualizado /, '') : null;
-  const many = rows.length > 3;
-  const ordered = many ? [...rows].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1)) : rows;
-  const shown = many && !more ? ordered.slice(0, 2) : ordered;
-  return <div className="ds-sb-limits" aria-busy={loading || undefined} aria-label="Límites de proveedores">
-    <ul className="ds-sb-list">{shown.map(row => <LimitRow key={row.id} row={row} staleText={staleText} />)}</ul>
-    {many && <button type="button" className="ds-sb-row ds-sb-more ds-sb-more--limits" data-sb-nav="" aria-expanded={more} onClick={() => setMore(v => !v)}>{more ? 'Mostrar menos' : `+${rows.length - 2} proveedores`}</button>}
-  </div>;
 }
 
 function worstLimit(limits) {
@@ -255,7 +229,7 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
     return <aside className="ds-sb" data-collapsed="" aria-label="Navegación del espacio" onKeyDown={onKeyDown}>
       <div className="ds-sb-rail-zone">
         <button type="button" className="ds-sb-tile" data-sb-nav="" title={`${place} · Expandir`} aria-label={`${place}. Expandir barra lateral`} onClick={() => setNarrow(false)}>
-          <span className="ds-sb-mark ds-sb-mark--md"><ProjectMark project={workspace} /></span>
+          <ProjectBadge project={workspace} size="sm" />
         </button>
         <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Buscar · ${SHORTCUT}`} aria-label="Buscar"><Search size={20} aria-hidden="true" /></button>
         <button type="button" className="ds-sb-tile" data-sb-nav="" title={`Bandeja · ${countTitle(pending, 'pendiente', 'pendientes') || 'sin pendientes'}`} aria-label={`Bandeja: ${countTitle(pending, 'pendiente', 'pendientes') || 'sin pendientes'}`}>
@@ -287,7 +261,7 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
     <header className="ds-sb-head">
       <div className="ds-sb-brand">
         <button type="button" className="ds-sb-switch" data-sb-nav="" aria-haspopup="menu" title={`${place} · Cambiar proyecto o espacio`}>
-          <span className="ds-sb-mark ds-sb-mark--lg"><ProjectMark project={workspace} /></span>
+          <ProjectBadge project={workspace} size="md" />
           <span className="ds-sb-switch-text">
             <span className="ds-sb-project">{workspace?.name || 'Sin proyecto'}</span>
             {space && <span className="ds-sb-space">{space.name}</span>}
@@ -299,7 +273,7 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
       {projectsOpen && <ul className="ds-sb-list ds-sb-projects" role="menu" aria-label="Proyectos">
         {(s.workspaces || []).map(p => <li key={p.id || p.name} role="none">
           <button type="button" role="menuitem" className="ds-sb-row" data-sb-nav="" aria-current={p.id === workspace?.id ? 'true' : undefined}>
-            <span className="ds-sb-mark ds-sb-mark--md"><ProjectMark project={p} /></span>
+            <ProjectBadge project={p} size="sm" />
             <span className="ds-sb-title">{p.name}</span>
           </button>
         </li>)}
@@ -328,15 +302,7 @@ export function SidebarV3({ scenario, grouping = 'estado', collapsed = false, on
     </div>
 
     <footer className="ds-sb-foot">
-      <Limits limits={s.limits} />
-      <div className="ds-sb-system">
-        <span className="ds-sb-ic"><Dot state={connection.dot} pulse={connection.pulse} /></span>
-        <span>{s.connection?.label || connection.label}</span>
-        <span className="ds-sb-sys-actions">
-          <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" data-sb-nav="" title="Voz" aria-label="Voz"><Mic size={16} aria-hidden="true" /></button>
-          <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" data-sb-nav="" title="Configuración" aria-label="Configuración"><Settings size={16} aria-hidden="true" /></button>
-        </span>
-      </div>
+      <SidebarFootV3 scenario={scenario} detail="panel" />
     </footer>
   </aside>;
 }
