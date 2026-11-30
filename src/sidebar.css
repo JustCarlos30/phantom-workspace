@@ -272,19 +272,35 @@
 /* Tools you reach for, not places you read: one row of round glass toggles
    (named by tooltip and for assistive tech) instead of four more list rows.
    The list above keeps the height for sessions. */
-.project-rail .rail-bottom { display: flex; flex-flow: row wrap; align-items: center; gap: var(--rail-gap); flex-shrink: 0; margin-top: auto; padding: 0 0 0 var(--row-px); border: 0; }
+.project-rail .rail-bottom { display: flex; flex-flow: row wrap; align-items: center; gap: var(--rail-gap); flex-shrink: 0; margin-top: auto; padding: 0; border: 0; }
 .project-rail .rail-bottom > button { position: relative; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--fill-2); box-shadow: var(--shadow-rim); color: var(--ink); }
 .project-rail .rail-bottom > button:hover:not(:disabled) { background: var(--fill-3); }
 .project-rail .rail-bottom > button:disabled { opacity: .45; }
 .project-rail .rail-bottom > button > svg { width: 20px; height: 20px; }
 .project-rail .rail-bottom > button > :is(span, kbd) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .project-rail .rail-bottom > button[aria-pressed=true] { background: var(--on); color: var(--on-ink); box-shadow: none; }
-.rail-system { display: flex; align-items: center; gap: var(--s-1); flex: 1 0 100%; min-height: 36px; min-width: 0; }
-.rail-system .host-indicator { display: block; flex: 1; min-width: 0; padding: 0; font: var(--t-micro); font-weight: 400; color: var(--ink-3); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.rail-system .host-indicator i { display: inline-block; width: 6px; height: 6px; margin-right: var(--s-1); vertical-align: middle; border-radius: 50%; }
-.rail-system > button { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; margin-right: var(--circle-inset); border-radius: 50%; background: none; color: var(--muted); }
-.rail-system > button:hover { background-color: var(--control-hover); color: var(--ink); }
-.rail-system > button.active { background-color: var(--control-fill); color: var(--ink); box-shadow: none; }
+/* Sistema v3, entrega 2: fila de 36px con el host en el eje de la lista (punto de
+   6px centrado en la columna de 24px, palabra a la x de los títulos) y dos
+   botones fantasma. La palabra nunca se corta; el texto largo vive en el title. */
+.rail-system { display: flex; align-items: center; gap: var(--ds-space-1); flex: 1 0 100%; height: 36px; min-width: 0; }
+.project-rail .rail-system > .rail-host {
+  display: flex; align-items: center; flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); background-color: transparent; color: var(--muted); text-align: left; cursor: pointer;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+.rail-system .host-indicator { display: flex; align-items: center; gap: var(--ds-space-3); flex: none; padding: 0; font: var(--t-support); color: var(--muted); white-space: nowrap; }
+.rail-system .host-indicator i { flex: none; width: 6px; height: 6px; margin-inline: 9px; border-radius: 50%; }
+.project-rail .rail-system > button:not(.rail-host) {
+  display: grid; place-items: center; width: 36px; height: 36px; min-width: 36px; flex-shrink: 0; margin: 0; padding: 0;
+  border-radius: var(--r-ctl); background-color: transparent; color: var(--muted);
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+@media (hover: hover) {
+  .project-rail .rail-system > button:not(:disabled):hover { background-color: var(--row-hover); color: var(--ink); }
+}
+.project-rail .rail-system > button:active:not(:disabled) { background-color: var(--row-press); }
+.project-rail .rail-system > button:is(.active, [aria-expanded="true"]) { background-color: var(--row-selected); color: var(--ink); box-shadow: none; }
+.project-rail .rail-system > button:disabled { background-color: transparent; color: var(--ink-3); }
 
 /* ---------- Collapsed pill ---------- */
 .rail-collapsed-project { align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--row-pad); min-width: 0; border-radius: var(--r-pill); font: var(--t-control); color: var(--ink); }
@@ -301,12 +317,12 @@
   .project-rail { overflow-y: auto; }
 }
 
-.project-rail :is(.brand .icon-button, .rail-heading button, .space-rename, .space-remove, .rail-system > button) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
+.project-rail :is(.brand .icon-button, .rail-heading button, .space-rename, .space-remove) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
 .project-rail .rail-heading { min-height: var(--target); }
 .project-rail :is(.space-select, .open-folder) { min-height: var(--target); height: auto; }
 .project-rail .project-item { min-height: var(--row-detail); }
 .project-rail .rail-collapsed-project { min-height: var(--target); }
-.project-rail :is(.rail-heading button, .rail-system > button, .space-switcher-trigger) > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
+.project-rail :is(.rail-heading button, .rail-system > button:not(.rail-host), .space-switcher-trigger) > svg { width: var(--glyph-secondary); height: var(--glyph-secondary); }
 .project-rail .rail-attention > svg:first-child { width: var(--glyph-primary); height: var(--glyph-primary); }
 .project-rail .rail-attention.needs-you[aria-expanded=true] { color: var(--ink); }
 .project-rail .rail-bottom > button[aria-pressed=true] { background: var(--fill-3); color: var(--accent); }
@@ -314,13 +330,15 @@
 @media (pointer: coarse) {
   .project-rail { --target: 44px; }
   .project-rail :is(.space-rename, .space-remove) { opacity: 1; }
+  .project-rail .rail-system { height: var(--target); }
+  .project-rail .rail-system > button:not(.rail-host) { width: var(--target); height: var(--target); min-width: var(--target); }
 }
 
 .project-rail :is(button, summary, input):not(.rail-attention, .rail-map-action) { border: 0; box-shadow: none; scale: none; translate: none; }
 .project-rail :is(button, summary):active:not(:disabled) { scale: none; translate: none; }
-.project-rail :is(.rail-heading button, .rail-system > button) { background-color: var(--control-fill); color: var(--ink); }
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-system > button):hover:not(:disabled) { background-color: var(--control-hover); }
-.project-rail :is(.brand .icon-button, .rail-heading button, .rail-system > button):active:not(:disabled) { background-color: var(--control-press); }
+.project-rail .rail-heading button { background-color: var(--control-fill); color: var(--ink); }
+.project-rail :is(.brand .icon-button, .rail-heading button):hover:not(:disabled) { background-color: var(--control-hover); }
+.project-rail :is(.brand .icon-button, .rail-heading button):active:not(:disabled) { background-color: var(--control-press); }
 .project-rail button:disabled { background-color: var(--control-fill); color: var(--ink-3); opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes rail-row-in {

@@ -92,6 +92,18 @@ try {
     await rail.getByRole('navigation', { name: 'Proyectos recientes' }).waitFor();
     await rail.locator('.project-switcher > summary').click();
     await page.screenshot({ path: path.join(temp, 'desktop.png') });
+    // Pie v3: the host row opens «Uso y conexión» as a 320px column against the rail's right edge.
+    const host = rail.locator('.rail-bottom .rail-host');
+    assert.equal(await rail.locator('.rail-system').evaluate(el => Math.round(el.getBoundingClientRect().height)), 36);
+    await host.click();
+    const side = rail.getByRole('region', { name: 'Uso y conexión' });
+    await side.waitFor();
+    const [railBox, sideBox] = [await rail.boundingBox(), await side.boundingBox()];
+    assert.ok(Math.abs(sideBox.x - (railBox.x + railBox.width)) <= 1 && Math.round(sideBox.width) === 320 && sideBox.height <= railBox.height + 1, 'Detail sits beside the rail');
+    assert.equal(await host.getAttribute('aria-expanded'), 'true');
+    await page.keyboard.press('Escape');
+    await side.waitFor({ state: 'detached' });
+    assert.equal(await host.evaluate(el => document.activeElement === el), true, 'Esc returns focus to the host row');
     for (const [width, height] of [[1100, 760], [1000, 600]]) {
       await resize(width, height);
       const bottom = await rail.locator('.rail-bottom').boundingBox();

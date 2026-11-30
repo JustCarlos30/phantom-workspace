@@ -145,8 +145,15 @@ try {
   await projectTrigger.focus(); await page.keyboard.press('Enter');
   assert.equal(await rail.locator('.context-menu-panel').count(), 1);
   assert.equal(await spaceTrigger.getAttribute('aria-expanded'), 'false');
-  // The menu now covers the rows under the head; the host status is a neutral zone below it.
+  // The menu now covers the rows under the head; pressing the host row closes it and opens
+  // the «Uso y conexión» side panel, which Esc closes returning focus to the host row.
   await rail.locator('.rail-bottom .host-indicator').click(); await expectClosed();
+  const host = rail.locator('.rail-bottom .rail-host');
+  await rail.getByRole('region', { name: 'Uso y conexión' }).waitFor();
+  assert.equal(await host.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await rail.locator('.rail-usage-panel').waitFor({ state: 'detached' });
+  assert.equal(await host.evaluate(el => document.activeElement === el), true);
 
   await spaceTrigger.click();
   await rail.getByRole('button', { name: 'Nuevo espacio', exact: true }).click();
