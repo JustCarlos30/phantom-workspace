@@ -107,3 +107,8 @@
 
 /* Aviso discreto: la cuenta de quien te necesita, sin cambiar a Titi. */
 .v3t-need { display: inline-flex; align-items: center; gap: var(--ds-space-1); margin-left: var(--ds-space-2); padding-left: var(--ds-space-2); box-shadow: inset 1px 0 0 var(--hairline); color: var(--ink); font: var(--t-code); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Dock callado: sin palabra de estado, la cuenta o Titi van solos. */
+.v3t-status[data-silent] { padding-inline: var(--ds-space-2); }
+.v3t-status[data-silent] .v3t-need { margin-left: 0; padding-left: 0; box-shadow: none; }
+.v3t-status[data-silent][data-place="dentro"] { padding-inline: var(--ds-space-1); }
+.v3t-status[data-silent][data-place="dentro"] .v3t-need { margin-left: var(--ds-space-1); }
