@@ -49,17 +49,16 @@
 [data-v3] .ds-ses-iface > button { display: grid; place-items: center; width: var(--ses-ctl); height: var(--ses-row); border: 0; border-radius: var(--r-mark); background: transparent; color: var(--ink-3); cursor: pointer; }
 [data-v3] .ds-ses-iface > button:hover { color: var(--ink); }
 [data-v3] .ds-ses-iface > button[aria-checked="true"] { background: var(--surface-3); color: var(--ink); }
-[data-v3] .ds-ses :is(.ds-ses-iface > button, .ds-ses-pick, .ds-ses-planbar):focus-visible { outline: 2px solid var(--ds-edge-focus); outline-offset: 1px; }
+[data-v3] .ds-ses :is(.ds-ses-iface > button, .ds-ses-pick):focus-visible { outline: 2px solid var(--ds-edge-focus); outline-offset: 1px; }
 
 [data-v3] .ds-ses .ds-btn--sm { height: var(--ses-ctl); min-height: var(--ses-ctl); }
 [data-v3] .ds-ses .ds-btn--icon.ds-btn--sm { flex: none; width: var(--ses-ctl); padding: 0; }
 
 /* ---------- Plan: en qué fase va, siempre a la vista; la traza completa al desplegar ---------- */
-[data-v3] div.ds-ses-planbar { cursor: default; }
-[data-v3] .ds-ses-planbar { box-sizing: border-box; display: flex; flex: none; align-items: center; gap: var(--ds-space-2); width: 100%; min-height: var(--ses-bar); padding: 0 var(--ses-pad); border: 0; border-top: 1px solid var(--hairline); background: transparent; color: var(--muted); font: var(--t-support); text-align: left; cursor: pointer; }
+[data-v3] .ds-ses-planbar { box-sizing: border-box; display: flex; flex: none; align-items: center; gap: var(--ds-space-2); width: 100%; min-height: var(--ses-bar); padding: 0 var(--ses-pad); border: 0; border-top: 1px solid var(--hairline); background: transparent; color: var(--muted); font: var(--t-support); text-align: left; }
 [data-v3] .ds-ses-planbar > b { flex: none; color: var(--ink-3); font: var(--t-micro); }
 [data-v3] .ds-ses-planbar > span.ds-ses-phase { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-planbar > svg { flex: none; }
+[data-v3] .ds-ses-phase > small { color: var(--ink-3); font: inherit; }
 [data-v3] .ds-ses-count { flex: none; color: var(--ink-3); font: var(--t-code); font-variant-numeric: tabular-nums; }
 /* Una marca por fase: hecha, en curso, bloqueada o pendiente. */
 [data-v3] .ds-ses-ticks { display: inline-flex; flex: none; gap: 3px; }
@@ -68,16 +67,6 @@
 [data-v3] .ds-ses-ticks > i[data-s="running"] { background: var(--ses-live); }
 [data-v3] .ds-ses-ticks > i[data-s="blocked"] { background: var(--ds-state-attention); }
 [data-v3] .ds-ses-ticks > i[data-s="failed"] { background: var(--ds-state-blocked); }
-[data-v3] .ds-ses-trace { display: grid; flex: none; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-3); }
-[data-v3] .ds-ses-trace > li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--ds-space-2); color: var(--muted); font: var(--t-support); }
-[data-v3] .ds-ses-trace > li > svg { align-self: center; color: var(--ink-3); }
-[data-v3] .ds-ses-trace > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-v3] .ds-ses-trace > li > code { color: var(--ink-3); }
-[data-v3] .ds-ses-trace > li > small { grid-column: 2 / -1; color: var(--ink-3); font: var(--t-micro); }
-[data-v3] .ds-ses-trace > li[data-s="running"] { color: var(--ink); }
-[data-v3] .ds-ses-trace > li[data-s="running"] > svg { color: var(--ses-live); }
-[data-v3] .ds-ses-trace > li[data-s="blocked"] > svg { color: var(--ds-state-attention); }
-[data-v3] .ds-ses-trace > li[data-s="failed"] > svg { color: var(--ds-state-blocked); }
 
 /* ---------- Cuerpo: el hilo (chat) o la salida (terminal) ---------- */
 [data-v3] .ds-ses-body { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: var(--ds-space-2); min-height: 0; overflow: hidden; padding: var(--ds-space-3); border-top: 1px solid var(--hairline); }
@@ -205,6 +194,54 @@
 [data-v3] .ds-ses.is-open .ds-ses-body.is-well { justify-content: flex-start; padding: var(--ds-space-4) var(--ds-space-5); }
 [data-v3] .ds-ses.is-open .ds-ses-body.is-well > pre { color: var(--ink); font-size: 14px; line-height: 20px; }
 [data-v3] .ds-ses-caret { display: inline-block; width: 8px; height: 16px; background: var(--accent); vertical-align: text-bottom; }
+
+/* ---------- Vida: un gesto por estado, en tinta y sin cambiar medidas ----------
+   trabajando → una luz fina recorre el borde, la palabra y el paso en curso brillan de lado a lado, el cursor parpadea;
+   te necesita → el aro respira y el punto emite un anillo;
+   lista → un destello único del borde y el punto salta una vez;
+   cambio de estado → la palabra y el motivo entran con un fundido de 2 px.
+   Solo se animan opacidad, fondo y ángulo. Con «reducir movimiento» todo queda quieto. */
+@property --ses-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+[data-v3] .ds-ses:is([data-state="working"], [data-state="done"])::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; padding: 1px; border-radius: calc(var(--r-obj) - 1px); pointer-events: none;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+[data-v3] .ds-ses[data-state="working"]::before {
+  background: conic-gradient(from var(--ses-angle), transparent 0 68%, color-mix(in srgb, var(--ses-live) 25%, transparent) 86%, color-mix(in srgb, var(--ses-live) 80%, transparent) 97%, transparent 100%);
+  animation: ses-trace 3200ms linear infinite;
+}
+[data-v3] .ds-ses[data-state="done"]::before { background: var(--ds-state-done); opacity: 0; animation: ses-flash 900ms var(--ds-ease) 1; }
+/* El brillo es un degradado que cruza el texto: de tinta apagada a tinta y vuelta. */
+[data-v3] .ds-ses[data-state="working"] .ds-ses-state > span:last-child, [data-v3] .ds-ses-step[data-s="running"] > b {
+  background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: ses-shine 2200ms linear infinite;
+}
+[data-v3] .ds-ses-step[data-s="running"] > svg, [data-v3] .ds-ses-ticks > i[data-s="running"] { animation: ses-pulse var(--ds-dur-pulse) ease-in-out infinite; }
+[data-v3] .ds-ses[data-state="working"]:not(.is-open) .ds-ses-body.is-well > pre > b::after,
+[data-v3] .ds-ses[data-state="working"][data-iface="chat"] .ds-ses-body > p:last-child:not(.is-user, .ds-ses-empty)::after {
+  content: ""; display: inline-block; width: 6px; height: 1em; margin-left: 4px; border-radius: 1px; background: var(--ses-live); vertical-align: text-bottom; animation: ses-caret 1100ms steps(2, jump-none) infinite;
+}
+[data-v3] .ds-ses-caret { animation: ses-caret 1100ms steps(2, jump-none) infinite; }
+[data-v3] .ds-ses[data-state="attention"] { animation: ses-need 2400ms ease-in-out infinite; }
+[data-v3] .ds-ses .ds-state-dot { position: relative; }
+[data-v3] .ds-ses .ds-state-dot[data-state="attention"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--ds-state-attention); animation: ses-ping 2400ms var(--ds-ease) infinite; }
+[data-v3] .ds-ses .ds-state-dot[data-state="done"] { animation: ses-pop 420ms var(--ds-ease) 1; }
+[data-v3] .ds-ses-state > span:last-child, [data-v3] .ds-ses-reason { animation: ses-word var(--ds-dur-2) var(--ds-ease) both; }
+[data-v3] .ds-ses[data-state="working"] .ds-ses-state > span:last-child { animation: ses-shine 2200ms linear infinite; }
+@keyframes ses-trace { to { --ses-angle: 360deg; } }
+@keyframes ses-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ses-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes ses-pulse { 50% { opacity: .35; } }
+@keyframes ses-caret { 50% { opacity: 0; } }
+@keyframes ses-need { 50% { border-color: color-mix(in srgb, var(--ds-state-attention) 22%, transparent); } }
+@keyframes ses-ping { 0% { transform: scale(1); opacity: .8; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes ses-pop { 40% { transform: scale(1.7); } }
+@keyframes ses-word { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-v3] .ds-ses, [data-v3] .ds-ses::before, [data-v3] .ds-ses *, [data-v3] .ds-ses *::after { animation: none !important; }
+  [data-v3] .ds-ses[data-state="working"]::before { display: none; }
+  [data-v3] .ds-ses[data-state="working"] .ds-ses-state > span:last-child, [data-v3] .ds-ses-step[data-s="running"] > b { background: none; color: var(--ink); }
+}
 
 /* ---------- Tamaño de la tarjeta: lo secundario cede cuando no cabe ---------- */
 @container ses (max-width: 520px) {
