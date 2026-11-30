@@ -40,6 +40,8 @@ export const HOST_METHODS = new Set([
   'repo.graph', 'repo.commit', 'repo.diff', 'repo.changes', 'repo.files', 'repo.file.read', 'repo.file.write',
   'phantom.list', 'phantom.detail', 'phantom.events', 'phantom.controllers', 'phantom.create', 'phantom.update', 'phantom.control',
   'providers.list', 'providers.models', 'providers.configure',
+  // Relevo de sesiones por cuota: estado y relevo manual en bloque.
+  'relay.status', 'relay.run',
   'plugin.get', 'plugin.update',
   'automation.start', 'automation.list', 'automation.stop', 'automation.trace',
   'playground.run', 'playground.stop', 'playground.list', 'voice.transcribe', 'voice.intent',

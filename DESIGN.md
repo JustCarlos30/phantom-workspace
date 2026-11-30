@@ -2,87 +2,85 @@
 name: Phantom Workspace
 description: Negro profundo, aro único, sesión por dentro y dictado en el campo; etapas 1–5 del sistema visual v2.
 colors:
-  accent: "#ededed"
+  accent: "#f2f0eb"
   accent-soft: "color-mix(in srgb, var(--accent) 17%, transparent)"
-  action: "#d4d4d4"
-  bg: "#0a0a0a"
-  surface: "#141414"
-  surface-2: "#1c1c1c"
-  surface-3: "#262626"
+  action: "#c6f135"
+  bg: "#020203"
+  surface: "#0b0b0c"
+  surface-2: "color-mix(in srgb, var(--surface), #fff 4%)"
+  surface-3: "color-mix(in srgb, var(--surface), #fff 9%)"
   menu: "var(--surface)"
-  object-top: "#141414"
-  object-bottom: "#141414"
+  object-top: "var(--surface)"
+  object-bottom: "var(--surface)"
   object-sheen: "none"
-  object-fill: "linear-gradient(var(--surface), var(--surface))"
+  object-fill: "var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))"
   object-ring-width: "1px"
-  object-edge-top: "var(--hairline)"
-  object-edge-bottom: "var(--hairline)"
+  object-edge-top: "color-mix(in srgb, #fff 26%, transparent)"
+  object-edge-bottom: "color-mix(in srgb, #fff 7%, transparent)"
   object-ring: "linear-gradient(var(--object-edge-top), var(--object-edge-bottom))"
-  selected-edge-top: "color-mix(in srgb, var(--accent) 36%, transparent)"
-  selected-edge-bottom: "var(--selected-edge-top)"
-  menu-edge: "var(--hairline)"
-  ink: "#ededed"
-  muted: "#a1a1a1"
-  ink-3: "#8f8f8f"
-  hairline: "color-mix(in srgb, #fff 8%, transparent)"
+  selected-edge-top: "color-mix(in srgb, #fff 36%, transparent)"
+  selected-edge-bottom: "color-mix(in srgb, #fff 10%, transparent)"
+  menu-edge: "color-mix(in srgb, #fff 13%, transparent)"
+  ink: "#f2f0eb"
+  muted: "#a8a6a0"
+  ink-3: "#8b8983"
+  hairline: "color-mix(in srgb, #fff 10%, transparent)"
   fill: "color-mix(in srgb, #fff 5%, transparent)"
   fill-2: "color-mix(in srgb, #fff 9%, transparent)"
   fill-3: "color-mix(in srgb, #fff 14%, transparent)"
-  glass-tint: "#141414"
+  glass-tint: "var(--surface)"
   glass: "var(--surface)"
   glass-thick: "var(--surface)"
   glass-filter: "none"
   glass-sheen: "var(--object-fill)"
-  ink-on-glass: "#a1a1a1"
-  on: "#ededed"
-  on-ink: "#0a0a0a"
-  on-hover: "#ffffff"
-  on-press: "#d4d4d4"
+  ink-on-glass: "#a8a6a0"
+  on: "#ece6d8"
+  on-ink: "#141414"
+  on-hover: "#f6f1e6"
+  on-press: "#d6d0c2"
   control-fill: "#ffffff14"
   control-hover: "#ffffff1f"
   control-press: "#ffffff0a"
   row-hover: "#ffffff0a"
   row-press: "#00000040"
-  row-selected: "#262626"
+  row-selected: "var(--surface-3)"
+  interior-flat: "var(--surface-2)"
   badge-neutral: "oklch(0.36 0.008 260)"
-  badge-working: "#4a4a4a"
+  badge-working: "#5d7521"
   badge-attention: "#b5872f"
   workplane: "var(--surface)"
   workplane-wash: "var(--object-fill)"
-  well: "#0f0f0f"
-  well-raised: "#141414"
-  well-terminal: "#0f0f0f"
+  well: "#040405"
+  well-raised: "var(--surface)"
+  well-terminal: "var(--well)"
   rail: "var(--surface)"
-  terminal-bg: "#0f0f0f"
-  terminal-ink: "#ededed"
-  primary-ink: "var(--on-ink)"
+  terminal-bg: "var(--well)"
+  terminal-ink: "#e1dfda"
+  primary-ink: "#141414"
   note: "var(--surface-2)"
   danger: "#f27670"
   success: "#65ba83"
   warning: "var(--attention)"
-  working: "#d4d4d4"
+  working: "#c6f135"
   attention: "#f5c04a"
   error-bg: "color-mix(in srgb, var(--danger) 15%, var(--surface))"
   mission-bg: "var(--fill-2)"
   mission-ink: "var(--muted)"
 typography:
-  sans: '"Geist", "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
-  mono: '"Geist Mono", "Monaspace Neon", "GeistMono Nerd Font", "JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", "Liberation Mono", monospace'
-  display: "600 20px/28px var(--sans)"
-  title: "600 14px/20px var(--sans)"
-  headline: "600 13px/20px var(--sans)"
-  body: "400 13px/20px var(--sans)"
-  control: "500 13px/20px var(--sans)"
+  sans: '"Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+  display: "600 24px/30px var(--sans)"
+  title: "600 15px/20px var(--sans)"
+  headline: "600 14px/22px var(--sans)"
+  body: "400 14px/20px var(--sans)"
+  control: "500 14px/20px var(--sans)"
   support: "400 12px/16px var(--sans)"
-  micro: "500 11px/16px var(--sans)"
-  code: "400 12px/18px var(--mono)"
+  micro: "500 12px/16px var(--sans)"
 rounded:
   mark: "4px"
-  ctl: "6px"
-  row: "6px"
-  group: "8px"
-  obj: "10px"
-  isle: "10px"
+  ctl: "12px"
+  row: "12px"
+  obj: "24px"
+  isle: "24px"
   pill: "999px"
 spacing:
   compact: "4px"
@@ -155,15 +153,6 @@ Este documento describe las etapas 1–5 de [docs/design-v2.md](docs/design-v2.m
 
 ## Reglas
 
-### Sistema v3 · Parte 1 (2026-11-28)
-
-Decisión de Carlos: dirección «A + acento del proyecto», fuentes Geist y Geist Mono empaquetadas (`assets/fonts`, OFL). Fuente de los valores: `design-system/v3/tokens.css` (bloques `[data-v3]` y `[data-v3="a"]`).
-
-- **Derogado:** negro profundo (`#020203`/`#0b0b0c`/`#111113`), degradado vertical y brillo cenital del material (`--object-sheen`), aro degradado arriba→abajo, radios 12/24, sombra de reposo (`0 1px 2px #000, …`), lima `#c6f135` para trabajo, marfil `#ece6d8`/`#f2f0eb` como primario y acento inicial, e Inter como primera familia. Donde las secciones siguientes citen esos valores, rige esta.
-- **Nuevo:** cuatro grises neutros `#0a0a0a` < pozo `#0f0f0f` < `#141414` < `#1c1c1c` < `#262626`; tintas `#ededed`, `#a1a1a1` y `--ink-3 #8f8f8f` (subida desde `#737373`, que solo daba 3.2:1 sobre `--surface-3`). Material plano (`--object-fill` sigue siendo una imagen de un solo color) con aro de 1 px de un solo color (`--hairline` blanco 8 %). Sombra solo en lo flotante: `0 8px 24px rgb(0 0 0 / .32)`. Radios 4/6/6/8/10/10. Tipografía 20/14/13/13/13/12/11 y código 12/18 mono. Primario neutro `--on #ededed` con tinta `#0a0a0a`. `--working #d4d4d4`: el trabajo se indica con movimiento y palabra.
-- **Acento del proyecto:** solo anillo de foco, aro del objeto seleccionado y marcas de identidad. Por defecto `#ededed`; Azul, Naranja, Verde, Rojo y Marfil se conservan.
-- **Sigue vigente:** atención, peligro y éxito; color de estado sin lavar superficies; un solo aro enmascarado por objeto y presupuesto de bordes exacto; sin blur; pozos opacos; contraste AA (4.5:1 texto, 3:1 indicadores); tokens retirados; reduced-transparency y contrast-more; métricas del terminal xterm y ANSI.
-
 ### Atención y escala (2026-11-27)
 
 Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la interfaz aguanta sus límites (25 proyectos, 25+ sesiones, 90+ pendientes, 30 tareas). Material opaco, sin blur ni `backdrop-filter`.
@@ -177,12 +166,22 @@ Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la
 - Con más de 8 pendientes la bandeja se agrupa por causa.
 - Toasts: máximo 3 visibles, arriba a la derecha bajo la cabecera (`--top-clear`), sin tapar minimapa ni zoom.
 
+### Cromo plano, material y lienzo (2026-11-28)
+
+Aprobado por Carlos el 2026-11-27 (fases 3 a 5). Dirección «opaco estructurado»: sin blur ni `backdrop-filter`. Tres capas: lienzo, objeto opaco y una sola capa flotante de control.
+
+- **Un fondo por grupo de controles.** Los controles agrupados comparten un único fondo; nada de cajas dentro de cajas. Los iconos no llevan relleno en reposo: el relleno aparece solo en hover, pulsado o activo.
+- **Radios concéntricos.** Radio del hijo = radio del padre − su padding (p. ej. `--r-group: calc(var(--r-obj) - var(--box-pad))`).
+- **Tres negros y objeto plano.** Lienzo `#020203`, pozo `#040405`, objeto `#0b0b0c`; los interiores son tintes del objeto con `color-mix` (blanco 4 % y 9 %). Sin degradado vertical ni brillo por objeto. Se conservan el aro de 1 px y la sombra de contacto.
+- **Una sombra.** `--shadow-chrome` es el único valor; `--shadow-rest`, `--shadow-float` y las elevaciones de trabajo son aliases declarados una sola vez en `:root`.
+- **Lienzo.** Nivel de detalle intermedio para que el cromo del nodo siga legible a zoom bajo, e indicadores en el borde de la vista que señalan lo bloqueante fuera de pantalla. Los implementan otros encargos de esta misma card.
+
 ### Paleta negra y menús (2026-11-16)
 
 - Atención: `--attention #f5c04a`. Lo que te necesita no pinta superficies: el ámbar identifica la etiqueta y el aro exterior del panel, y las marcas compactas existentes del rail y el dock. Sin velos ni píldoras ámbar. En la bandeja, los discos de icono son `--fill-2` con el icono en el tono del estado. Ámbar significa intervención requerida; lima `--working #c6f135` significa trabajo real. Ámbar se distingue del verde apagado de éxito `#65ba83` y del rojo de error.
 - La misma restricción rige en todos los paneles, incluidos terminal, chat, referencias, Skills y voz, también mediante aliases (`--warning`, `--tone`, `--pc-caution`). Los pozos no reciben lavados ni bordes ámbar. Las excepciones son el aro exterior enmascarado del panel (E2) y el disco de estado del rail (E3), nunca sus superficies. Atención no dibuja halos ni ondas de fondo. Las categorías de Configuración usan insignias OKLCH estables (E4), sin teñir el grupo. Los switches activos son `--on` marfil con indicador `--on-ink` oscuro. Verde de éxito significa éxito real (o adiciones en un diff), nunca selección o acción armada. Acento inicial/cursor: `#f2f0eb`; tecla primaria: `#ece6d8`. Las preferencias personales, sus migraciones y ANSI se conservan.
 
-Escalera E1: lienzo `#020203` < pozo `#040405` < base de objeto `#0b0b0c`; relleno interior `#111113`, selección de fila `#1d1d20`. Rail, paneles, inspector, dock y flotantes comparten degradado vertical `#151518` → `#0b0b0d` con luz cenital tenue arriba-izquierda (`--object-sheen`), aro degradado de 1 px y sombra negra de contacto. El pozo es más oscuro que el objeto, no que el lienzo.
+Escalera E1 (revisada el 2026-11-28): tres negros y nada más. Lienzo `--bg #020203` < pozo `--well #040405` (alias `--well-terminal`, `--terminal-bg`) < objeto `--surface #0b0b0c`. Toda elevación interior es «objeto + luz», nunca otro negro: `--surface-2` = `--surface` + blanco 4 % (`--interior-flat`), `--surface-3` = `--surface` + blanco 9 % (`--row-selected`), `--well-raised` = `--surface`. Rail, paneles, inspector, dock y flotantes comparten el mismo plano liso (`--object-top` = `--object-bottom` = `--surface`, `--object-sheen: none`); su borde es el aro degradado de 1 px y la sombra negra de contacto, no un negro más. El pozo es más oscuro que el objeto, no que el lienzo. Los tokens viven solo en `src/canvas-ui.css`; `studio.css` los hereda.
 
 Tres tintas reales: `--ink #f2f0eb` (lo elegido y lo que se lee), `--muted #a8a6a0` (opciones y texto secundario, también en chrome), `--ink-3 #8b8983` (etiquetas, pistas, contadores). Marfil para teclas y selección; lima (trabajando), ámbar (te necesita), verde y rojo solo significan estado.
 
@@ -243,11 +242,11 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--r-isle` | 24 px | Islas que flotan: rail, inspector, paleta; dock en píldora |
 | `--r-mark` | 4 px | Marcas de menos de 20 px: kbd, casilla, scrollbar. No es una superficie |
 | `--r-pill` | 999 px | Chips y estados. No es una superficie |
-| `--bg` / `--terminal-bg` | `#020203` / `#040405` | Lienzo negro y terminal |
-| `--surface` / `--surface-2` / `--surface-3` | `#0b0b0c` / `#111113` / `#1d1d20` | Base de objeto / campos / selección de fila |
-| `--object-top` / `--object-bottom` | `#151518` / `#0b0b0d` | Extremos del degradado vertical |
-| `--object-sheen` | `radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, #fff 4%, transparent), transparent 60%)` | Luz cenital tenue arriba-izquierda |
-| `--object-fill` | `var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))` | Lista de imágenes, separada de la base opaca |
+| `--bg` / `--terminal-bg` | `#020203` / `var(--well)` | Lienzo negro y terminal |
+| `--surface` / `--surface-2` / `--surface-3` | `#0b0b0c` / `--surface` + blanco 4 % / `--surface` + blanco 9 % (`color-mix`) | Base de objeto / campos / selección de fila |
+| `--object-top` / `--object-bottom` | ambos `var(--surface)` | Objeto plano, sin degradado |
+| `--object-sheen` | `none` | Sin brillo por objeto |
+| `--object-fill` | `var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))` | Imagen lisa del objeto, separada de la base opaca |
 | `--object-ring-width` | 1 px | Aro enmascarado; overview compensa el zoom con `--ov` |
 | `--object-edge-top` / `--object-edge-bottom` | blanco al 26 % / 7 % | Extremos del aro |
 | `--object-ring` | `linear-gradient(var(--object-edge-top), var(--object-edge-bottom))` | Único contorno del objeto |
@@ -255,12 +254,12 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--hairline` | blanco al 10 % | Divisores y bordes interiores existentes |
 | `--shadow-chrome` | `0 1px 2px #000, 0 16px 32px -16px #000` | Sombra negra de contacto común |
 | `--shadow-key` / `--shadow-well` / `--shadow-rim` | `none` | Sin relieve de control |
-| `--glass-tint` | `#0b0b0c` | Negro independiente del acento |
+| `--glass-tint` | `var(--surface)` | Negro independiente del acento |
 | `--glass` / `--glass-thick` | ambos `var(--surface)` | Bases opacas |
 | `--menu` | `var(--surface)` | Base del mismo material, bajo control de menus.css |
 | `--menu-edge` | blanco al 13 % | Compatibilidad; no dibuja otro contorno |
 | `--glass-filter` | `none` | Chrome sin blur |
-| `--glass-sheen` | `var(--object-fill)` | Degradado vertical neutro |
+| `--glass-sheen` | `var(--object-fill)` | Imagen lisa del objeto |
 | `--ink-3` / `--muted` | `#8b8983` / `#a8a6a0`; los menús conservan estos tres niveles también en chrome | Metadatos, texto secundario e iconos en reposo |
 | `--ink-on-glass` | `#a8a6a0`; `#b0aea8` con transparencia reducida o contraste aumentado | Tinta secundaria local del chrome |
 | `--on` / `--on-ink` | `#ece6d8` / `#141414` | Primaria y segmento seleccionado |
@@ -272,13 +271,13 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--rail-width` / `--gutter` | 272 / 12 px | Rail expandido y margen exterior |
 | `--dock-h` / `--dock-clearance` | 64 / 24 px | Alto de dock y aire inferior/con paneles |
 | `--workplane` | `var(--surface)` | Base opaca de conversación/terminal |
-| `--workplane-wash` | `var(--object-fill)` | Mismo degradado del chrome |
+| `--workplane-wash` | `var(--object-fill)` | Mismo plano liso del chrome |
 | `--well` | `#040405` | Pozo opaco del chat lateral |
-| `--well-raised` | `#0b0b0d` | Campo de escritura opaco |
-| `--well-terminal` | `#040405` | Hilo de chat del canvas y salida de terminal opacos |
+| `--well-raised` | `var(--surface)` | Campo de escritura opaco |
+| `--well-terminal` | `var(--well)` | Hilo de chat del canvas y salida de terminal opacos |
 | `--ease-spring` / `--dur-spring` | `var(--ease-settle)` / `var(--dur-open)` | Aliases de compatibilidad; sin rebote |
 | `--dur-fast` | 120 ms | Transición tonal lineal de controles/filas |
-| `--shadow-rest` / `--shadow-float` | `var(--shadow-chrome)` | Mismo contacto en reposo, selección, arrastre y foco |
+| `--shadow-rest` / `--shadow-float` | `var(--shadow-chrome)`, declarados una sola vez | Mismo contacto en reposo, selección, arrastre y foco |
 | `--shadow-workplane-rest` / `--shadow-workplane-lift` | `var(--shadow-chrome)` | Aliases de compatibilidad para conversaciones y terminales |
 | `--action` | `#c6f135` | Acción de estado; alias de `--working` |
 | `--working` | `#c6f135` | Trabajo en curso |
@@ -356,12 +355,12 @@ Estados de una rama, y solo estos: Trabajando · Sin guardar · Lista · En cola
 
 ## Material y planos · Etapa 1
 
-- **Bases opacas.** Lienzo `#020203`, pozo `#040405`, objeto `#0b0b0c`, relleno interior `#111113`, selección de fila `#1d1d20`. Studio y canvas declaran la misma paleta. El fallback de xterm usa `#040405`, conservando cursor, selección, preferencias y ANSI.
-- **Objeto común.** Rail, paneles, inspector, dock y flotantes usan `--object-fill`: degradado vertical `#151518` → `#0b0b0d` con luz cenital `--object-sheen` sobre base opaca. `--glass`, `--glass-thick`, `--workplane` y `--menu` son aliases de `--surface`; `--glass-sheen` y `--workplane-wash` son aliases de la imagen. No se asigna una imagen a `background-color`. Radio exterior 24 px; dock conserva píldora. Cabeceras y `.node-body` transparentes dejan ver el material.
+- **Bases opacas.** Tres negros: lienzo `#020203`, pozo `#040405`, objeto `#0b0b0c`; relleno interior `--surface` + blanco 4 % y selección de fila `--surface` + blanco 9 % (`color-mix`). Solo `canvas-ui.css` declara la paleta; `studio.css` la hereda. El fallback de xterm usa `#040405` (`--terminal-bg: var(--well)`), conservando cursor, selección, preferencias y ANSI.
+- **Objeto común.** Rail, paneles, inspector, dock y flotantes usan `--object-fill`: un plano liso `--surface`, sin degradado ni brillo (2026-11-28). `--glass`, `--glass-thick`, `--workplane` y `--menu` son aliases de `--surface`; `--glass-sheen` y `--workplane-wash` son aliases de la imagen. No se asigna una imagen a `background-color`. Radio exterior 24 px; dock conserva píldora. Cabeceras y `.node-body` transparentes dejan ver el material.
 - **Aro único.** Pseudo-elemento `::before`, absoluto, `inset:0`, radio heredado, padding de 1 px, z-index 3 y `pointer-events:none`. Fondo `linear-gradient(var(--object-edge-top), var(--object-edge-bottom))`, blanco al 26 % arriba y 7 % abajo. Máscara `linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)`, `-webkit-mask-composite:xor; mask-composite:exclude`. Sustituye el borde exterior; no se añade outline de selección. Los elementos interiores del dock no duplican su aro. Los menús son propiedad de `src/menus.css` y restablecen el aro neutro aunque se abran dentro de un panel seleccionado.
 - **Selección y foco.** El panel seleccionado aclara el mismo aro a 36 %/10 %, sin aumentar su grosor ni añadir halo. Overview conserva la compensación de zoom semántico. Las acciones y sus focos siguen operativos; el centro transparente de la máscara no cubre texto ni controles. Seleccionar un panel no atenúa ni filtra la lectura de sus vecinos.
 - **Contacto.** `0 1px 2px #000, 0 16px 32px -16px #000` para todos los objetos, incluidos reposo, selección, arrastre y foco. Sin backdrop-filter, aura ni resplandor del material. Las elevaciones anteriores son aliases y los tokens de relieve de control son `none`.
-- **Pozos.** Hilo lateral, hilo del canvas y salida de terminal: `#040405` opaco. Escritura: `#0b0b0d` opaco, contigua al hilo, con campo transparente. Una imagen blanca detrás no penetra en la lectura. El canvas permanece transparente sobre la base/arte ambiental permitido entre objetos.
+- **Pozos.** Hilo lateral, hilo del canvas y salida de terminal: `#040405` opaco. Escritura: `--well-raised` (el objeto `#0b0b0c`) opaco, contigua al hilo, con campo transparente. Una imagen blanca detrás no penetra en la lectura. El canvas permanece transparente sobre la base/arte ambiental permitido entre objetos.
 - **Tintas y controles.** Se conservan `--ink #f2f0eb`, `--muted #a8a6a0`, `--ink-3 #8b8983`, estados y acentos guardados. E3 lleva `--on` a `#ece6d8`, con `--on-ink #141414`. Selección de rail usa `--row-selected`. Menús conservan tinta, peso y marca del valor actual, con relleno solo en hover/teclado.
 - **Accesibilidad.** Se mantienen `prefers-reduced-transparency: reduce` y `prefers-contrast: more`: bases y pozos opacos, sin filtro, tinta secundaria de chrome `#b0aea8`. Contraste aumentado eleva el aro a 32 %/12 % (seleccionado 44 %/20 %) y hairline a 22 %. Transparencia reducida oculta la atmósfera `::before`; el arte `::after` conserva su control de personaje. Los umbrales siguen en 4,5:1 para texto y 3:1 para indicadores.
 - **Tipografía.** `--sans` Inter → SF Pro → sistema, sin descargas remotas; `--mono` para código, rutas y cifras. Display 24/30·600, Título 15/20·600, Headline 14/22·600, Lectura 14/20·400, Control 14/20·500, Apoyo 12/16·400 y Micro 12/16·500. Actividad en código: 12/16; previsualización de terminal: 12/18. La fuente de xterm conserva su configuración.

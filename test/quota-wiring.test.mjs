@@ -101,3 +101,24 @@ test('el mismo descriptor se procesa una sola vez', async () => {
   assert.equal(s.calls.filter(c => c === 'commit').length, 1);
   assert.equal(await s.flow.settled('run_1'), true);
 });
+
+// limits.read() real: lista con ids de cliente (`claude`, `codex`), no un mapa por motor.
+const listed = (claude, codex) => [{ id: 'claude', available: true, status: 'ok', ...claude }, { id: 'codex', available: true, status: 'ok', ...codex }];
+
+test('forma real de limits (lista por cliente): solo Claude habilitado espera hasta el reseteo y reanuda', async () => {
+  const s = setup({ providers: listed(LIMITED, HEALTHY), engines: ['claude-code'] });
+  assert.equal(await s.flow.accept(target, {}), true);
+  assert.equal(s.events[0].state, 'waiting');
+  assert.equal(s.events[0].notBefore, '2026-11-27T12:02:00.000Z');
+  s.clock.t = Date.parse('2026-11-27T12:03:00Z'); s.state.providers = listed(HEALTHY, HEALTHY);
+  await s.flow.tick();
+  assert.deepEqual(s.calls, [['run', 'task_1', 'claude-code', 'sonnet']]);
+  assert.equal(s.events.at(-1).state, 'resumed');
+});
+
+test('forma real de limits: con OpenCode habilitado (sin lectura de plan) el encargo se redirige a OpenCode', async () => {
+  const s = setup({ providers: listed(LIMITED, HEALTHY), engines: ['claude-code', 'opencode'] });
+  assert.equal(await s.flow.accept(target, {}), true);
+  assert.equal(s.events[0].state, 'rerouted');
+  assert.deepEqual(s.events[0].to, { client: 'opencode', model: 'glm-4.6' });
+});

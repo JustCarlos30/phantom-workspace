@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionRows, groupSessionRows, providerOf, sessionTitle, railDensity, statusWord, visibleSessionRows, RAIL_ROW_LIMIT } from './sidebarModel.mjs';
+import { sessionMonogram, buildSessionRows, groupSessionRows, providerOf, sessionTitle, railDensity, statusWord, visibleSessionRows, RAIL_ROW_LIMIT } from './sidebarModel.mjs';
 
 const terminal = (id, provider = 'claude', title = 'Terminal', data = {}) => ({
   id, type: 'terminal', title, data: { chat: { provider }, ...data },
@@ -54,6 +54,7 @@ test('rows expose defaults, original node and title, status and model basename',
     id: 'a', node, provider: 'opencode', providerLabel: 'OpenCode', title: 'Una tarea',
     fullTitle: 'Una tarea. Detalle', tone: 'unknown', statusLabel: 'Estado desconocido',
     needsYou: false, time: '', model: 'model', resources: [], plan: null,
+    monogram: 'UT', progress: null,
   }]);
   assert.deepEqual(resources, []);
   const row = buildSessionRows([node], { a: { tone: 'warning', label: 'Necesita permiso', needsYou: true } }).rows[0];
@@ -78,6 +79,49 @@ test('rows summarize the agent plan', () => {
   const row = buildSessionRows([terminal('a', 'claude', 'X', { plan })]).rows[0];
   assert.equal(row.plan.label, 'Fase 2 de 2 · Dos');
   assert.equal(row.plan.index, 2);
+});
+
+test('monograms use the trailing number when present', () => {
+  assert.equal(sessionMonogram('Sesión 3'), 'S3');
+  assert.equal(sessionMonogram('Sesión 12'), '12');
+  assert.equal(sessionMonogram('Terminal 125'), '25');
+  assert.equal(sessionMonogram('7'), '7');
+  assert.equal(sessionMonogram('ánimo 4'), 'Á4');
+});
+
+test('monograms take initials of significant words', () => {
+  assert.equal(sessionMonogram('Migración del esquema'), 'ME');
+  assert.equal(sessionMonogram('Revisar la base de datos'), 'RB');
+  assert.equal(sessionMonogram('de la y'), 'DL');
+  assert.equal(sessionMonogram('Árbol élfico'), 'ÁÉ');
+});
+
+test('single-word monograms use the first two letters', () => {
+  assert.equal(sessionMonogram('Deploy'), 'DE');
+  assert.equal(sessionMonogram('Ñu'), 'ÑU');
+  assert.equal(sessionMonogram('X'), 'X');
+});
+
+test('empty monograms and emoji do not break surrogate pairs', () => {
+  for (const value of ['', '   ', null, undefined]) assert.equal(sessionMonogram(value), '');
+  assert.equal(sessionMonogram('🚀 Deploy rápido'), 'DR');
+  assert.equal(sessionMonogram('🚀'), '🚀');
+  assert.equal(sessionMonogram('🚀 Sesión 2'), 'S2');
+  for (const value of ['🚀', '🚀🛰️ x', '𝒜𝒷 test']) assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(sessionMonogram(value)));
+});
+
+test('rows carry the monogram of the disambiguated title', () => {
+  const { rows } = buildSessionRows([terminal('a', 'terminal', 'Build'), terminal('b', 'terminal', 'Build')]);
+  assert.deepEqual(rows.map(row => row.monogram).sort(), ['B1', 'B2']);
+});
+
+test('rows derive determinate progress from the plan', () => {
+  assert.equal(buildSessionRows([terminal('a')]).rows[0].progress, null);
+  assert.equal(buildSessionRows([terminal('a', 'claude', 'X', { plan: { phases: [] } })]).rows[0].progress, null);
+  const phases = ['done', 'running', 'pending', 'pending', 'pending'].map((status, i) => ({ key: `${i}`, title: `F${i}`, status }));
+  assert.deepEqual(buildSessionRows([terminal('a', 'claude', 'X', { plan: { phases } })]).rows[0].progress, { done: 1, total: 5, ratio: 0.2, label: 'Fase 2 de 5' });
+  const complete = phases.map(phase => ({ ...phase, status: 'done' }));
+  assert.deepEqual(buildSessionRows([terminal('a', 'claude', 'X', { plan: { phases: complete } })]).rows[0].progress, { done: 5, total: 5, ratio: 1, label: 'Plan completo' });
 });
 
 test('duplicates are numbered in source order before stable priority sorting', () => {

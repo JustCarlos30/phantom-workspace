@@ -28,14 +28,25 @@ const isClaude = (model) => /claude|^(opus|sonnet|haiku)\b/i.test(String(model |
 const validTarget = (t) => t.client === 'claude-code' || !isClaude(t.model);
 const ms = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? t : null; };
 
-function healthy(p) {
+// limits.read() entrega una lista con ids de cliente (`claude`, `codex`); la cola razona por motor.
+// OpenCode no tiene lectura de plan: sin evidencia en contra se considera disponible.
+const ENGINE_OF = { claude: 'claude-code', codex: 'codex', opencode: 'opencode' };
+export function providerMap(snapshot) {
+  const list = Array.isArray(snapshot) ? snapshot : Array.isArray(snapshot?.providers) ? snapshot.providers : null;
+  if (!list) return snapshot?.providers ?? snapshot ?? {};
+  const map = { opencode: { id: 'opencode', available: true, status: 'unmetered', windows: [] } };
+  for (const p of list) if (p && ENGINE_OF[p.id]) map[ENGINE_OF[p.id]] = p;
+  return map;
+}
+
+export function healthy(p) {
   if (!p) return false;
   if (p.available === false) return false;
   if (p.status === 'rate_limited' || p.status === 'error') return false;
   return !(p.windows || []).some((w) => Number(w.percent) >= 100);
 }
 
-function resetTime(provider) {
+export function resetTime(provider) {
   const exhausted = (provider?.windows || []).filter((w) => Number(w.percent) >= 100 && ms(w.resetsAt) !== null).map((w) => ms(w.resetsAt));
   if (exhausted.length) return Math.max(...exhausted);
   const any = (provider?.windows || []).map((w) => ms(w.resetsAt)).filter((t) => t !== null);

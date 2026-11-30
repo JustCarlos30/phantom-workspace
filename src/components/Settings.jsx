@@ -193,6 +193,48 @@ function Engines({ workspace, api, notify, settings, policy, configure }) {
   </form>;
 }
 
+// Relevo por cuota (docs/provider-engines.md): settings.quotaRelay. El host valida, decide el destino y releva;
+// aquí solo se elige la preferencia y se pide el relevo manual.
+const RELAY_TARGETS = ['codex', 'opencode'];
+function QuotaRelay({ api, settings, saveSettings, notify }) {
+  const status = useResource(api, 'relay.status', {});
+  const op = useOperation(notify);
+  const saved = settings.quotaRelay || {};
+  const order = Array.isArray(saved.order) && saved.order.length ? saved.order : RELAY_TARGETS;
+  const auto = saved.auto === true;
+  const save = (patch, done) => op.run(async () => { await saveSettings({ quotaRelay: { auto, order, ...patch } }); await status.reload(); }, done);
+  const data = status.data || {};
+  const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+  const ready = sessions.filter(item => item.eligible).length, active = sessions.filter(item => item.active).length;
+  const target = data.target, blocked = (data.targets || []).map(item => item.reason).filter(Boolean).join(' · ');
+  const quota = data.claude?.exhausted
+    ? `Claude sin cuota${data.claude.resetsAt ? ` hasta las ${new Date(data.claude.resetsAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}` : ''}`
+    : 'Claude con cuota';
+  const count = sessions.length ? `${sessions.length} ${sessions.length === 1 ? 'sesión' : 'sesiones'} de Claude · ${active} con trabajo interrumpido` : 'Sin sesiones de Claude abiertas';
+  const relayNow = () => op.run(async () => {
+    const out = await api('relay.run', {});
+    const moved = out.results.filter(item => item.outcome === 'relayed').length, failed = out.results.filter(item => item.outcome === 'failed');
+    await status.reload();
+    if (failed.length) throw new Error(`${moved} relevadas y ${failed.length} sin relevar: ${failed[0].reason}`);
+    notify?.(`${moved} ${moved === 1 ? 'sesión pasó' : 'sesiones pasaron'} a ${PROVIDER_LABELS[out.to]}`, 'success');
+  });
+  return <>
+    <Group title="Relevo por cuota" note="Cuando Claude se queda sin cuota, sus terminales y chats pasan a otro proveedor habilitado en el mismo worktree, con un resumen de contexto. El automático solo releva sesiones con trabajo interrumpido; apagado, nada cambia de agente por sí solo.">
+      <Row label="Relevo automático" hint={auto && !target ? blocked || undefined : undefined}>
+        <Switch label="Relevo automático por cuota" checked={auto} disabled={op.busy} onChange={next => save({ auto: next }, `Relevo automático ${next ? 'activado' : 'desactivado'}`)} />
+      </Row>
+      <Row label="Destino preferido" hint="Si no está disponible se usa el otro">
+        <Segmented label="Destino preferido del relevo" value={order[0]} disabled={op.busy} onChange={next => { if (next !== order[0]) save({ order: [next, ...RELAY_TARGETS.filter(id => id !== next)] }, 'Guardado'); }} options={RELAY_TARGETS.map(id => [id, PROVIDER_LABELS[id]])} />
+      </Row>
+      <Row label="Relevar ahora" hint={status.loading && !status.data ? 'Comprobando…' : [quota, count, !target && blocked].filter(Boolean).join(' · ')}>
+        <button type="button" className="st-btn" disabled={op.busy || !target || !ready} onClick={relayNow}>{target ? `Pasar ${ready} a ${PROVIDER_LABELS[target]}` : 'Sin destino'}</button>
+      </Row>
+    </Group>
+    {status.error && <p className="st-error" role="alert">No se pudo leer el estado del relevo: {text(status.error)} <button type="button" className="st-btn" onClick={status.reload}>Reintentar</button></p>}
+    <Problem error={op.error} />
+  </>;
+}
+
 function Agents(props) {
   const { settings, saveSettings, ready, loadError, retry } = props;
   const { policy, error } = policyOf(settings);
@@ -204,6 +246,7 @@ function Agents(props) {
     <Problem error={error} />
     <Providers {...props} policy={policy} configure={configure} />
     <Engines key={props.workspace?.id || 'none'} {...props} policy={policy} configure={configure} />
+    <QuotaRelay {...props} />
     <NewSession {...props} />
     <PhantomGroup key={`phantom-${props.workspace?.id || 'none'}`} {...props} />
   </>;

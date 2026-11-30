@@ -20,8 +20,8 @@ export default function TitiGhost({ mood = 'calm', size = 30, still = false, cla
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
     const css = getComputedStyle(canvas);
-    const body = css.getPropertyValue('--identity-ink').trim() || '#ededed';
-    const dark = css.getPropertyValue('--identity-eye').trim() || '#0a0a0a';
+    const body = css.getPropertyValue('--identity-ink').trim() || '#ece6d8';
+    const dark = css.getPropertyValue('--identity-eye').trim() || '#020203';
     const eye = mood === 'grin' ? (css.getPropertyValue('--attention').trim() || '#f5c04a') : dark;
     // Canonical 9u grid at u=4 (36px buffer); CSS scales it with pixelated rendering.
     const u = 4;
