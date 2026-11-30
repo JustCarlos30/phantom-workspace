@@ -22,9 +22,9 @@ const STATES = { ...BASE, ...EXT };
 const STEP = 1 / 60;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function TitiActor({ state = 'esperando', size = 36, gaze = null, cue = null, still = false, onState, className = '', ...props }) {
+export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance = null, cue = null, still = false, onState, className = '', ...props }) {
   const canvasRef = useRef(null), simRef = useRef(null), live = useRef({});
-  live.current = { gaze, onState };
+  live.current = { gaze, glance, onState };
   const moving = useSpriteMotion(canvasRef, !still);
 
   const ensure = () => {
@@ -50,7 +50,9 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, cue = n
     const sim = ensure(), { rig } = sim;
     // Rejilla canónica de 9u. u se elige para que el buffer caiga al píxel del tamaño pedido.
     const u = clamp(Math.round(size * (window.devicePixelRatio || 1) / 9), 2, 6), px = 9 * u;
-    canvas.width = px; canvas.height = px;
+    // Buffer de 11u: 1u de aire por lado sobre la rejilla de 9u, para que saltar, hundirse o lanzar el brazo no recorte el cuerpo.
+    const side = px + 2 * u;
+    canvas.width = side; canvas.height = side;
     let colors = null, frames = 0;
     const read = () => {
       const css = getComputedStyle(canvas);
@@ -61,15 +63,19 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, cue = n
       const target = live.current.gaze;
       rig.G.ptr = target;
       if (target) rig.G.ptrT = sim.t;
+      // Vistazo: sin cambiar de estado, cada tanto mira un momento hacia un punto y sigue con lo suyo.
+      const peek = live.current.glance;
+      if (peek !== sim.peek) { sim.peek = peek; sim.nextPeek = sim.t + .5; }
+      if (peek && sim.t >= sim.nextPeek) { rig.dart(peek, sim.t); rig.G.nextGaze = sim.t + 1.3; sim.nextPeek = sim.t + 7; }
       withRandom(sim.random, () => rig.update(dt, sim.t));
     };
     const draw = () => {
       if (!colors || frames++ % 45 === 0) read();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, px, px);
+      ctx.clearRect(0, 0, side, side);
       const eye = rig.G.state === 'necesita' ? colors.attention : colors.dark;
-      drawGhost(ctx, Math.round(1.5 * u), u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
+      drawGhost(ctx, Math.round(2.5 * u), 2 * u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
     };
     let raf = 0;
     if (moving) {
@@ -90,7 +96,7 @@ export function TitiActor({ state = 'esperando', size = 36, gaze = null, cue = n
     return () => { if (raf) cancelAnimationFrame(raf); };
   }, [state, cue, moving, size]);
 
-  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size, height: size }} />;
+  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size * 11 / 9, height: size * 11 / 9, margin: -size / 9 }} />;
 }
 
 /* ---------- Escena: el dock y tres sesiones (SYNTHETIC) ---------- */
@@ -115,13 +121,15 @@ const PANELS = [
   { id: 'c', title: 'Resolver conflicto de ramas', ask: 'Pregunta qué versión conservar' },
 ];
 const NEED_OPTIONS = [{ value: 'nadie', label: 'Nadie' }, { value: 'a', label: 'La sesión de la izquierda' }, { value: 'c', label: 'La sesión de la derecha' }];
-const PLACE_OPTIONS = [{ value: 'sobre', label: 'Sobre el dock' }, { value: 'dentro', label: 'Dentro del dock' }];
+const NOTICE_OPTIONS = [{ value: 'mira', label: 'Echa un vistazo' }, { value: 'llama', label: 'Te llama' }, { value: 'nada', label: 'No cambia' }];
+const LABEL_OPTIONS = [{ value: 'cuando', label: 'Solo si pasa algo' }, { value: 'siempre', label: 'Siempre' }];
+const PLACE_OPTIONS = [{ value: 'lado', label: 'A la derecha de la barra' }, { value: 'sobre', label: 'Sobre el dock' }, { value: 'dentro', label: 'Dentro del dock' }];
 
 function Chip({ tone, children }) {
   return <span className="ds-chip"><span className="ds-dot" data-tone={tone} aria-hidden="true" />{children}</span>;
 }
 
-function Scene({ verb, need, place, hidden, located, onLocate, onAllow, onState }) {
+function Scene({ verb, need, notice, label, place, hidden, located, onLocate, onAllow, onState }) {
   const stage = useRef(null), face = useRef(null), panels = useRef({});
   const [gaze, setGaze] = useState(null);
   const [cue, setCue] = useState(null);
@@ -139,9 +147,14 @@ function Scene({ verb, need, place, hidden, located, onLocate, onAllow, onState 
     setCue({ name: hidden ? 'esconde' : 'sale' });
   }, [hidden]);
   const v = VERBS[verb], asking = PANELS.find(p => p.id === need);
-  const state = need ? 'necesita' : verb;
-  const word = need ? 'Te necesita' : v.word, lead = need ? `${asking.ask} · ${asking.title}` : v.lead;
-  const titi = <span ref={face} className="v3t-face" data-place={place} data-hidden={hidden || undefined}><TitiActor state={state} gaze={gaze} cue={cue} size={place === 'sobre' ? 36 : 27} onState={onState} /></span>;
+  // «llama»: Titi cambia a su estado «necesita». «mira» y «nada»: sigue con lo suyo y el dock lleva la cuenta.
+  const calls = need && notice === 'llama', quiet = need && !calls;
+  const state = calls ? 'necesita' : verb;
+  // En reposo el dock calla: sin «Todo en orden». El texto aparece solo cuando hay algo que decir.
+  const silent = label === 'cuando' && !calls && (verb === 'esperando' || verb === 'idle');
+  const hasStatus = place === 'dentro' || !silent || quiet;
+  const word = calls ? 'Te necesita' : v.word, lead = calls ? `${asking.ask} · ${asking.title}` : v.lead;
+  const titi = <span ref={face} className="v3t-face" data-place={place} data-hidden={hidden || undefined}><TitiActor state={state} gaze={calls ? gaze : null} glance={quiet && notice === 'mira' ? gaze : null} cue={cue} size={place === 'dentro' ? 27 : 36} onState={onState} /></span>;
   return <div ref={stage} className="v3t-stage" data-hidden={hidden || undefined}>
     {PANELS.map(p => {
       const needs = need === p.id, own = p.id === 'b';
@@ -153,14 +166,15 @@ function Scene({ verb, need, place, hidden, located, onLocate, onAllow, onState 
       </article>;
     })}
     <div className="v3t-dockwrap" data-place={place}>
-      {place === 'sobre' && titi}
+      {place !== 'dentro' && titi}
       <div className="ds-bar ds-dock" role="toolbar" aria-label="Crear y atender">
-        <button type="button" className="ds-btn ds-btn--ghost ds-dock-status v3t-status" data-state={need ? 'attention' : v.tone} data-place={place} aria-label={need ? `Ir a ${asking.title}: ${asking.ask}` : `${word}${lead ? `: ${lead}` : ''}`} onClick={() => need && onLocate(need)}>
+        {hasStatus && <><button type="button" className="ds-btn ds-btn--ghost ds-dock-status v3t-status" data-silent={silent || undefined} data-state={calls ? 'attention' : v.tone} data-place={place} aria-label={need ? `Ir a ${asking.title}: ${asking.ask}` : `${word}${lead ? `: ${lead}` : ''}`} onClick={() => need && onLocate(need)}>
           {place === 'dentro' && titi}
-          <span className="ds-dock-word">{word}</span>
-          {lead && <span className="ds-dock-lead" aria-hidden="true">{lead}</span>}
+          {!silent && <span className="ds-dock-word">{word}</span>}
+          {!silent && lead && <span className="ds-dock-lead" aria-hidden="true">{lead}</span>}
+          {quiet && <span className="v3t-need" aria-hidden="true"><i className="ds-dot" data-tone="attention" />1</span>}
         </button>
-        <i className="ds-bar-sep" aria-hidden="true" />
+        <i className="ds-bar-sep" aria-hidden="true" /></>}
         <button type="button" className="ds-btn ds-btn--primary"><Plus aria-hidden="true" />Nueva sesión</button>
       </div>
     </div>
@@ -237,8 +251,9 @@ function Moments() {
 /* ---------- Página ---------- */
 
 const CHANGES = [
+  'En reposo el dock no dice nada: sin «Todo en orden». Titi tranquilo ya es esa señal, y el texto aparece solo cuando pasa algo.',
   'El dock dice qué hace el agente con un verbo y su destino: leyendo, buscando, escribiendo, delegando. Hoy todo eso es el mismo «trabajando».',
-  'Cuando una sesión te necesita, Titi la mira. Pulsar el estado te lleva a ella.',
+  'Cuando una sesión te necesita, Titi no interrumpe: sigue con lo suyo y le echa un vistazo de vez en cuando. Pulsar el estado te lleva a ella. «Te llama» y «No cambia» quedan como variantes para comparar.',
   'Terminar, fallar y aprobar son gestos de una vez; después vuelve a reposo.',
   'En Concentración Titi se esconde tras el dock en vez de atenuarse al 12 %.',
   'Titi firma lo que hace Phantom en el hilo. Claude y Codex conservan su marca: son el motor.',
@@ -248,7 +263,7 @@ const RULES = [
   'Una sola mascota animada por escena: la del dock (o la del lienzo vacío, nunca las dos).',
   'En filas y bandeja, glifo quieto de 18 px: sin rig animado por fila.',
   'Sin bucles en reposo. Con movimiento reducido se dibuja un solo cuadro por estado.',
-  'El recordatorio de «te necesita» tiene tope de tres toques (ya está en el rig).',
+  'Titi nunca insiste: el vistazo no lleva gesto, sonido ni color. En la variante «Te llama» el recordatorio tiene tope de tres toques (ya está en el rig).',
   'Mismo rig de producción (src/components/titi): no hay segunda mascota ni assets nuevos.',
   'El color sigue reservado al estado: solo los ojos pasan a ámbar.',
 ];
@@ -256,7 +271,9 @@ const RULES = [
 export function TitiPage({ dir = 'a' }) {
   const [verb, setVerb] = useState('esperando');
   const [need, setNeed] = useState('nadie');
-  const [place, setPlace] = useState('sobre');
+  const [place, setPlace] = useState('lado');
+  const [notice, setNotice] = useState('mira');
+  const [label, setLabel] = useState('cuando');
   const [hidden, setHidden] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [located, setLocated] = useState(null);
@@ -268,6 +285,7 @@ export function TitiPage({ dir = 'a' }) {
   }, [playing]);
   const active = need === 'nadie' ? null : need;
   const mood = active ? 'grin' : VERBS[verb].mood;
+  const noticeNote = { mira: 'Titi sigue con lo suyo y cada 7 s mira un momento hacia la sesión. La cuenta va en el dock.', llama: 'Titi deja lo que hace: ojos ámbar, gesto de llamada y mirada fija en la sesión.', nada: 'Titi no reacciona. Solo el punto ámbar y la cuenta en el dock.' }[notice];
   const pick = key => { setPlaying(false); setVerb(key); };
   const choose = value => { setNeed(value); setLocated(null); };
   return <div className="v3sp v3t" data-v3={dir}>
@@ -275,6 +293,8 @@ export function TitiPage({ dir = 'a' }) {
       <h1 className="v3sp-title">Titi · la voz de Phantom</h1>
       <div className="v3sp-ctl"><span className="v3sp-ctl-label">El agente está</span><Select aria-label="El agente está" size="sm" searchable={false} value={verb} onChange={pick} options={VERB_OPTIONS} /></div>
       <div className="v3sp-ctl"><span className="v3sp-ctl-label">Te necesita</span><Select aria-label="Te necesita" size="sm" value={need} onChange={choose} options={NEED_OPTIONS} /></div>
+      <div className="v3sp-ctl"><span className="v3sp-ctl-label">Cuando te necesitan</span><Select aria-label="Cuando te necesitan" size="sm" value={notice} onChange={setNotice} options={NOTICE_OPTIONS} /></div>
+      <div className="v3sp-ctl"><span className="v3sp-ctl-label">Texto del dock</span><Select aria-label="Texto del dock" size="sm" value={label} onChange={setLabel} options={LABEL_OPTIONS} /></div>
       <div className="v3sp-ctl"><span className="v3sp-ctl-label">Lugar de Titi</span><Select aria-label="Lugar de Titi" size="sm" value={place} onChange={setPlace} options={PLACE_OPTIONS} /></div>
       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={playing} onClick={() => { setNeed('nadie'); setPlaying(v => !v); }}>{playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}{playing ? 'Detener' : 'Reproducir un turno'}</button>
       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={hidden} onClick={() => setHidden(v => !v)}>Concentración</button>
@@ -290,8 +310,8 @@ export function TitiPage({ dir = 'a' }) {
     </section>
 
     <section className="v3t-row">
-      <header className="v3sp-col-head">Propuesta <small>Titi hace lo que hace el agente y mira a quien te necesita</small></header>
-      <Scene verb={verb} need={active} place={place} hidden={hidden} located={located} onLocate={setLocated} onAllow={() => choose('nadie')} onState={key => { if (key === 'esperando') setVerb(current => (current === 'termino' ? 'esperando' : current)); }} />
+      <header className="v3sp-col-head">Propuesta <small>Titi hace lo que hace el agente. Cuando te necesitan: {noticeNote}</small></header>
+      <Scene verb={verb} need={active} notice={notice} label={label} place={place} hidden={hidden} located={located} onLocate={setLocated} onAllow={() => choose('nadie')} onState={key => { if (key === 'esperando') setVerb(current => (current === 'termino' ? 'esperando' : current)); }} />
     </section>
 
     <section className="v3t-row">
