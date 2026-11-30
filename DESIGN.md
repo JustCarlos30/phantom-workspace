@@ -170,6 +170,19 @@ Decisión de Carlos del 2026-11-30: el v3 manda en producción. Fuente de verdad
 - **No cambia.** `--working` lima, `--attention`, `--danger`, `--success` y la regla de atención N1–N3.
 - **Qué se conserva de «Cromo plano, material y lienzo».** La estructura: un solo sitio para los planos (`canvas-ui.css`), tintes con `color-mix`, aliases de sombra declarados una vez en `:root`, radios concéntricos, sin blur y sin cajas dentro de cajas. **Se deroga:** los hex `#020203`/`#040405`/`#0b0b0c`, la tinta y el primario marfil, los radios 12/24, la sombra única en reposo e Inter como primera familia.
 
+### Sistema v3 en producción · Sidebar (2026-11-30)
+
+Composición aprobada por Carlos y entregada en tres partes (lista, pie, cabecera). Detalle y diferencias con la propuesta: [docs/design-system-v3.md](docs/design-system-v3.md), sección 7.
+
+- **Eje único de 24 px** para iconos y marcas; el texto arranca a 56 px del borde.
+- **Cabecera de 52 px en un bloque**: marca cuadrada de 24 px, proyecto en `--t-title`, espacio en `--t-support`; dos botones (proyecto y espacio) y contraer solo con hover o foco.
+- **Buscar y Bandeja** como filas de 36 px bajo la cabecera; el número de la Bandeja es ámbar en mono, sin círculo.
+- **Sesión de una línea de 36 px**; 56 px solo cuando te necesita, con el motivo y un único punto ámbar. Sin texto de estado ni punto por fila.
+- **Grupos por estado** con 5 filas y «Mostrar N más»; «En el mapa» plegado; «Trabajando» sigue en lima.
+- **Pie**: una fila por proveedor (ventanas «5 h» y «Sem») y el host en una palabra; el detalle va en el panel lateral «Uso y conexión», sin sombra, y en ventana estrecha, rail contraído o poca altura se abre sobre el rail.
+- **Color de estado solo en punto, icono o palabra**; contadores del rail en mono `--t-micro` sin fondo.
+- **Acento por defecto de las preferencias: sigue siendo Marfil (`#f2f0eb`, casi neutro) y no se cambia.** El v3 solo exige que el acento se use en foco, selección y marca.
+
 ### Atención y escala (2026-11-27)
 
 Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la interfaz aguanta sus límites (25 proyectos, 25+ sesiones, 90+ pendientes, 30 tareas). Material opaco, sin blur ni `backdrop-filter`.
@@ -179,7 +192,7 @@ Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la
 - La píldora «Ahora» del dock es el único contador global de «te necesitan»; está en el dock con el rail visible, contraído o compacto. El rail conserva solo la lista de sesiones y la cabecera no tiene campana.
 - Contadores del rail y de la píldora «Ahora» topados en «99+»; el total exacto va en `title` y en el nombre accesible. La Bandeja del orquestador conserva su propio contador.
 - Grupos del rail y de la bandeja de actividad colapsables; a partir de 6 elementos se muestran los primeros y «Mostrar N más».
-- Con más de 10 sesiones el rail pasa a densidad compacta.
+- Con más de 10 sesiones el rail pasa a densidad compacta. (Derogado el 2026-11-30: la densidad compacta automática se retiró; con más de 10 sesiones el reposo se pliega.)
 - Con más de 8 pendientes la bandeja se agrupa por causa.
 - Toasts: máximo 3 visibles, arriba a la derecha bajo la cabecera (`--top-clear`), sin tapar minimapa ni zoom.
 
@@ -196,11 +209,11 @@ Aprobado por Carlos el 2026-11-27 (fases 3 a 5). Dirección «opaco estructurado
 ### Paleta negra y menús (2026-11-16)
 
 - Atención: `--attention #f5c04a`. Lo que te necesita no pinta superficies: el ámbar identifica la etiqueta y el aro exterior del panel, y las marcas compactas existentes del rail y el dock. Sin velos ni píldoras ámbar. En la bandeja, los discos de icono son `--fill-2` con el icono en el tono del estado. Ámbar significa intervención requerida; lima `--working #c6f135` significa trabajo real. Ámbar se distingue del verde apagado de éxito `#65ba83` y del rojo de error.
-- La misma restricción rige en todos los paneles, incluidos terminal, chat, referencias, Skills y voz, también mediante aliases (`--warning`, `--tone`, `--pc-caution`). Los pozos no reciben lavados ni bordes ámbar. Las excepciones son el aro exterior enmascarado del panel (E2) y el disco de estado del rail (E3), nunca sus superficies. Atención no dibuja halos ni ondas de fondo. Las categorías de Configuración usan insignias OKLCH estables (E4), sin teñir el grupo. Los switches activos son `--on` marfil con indicador `--on-ink` oscuro. Verde de éxito significa éxito real (o adiciones en un diff), nunca selección o acción armada. Acento inicial/cursor: `#f2f0eb`; tecla primaria: `#ece6d8`. Las preferencias personales, sus migraciones y ANSI se conservan.
+- La misma restricción rige en todos los paneles, incluidos terminal, chat, referencias, Skills y voz, también mediante aliases (`--warning`, `--tone`, `--pc-caution`). Los pozos no reciben lavados ni bordes ámbar. Las excepciones son el aro exterior enmascarado del panel (E2) y el disco de estado del rail (E3), nunca sus superficies. Atención no dibuja halos ni ondas de fondo. Las categorías de Configuración usan insignias OKLCH estables (E4), sin teñir el grupo. Los switches activos son `--on` marfil con indicador `--on-ink` oscuro. Verde de éxito significa éxito real (o adiciones en un diff), nunca selección o acción armada. Acento inicial/cursor de las preferencias: Marfil `#f2f0eb` (se mantiene; ver «Sistema v3 en producción · Sidebar»); tecla primaria: `--on #ededed` (antes `#ece6d8`, derogado el 2026-11-30). Las preferencias personales, sus migraciones y ANSI se conservan.
 
-Escalera E1 (revisada el 2026-11-28): tres negros y nada más. Lienzo `--bg #020203` < pozo `--well #040405` (alias `--well-terminal`, `--terminal-bg`) < objeto `--surface #0b0b0c`. Toda elevación interior es «objeto + luz», nunca otro negro: `--surface-2` = `--surface` + blanco 4 % (`--interior-flat`), `--surface-3` = `--surface` + blanco 9 % (`--row-selected`), `--well-raised` = `--surface`. Rail, paneles, inspector, dock y flotantes comparten el mismo plano liso (`--object-top` = `--object-bottom` = `--surface`, `--object-sheen: none`); su borde es el aro degradado de 1 px y la sombra negra de contacto, no un negro más. El pozo es más oscuro que el objeto, no que el lienzo. Los tokens viven solo en `src/canvas-ui.css`; `studio.css` los hereda.
+Escalera E1 (revisada el 2026-11-28; valores sustituidos por los del v3 el 2026-11-30, que derogan `#020203`/`#040405`/`#0b0b0c`): tres planos y nada más. Lienzo `--bg #0a0a0a` < pozo `--well #0f0f0f` (alias `--well-terminal`, `--terminal-bg`) < objeto `--surface #141414`. Toda elevación interior es «objeto + luz», nunca otro negro: `--surface-2` = `--surface` + blanco 4 % (`--interior-flat`), `--surface-3` = `--surface` + blanco 9 % (`--row-selected`), `--well-raised` = `--surface`. Rail, paneles, inspector, dock y flotantes comparten el mismo plano liso (`--object-top` = `--object-bottom` = `--surface`, `--object-sheen: none`); su borde es el aro degradado de 1 px (la sombra de contacto en reposo queda derogada por el v3, 2026-11-30), no un negro más. El pozo es más oscuro que el objeto, no que el lienzo. Los tokens viven solo en `src/canvas-ui.css`; `studio.css` los hereda.
 
-Tres tintas reales: `--ink #f2f0eb` (lo elegido y lo que se lee), `--muted #a8a6a0` (opciones y texto secundario, también en chrome), `--ink-3 #8b8983` (etiquetas, pistas, contadores). Marfil para teclas y selección; lima (trabajando), ámbar (te necesita), verde y rojo solo significan estado.
+Tres tintas reales: `--ink #ededed` (lo elegido y lo que se lee), `--muted #a1a1a1` (opciones y texto secundario, también en chrome), `--ink-3 #909090` (etiquetas, pistas, contadores); en 2026-11-30 el v3 derogó las tintas marfil `#f2f0eb`/`#a8a6a0`/`#8b8983`. Tinta clara neutra para teclas y selección; lima (trabajando), ámbar (te necesita), verde y rojo solo significan estado.
 
 Menús, selects y ventanas emergentes (`src/menus.css`, único dueño, cargado al final): (1) base opaca `--menu: var(--surface)`, imagen `--object-fill` y aro enmascarado `--object-ring`, radio `--r-obj`, relleno 6 px; (2) las opciones descansan en `--muted` sin relleno, filas de 34 px (46–48 px con segunda línea), radio `--r-ctl`; (3) un solo relleno, `--fill-2`, para la fila bajo el puntero o el teclado; (4) el valor actual es `--ink`, peso 500 y su marca (check o punto), nunca un relleno ni un borde; (5) la búsqueda es la primera línea del menú, sin caja ni anillo, separada por una línea de 1 px; títulos de grupo, pistas y contadores en `--ink-3` sin negrita; (6) la acción de cierre (Nuevo espacio, Abrir carpeta) va bajo su propia línea; (7) los `<select>` nativos usan `appearance: base-select` y abren el mismo menú, con el chevrón del disparador en `--ink-3`.
 
@@ -226,7 +239,7 @@ Las teclas activas son marfil con tinta oscura; el color se reserva al estado.
 Los tipos de panel comparten tono neutro y se distinguen por glifo y etiqueta.
 El acento por defecto es marfil; se conservan las elecciones guardadas y las migraciones existentes.
 
-Tipografía vigente: contenido/sidebar/botones 14 px, estados/metadatos 12 px, título de proyecto 15/20 px; pesos 400/500/600, familia Inter/SF/system existente sin fuentes remotas. El sidebar usa tinta secundaria sin la opacidad adicional .72; el proyecto es su único título, los encabezados son micro sin icono y las filas utilitarias pesan 400. El estado no encoge: los metadatos contiguos se truncan antes que «Pide permiso». Targets 40/44 px y filas 44/56 px permanecen tokenizados.
+Tipografía (derogada por el v3 el 2026-11-30: contenido, sidebar y botones 13 px, metadatos 12 px y micro 11 px, título 14/20; familia Geist local con Inter/SF/system de reserva; ver tokens): pesos 400/500/600, sin fuentes remotas. El sidebar usa tinta secundaria sin la opacidad adicional .72; el proyecto es su único título, los encabezados son micro sin icono y las filas utilitarias pesan 400. El estado no encoge: los metadatos contiguos se truncan antes que «Pide permiso». Targets 40/44 px y filas 44/56 px permanecen tokenizados.
 
 En el sidebar, la base es `--surface` opaca con `--object-fill`; selección es `--row-selected` con texto `--ink`. La insignia conserva color y glifo al seleccionar, pasar y pulsar; ya no hay punto superpuesto. «Te necesitan» es el resumen numeral; «Pide permiso» conserva el significado específico entregado por el modelo. El apoyo es «tipo · estado · tiempo», en tinta secundaria. `buildSessionRows` reutiliza `timeOf`/`ago` sobre la sesión, omite el tiempo sin fecha válida y conserva título completo, nodo, modelo, orden estable y ownership. El estado no se recorta: los metadatos contiguos pueden elidirse y su texto completo queda en el título y la descripción accesible. No se derivan nuevos estados ni autorizaciones.
 
@@ -254,13 +267,13 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--r-ctl` / `--r-row` | 12 px | Controles y realce rectangular de filas |
-| `--r-obj` | 24 px | Objetos: paneles, menús, popovers, barras |
-| `--r-isle` | 24 px | Islas que flotan: rail, inspector, paleta; dock en píldora |
+| `--r-ctl` / `--r-row` | 6 px | Controles y realce rectangular de filas (v3, 2026-11-30; antes 12 px) |
+| `--r-obj` | 10 px | Objetos: paneles, menús, popovers, barras (v3; antes 24 px) |
+| `--r-isle` | 10 px | Islas que flotan: rail, inspector, paleta; dock en píldora (v3; antes 24 px) |
 | `--r-mark` | 4 px | Marcas de menos de 20 px: kbd, casilla, scrollbar. No es una superficie |
 | `--r-pill` | 999 px | Chips y estados. No es una superficie |
-| `--bg` / `--terminal-bg` | `#020203` / `var(--well)` | Lienzo negro y terminal |
-| `--surface` / `--surface-2` / `--surface-3` | `#0b0b0c` / `--surface` + blanco 4 % / `--surface` + blanco 9 % (`color-mix`) | Base de objeto / campos / selección de fila |
+| `--bg` / `--terminal-bg` | `#0a0a0a` / `var(--well)` | Lienzo y terminal |
+| `--surface` / `--surface-2` / `--surface-3` | `#141414` / `--surface` + blanco 4 % / `--surface` + blanco 9 % (`color-mix`) | Base de objeto / campos / selección de fila |
 | `--object-top` / `--object-bottom` | ambos `var(--surface)` | Objeto plano, sin degradado |
 | `--object-sheen` | `none` | Sin brillo por objeto |
 | `--object-fill` | `var(--object-sheen), linear-gradient(var(--object-top), var(--object-bottom))` | Imagen lisa del objeto, separada de la base opaca |
@@ -268,8 +281,8 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--object-edge-top` / `--object-edge-bottom` | blanco al 26 % / 7 % | Extremos del aro |
 | `--object-ring` | `linear-gradient(var(--object-edge-top), var(--object-edge-bottom))` | Único contorno del objeto |
 | `--selected-edge-top` / `--selected-edge-bottom` | blanco al 36 % / 10 % | Selección sobre el mismo recorrido |
-| `--hairline` | blanco al 10 % | Divisores y bordes interiores existentes |
-| `--shadow-chrome` | `0 1px 2px #000, 0 16px 32px -16px #000` | Sombra negra de contacto común |
+| `--hairline` | blanco al 8 % | Divisores y bordes interiores existentes |
+| `--shadow-chrome` | `0 8px 24px rgb(0 0 0 / .32)` | Única sombra, solo en lo flotante (v3; antes `0 1px 2px #000, 0 16px 32px -16px #000` en reposo) |
 | `--shadow-key` / `--shadow-well` / `--shadow-rim` | `none` | Sin relieve de control |
 | `--glass-tint` | `var(--surface)` | Negro independiente del acento |
 | `--glass` / `--glass-thick` | ambos `var(--surface)` | Bases opacas |
@@ -277,10 +290,13 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--menu-edge` | blanco al 13 % | Compatibilidad; no dibuja otro contorno |
 | `--glass-filter` | `none` | Chrome sin blur |
 | `--glass-sheen` | `var(--object-fill)` | Imagen lisa del objeto |
-| `--ink-3` / `--muted` | `#8b8983` / `#a8a6a0`; los menús conservan estos tres niveles también en chrome | Metadatos, texto secundario e iconos en reposo |
-| `--ink-on-glass` | `#a8a6a0`; `#b0aea8` con transparencia reducida o contraste aumentado | Tinta secundaria local del chrome |
-| `--on` / `--on-ink` | `#ece6d8` / `#141414` | Primaria y segmento seleccionado |
-| `--on-hover` / `--on-press` | `#f6f1e6` / `#d6d0c2` | Feedback de primaria |
+| `--ink-3` / `--muted` | `#909090` / `#a1a1a1`; `--ink` `#ededed`; los menús conservan estos tres niveles también en chrome | Metadatos, texto secundario e iconos en reposo |
+| `--ink-on-glass` | `#a1a1a1`; más clara con transparencia reducida o contraste aumentado | Tinta secundaria local del chrome |
+| `--on` / `--on-ink` | `#ededed` / `#0a0a0a` | Primaria y segmento seleccionado |
+| `--on-hover` / `--on-press` | `#ffffff` / `#d4d4d4` | Feedback de primaria |
+| `--sans` / `--mono` | `"Geist", "Inter", "SF Pro Text", … sans-serif` / `"Geist Mono", "Monaspace Neon", … monospace` | Familias; Geist y Geist Mono locales (`assets/fonts`) |
+| `--t-display` / `--t-title` / `--t-headline` / `--t-body` | `600 20px/28px` / `600 14px/20px` / `600 13px/20px` / `400 13px/20px` | Roles de texto (v3; mínimo 11 px) |
+| `--t-control` / `--t-support` / `--t-micro` / `--t-code` | `500 13px/20px` / `400 12px/16px` / `500 11px/16px` / `400 12px/18px` mono | Controles, apoyo, micro y código |
 | `--control-fill` / `--control-hover` / `--control-press` | `#ffffff14` / `#ffffff1f` / `#ffffff0a` | Secundaria plana |
 | `--row-hover` / `--row-press` | `#ffffff0a` / `#00000040` | Fila completa, sin movimiento |
 | `--control-size` / `--dock-control-size` | 36 / 40 px | Diámetros pintados; área de interacción independiente |
@@ -289,7 +305,7 @@ El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: workin
 | `--dock-h` / `--dock-clearance` | 64 / 24 px | Alto de dock y aire inferior/con paneles |
 | `--workplane` | `var(--surface)` | Base opaca de conversación/terminal |
 | `--workplane-wash` | `var(--object-fill)` | Mismo plano liso del chrome |
-| `--well` | `#040405` | Pozo opaco del chat lateral |
+| `--well` | `#0f0f0f` | Pozo opaco del chat lateral |
 | `--well-raised` | `var(--surface)` | Campo de escritura opaco |
 | `--well-terminal` | `var(--well)` | Hilo de chat del canvas y salida de terminal opacos |
 | `--ease-spring` / `--dur-spring` | `var(--ease-settle)` / `var(--dur-open)` | Aliases de compatibilidad; sin rebote |
@@ -372,15 +388,15 @@ Estados de una rama, y solo estos: Trabajando · Sin guardar · Lista · En cola
 
 ## Material y planos · Etapa 1
 
-- **Bases opacas.** Tres negros: lienzo `#020203`, pozo `#040405`, objeto `#0b0b0c`; relleno interior `--surface` + blanco 4 % y selección de fila `--surface` + blanco 9 % (`color-mix`). Solo `canvas-ui.css` declara la paleta; `studio.css` la hereda. El fallback de xterm usa `#040405` (`--terminal-bg: var(--well)`), conservando cursor, selección, preferencias y ANSI.
-- **Objeto común.** Rail, paneles, inspector, dock y flotantes usan `--object-fill`: un plano liso `--surface`, sin degradado ni brillo (2026-11-28). `--glass`, `--glass-thick`, `--workplane` y `--menu` son aliases de `--surface`; `--glass-sheen` y `--workplane-wash` son aliases de la imagen. No se asigna una imagen a `background-color`. Radio exterior 24 px; dock conserva píldora. Cabeceras y `.node-body` transparentes dejan ver el material.
+- **Bases opacas.** Tres planos (v3, 2026-11-30; antes `#020203`/`#040405`/`#0b0b0c`): lienzo `#0a0a0a`, pozo `#0f0f0f`, objeto `#141414`; relleno interior `--surface` + blanco 4 % y selección de fila `--surface` + blanco 9 % (`color-mix`). Solo `canvas-ui.css` declara la paleta; `studio.css` la hereda. El fallback de xterm usa `#0f0f0f` (`--terminal-bg: var(--well)`), conservando cursor, selección, preferencias y ANSI.
+- **Objeto común.** Rail, paneles, inspector, dock y flotantes usan `--object-fill`: un plano liso `--surface`, sin degradado ni brillo (2026-11-28). `--glass`, `--glass-thick`, `--workplane` y `--menu` son aliases de `--surface`; `--glass-sheen` y `--workplane-wash` son aliases de la imagen. No se asigna una imagen a `background-color`. Radio exterior 10 px (v3; antes 24 px); dock conserva píldora. Cabeceras y `.node-body` transparentes dejan ver el material.
 - **Aro único.** Pseudo-elemento `::before`, absoluto, `inset:0`, radio heredado, padding de 1 px, z-index 3 y `pointer-events:none`. Fondo `linear-gradient(var(--object-edge-top), var(--object-edge-bottom))`, blanco al 26 % arriba y 7 % abajo. Máscara `linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)`, `-webkit-mask-composite:xor; mask-composite:exclude`. Sustituye el borde exterior; no se añade outline de selección. Los elementos interiores del dock no duplican su aro. Los menús son propiedad de `src/menus.css` y restablecen el aro neutro aunque se abran dentro de un panel seleccionado.
 - **Selección y foco.** El panel seleccionado aclara el mismo aro a 36 %/10 %, sin aumentar su grosor ni añadir halo. Overview conserva la compensación de zoom semántico. Las acciones y sus focos siguen operativos; el centro transparente de la máscara no cubre texto ni controles. Seleccionar un panel no atenúa ni filtra la lectura de sus vecinos.
-- **Contacto.** `0 1px 2px #000, 0 16px 32px -16px #000` para todos los objetos, incluidos reposo, selección, arrastre y foco. Sin backdrop-filter, aura ni resplandor del material. Las elevaciones anteriores son aliases y los tokens de relieve de control son `none`.
-- **Pozos.** Hilo lateral, hilo del canvas y salida de terminal: `#040405` opaco. Escritura: `--well-raised` (el objeto `#0b0b0c`) opaco, contigua al hilo, con campo transparente. Una imagen blanca detrás no penetra en la lectura. El canvas permanece transparente sobre la base/arte ambiental permitido entre objetos.
-- **Tintas y controles.** Se conservan `--ink #f2f0eb`, `--muted #a8a6a0`, `--ink-3 #8b8983`, estados y acentos guardados. E3 lleva `--on` a `#ece6d8`, con `--on-ink #141414`. Selección de rail usa `--row-selected`. Menús conservan tinta, peso y marca del valor actual, con relleno solo en hover/teclado.
+- **Contacto.** Derogado el 2026-11-30 (v3): la sombra `0 1px 2px #000, 0 16px 32px -16px #000` en todos los objetos pasa a `--shadow-chrome: 0 8px 24px rgb(0 0 0 / .32)` solo en lo flotante; el reposo no lleva sombra. Sin backdrop-filter, aura ni resplandor del material. Las elevaciones anteriores son aliases y los tokens de relieve de control son `none`.
+- **Pozos.** Hilo lateral, hilo del canvas y salida de terminal: `#0f0f0f` opaco. Escritura: `--well-raised` (el objeto `#141414`) opaco, contigua al hilo, con campo transparente. Una imagen blanca detrás no penetra en la lectura. El canvas permanece transparente sobre la base/arte ambiental permitido entre objetos.
+- **Tintas y controles.** Se conservan estados y acentos guardados; las tintas pasan a `--ink #ededed`, `--muted #a1a1a1`, `--ink-3 #909090` y el primario a `--on #ededed` con `--on-ink #0a0a0a` (v3, 2026-11-30; derogan `#f2f0eb`/`#a8a6a0`/`#8b8983` y `#ece6d8`/`#141414`). Selección de rail usa `--row-selected`. Menús conservan tinta, peso y marca del valor actual, con relleno solo en hover/teclado.
 - **Accesibilidad.** Se mantienen `prefers-reduced-transparency: reduce` y `prefers-contrast: more`: bases y pozos opacos, sin filtro, tinta secundaria de chrome `#b0aea8`. Contraste aumentado eleva el aro a 32 %/12 % (seleccionado 44 %/20 %) y hairline a 22 %. Transparencia reducida oculta la atmósfera `::before`; el arte `::after` conserva su control de personaje. Los umbrales siguen en 4,5:1 para texto y 3:1 para indicadores.
-- **Tipografía.** `--sans` Inter → SF Pro → sistema, sin descargas remotas; `--mono` para código, rutas y cifras. Display 24/30·600, Título 15/20·600, Headline 14/22·600, Lectura 14/20·400, Control 14/20·500, Apoyo 12/16·400 y Micro 12/16·500. Actividad en código: 12/16; previsualización de terminal: 12/18. La fuente de xterm conserva su configuración.
+- **Tipografía.** `--sans` Inter → SF Pro → sistema, sin descargas remotas; `--mono` para código, rutas y cifras. Derogado el 2026-11-30 (v3): `--sans` encabeza con Geist y `--mono` con Geist Mono (locales); Display 20/28·600, Título 14/20·600, Headline 13/20·600, Lectura 13/20·400, Control 13/20·500, Apoyo 12/16·400 y Micro 11/16·500 (antes 24/30, 15/20, 14/22, 14/20, 14/20 y 12/16). Actividad en código: 12/16; previsualización de terminal: 12/18. La fuente de xterm conserva su configuración.
 - **Atmósfera.** Se conservan Marea, Brasa, Grafito e imagen propia; Gengar/Aurora antiguos migran a Grafito sin gradientes violetas por defecto. Los degradados opcionales se localizan arriba a la derecha (82 % × 80 %) y abajo a la izquierda (64 % × 64 %), sin repetición. La imagen propia usa `cover` centrado. Ambiente y personaje tienen intensidades independientes. «Mostrar Titi» controla la única mascota de escena: bienvenida/vacío o dock. El fondo ya no duplica identidad; los assets heredados permanecen en el repositorio. La atmósfera permanece inmóvil incluso con una preferencia de pulso guardada.
 
 ## Iconos
@@ -396,8 +412,8 @@ Lucide continúa en controles auxiliares: 14 px/trazo 2, 16 px/trazo 1,75 y 20 p
 El material es el de E1; rail, controles y dock adoptan E3. Configuración adopta el inspector y los grupos planos de E4.
 
 - El canvas va de borde a borde; `--gutter` es 12 px. En foco, los insets del rail e inspector reducen el ancho disponible sin desplazar un plano completo fuera del viewport. El dock reserva su aire propio de 24 px.
-- **Rail:** 272 px, radio 24 px, padding 12 px, gap 8 px y top/bottom/left de 12 px. La lista usa el alto disponible y scroll; contraído conserva su píldora. `src/sidebar.css` es dueño del interior: sesiones/recursos de 56 px, insignia de 32, inset horizontal de 16 y gap de 12. Título de una línea con elipsis y original accesible; apoyo tipo/estado/tiempo. Las filas descansan directamente sobre el rail. Los divisores solo separan grupos, con inset superior de 20 px, y se ocultan sin cambiar espacio al interactuar con las filas vecinas. Sin marca: la cabecera (`div.brand.rail-head`) es una fila de dos líneas de 56 px (`--row-detail`) en grid `32px minmax(0,1fr) auto` —disco de 32 px a la izquierda; arriba el nombre del proyecto (`--t-control` 600, una línea con elipsis) y debajo el espacio como texto de apoyo (`--t-support`, tinta secundaria, chevrón pequeño, sin relleno en reposo, realce tonal al pasar, 24 px visuales con área táctil completa); a la derecha contraer o cerrar— sin «/» (la barra superior conserva «proyecto / espacio») y ancla ambos menús a todo el ancho del rail. «Te necesitan» es la primera fila bajo ella (terciaria en reposo, texto y numeral ámbar con pendientes). Pie con gap 8 y padding izquierdo 16.
-- **Hover y pulsado:** rectángulo a todo el ancho, radio 12 px y aire de 2 px arriba/abajo. Hover `#ffffff0a`, pulsado `#00000040`, selección `#1d1d20`, selección-hover mezcla blanca al 4 %, selección-pulsado negra al 25 %. Transición tonal de 120 ms linear; no escala, desplazamiento ni cambio de insignia. El estado y `aria-current` se conservan. Clic sigue llamando `onJump`; la acción de maximizar llama `onFocus` por separado. Doble clic de cabecera y propiedad PTY conservan sus contratos.
+- **Rail:** 272 px, radio 10 px (v3), padding 12 px, gap 8 px y top/bottom/left de 12 px. La lista usa el alto disponible y scroll; contraído conserva su píldora. `src/sidebar.css` es dueño del interior. Derogado el 2026-11-30 (v3 Sidebar): las filas de 56 px con insignia de 32 y el disco de estado, y la cabecera de dos líneas de 56 px con «Te necesitan» como primera fila. Hoy, sobre un eje de iconos de 24 px: **cabecera de 52 px en un bloque** (`.brand.rail-head`) con marca cuadrada de 24 px, nombre del proyecto en `--t-title` y debajo el espacio en `--t-support`; siguen siendo dos botones (proyecto y espacio, menús anclados al rail) y contraer solo aparece con hover o foco. Bajo ella, filas **Buscar** y **Bandeja** de 36 px y un único hairline. **Sesión de una línea de 36 px**, y de 56 px solo cuando te necesita (motivo en tinta normal y un único punto ámbar); sin texto de estado ni punto por fila. Grupos por estado («Necesitan tu atención», «Trabajando», «En reposo») con 5 filas y «Mostrar N más»; «En el mapa» plegado por defecto. **Pie** con una fila por proveedor y estado del host en una palabra; el detalle abre en el panel lateral «Uso y conexión». Título de una línea con elipsis y original accesible. Las filas descansan directamente sobre el rail.
+- **Hover y pulsado:** rectángulo a todo el ancho, radio `--r-row` 6 px (v3; antes 12 px) y aire de 2 px arriba/abajo. Hover `#ffffff0a`, pulsado `#00000040`, selección `--row-selected` (`--surface-3`; antes `#1d1d20`), selección-hover mezcla blanca al 4 %, selección-pulsado negra al 25 %. Transición tonal de 120 ms linear; no escala, desplazamiento ni cambio de insignia. El estado y `aria-current` se conservan. Clic sigue llamando `onJump`; la acción de maximizar llama `onFocus` por separado. Doble clic de cabecera y propiedad PTY conservan sus contratos.
 - **Controles del shell:** `src/shell.css` gobierna fila superior, navegación y dock. Primario marfil/tinta oscura, secundario circular de 36 px con un paso de relleno (40 en dock), fantasma transparente hasta hover. Ningún control recibe aro, borde visible o sombra de tecla. El foco de teclado conserva outline de 2 px; filas y acciones dentro de scroll lo dibujan hacia dentro para evitar recortes. Los objetivos efectivos siguen en 40/44 px, independientes del diámetro pintado. `control-segmented` comparte pista de 36, padding/gap de 4, segmentos de 28 y radio píldora entre las herramientas del canvas y la primitiva `Segmented`: seleccionado marfil, pulsado `--on-press`; no seleccionado `--row-hover`/`--row-press`. Disabled conserva bloqueo, relleno `--control-fill` y tinta `--ink-3`.
 - **Fila superior:** una sola barra de 48 px (`--bar`) con el material y el aro de los objetos, desde el borde del rail hasta el margen derecho; identidad («proyecto / espacio» en una línea, ruta en el `title`) y controles son grupos sin caja. «Guardado» es un check silencioso; guardando y errores muestran el texto. En modo foco y con el rail contraído la identidad se oculta y la barra se reduce a los controles, alineada a la derecha, sin cubrir «Volver al mapa» ni la cabecera del panel; mide siempre `--bar` de alto. `--top-clear` es la primera línea libre.
 - **Inspector:** contrapeso del rail, 320 px. Configuración ocupa top/right/bottom 12 px; las otras herramientas mantienen su cabecera y posición bajo los controles.
@@ -630,7 +646,7 @@ La lectura pasa por `desktop.previewImage`: solo archivos raster de hasta 12 MB 
 
 ### Controles, navegación y campos
 
-Los controles del shell siguen las medidas y niveles E3 descritos arriba; las primarias usan `--on`/`--on-ink`. Los formularios y cabeceras internas conservan sus contratos hasta su etapa. Los campos permanecen etiquetados; carga, error, vacío y no disponible conservan mensajes distintos y ligados a sus fuentes.
+Los controles del shell siguen las medidas y niveles E3 descritos arriba; las primarias usan `--on`/`--on-ink`. El rail se describe en «Lienzo y chrome» (v3 Sidebar, 2026-11-30): cabecera de 52 px en un bloque con marca cuadrada, filas Buscar y Bandeja, sesión de una línea de 36 px (56 px solo cuando te necesita), sin texto de estado ni punto por fila, «En el mapa» plegado y pie con una fila por proveedor cuyo detalle abre el panel lateral «Uso y conexión»; Esc devuelve el foco a la fila que lo abrió y un clic fuera lo cierra. Derogada en esa fecha la regla de rail de 56 px por fila con insignia de 32 px. Los formularios y cabeceras internas conservan sus contratos hasta su etapa. Los campos permanecen etiquetados; carga, error, vacío y no disponible conservan mensajes distintos y ligados a sus fuentes.
 
 Las filas de proyectos y paneles truncan nombres largos conservando etiquetas y rutas accesibles. La selección usa velo neutro y `aria-current`, con acento local en el glifo del panel. El acceso independiente a foco aparece por hover, foco de teclado, estado pulsado o dispositivo sin hover. Arriba/abajo e Inicio/Fin desplazan foco y revelan destino sin activarlo; Enter/Espacio activan, Tab conserva el recorrido nativo. Carpetas y utilidades no añaden contornos de fila. Conexión conserva texto junto a su punto de estado.
 

@@ -207,7 +207,7 @@
 .rail-panel-group + .rail-panel-group { margin-top: var(--ds-space-5); }
 .rail-panel-group nav { display: flex; flex-direction: column; gap: 0; }
 .rail-panel-group nav[hidden] { display: none; }
-.project-rail .rail-heading { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 var(--circle-inset) 0 var(--row-pad); font: var(--t-micro); font-weight: 500; color: var(--ink-3); }
+.project-rail .rail-heading { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 var(--circle-inset) 0 var(--ds-space-2); font: var(--t-micro); font-weight: 500; color: var(--ink-3); }
 /* «N sesiones»: a micro count; search lives in the row above the list. */
 .project-rail .rail-heading > span { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .project-rail .rail-count { font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -295,6 +295,7 @@
 
 .project-rail .rail-map-action { min-height: 36px; margin-top: var(--s-2); gap: var(--ds-space-3); padding: 0 var(--ds-space-2); border-radius: var(--r-ctl); transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease); }
 .project-rail .rail-map-action > svg:first-child { width: 16px; height: 16px; margin-inline: 4px; }
+.project-rail .rail-map-action > kbd { height: auto; padding: 0; border-radius: 0; background: none; color: var(--ink-3); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* «Todo el mapa» is the resting view, not a selection: it never becomes a key. */
 .project-rail .rail-map-action .shell-icon { color: inherit; }
 
