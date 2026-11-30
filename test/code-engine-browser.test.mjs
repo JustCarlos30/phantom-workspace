@@ -40,11 +40,11 @@ test('CodeEditor con Monaco colorea tokens, entrega ediciones, guarda con Ctrl+S
   t.after(() => page.close());
   await page.locator('.code-editor[data-engine="monaco"] .monaco-editor .view-lines').waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.code-editor .view-lines span[class^="mtk"]')].some(el => el.textContent === 'const'));
-  const keyword = await spanColor(page, 'const'), number = await spanColor(page, '42'), comment = await spanColor(page, '// nota');
-  assert.match(keyword.className, /^mtk\d+/);
-  assert.equal(keyword.color, 'rgb(197, 134, 192)');
-  assert.equal(number.color, 'rgb(181, 206, 168)');
-  assert.equal(comment.color, 'rgb(140, 184, 120)');
+  const tokenColor = (text, color) => page.waitForFunction(([text, color]) => [...document.querySelectorAll('.code-editor .view-lines span[class^="mtk"]')].some(el => el.textContent.replace(/\s/g, ' ').trim() === text && getComputedStyle(el).color === color), [text, color]);
+  await tokenColor('const', 'rgb(197, 134, 192)');
+  await tokenColor('42', 'rgb(181, 206, 168)');
+  await tokenColor('// nota', 'rgb(140, 184, 120)');
+  assert.match((await spanColor(page, 'const')).className, /^mtk\d+/);
   assert.ok(await page.locator('.code-editor .monaco-editor [aria-label^="Editor de prueba"]').count() > 0);
   assert.ok(await page.locator('.code-editor .minimap').count() > 0);
   await page.locator('.code-editor .view-lines').click();
@@ -62,7 +62,7 @@ test('CodeEditor con Monaco colorea tokens, entrega ediciones, guarda con Ctrl+S
   assert.equal(await background(), 'rgb(30, 30, 30)');
   await page.evaluate(() => window.setTheme('light'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.code-editor .monaco-editor-background')).backgroundColor === 'rgb(255, 255, 255)');
-  const letColor = color => page.waitForFunction(color => [...document.querySelectorAll('.code-editor .view-lines span[class^="mtk"]')].some(el => el.textContent.replace(/\s/g, ' ').trim() === 'let' && getComputedStyle(el).color === color), color);
+  const letColor = color => tokenColor('let', color);
   await letColor('rgb(121, 51, 128)');
   await page.evaluate(() => window.setTheme('contrast'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.code-editor .monaco-editor-background')).backgroundColor === 'rgb(0, 0, 0)');
