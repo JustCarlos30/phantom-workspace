@@ -3,7 +3,7 @@ import { Group, Row, TextRow, Switch } from './PluginPrimitives.jsx';
 import PhoneQr from './PhoneQr.jsx';
 import MobileSettings from './MobileSettings.jsx';
 import { buildAppPairingPayload } from '../phone-pairing.mjs';
-import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants } from '../phone-permissions.mjs';
+import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, nodeControlActions, projectActions, projectGroups, chatActions, chatControlActions, profileGrants, fullGrants, sameGrants } from '../phone-permissions.mjs';
 
 const validSas = device => typeof device?.sas === 'string' && /^\d{6}$/.test(device.sas) ? device.sas : '';
 
@@ -19,6 +19,15 @@ function DevicePermissions({ device, workspaces, workspacesAvailable, busy, inte
       edit({ ...selection, grants: [...selection.grants.filter(grant => grant.workspaceId !== workspaceId || grant.nodeId !== nodeId), { workspaceId, nodeId, capabilities: next }] });
     }} /></Row>;
   };
+  // Un interruptor concede o retira el área entera; queda marcado sólo si están todas sus acciones.
+  const groupSwitch = (workspaceId, group) => {
+    const capabilities = selection.grants.find(grant => grant.workspaceId === workspaceId && grant.nodeId === null)?.capabilities ?? [];
+    const label = `Proyecto: ${group.label}`;
+    return <Row key={`group:${group.id}`} label={label} hint={group.hint}><Switch label={label} checked={group.capabilities.every(item => capabilities.includes(item))} disabled={busy || !capabilities.includes('workspace.read')} onChange={value => {
+      const next = value ? [...new Set([...capabilities, ...group.capabilities])] : capabilities.filter(item => !group.capabilities.includes(item));
+      edit({ ...selection, grants: [...selection.grants.filter(grant => grant.workspaceId !== workspaceId || grant.nodeId !== null), { workspaceId, nodeId: null, capabilities: next }] });
+    }} /></Row>;
+  };
   const noSas = device.state === 'pending' && !validSas(device);
   const blocked = needsAcknowledgement(selection, workspaces) && !selection.acknowledgeAgentAuthority;
   return <form onSubmit={async e => {
@@ -28,23 +37,25 @@ function DevicePermissions({ device, workspaces, workspacesAvailable, busy, inte
   }}>
     <Group><Row label="Todos los proyectos" hint="Chat principal: leer, enviar mensajes y parar turnos; herramientas: leer."><button className="st-btn" type="button" disabled={busy} onClick={() => edit({ ...selection, grants: standardGrants(workspaces) })}>Aplicar estándar</button></Row></Group>
     <Group title="Perfil conjunto de terminales y chat">
-      <p className="st-note">En los proyectos seleccionados permite leer, crear y operar terminales, transferir sesiones, consultar límites y usar todas las acciones de chat con la autoridad del agente. Conserva los demás permisos existentes.</p>
+      <p className="st-note">En los proyectos seleccionados permite leer, crear y operar terminales y usar todas las acciones de chat con la autoridad del agente. Conserva los demás permisos existentes.</p>
       <Row label="Seleccionar todos los proyectos existentes"><button className="st-btn" type="button" disabled={busy} onClick={() => updateIntent(device.id, { ...intent, device, selection, selectedProjects: workspaces.map(w => w.id) })}>Seleccionar todos</button></Row>
       {workspaces.map(w => <Row key={w.id} label={w.name}><Switch label={`Seleccionar ${w.name}`} checked={selectedProjects.includes(w.id)} disabled={busy} onChange={value => updateIntent(device.id, { ...intent, device, selection, selectedProjects: value ? [...selectedProjects, w.id] : selectedProjects.filter(id => id !== w.id) })} /></Row>)}
       <Row label="Aplicar perfil a la selección"><button className="st-btn" type="button" disabled={busy || !selectedProjects.length} onClick={() => edit(profileGrants(selection, workspaces, selectedProjects))}>Aplicar perfil</button></Row>
+      <Row label="Acceso completo a la selección" hint="Todo lo que el teléfono sabe hacer: además de lo anterior, tareas Phantom, Git, archivos, entorno, automatización, tablero y edición de paneles. Cada acción se sigue firmando con biometría en el teléfono."><button className="st-btn" type="button" disabled={busy || !selectedProjects.length} onClick={() => edit(fullGrants(selection, workspaces, selectedProjects))}>Aplicar acceso completo</button></Row>
     </Group>
     {workspaces.map(workspace => <details className="st-details" key={workspace.id}><summary>{workspace.name}</summary><Group>
       {checkbox(workspace.id, `phantom:${workspace.id}`, 'read', 'Chat principal: leer')}
-      {chatActions().map(action => checkbox(workspace.id, `phantom:${workspace.id}`, action.capability, `Chat principal: ${action.label}`))}
+      {[...chatActions(), ...chatControlActions()].map(action => checkbox(workspace.id, `phantom:${workspace.id}`, action.capability, `Chat principal: ${action.label}`))}
       {checkbox(workspace.id, null, 'workspace.read', 'Herramientas del proyecto: leer')}
       {projectActions().map(action => checkbox(workspace.id, null, action.capability, `Proyecto: ${action.label}`))}
+      {projectGroups().map(group => groupSwitch(workspace.id, group))}
       {workspace.nodes.map(node => <React.Fragment key={node.id}>
         {checkbox(workspace.id, node.id, 'read', `${node.title || node.id}: leer`)}
-        {nodeActions(node).map(action => checkbox(workspace.id, node.id, action.capability, `${node.title || node.id}: ${action.label}`))}
+        {[...nodeActions(node), ...nodeControlActions(node)].map(action => checkbox(workspace.id, node.id, action.capability, `${node.title || node.id}: ${action.label}`))}
       </React.Fragment>)}
     </Group></details>)}
     <Group>
-      {needsAcknowledgement(selection, workspaces) && <div className="st-row is-attention"><div className="st-row-text"><span>Entiendo que el teléfono actuará con la autoridad del agente</span><small>Obligatorio para el chat principal o un orquestador.</small></div><div className="st-row-control"><Switch label="Entiendo que el teléfono actuará con la autoridad del agente" checked={selection.acknowledgeAgentAuthority} disabled={busy} onChange={value => edit({ ...selection, acknowledgeAgentAuthority: value })} /></div></div>}
+      {needsAcknowledgement(selection, workspaces) && <div className="st-row is-attention"><div className="st-row-text"><span>Entiendo que el teléfono actuará con la autoridad del agente</span><small>Obligatorio para el chat principal, un orquestador o ejecutar código y navegador desde el teléfono.</small></div><div className="st-row-control"><Switch label="Entiendo que el teléfono actuará con la autoridad del agente" checked={selection.acknowledgeAgentAuthority} disabled={busy} onChange={value => edit({ ...selection, acknowledgeAgentAuthority: value })} /></div></div>}
       <Row label="Permisos" hint={noSas ? 'Falta el código de seis dígitos del teléfono; no se puede aprobar.' : blocked ? 'Reconoce la autoridad del agente para aplicar estos permisos.' : 'Actualizar reemplaza todos los permisos anteriores.'}><button className="st-btn" disabled={busy || blocked || noSas || !workspacesAvailable} type="submit">{device.state === 'pending' ? 'Aprobar' : 'Actualizar permisos'}</button></Row>
     </Group>
     {intent && <p className="st-note" role="status">{intent.sent ? 'Permisos sin confirmar' : 'Cambios sin aplicar'}</p>}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions } from '../src/phone-permissions.mjs';
+import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, nodeControlActions, projectGroups, chatControlActions, fullGrants } from '../src/phone-permissions.mjs';
 import { AndroidGateway } from '../host/android-gateway.mjs';
 
 const ws = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Uno', nodes: [
@@ -11,9 +11,44 @@ const ws = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Uno', nodes: [
 ] }];
 const caps = node => nodeActions(node).map(action => action.capability);
 
-test('catálogo de proyecto expone las tres operaciones con labels', () => {
-  assert.deepEqual(projectActions().map(a => a.capability), ['terminal.create', 'terminal.agent.handoff', 'limits.read']);
+test('catálogo de proyecto: crear terminales suelto y el resto por áreas, sin capabilities que el gateway rechaza', () => {
+  assert.deepEqual(projectActions().map(a => a.capability), ['terminal.create']);
   assert.ok(projectActions().every(a => a.label.length > 3));
+  const groups = projectGroups(), all = groups.flatMap(g => g.capabilities);
+  assert.deepEqual(groups.map(g => g.id), ['cards', 'local', 'git', 'files', 'environment', 'automation', 'board', 'orchestrator', 'panels']);
+  assert.ok(groups.every(g => g.label.length > 2 && g.hint.length > 3 && g.capabilities.length));
+  assert.equal(new Set(all).size, all.length, 'ninguna acción en dos áreas');
+  for (const retired of ['terminal.agent.handoff', 'limits.read']) assert.ok(![...all, ...projectActions().map(a => a.capability)].includes(retired));
+  for (const wanted of ['phantom.control', 'branch.integrate', 'repo.file.write', 'docker.action', 'attention.ack']) assert.ok(all.includes(wanted));
+});
+
+test('gobierno de panel: tamaño y cierre de terminal, cola y configuración de chat, renombrar y eliminar', () => {
+  const control = node => nodeControlActions(node).map(action => action.capability);
+  assert.deepEqual(control(ws[0].nodes[0]), ['terminal.setup.retry', 'terminal.resize', 'terminal.close', 'node.update', 'node.remove']);
+  assert.deepEqual(control(ws[0].nodes[2]), ['chat.queue.send', 'chat.queue.remove', 'chat.clear', 'chat.compact', 'chat.continue', 'chat.configure', 'chat.permission.mode', 'node.update', 'node.remove']);
+  assert.deepEqual(control(ws[0].nodes[3]), ['node.update', 'node.remove']);
+  assert.deepEqual(chatControlActions().map(a => a.capability), ['chat.queue.send', 'chat.queue.remove', 'chat.clear', 'chat.compact', 'chat.continue', 'chat.configure', 'chat.permission.mode']);
+  // Conceder el orquestador exige el reconocimiento aunque no se toque el chat principal.
+  const only = { grants: [{ workspaceId: ws[0].id, nodeId: null, capabilities: ['workspace.read', 'orchestrator.send'] }] };
+  assert.equal(needsAcknowledgement(only, ws), true);
+  assert.equal(needsAcknowledgement({ grants: [{ workspaceId: ws[0].id, nodeId: null, capabilities: ['workspace.read', 'phantom.control'] }] }, ws), false);
+  for (const cap of ['playground.run', 'automation.start']) assert.equal(needsAcknowledgement({ grants: [{ workspaceId: ws[0].id, nodeId: null, capabilities: ['workspace.read', cap] }] }, ws), true, cap);
+});
+
+test('acceso completo concede todo lo ofrecido en los proyectos elegidos y conserva lo demás', () => {
+  const id = ws[0].id, other = '99999999-9999-4999-8999-999999999999';
+  const keep = { workspaceId: other, nodeId: null, capabilities: ['workspace.read'] };
+  const all = [...ws, { id: other, name: 'Otro', nodes: [] }];
+  const { grants } = fullGrants({ grants: [keep] }, all, [id]);
+  const project = grants.find(g => g.workspaceId === id && g.nodeId === null).capabilities;
+  assert.deepEqual([...project].sort(), ['workspace.read', 'terminal.create', ...projectGroups().flatMap(g => g.capabilities)].sort());
+  assert.deepEqual(grants.find(g => g.workspaceId === other), keep);
+  for (const node of ws[0].nodes) {
+    const got = grants.find(g => g.workspaceId === id && g.nodeId === node.id).capabilities;
+    assert.deepEqual(got, ['read', ...caps(node), ...nodeControlActions(node).map(a => a.capability)]);
+  }
+  assert.ok(grants.find(g => g.nodeId === `phantom:${id}`).capabilities.includes('chat.configure'));
+  assert.equal(grants.every(g => new Set(g.capabilities).size === g.capabilities.length), true);
 });
 
 test('terminal ofrece write/stop y no chat', () => {
@@ -33,10 +68,13 @@ test('terminal con data.chat suma acciones de chat; nodo desconocido no ofrece n
 test('selección explícita de acciones de proyecto y nodo se conserva', () => {
   const id = ws[0].id;
   const selection = { grants: [
-    { workspaceId: id, nodeId: null, capabilities: ['workspace.read', 'terminal.create', 'limits.read'] },
+    { workspaceId: id, nodeId: null, capabilities: ['workspace.read', 'terminal.create', 'phantom.control'] },
     { workspaceId: id, nodeId: 'termchat', capabilities: ['read', 'terminal.stop', 'chat.question.answer'] },
   ] };
   assert.deepEqual(grantsFromSelection(selection, ws), selection.grants);
+  // Un borrador antiguo con capabilities que el gateway nunca aceptó se limpia en vez de hacer fallar la aprobación.
+  const stale = { grants: [{ workspaceId: id, nodeId: null, capabilities: ['workspace.read', 'terminal.create', 'limits.read', 'terminal.agent.handoff'] }] };
+  assert.deepEqual(grantsFromSelection(stale, ws)[0].capabilities, ['workspace.read', 'terminal.create']);
 });
 
 test('quitar lectura elimina acciones de proyecto y nodo dependientes', () => {

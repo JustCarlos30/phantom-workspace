@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildAppPairingPayload, parseAppPairingPayload, buildBrowserPairingUrl, readBrowserPairingCode, qrMatrix } from '../src/phone-pairing.mjs';
-import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants } from '../src/phone-permissions.mjs';
+import { standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants, nodeControlActions, projectGroups, chatControlActions, fullGrants } from '../src/phone-permissions.mjs';
 import { AndroidGateway } from '../host/android-gateway.mjs';
 
 async function payload(t) {
@@ -73,7 +73,7 @@ test('UI pasa expiry ISO/numérico, oculta QR inválido y ofrece recuperación s
     let index = 0;
     const states = [{ enabled: true, pairingExpiresAt: expiresAt, devices: [], interfaces: [], node: {}, repoValid: true }, '', '', '0', fixed.bootstrap, { code: fixed.code, expiresAt: expiry }, true, false, '', false, now];
     const effects = [];
-    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'projectActions', 'chatActions', 'profileGrants', 'sameGrants', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), (...args) => effects.push(args), 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants);
+    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'nodeControlActions', 'projectActions', 'projectGroups', 'chatActions', 'chatControlActions', 'profileGrants', 'fullGrants', 'sameGrants', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), (...args) => effects.push(args), 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, nodeControlActions, projectActions, projectGroups, chatActions, chatControlActions, profileGrants, fullGrants, sameGrants);
     const tree = component({ workspace: { id: 'test', name: 'Test' }, api: () => {} });
     const nodes = [];
     const visit = node => { if (Array.isArray(node)) return node.forEach(visit); if (node && typeof node === 'object') { nodes.push(node); visit(node.children); } };
@@ -105,7 +105,7 @@ test('UI pendiente muestra SAS y bloquea Permitir sin SAS válido', async () => 
     let index = 0;
     const device = { id: 'd1', name: 'Tel', state: 'pending', keyFingerprint: 'a'.repeat(64), ...(sas === undefined ? {} : { sas }) };
     const states = [{ enabled: true, workspacesAvailable: true, workspaces: [], devices: [device], interfaces: [], node: { compatible: true }, repoValid: true }, '', '', '0', null, null, false, false, '', false, Date.now()];
-    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'projectActions', 'chatActions', 'profileGrants', 'sameGrants', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), () => {}, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants);
+    const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'nodeControlActions', 'projectActions', 'projectGroups', 'chatActions', 'chatControlActions', 'profileGrants', 'fullGrants', 'sameGrants', code + '\nreturn AndroidGatewaySettings;')(React, () => [states[index++], () => {}], value => ({ current: value }), () => {}, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, nodeControlActions, projectActions, projectGroups, chatActions, chatControlActions, profileGrants, fullGrants, sameGrants);
     const tree = component({ workspace: { id: 'w', name: 'W' }, api: () => {} });
     const nodes = [];
     const visit = node => { if (Array.isArray(node)) return node.forEach(visit); if (node && typeof node === 'object') { nodes.push(node); visit(node.children); } };
@@ -143,8 +143,8 @@ async function permissionsHarness(initial, { approve } = {}) {
     if (method === 'android.approve' && approve) return approve(params);
     return {};
   };
-  const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'projectActions', 'chatActions', 'profileGrants', 'sameGrants', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'document', code + '\nreturn AndroidGatewaySettings;')(
-    React, useState, useRef, useEffect, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, projectActions, chatActions, profileGrants, sameGrants,
+  const component = new Function('React', 'useState', 'useRef', 'useEffect', 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', 'buildAppPairingPayload', 'standardGrants', 'grantsFromSelection', 'selectionFromGrants', 'needsAcknowledgement', 'nodeActions', 'nodeControlActions', 'projectActions', 'projectGroups', 'chatActions', 'chatControlActions', 'profileGrants', 'fullGrants', 'sameGrants', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'document', code + '\nreturn AndroidGatewaySettings;')(
+    React, useState, useRef, useEffect, 'Group', 'Row', 'TextRow', 'Switch', 'PhoneQr', 'MobileSettings', buildAppPairingPayload, standardGrants, grantsFromSelection, selectionFromGrants, needsAcknowledgement, nodeActions, nodeControlActions, projectActions, projectGroups, chatActions, chatControlActions, profileGrants, fullGrants, sameGrants,
     fn => { timers.push(fn); return fn; }, () => {}, () => 1, () => {}, { hidden: false, addEventListener() {}, removeEventListener() {} });
   const render = () => {
     const visited = new Set();
