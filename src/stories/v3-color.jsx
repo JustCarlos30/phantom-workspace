@@ -13,7 +13,7 @@ import { Select } from './v3-select';
 const DOSES = [
   ['0', 'Hoy', 'El v3 actual: color solo en el estado.'],
   ['1', 'Contenido', 'El color llega con lo que el agente produce: cambios, código y la marca de cada motor. Nada más.'],
-  ['2', 'Señal', 'Además, el color del proyecto, sólido y sin diluir, en lo que actúa: su marca, el botón primario, el progreso y Titi.'],
+  ['2', 'Señal', 'Además, el color del proyecto, sólido y sin diluir, en lo que actúa: su marca, el botón primario y el progreso.'],
 ];
 const ACCENTS = [['lima', 'Lima · Phantom'], ['azul', 'Azul'], ['naranja', 'Naranja'], ['rojo', 'Rojo']].map(([value, label]) => ({ value, label }));
 const HUES = [['lima', 'Lima', 'Firma de Phantom y «Trabajando»'], ['ambar', 'Ámbar', '«Te necesita»'], ['verde', 'Verde', 'Añadido, «Lista»'], ['rojo', 'Rojo', 'Quitado, error'], ['azul', 'Azul', 'Código · acento de proyecto'], ['naranja', 'Naranja', 'Código · acento de proyecto']];
@@ -51,7 +51,7 @@ const ROLES = [
   ['Cambios', 'El signo y la cuenta de lo añadido y lo quitado (+18 −6), y la letra de archivo nuevo o eliminado.', 'Contenido', 1],
   ['Código', 'Tres colores: palabra clave, texto y número. Lo demás, en tinta y gris.', 'Contenido', 1],
   ['Motores', 'Cada motor conserva el color de su marca, solo en su glifo.', 'Contenido', 1],
-  ['Proyecto', 'Un color por proyecto, sólido: su marca cuadrada, el botón primario, la barra de progreso, el foco y Titi.', 'Señal', 2],
+  ['Proyecto', 'Un color por proyecto, sólido: su marca cuadrada, el botón primario, la barra de progreso y el foco.', 'Señal', 2],
 ];
 const WHY = [
   'No hay paleta nueva. Son los seis colores que Phantom ya tiene, con el lima como firma.',
@@ -63,6 +63,7 @@ const WHY = [
 const KEEPS = [
   'Superficies, borde de 1 px, radios, Geist y la escala de texto del v3.',
   'Los grises neutros, sin temperatura.',
+  'Titi: conserva su tinta neutra; no toma el color del proyecto.',
   'Los cuatro colores de estado y su regla: punto, icono o palabra.',
   'Producción: esta página solo propone. Los tokens --k- viven en design-system/v3/color.css.',
 ];
