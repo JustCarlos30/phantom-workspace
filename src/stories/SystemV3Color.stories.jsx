@@ -18,8 +18,8 @@ export const Propuesta = {
     // «Hoy» apaga el acento: el selector queda deshabilitado y la escena vuelve al v3 actual.
     await userEvent.click(page.getByRole('radio', { name: 'Hoy' }));
     await expect(root).toHaveAttribute('data-dose', '0');
-    await expect(page.getByRole('combobox', { name: 'Acento del proyecto' })).toBeDisabled();
-    await userEvent.click(page.getByRole('radio', { name: 'Identidad' }));
+    await expect(page.getByRole('combobox', { name: 'Color del proyecto' })).toBeDisabled();
+    await userEvent.click(page.getByRole('radio', { name: 'Señal' }));
     await expect(root).toHaveAttribute('data-dose', '2');
   },
 };
