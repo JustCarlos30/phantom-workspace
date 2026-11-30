@@ -12,13 +12,11 @@ import { Select } from './v3-select';
 
 const DOSES = [
   ['0', 'Hoy', 'El v3 actual: color solo en el estado.'],
-  ['1', 'Contenido', 'El color llega con lo que el agente produce: cambios, código, enlaces y la marca de cada motor. El marco sigue gris.'],
-  ['2', 'Identidad', 'Además, el acento del proyecto marca dónde estás: su marca, la fila seleccionada, el foco, el progreso y Titi.'],
-  ['3', 'Atmósfera', 'Además, el acento sale al marco: lavado del lienzo, estados con tinte, aro del panel y botón primario. Es el límite; más allá vuelve el ruido.'],
+  ['1', 'Contenido', 'El color llega con lo que el agente produce: cambios, código y la marca de cada motor. Nada más.'],
+  ['2', 'Señal', 'Además, el color del proyecto, sólido y sin diluir, en lo que actúa: su marca, el botón primario, el progreso y Titi.'],
 ];
-const ACCENTS = [['azul', 'Azul'], ['violeta', 'Violeta'], ['terracota', 'Terracota'], ['verde', 'Verde'], ['turquesa', 'Turquesa'], ['rosa', 'Rosa'], ['marfil', 'Marfil (hoy)']].map(([value, label]) => ({ value, label }));
-const HUES = ['rojo', 'terracota', 'ambar', 'lima', 'verde', 'turquesa', 'azul', 'violeta', 'rosa'];
-const HUE_NAME = { ambar: 'ámbar' };
+const ACCENTS = [['lima', 'Lima · Phantom'], ['azul', 'Azul'], ['naranja', 'Naranja'], ['rojo', 'Rojo']].map(([value, label]) => ({ value, label }));
+const HUES = [['lima', 'Lima', 'Firma de Phantom y «Trabajando»'], ['ambar', 'Ámbar', '«Te necesita»'], ['verde', 'Verde', 'Añadido, «Lista»'], ['rojo', 'Rojo', 'Quitado, error'], ['azul', 'Azul', 'Código · acento de proyecto'], ['naranja', 'Naranja', 'Código · acento de proyecto']];
 
 const TONE = { working: ['Trabajando', '--ds-state-working'], attention: ['Te necesita', '--ds-state-attention'], done: ['Lista', '--ds-state-done'], idle: ['En reposo', '--ds-state-idle'] };
 const GROUPS = [
@@ -26,7 +24,7 @@ const GROUPS = [
   ['Trabajando', [{ p: 'claude', t: 'Migrar tipografía a Geist', tone: 'working', time: '14 min', current: true }, { p: 'codex', t: 'Pruebas del desplegable', tone: 'working', time: '6 min' }]],
   ['En reposo', [{ p: 'claude', t: 'Auditar contraste AA', tone: 'idle', time: '1 h' }, { p: 'shell', t: 'npm run storybook', tone: 'idle', time: '3 h' }]],
 ];
-const PROJECTS = [['H', 'harness-engineer', 'terracota', 2], ['T', 'titi-rig', 'verde', 0], ['D', 'docs-publicos', 'violeta', 1]];
+const PROJECTS = [['H', 'harness-engineer', 'naranja', 2], ['T', 'titi-rig', 'azul', 0], ['D', 'docs-publicos', 'rojo', 1]];
 const LIMITS = [['Claude', 71], ['Codex', 23]];
 const DIFF = [
   [12, '', '.app-shell {'],
@@ -50,28 +48,23 @@ const CODE = [
 
 const ROLES = [
   ['Estado', 'Punto, icono o palabra de estado. Ya es así en el v3; no cambia.', 'Siempre', 0],
-  ['Cambios', 'Líneas añadidas y quitadas, sus cuentas (+18 −6) y la letra del archivo (M, A, D). Siempre con signo o letra además del color.', 'Contenido', 1],
-  ['Código', 'Cuatro tintas de sintaxis de la misma familia; comentarios y puntuación en gris.', 'Contenido', 1],
-  ['Enlaces', 'Enlaces y archivos citados en la prosa, subrayados.', 'Contenido', 1],
+  ['Cambios', 'El signo y la cuenta de lo añadido y lo quitado (+18 −6), y la letra de archivo nuevo o eliminado.', 'Contenido', 1],
+  ['Código', 'Tres colores: palabra clave, texto y número. Lo demás, en tinta y gris.', 'Contenido', 1],
   ['Motores', 'Cada motor conserva el color de su marca, solo en su glifo.', 'Contenido', 1],
-  ['Proyecto', 'Un acento por proyecto: su marca, la fila seleccionada, el foco, la barra de progreso y Titi.', 'Identidad', 2],
-  ['Temperatura', 'Los grises llevan entre 2 y 5 % del acento. No se nota como color; se nota que no es gris muerto.', 'Identidad · opcional', 2],
-  ['Marco', 'Lavado del lienzo, estados con tinte, aro del panel seleccionado y primario con el acento.', 'Atmósfera', 3],
+  ['Proyecto', 'Un color por proyecto, sólido: su marca cuadrada, el botón primario, la barra de progreso, el foco y Titi.', 'Señal', 2],
 ];
 const WHY = [
-  'Una sola familia: los nueve tonos comparten claridad y saturación (OKLCH 0,76 / 0,13). Ninguno grita más que otro.',
-  'El color lo trae el contenido. Bordes, cabeceras y fondos de panel siguen grises.',
-  'Tinte, no pintura: un fondo de color nunca pasa del 13 % del tono y el texto encima sigue en tinta.',
-  'Sin degradados de adorno, brillos ni sombras de color.',
-  'Un solo acento por proyecto. El resto de los tonos significa algo: estado, cambio o sintaxis.',
+  'No hay paleta nueva. Son los seis colores que Phantom ya tiene, con el lima como firma.',
+  'Saturado y sólido. Nada pastel, nada diluido: el color se ve como color o no se usa.',
+  'Pequeño. Va en piezas (una marca, un punto, un botón, un signo), nunca en fondos de panel, lavados ni grises teñidos.',
+  'La fila seleccionada, los enlaces y las cabeceras siguen en gris. El color no decora la estructura.',
   'El color nunca va solo: lo acompaña un signo, una letra o una palabra.',
 ];
 const KEEPS = [
   'Superficies, borde de 1 px, radios, Geist y la escala de texto del v3.',
-  'El primario claro (salvo en Atmósfera).',
+  'Los grises neutros, sin temperatura.',
   'Los cuatro colores de estado y su regla: punto, icono o palabra.',
   'Producción: esta página solo propone. Los tokens --k- viven en design-system/v3/color.css.',
-  'Pendiente si se aprueba: afinar el lima de «Trabajando» (#c6f135) a la familia; hoy satura bastante más que el resto.',
 ];
 
 const lum = hex => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -100,7 +93,7 @@ function Rail() {
       <section className="v3k-group">
         <h3>Otros proyectos</h3>
         <ul>{PROJECTS.map(([initial, name, hue, need]) => <li className="v3k-item" key={name} data-tone="idle">
-          <span className="v3k-mark" data-size="sm" aria-hidden="true" style={{ '--k-proj': `var(--k-${hue})`, '--k-proj-ink': `var(--k-${hue}-ink)` }}>{initial}</span>
+          <span className="v3k-mark" data-size="sm" aria-hidden="true" style={{ '--k-proj': `var(--k-${hue})` }}>{initial}</span>
           <span className="v3k-item-title">{name}</span>{need > 0 && <span className="v3k-item-meta">{need}</span>}
         </li>)}</ul>
       </section>
@@ -163,31 +156,25 @@ function Palette() {
   const [hex, setHex] = useState({});
   useLayoutEffect(() => {
     const css = getComputedStyle(ref.current);
-    setHex(Object.fromEntries(HUES.map(h => [h, [css.getPropertyValue(`--k-${h}`).trim(), css.getPropertyValue(`--k-${h}-ink`).trim()]])));
+    setHex(Object.fromEntries(HUES.map(([h]) => [h, css.getPropertyValue(`--k-${h}`).trim()])));
   }, []);
-  return <div ref={ref} className="v3k-palette">{HUES.map(h => {
-    const [solid, ink] = hex[h] || [];
-    return <div className="v3k-hue" key={h} style={{ '--h': `var(--k-${h})`, '--h-ink': `var(--k-${h}-ink)` }}>
-      <div className="v3k-hue-chips" aria-hidden="true"><span /><span>Aa</span><span /></div>
-      <div><b>{HUE_NAME[h] || h}</b>{solid && <><code>{solid} · {ratio(solid, '#141414')}:1</code><code>{ink} · {ratio(ink, '#141414')}:1</code></>}</div>
-    </div>;
-  })}</div>;
+  return <div ref={ref} className="v3k-palette">{HUES.map(([h, name, role]) => <div className="v3k-hue" key={h} style={{ '--h': `var(--k-${h})` }}>
+    <i aria-hidden="true" /><div><b>{name}</b>{role}{hex[h] && <code>{hex[h]} · {ratio(hex[h], '#141414')}:1</code>}</div>
+  </div>)}</div>;
 }
 
 export function ColorPage({ dir = 'a' }) {
   const [dose, setDose] = useState('2');
-  const [accent, setAccent] = useState('azul');
-  const [temp, setTemp] = useState(true);
+  const [accent, setAccent] = useState('lima');
   const level = Number(dose);
-  return <div className="v3sp v3k" data-v3={dir} data-dose={dose} data-accent={accent} data-temp={temp ? 'on' : 'off'}>
+  return <div className="v3sp v3k" data-v3={dir} data-dose={dose} data-accent={accent}>
     <div className="v3sp-bar">
-      <h1 className="v3sp-title">Color · con oficio</h1>
+      <h1 className="v3sp-title">Color · señal</h1>
       <div className="v3sp-ctl"><span className="v3sp-ctl-label" id="v3k-dose">Dosis de color</span>
         <div className="ds-seg" role="radiogroup" aria-labelledby="v3k-dose">{DOSES.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={dose === value} onClick={() => setDose(value)}>{label}</button>)}</div>
       </div>
-      <div className="v3sp-ctl"><span className="v3sp-ctl-label">Acento del proyecto</span><Select aria-label="Acento del proyecto" size="sm" searchable={false} disabled={level < 2} value={accent} onChange={setAccent} options={ACCENTS} /></div>
-      <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={temp && level >= 2} disabled={level < 2} onClick={() => setTemp(v => !v)}>Grises con temperatura</button>
-      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>Propuesta: no cambia producción.</span><span>La misma escena en las cuatro dosis; solo cambian tokens.</span></p>
+      <div className="v3sp-ctl"><span className="v3sp-ctl-label">Color del proyecto</span><Select aria-label="Color del proyecto" size="sm" searchable={false} disabled={level < 2} value={accent} onChange={setAccent} options={ACCENTS} /></div>
+      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>Propuesta: no cambia producción.</span><span>La misma escena en las tres dosis; solo cambian tokens.</span></p>
     </div>
 
     <section className="v3k-row">
@@ -211,7 +198,7 @@ export function ColorPage({ dir = 'a' }) {
     </section>
 
     <section className="v3k-row">
-      <header className="v3sp-col-head">Paleta calibrada <small>relleno · palabra · tinte al 13 %. Contraste sobre la superficie #141414</small></header>
+      <header className="v3sp-col-head">Los colores <small>los que Phantom ya tiene. Contraste sobre la superficie #141414</small></header>
       <Palette />
     </section>
 
