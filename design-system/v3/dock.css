@@ -1,0 +1,99 @@
+/* Sistema v3 · barras flotantes del lienzo (prefijos ds-bar, ds-dock, ds-nav, ds-tip).
+   Dos barras, una receta: la de crear («Te necesitan» + «Nueva sesión» + hubs)
+   y la de navegación del lienzo (herramientas, zoom y vista).
+
+   Caja: alto 40 = control de 32 + relleno de 4 por lado.
+   Radio concéntrico: exterior --r-obj (10) − relleno (4) = --r-ctl (6).
+   Borde: hairline dibujado con box-shadow inset para no restar alto.
+   Sombra: --shadow-float, porque flotan sobre el lienzo.
+   Color: solo en el punto de estado. Nada de píldoras ni rellenos invertidos. */
+
+[data-v3] .ds-bar {
+  --ds-bar-pad: var(--ds-space-1);
+  position: relative; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--ds-space-1);
+  max-width: 100%; height: calc(var(--ds-ctl-h) + 2 * var(--ds-bar-pad)); padding: var(--ds-bar-pad);
+  border-radius: var(--r-obj); background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-float);
+  font: var(--t-control); white-space: nowrap;
+}
+[data-v3] .ds-bar > * { flex: none; }
+[data-v3] .ds-bar-sep { width: 1px; height: var(--ds-icon); margin-inline: var(--ds-space-1); background: var(--hairline); }
+[data-v3] .ds-bar-group { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
+
+/* Todos los controles son .ds-btn; aquí solo lo propio de la barra. */
+[data-v3] .ds-bar .ds-btn { position: relative; transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease), border-color var(--ds-dur-1) var(--ds-ease); }
+[data-v3] .ds-bar .ds-btn--ghost:is([aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"]) { background: var(--surface-3); color: var(--ink); }
+/* El primario apagado deja de ser el único relleno claro: plano gris y tinta apagada. */
+[data-v3] .ds-bar .ds-btn--primary:disabled { background: var(--surface-3); color: var(--ink-3); opacity: 1; }
+[data-v3] .ds-bar .ds-btn--primary:disabled .ds-dock-kbd { color: inherit; }
+
+/* ---------- Estado: «Te necesitan» ----------
+   Un solo botón: punto + palabra + número, y el motivo del primero si cabe. */
+[data-v3] .ds-dock-status { min-width: 0; padding-inline: var(--ds-ctl-px) var(--ds-space-3); color: var(--muted); }
+[data-v3] .ds-dock-status[data-state="attention"] { color: var(--ink); }
+[data-v3] .ds-dock-status[data-state="loading"] { color: var(--ink-3); }
+[data-v3] .ds-dock-dot { box-sizing: border-box; flex: none; width: var(--ds-dot); height: var(--ds-dot); border-radius: var(--r-pill); background: var(--ds-state-idle); }
+[data-v3] .ds-dock-status[data-state="attention"] .ds-dock-dot { background: var(--ds-state-attention); }
+[data-v3] .ds-dock-status[data-state="working"] .ds-dock-dot { background: var(--ds-state-working); animation: ds-dock-beat var(--ds-dur-pulse) var(--ds-ease) infinite; }
+[data-v3] .ds-dock-status[data-state="loading"] .ds-dock-dot { animation: ds-dock-beat var(--ds-dur-pulse) var(--ds-ease) infinite; }
+[data-v3] .ds-dock-status[data-state="offline"] .ds-dock-dot,
+[data-v3] .ds-dock-stale { border: 1px solid var(--ds-state-idle); background: transparent; }
+[data-v3] .ds-dock-face { display: grid; flex: none; place-items: center; width: var(--ds-icon); height: var(--ds-icon); color: var(--ink); }
+[data-v3] .ds-dock-count { color: var(--ink); font: var(--t-code); font-weight: 500; font-variant-numeric: tabular-nums; }
+[data-v3] .ds-dock-lead { overflow: hidden; min-width: 0; max-width: 34ch; padding-left: var(--ds-space-2); box-shadow: inset 1px 0 0 var(--hairline); color: var(--muted); font: var(--t-support); text-overflow: ellipsis; }
+[data-v3] .ds-dock-lead time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-dock-stale { box-sizing: border-box; width: var(--ds-dot); height: var(--ds-dot); border-radius: var(--r-pill); }
+
+/* ---------- Crear y hubs ---------- */
+[data-v3] .ds-dock-kbd { padding: 0; border: 0; background: none; box-shadow: none; color: color-mix(in srgb, var(--primary-ink) 62%, transparent); font: var(--t-micro); font-family: var(--mono); }
+[data-v3] .ds-dock-hub > svg { color: var(--ink-3); transition: color var(--ds-dur-1) var(--ds-ease); }
+[data-v3] .ds-dock-hub:is(:hover, :focus-visible, [aria-expanded="true"]) > svg { color: inherit; }
+
+/* Densidad: la barra nunca hace scroll; va soltando texto.
+   compact: sin motivo y hubs solo con icono. tight: además sin palabra de estado ni atajo. */
+[data-v3] .ds-dock[data-fit="compact"] .ds-dock-lead,
+[data-v3] .ds-dock[data-fit="tight"] :is(.ds-dock-lead, .ds-dock-word, .ds-dock-kbd) { display: none; }
+[data-v3] .ds-dock:is([data-fit="compact"], [data-fit="tight"]) .ds-dock-hub { width: var(--ds-ctl-h); padding: 0; }
+[data-v3] .ds-dock:is([data-fit="compact"], [data-fit="tight"]) .ds-dock-hub > span:not(.ds-tip) { display: none; }
+[data-v3] .ds-dock[data-fit="tight"] .ds-dock-status { padding-inline: var(--ds-ctl-px); }
+
+/* ---------- Menú «Más» ---------- */
+[data-v3] .ds-dock-menu {
+  position: absolute; right: 0; bottom: calc(100% + var(--ds-space-2)); z-index: 2; display: grid; gap: 1px;
+  min-width: 224px; padding: var(--ds-space-1); border-radius: var(--r-obj); background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-float); animation: ds-dock-rise var(--ds-dur-2) var(--ds-ease);
+}
+[data-v3] .ds-dock-menu > button {
+  display: flex; align-items: center; gap: var(--ds-space-2); height: var(--ds-row-h); padding: 0 var(--ds-ctl-px);
+  border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font: var(--t-control); text-align: left; cursor: pointer;
+}
+[data-v3] .ds-dock-menu > button > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); color: var(--muted); }
+[data-v3] .ds-dock-menu > button > small { margin-left: auto; padding-left: var(--ds-space-4); color: var(--ink-3); font: var(--t-support); }
+[data-v3] .ds-dock-menu > button:focus-visible { border-color: var(--ds-edge-focus); box-shadow: var(--ds-focus-ring); outline: 0; }
+[data-v3] .ds-dock-menu > hr { width: auto; height: 1px; margin: var(--ds-space-1) calc(-1 * var(--ds-space-1)); border: 0; background: var(--hairline); }
+@media (hover: hover) { [data-v3] .ds-dock-menu > button:hover { background: var(--surface-3); } }
+
+/* ---------- Navegación del lienzo ---------- */
+[data-v3] .ds-nav-zoom { min-width: 56px; padding-inline: var(--ds-space-2); color: var(--ink); font: var(--t-code); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-nav-tool:not(.ds-btn--icon) { gap: var(--ds-space-1); padding-inline: var(--ds-space-2); }
+[data-v3] .ds-nav-n { color: var(--muted); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+[data-v3] .ds-nav[data-fit="compact"] .ds-nav-step,
+[data-v3] .ds-nav[data-fit="tight"] :is(.ds-nav-step, .ds-nav-extra, .ds-bar-sep) { display: none; }
+
+/* ---------- Etiqueta al pasar el ratón ----------
+   Los botones de solo icono dicen su nombre y su atajo. No ocupa sitio hasta
+   que aparece (display: none), así no altera el ajuste de densidad. */
+[data-v3] .ds-tip {
+  position: absolute; bottom: calc(100% + var(--ds-space-2) + var(--ds-bar-pad)); left: 50%; z-index: 3; display: none; align-items: center; gap: var(--ds-space-2);
+  padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--r-ctl); background: var(--surface-3); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-float); font: var(--t-support); white-space: nowrap; pointer-events: none; translate: -50% 0;
+}
+[data-v3] .ds-tip > kbd { color: var(--muted); font: var(--t-micro); font-family: var(--mono); }
+[data-v3] .ds-tip--end { right: 0; left: auto; translate: none; }
+[data-v3] .ds-btn:focus-visible > .ds-tip, [data-v3] .ds-btn.is-tip > .ds-tip { display: inline-flex; animation: ds-dock-rise var(--ds-dur-1) var(--ds-ease) backwards; }
+@media (hover: hover) { [data-v3] .ds-btn:hover > .ds-tip { display: inline-flex; animation: ds-dock-rise var(--ds-dur-1) var(--ds-ease) 400ms backwards; } }
+[data-v3] .ds-btn[aria-expanded="true"] > .ds-tip { display: none; }
+
+@keyframes ds-dock-beat { 50% { opacity: .4; } }
+@keyframes ds-dock-rise { from { opacity: 0; transform: translateY(4px); } }
+/* Con prefers-reduced-motion los --ds-dur-* valen 0ms (tokens.css): no hay latido ni entrada. */
