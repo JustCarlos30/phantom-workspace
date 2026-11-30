@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowUpRight, Bell, Bot, Check, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Cpu, FileDiff, FileText, Folder, GitBranch, Maximize2, MessageSquare, MessageSquarePlus, Mic, MoreHorizontal as Ellipsis, Pencil, RotateCcw, Search, ShieldCheck, Square, SquareTerminal, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Bell, Bot, Check, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Cpu, FileDiff, FileText, Folder, GitBranch, GitMerge, Hourglass, Lightbulb, Maximize2, MessageSquare, MessageSquarePlus, Mic, MoreHorizontal as Ellipsis, Pencil, RotateCcw, Search, Settings2, ShieldCheck, Square, SquareTerminal, WifiOff, X } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/states.css';
@@ -157,7 +157,8 @@ function Today({ items, zoom = 1, open = false, width, height }) {
 
 /* ---------- Después: la tarjeta de sesión v3 ---------- */
 
-const STEP_ICONS = { read: FileText, edit: Pencil, run: SquareTerminal, search: Search, sub: Cpu, phantom: Bot, session: MessageSquare };
+const STEP_ICONS = { read: FileText, edit: Pencil, run: SquareTerminal, search: Search, sub: Cpu, phantom: Bot, session: MessageSquare, quota: Hourglass, close: GitMerge, alert: CircleAlert, sum: FileText };
+const BAND_ICONS = { offline: WifiOff, error: CircleAlert, attention: CircleAlert, info: Hourglass };
 const TRACE_ICONS = { done: Check, running: Pencil, blocked: CircleAlert, failed: CircleAlert, pending: CircleDashed };
 
 function Icon({ label, children }) {
@@ -205,6 +206,17 @@ function Need({ need }) {
     <div><button type="button" className="ds-btn ds-btn--primary ds-btn--sm">{need.actions[0]}</button><button type="button" className="ds-btn ds-btn--secondary ds-btn--sm">{need.actions[1]}</button></div>
   </div>;
 }
+function Question({ question }) {
+  return <div className="ds-ses-need" role="group" aria-label="El agente te pregunta">
+    <strong>{question.title}</strong>
+    <div className="ds-ses-opts" role="radiogroup" aria-label={question.title}>{question.options.map(([label, detail], index) => <button key={label} type="button" role="radio" aria-checked={index === 0} className="ds-ses-opt"><i aria-hidden="true" /><span>{label}</span>{detail && <small>{detail}</small>}</button>)}</div>
+    <div><button type="button" className="ds-btn ds-btn--primary ds-btn--sm">Responder</button><button type="button" className="ds-btn ds-btn--secondary ds-btn--sm">No responder</button></div>
+  </div>;
+}
+function Band({ band }) {
+  const Glyph = BAND_ICONS[band.tone] || Hourglass;
+  return <div className="ds-ses-band" data-tone={band.tone} role="status"><Glyph size={14} aria-hidden="true" /><span>{band.lead && <b>{band.lead} </b>}{band.text}</span>{band.action && <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm">{band.action}</button>}</div>;
+}
 function Chips({ s }) {
   return <div className="ds-ses-chips">
     {s.agents > 0 && <span><Cpu size={14} aria-hidden="true" />{s.agents} {s.agents === 1 ? 'subagente' : 'subagentes'}</span>}
@@ -246,30 +258,36 @@ export function SessionV3({ s, iface = 'terminal', tier = 'full', k = 1, x = 0, 
   if (folded) content = head;
   else if (tier === 'full') content = <>
     {head}
+    {s.band && <Band band={s.band} />}
     {s.plan && <PlanBar plan={s.plan} />}
     {open && !chat && <div className="ds-ses-bar">{where}<span className="ds-ses-num">96 × 24</span>
       <Icon label="Dictar en esta sesión"><Mic size={16} /></Icon><Icon label="Tamaño del texto: 16"><span className="ds-ses-num">16</span></Icon><Icon label="Terminar proceso"><Square size={14} /></Icon>
     </div>}
     {chat ? <div className="ds-ses-body">
-      {creating ? <p className="ds-ses-empty" role="status">Preparando una copia del proyecto para esta sesión…</p> : s.thread ? <Thread s={s} /> : <p className="ds-ses-empty">Escribe qué quieres hacer en {PROJECT}.</p>}
+      {creating ? <p className="ds-ses-empty" role="status">Preparando una copia del proyecto para esta sesión…</p>
+        : s.loading ? <><div className="ds-ses-skel" aria-hidden="true"><i style={{ width: '38%', marginLeft: 'auto' }} /><i style={{ width: '82%' }} /><i style={{ width: '64%' }} /></div><p className="ds-ses-empty" role="status">Cargando la conversación…</p></> : s.thread ? <Thread s={s} /> : <p className="ds-ses-empty">Escribe qué quieres hacer en {PROJECT}.</p>}
     </div> : <div className="ds-ses-body is-well">
       {creating ? <><div className="ds-ses-skel" aria-hidden="true"><i style={{ width: '46%' }} /><i style={{ width: '72%' }} /><i style={{ width: '31%' }} /></div><p className="ds-ses-empty" role="status">Preparando una copia del proyecto para esta sesión…</p></>
         : <pre>{s.lines.map((line, index, all) => index === all.length - 1 ? <b key={index}>{line}{open && <> <i className="ds-ses-caret" aria-hidden="true" /></>}</b> : <React.Fragment key={index}>{line}{'\n'}</React.Fragment>)}</pre>}
     </div>}
-    {need && !open && <Need need={need} />}
-    {chat ? !s.ended && !creating && <div className="ds-ses-compose">
-      <span className="ds-ses-input">Escribe a la sesión…</span>
+    {s.question && variant !== 'a' && !open ? <Question question={s.question} /> : need && !open && <Need need={need} />}
+    {chat ? !s.ended && !creating && !s.readOnly && !s.loading && <>
+      {s.nudge && <div className="ds-ses-aside" role="status"><Lightbulb size={14} aria-hidden="true" /><span>{s.nudge}</span><button type="button" className="ds-btn ds-btn--ghost ds-btn--sm">Ver opciones</button></div>}
+      {s.queue && <div className="ds-ses-aside"><b>En espera · {s.queue.length}</b><span>{s.queue[0]}</span><Icon label="Editar el primero"><Pencil size={14} /></Icon><Icon label="Quitar de la cola"><X size={14} /></Icon></div>}
+      <div className="ds-ses-compose">
+      <span className={`ds-ses-input${s.dictating ? ' is-live' : ''}`}>{s.dictating ? <><i className="ds-ses-level" aria-hidden="true" />{s.dictating}</> : s.state === 'working' ? 'Lo que envíes queda en espera…' : 'Escribe a la sesión…'}</span>
       <div className="ds-ses-tools">
+        <Icon label="Contexto de la sesión: carpeta y permisos del proyecto"><Settings2 size={16} /></Icon>
         <button type="button" className="ds-ses-pick" title="Permisos de esta sesión"><ShieldCheck size={14} aria-hidden="true" /><span>{s.perms || 'Pregunta todo'}</span><ChevronDown size={12} aria-hidden="true" /></button>
         <button type="button" className="ds-ses-pick" title="Modelo y razonamiento"><span>{s.model || 'Opus 5.5 · auto'}</span><ChevronDown size={12} aria-hidden="true" /></button>
         <span className="ds-ses-meter" title="Contexto usado" style={{ '--pct': `${s.ctx ?? 12}%` }}><i />{s.ctx ?? 12} %</span>
         <span className="ds-ses-right">
           {s.files && <button type="button" className="ds-ses-pick" title="Archivos tocados en esta sesión"><FileDiff size={14} aria-hidden="true" /><span>{s.files.length}</span></button>}
-          <Icon label="Nueva conversación"><MessageSquarePlus size={16} /></Icon><Icon label="Dictar"><Mic size={16} /></Icon>
+          <Icon label="Nueva conversación"><MessageSquarePlus size={16} /></Icon><Icon label={s.dictating ? 'Terminar dictado y enviar' : 'Dictar'}><Mic size={16} /></Icon>
           <button type="button" className="ds-ses-send" aria-label={s.state === 'working' ? 'Detener' : 'Enviar mensaje'} title={s.state === 'working' ? 'Detener' : 'Enviar'}>{s.state === 'working' ? <Square size={12} /> : <ArrowUp size={16} />}</button>
         </span>
       </div>
-    </div> : !open && <footer className="ds-ses-foot">{where}
+    </div></> : !open && <footer className="ds-ses-foot">{where}
       {s.files && <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm"><FileDiff size={14} aria-hidden="true" />{s.files.length} archivos<span className="ds-ses-num">+23 −9</span></button>}
       {!s.ended && !creating && <Icon label="Dictar en esta sesión"><Mic size={16} /></Icon>}
       {s.ended ? <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm"><RotateCcw size={14} aria-hidden="true" />Nueva sesión</button>
@@ -278,6 +296,7 @@ export function SessionV3({ s, iface = 'terminal', tier = 'full', k = 1, x = 0, 
   </>;
   else if (tier === 'mid') content = <>
     {head}
+    {s.band && <Band band={s.band} />}
     {s.plan && <PlanBar plan={s.plan} live={false} />}
     <div className="ds-ses-now">
       {s.now && <><h4>Ahora</h4><div className="ds-ses-steps">{s.now.map((step, index) => <Step key={index} step={step} child={step.child} />)}</div></>}
@@ -310,10 +329,17 @@ export function SessionV3({ s, iface = 'terminal', tier = 'full', k = 1, x = 0, 
   </div>;
 }
 
-function After({ dir, items, zoom = 1, open = false, width, height, variant, peek }) {
+function useLook() {
+  const [color, setColor] = useState('punto');
+  const [working, setWorking] = useState('lima');
+  return { attrs: { 'data-ses-color': color, 'data-working': working === 'gris' ? 'gray' : undefined },
+    controls: <><Seg label="Color" value={color} options={[['punto', 'Solo el punto'], ['marcas', 'Punto y marcas']]} onChange={setColor} /><Seg label="Trabajando" value={working} options={[['lima', 'Lima'], ['gris', 'Gris claro']]} onChange={setWorking} /></> };
+}
+
+function After({ dir, items, zoom = 1, open = false, width, height, variant, peek, look }) {
   const tier = open ? 'full' : tierOf(zoom), k = tier === 'full' ? 1 : 1 / zoom;
   return <div data-v3={dir} className={`v3ss-view${peek ? ' has-peek' : ''}`} style={{ width: width * zoom, height: height * zoom }}>
-    <div className="v3ss-world" style={{ transform: `scale(${zoom})`, width, height }}>{items.map((item, index) => <SessionV3 key={nodeId(item.s, item.iface)} {...item} tier={tier} k={k} open={open} variant={variant} peek={peek && index === 0} />)}</div>
+    <div className="v3ss-world" {...look?.attrs} style={{ transform: `scale(${zoom})`, width, height }}>{items.map((item, index) => <SessionV3 key={nodeId(item.s, item.iface)} {...item} tier={tier} k={k} open={open} variant={variant} peek={peek && index === 0} />)}</div>
   </div>;
 }
 
@@ -366,11 +392,13 @@ export function EntradaPage({ dir = 'a' }) {
   const open = pick === 'abierta';
   const s = byId(open ? 'trabajando' : pick);
   const items = useMemo(() => [{ s, iface, size: SMALL }], [s, iface]);
+  const look = useLook();
   return <div className="v3sp">
     <div data-v3={dir} className="v3sp-bar">
       <h1 className="v3sp-title">Sesión · entrada</h1>
       <Seg label="Interfaz" value={iface} options={IFACES} onChange={setIface} />
       <Seg label="Momento" value={pick} options={[...MOMENTS, ['abierta', 'Abierta']]} onChange={setPick} />
+      {look.controls}
     </div>
     <p data-v3={dir} className="v3sp-notes v3sp-notes--row"><span><b>{open ? 'Abierta' : s.label}</b> · {open ? 'Doble clic o Abrir: la sesión ocupa el lienzo.' : s.note}</span><span>Una sesión, dos interfaces. Datos sintéticos; «Hoy» es el panel real de producción a 100 %.</span></p>
     <div className="v3ss-cols">
@@ -381,7 +409,7 @@ export function EntradaPage({ dir = 'a' }) {
       </section>
       <section className="v3ss-col" aria-label="Después · v3">
         <div data-v3={dir} className="v3sp-col-head"><span>Después · v3</span><small>Propuesta: maqueta, sin motor ni datos reales</small></div>
-        <div className="v3ss-stage"><After dir={dir} items={items} open={open} variant="b" {...SMALL} /></div>
+        <div className="v3ss-stage"><After dir={dir} items={items} open={open} variant="b" look={look} {...SMALL} /></div>
         <Read dir={dir} title="Qué cambia" items={CHANGES} />
       </section>
     </div>
@@ -453,11 +481,13 @@ export function EstadosPage({ dir = 'a' }) {
   const [zoom, setZoom] = useState('1');
   const z = Number(zoom);
   const column = { a: 3, b: 4, c: 5 }[variant];
+  const look = useLook();
   return <div className="v3sp">
     <div data-v3={dir} className="v3sp-bar">
       <h1 className="v3sp-title">Sesión · estados en el lienzo</h1>
       <Seg label="Propuesta" value={variant} options={VARIANTS.map(([id, label]) => [id, label])} onChange={setVariant} />
       <Seg label="Zoom" value={zoom} options={[['1', '100 %'], ['0.6', '60 %'], ['0.35', '35 %'], ['0.18', '18 %']]} onChange={setZoom} />
+      {look.controls}
     </div>
     <p data-v3={dir} className="v3sp-notes v3sp-notes--row"><span><b>{VARIANTS.find(v => v[0] === variant)[1]}</b> · {VARIANTS.find(v => v[0] === variant)[2]}</span></p>
     <section className="v3ss-scene" aria-label="Hoy · producción">
@@ -466,12 +496,72 @@ export function EstadosPage({ dir = 'a' }) {
     </section>
     <section className="v3ss-scene" aria-label="Después · v3">
       <header data-v3={dir}><span>Después · v3</span><small>Las mismas seis sesiones. Maqueta: los botones no hacen nada.</small></header>
-      <After dir={dir} items={MESA} zoom={z} variant={variant} {...MESA_SIZE} />
+      <After dir={dir} items={MESA} zoom={z} variant={variant} look={look} {...MESA_SIZE} />
     </section>
     <div data-v3={dir} className="v3ss-read">
       <h2>Cómo se comporta cada estado</h2>
       <table className="v3ss-table"><thead><tr><th scope="col">Estado</th><th scope="col">Hoy</th><th scope="col">{VARIANTS.find(v => v[0] === variant)[1]}</th></tr></thead>
         <tbody>{BEHAVIOUR.map(row => <tr key={row[0]}><td><span className="ds-state-inline"><span className="ds-dot ds-state-dot" data-state={row[0]} aria-hidden="true" />{row[1]}</span></td><td>{row[2]}</td><td>{row[column]}</td></tr>)}</tbody></table>
     </div>
+  </div>;
+}
+
+/* ---------- Página 4 · Límites y medidas ---------- */
+
+const CASE = { width: 420, height: 400 };
+const from = (id, extra) => ({ ...byId(id), ...extra });
+const LONG_PLAN = plan(['Explorar', 'Inventario', 'Tokens', 'Cabecera', 'Plan', 'Hilo', 'Compositor', 'Zoom', 'Estados', 'Pruebas', 'Capturas', 'Integrar'].map((name, index) => [name, index < 6 ? 'done' : index === 6 ? 'running' : 'pending']));
+const CASES = [
+  ['Nombre largo en el ancho mínimo', 'A 400 px el nombre se corta con puntos suspensivos y el motivo baja al cuerpo. El estado y el interruptor no se mueven.', from('trabajando', { title: 'Refinar la tarjeta de sesión del lienzo para que Chat y Terminal compartan cabecera' }), 'chat', { width: 400, height: 400 }],
+  ['Alto mínimo', 'A 400 × 240 mandan cabecera, plan y compositor; el hilo enseña lo último que cabe.', byId('trabajando'), 'chat', { width: 400, height: 240 }],
+  ['Plan de doce fases', 'Las marcas se reparten el mismo ancho; el recuento dice el total y la franja no crece.', from('trabajando', { plan: LONG_PLAN, reason: 'Compositor' }), 'chat'],
+  ['Muchos pasos', 'Con cuatro o más, los pasos se pliegan en un resumen por tipo; «con fallos» avisa sin abrirlo.', from('trabajando', { thread: [{ t: 'user', text: 'Revisa todo el hilo' }, { t: 'steps', rows: [row('sum', '3 comandos · 2 archivos leídos · 1 cambio', null, { meta: 'con fallos', s: 'failed' }), row('search', 'Buscando', 'pc-tool-mark', { s: 'running' })] }, { t: 'text', text: 'Sigo con los estilos del hilo.' }] }), 'chat'],
+  ['Tres subagentes, uno falló', 'Cada delegación es una fila; el paso en curso cuelga de la suya y el fallo se dice con icono y palabra.', from('trabajando', { agents: 3, thread: [{ t: 'steps', rows: [row('sub', 'Delegando a', 'Explore', { text: 'Revisar estilos del hilo', meta: '12 s', s: 'running' }), row('edit', 'Editando', 'src/chat.css', { s: 'running', child: true }), row('sub', 'Delegó a', 'Explore', { text: 'Buscar usos de stepVerb', meta: '1 min 10 s' }), row('sub', 'Delegó a', 'Explore', { text: 'Ejecutar pruebas del modelo', meta: 'Falló · 40 s', s: 'failed' })] }] }), 'chat'],
+  ['Pregunta con opciones', 'El agente pregunta: las opciones son filas del mismo alto que un control, con Responder y No responder.', from('atencion', { reason: 'hace una pregunta', need: null, question: { title: '¿Qué fuente mono usamos?', options: [['Geist Mono', 'la del sistema v3'], ['Monaspace Neon', 'la de hoy'], ['Otra respuesta']] } }), 'chat'],
+  ['Mensajes en cola', 'Mientras responde, lo que envías espera en una línea sobre el compositor.', from('trabajando', { queue: ['Y revisa también el pie de la terminal', 'Luego corre las pruebas'] }), 'chat'],
+  ['Contexto alto', 'El aviso ocupa una línea con una sola acción; el medidor pasa de 70 % y sigue siendo neutro.', from('reposo', { ctx: 92, nudge: 'Vas en 92 % del contexto. Empieza una conversación nueva al cerrar esta tarea.' }), 'chat'],
+  ['Dictando', 'El compositor enseña el nivel del micrófono y lo transcrito; el mismo botón termina y envía.', from('reposo', { dictating: 'revisa cómo se calcula el grafo cuando hay dos worktrees' }), 'chat'],
+  ['Sin conexión', 'Punto hueco y una banda con el reintento. Lo visible se conserva y no se puede escribir.', from('reposo', { state: 'offline', word: 'Sin conexión', reason: 'reintentando en 5 s', readOnly: true, band: { tone: 'offline', lead: 'Host desconectado.', text: 'Lo visible se conserva hasta recuperar la conexión.', action: 'Reintentar' } }), 'chat'],
+  ['El turno falló', 'El error es una fila más del hilo, con lo que llegó antes; la sesión queda bloqueada, no vacía.', from('bloqueada', { plan: null, runs: 0, reason: 'el turno falló', need: null, thread: [{ t: 'user', text: 'Pasa los títulos a Geist' }, { t: 'text', text: 'Empecé por design-system/v3/tokens.css.' }, { t: 'steps', rows: [row('alert', 'El turno falló', null, { text: 'El proveedor cerró la conexión', s: 'failed' })] }] }), 'chat'],
+  ['Espera de cuota', 'No te necesita: se reanuda sola. La nota dice hasta cuándo y con qué motor siguió.', from('reposo', { state: 'idle', word: 'En espera', reason: 'cuota · se reanuda a las 14:30', time: '', band: { tone: 'info', lead: 'Espera cuota.', text: 'Se reanuda sola a las 14:30.' }, thread: [{ t: 'steps', rows: [row('quota', 'Cambió de motor', null, { text: 'Opus 5.5 → Sonnet 5.5', meta: '13:02' }), row('quota', 'Espera cuota', null, { text: 'Se reanuda sola a las 14:30', meta: '13:40' })] }] }), 'chat'],
+  ['Encargo cerrado', 'El cierre de Phantom es una fila: ejecución, aceptación e integración, sin tarjeta aparte.', from('lista', { reason: 'integrada en main', need: null, runs: 1, thread: [{ t: 'user', text: 'Que abrir no redimensione el proceso' }, { t: 'steps', rows: [row('phantom', 'Completó encargo', null, { text: 'Arreglar tamaño al abrir', meta: '3 de 3 checks' }), row('close', 'Integrada en main', null, { text: 'Ejecución y aceptación correctas', child: true })] }, { t: 'text', text: 'Hecho: 41 pruebas en verde.' }] }), 'chat'],
+  ['Continuada en una terminal', 'El historial queda de solo lectura: una banda lo dice y lleva a la sesión que siguió.', from('reposo', { readOnly: true, reason: 'historial de solo lectura', band: { tone: 'info', lead: 'Continuación abierta', text: 'en «Continuación: Explorar grafo de ramas».', action: 'Ir a la terminal' } }), 'chat'],
+  ['Cargando la conversación', 'Esqueleto con la forma del hilo, no un indicador suelto.', from('reposo', { loading: true, reason: '', time: '' }), 'chat', { width: 420, height: 280 }],
+  ['Falló la instalación de dependencias', 'La terminal ya responde aunque la instalación falle: una banda lo dice y ofrece reintentar, sin abrir.', from('nueva', { title: 'Sesión nueva', reason: 'sin dependencias instaladas', band: { tone: 'error', lead: 'No se pudieron instalar las dependencias.', text: 'npm install terminó con el código 1.', action: 'Reintentar' } }), 'terminal', { width: 420, height: 280 }],
+  ['Pide confiar en la carpeta', 'El aviso de Claude Code se contesta desde la tarjeta, como cualquier otra petición.', from('atencion', { title: 'Sesión nueva', plan: null, files: null, reason: 'pide confiar en la carpeta', lines: ['Accessing workspace:', CWD, 'Is this a project you trust?', '❯ 1. Yes, I trust this folder'], need: { title: 'Claude Code pide confiar en ' + PROJECT, detail: 'Se marca el proyecto como confiable en la configuración de Claude.', actions: ['Confiar en este proyecto', 'Abrir'] } }), 'terminal'],
+  ['Sin sesión activa', 'El host se reinició: la salida guardada sigue ahí, atenuada, y la única acción es empezar otra.', from('finalizada', { word: 'Sin sesión', reason: 'el host se reinició', band: { tone: 'offline', lead: 'Sesión perdida.', text: 'Se conserva la última captura.' } }), 'terminal', { width: 420, height: 280 }],
+];
+const SIZES = [
+  ['Cabecera, pie y barra de la terminal abierta', '40', '--ds-row-h-lg'],
+  ['Franja de plan, bandas y avisos', '32', '--ds-row-h'],
+  ['Todo lo que se pulsa: selectores, iconos, botones, enviar', '28', '--ds-ctl-h-sm'],
+  ['Fila de paso y casilla del interruptor Chat · Terminal', '24', '--ds-chip-h'],
+  ['Margen interior de la tarjeta', '12', '--ds-space-3'],
+  ['Icono de acción · icono de fila · flecha de selector', '16 · 14 · 12', '--ds-icon'],
+  ['Radio de la tarjeta · compositor · control · marca', '10 · 8 · 6 · 4', '--r-obj · --r-group · --r-ctl · --r-mark'],
+  ['Nombre · cuerpo · apoyo · micro · código', '13/20 · 13/20 · 12/16 · 11/16 · 12/18', '--t-headline · --t-body · --t-support · --t-micro · --t-code'],
+];
+const RULES = [
+  ['Forma de píldora', 'Solo el punto de estado. Selectores, botones y el interruptor son rectángulos de radio 6; no hay chips redondos.'],
+  ['Color', 'Por defecto vive solo en el punto de estado. Lo que está en curso se marca en tinta; ámbar y rojo aparecen únicamente en la marca de lo que te espera o falló.'],
+  ['Tintado', '«Te necesita» es el único estado que tiñe el aro de la tarjeta. Ningún fondo ni frase toma color.'],
+  ['Zoom', 'Estas medidas son de pantalla en todos los niveles: de lejos cambia qué se enseña, no el tamaño de lo que se enseña.'],
+];
+
+export function LimitesPage({ dir = 'a' }) {
+  const look = useLook();
+  return <div className="v3sp">
+    <div data-v3={dir} className="v3sp-bar"><h1 className="v3sp-title">Sesión · límites y medidas</h1>{look.controls}</div>
+    <p data-v3={dir} className="v3sp-notes v3sp-notes--row"><span><b>{CASES.length} casos</b> · solo la propuesta v3; cada uno dice qué resuelve. Maqueta: nada es interactivo salvo desplegar el plan.</span></p>
+    <div className="v3ss-cases">{CASES.map(([title, why, session, iface, size = CASE]) => <section key={title} className="v3ss-case">
+      <h3 data-v3={dir}>{title}</h3><p data-v3={dir}>{why}</p>
+      <After dir={dir} items={[{ s: session, iface, size }]} variant="b" look={look} {...size} />
+    </section>)}</div>
+    <div data-v3={dir} className="v3ss-read">
+      <h2>Medidas</h2>
+      <table className="v3ss-table"><thead><tr><th scope="col">Qué</th><th scope="col">px</th><th scope="col">Token v3</th></tr></thead>
+        <tbody>{SIZES.map(([what, px, token]) => <tr key={what}><td>{what}</td><td>{px}</td><td><code>{token}</code></td></tr>)}</tbody></table>
+    </div>
+    <div data-v3={dir} className="v3ss-read"><h2>Reglas</h2><ul>{RULES.map(([lead, rest]) => <li key={lead}><b>{lead}.</b> {rest}</li>)}</ul></div>
   </div>;
 }
