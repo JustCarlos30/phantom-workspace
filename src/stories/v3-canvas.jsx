@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Hand, Image as ImageIcon, Magnet, Map as MapIcon, Maximize2, Minus, MoreHorizontal, MousePointer2, Navigation2, Plus, RotateCcw, Scan, SquareTerminal, StickyNote } from 'lucide-react';
+import { Check, X, Hand, Image as ImageIcon, Magnet, Map as MapIcon, Maximize2, Minus, MoreHorizontal, MousePointer2, Navigation2, Plus, RotateCcw, Scan, SquareTerminal, StickyNote } from 'lucide-react';
 import '../../design-system/v3/tokens.css';
 import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/states.css';
@@ -16,7 +16,29 @@ const MIN = { terminal: [400, 240], note: [320, 240], reference: [180, 150], zon
 const WORDS = { working: 'Trabajando', attention: 'Te necesita', blocked: 'Bloqueada', done: 'Lista', idle: 'En reposo' };
 const ICONS = { terminal: SquareTerminal, note: StickyNote, reference: ImageIcon };
 const HANDLES = ['n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se'];
-const NEXT_STATE = { working: 'attention', attention: 'done', done: 'idle', idle: 'working' };
+const NEXT_STATE = { working: 'attention', attention: 'done', done: 'blocked', blocked: 'idle', idle: 'working' };
+// Avisos. FIRE: los tres que dispara producción (useSessionAlerts): te necesita, terminó y falló.
+const FIRE = [['attention', 'Te necesita'], ['done', 'Terminó'], ['blocked', 'Falló']];
+const REASONS = { attention: 'espera tu respuesta', done: 'terminó sin errores', blocked: 'falló la verificación' };
+// Texto literal del aviso de hoy (labels de src/hooks/useSessionAlerts.js).
+const TODAY_TEXT = { attention: 'necesita tu atención', done: 'ha terminado correctamente', blocked: 'ha terminado con error' };
+const TOAST_MS = 6500;
+// Hoy: un único tono (660 Hz, 180 ms) para todo. v3: una firma corta por estado.
+const TONES = { hoy: [[660, 0, .18]], attention: [[660, 0, .09], [880, .11, .12]], done: [[523, 0, .16]], blocked: [[330, 0, .1], [330, .16, .14]] };
+let audio;
+function beep(notes) {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    for (const [frequency, at, length] of notes) {
+      const oscillator = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime + at;
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(.07, start); gain.gain.exponentialRampToValueAtTime(.001, start + length);
+      oscillator.connect(gain); gain.connect(audio.destination);
+      oscillator.start(start); oscillator.stop(start + length);
+    }
+  } catch { /* El sonido es opcional. */ }
+}
 // Colores de proyecto de ejemplo para el matiz del fondo; en producción sería el acento del proyecto.
 const TINTS = [null, '#7c8cff', '#4fb8a0', '#d98a5f'];
 const BACKGROUNDS = [['liso', 'Liso'], ['puntos', 'Puntos'], ['escala', 'Escala']];
@@ -89,7 +111,7 @@ export function PanelView({ node, selected, single, dragging, fresh, force = '',
   </article>;
 }
 
-function Minimap({ nodes, camera, size, selected, onCenter }) {
+function Minimap({ nodes, camera, size, selected, events, onCenter }) {
   const W = 176, H = 112;
   const view = { x: -camera.x / camera.zoom, y: -camera.y / camera.zoom, width: size.width / camera.zoom, height: size.height / camera.zoom };
   const all = bounds([...nodes, view]), scale = Math.min((W - 16) / all.width, (H - 16) / all.height);
@@ -97,11 +119,13 @@ function Minimap({ nodes, camera, size, selected, onCenter }) {
   const center = e => { const r = e.currentTarget.getBoundingClientRect(); onCenter((e.clientX - r.left - ox) / scale, (e.clientY - r.top - oy) / scale); };
   return <div className="cv-minimap" data-cv-ui onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); center(e); }} onPointerMove={e => { if (e.buttons === 1) center(e); }}>
     <svg width={W} height={H} role="img" aria-label="Minimapa">
-      {nodes.map(n => <rect key={n.id} x={n.x * scale + ox} y={n.y * scale + oy} width={n.width * scale} height={n.height * scale} rx="1.5" data-zone={n.type === 'zone' || undefined} data-state={n.state} data-selected={selected.includes(n.id) || undefined} />)}
+      {nodes.map(n => <rect key={`${n.id}:${events[n.id]?.id || 0}`} data-pulse={events[n.id] ? '' : undefined} x={n.x * scale + ox} y={n.y * scale + oy} width={n.width * scale} height={n.height * scale} rx="1.5" data-zone={n.type === 'zone' || undefined} data-state={n.state} data-selected={selected.includes(n.id) || undefined} />)}
       <rect data-view x={view.x * scale + ox} y={view.y * scale + oy} width={view.width * scale} height={view.height * scale} rx="2" />
     </svg>
   </div>;
 }
+
+const NO_EVENTS = {};
 
 export function LienzoPage({ dir = 'a' }) {
   const root = useRef(null), gesture = useRef(null), space = useRef(false), navTimer = useRef(null), serial = useRef(0);
@@ -254,6 +278,22 @@ export function LienzoPage({ dir = 'a' }) {
     setNodes(all => [...all, { id, type: 'note', title: 'Nota nueva', x, y, width: 360, height: 240, text: 'Entra con opacidad y 4 px de recorrido, y queda seleccionada.' }]);
     setSelected([id]); setFresh(id);
   };
+  const [mode, setMode] = useState('v3'), [sound, setSound] = useState(false), [toasts, setToasts] = useState([]), [events, setEvents] = useState(NO_EVENTS);
+  const turn = useRef(0), toastTimers = useRef(new Map());
+  const dismiss = useCallback(id => { clearTimeout(toastTimers.current.get(id)); toastTimers.current.delete(id); setToasts(list => list.filter(t => t.id !== id)); }, []);
+  useEffect(() => () => toastTimers.current.forEach(clearTimeout), []);
+  // Dispara un aviso sobre la terminal seleccionada o, si no hay, sobre la siguiente.
+  const fire = kind => {
+    const { nodes: all, selected: current } = state.current, terminals = all.filter(n => n.type === 'terminal');
+    const target = terminals.find(n => current.includes(n.id)) || terminals[turn.current++ % terminals.length], id = ++serial.current;
+    setNodes(list => list.map(n => n.id === target.id ? { ...n, state: kind, now: REASONS[kind] } : n));
+    setEvents(old => ({ ...old, [target.id]: { id, kind } }));
+    setToasts(list => [...list.slice(-2), { id, kind, nodeId: target.id, title: target.title, mode }]);
+    // Hoy todo aviso se va a los 6,5 s. En v3 solo «Terminó»: lo que te bloquea espera a que lo atiendas.
+    if (mode === 'hoy' || kind === 'done') toastTimers.current.set(id, setTimeout(() => dismiss(id), TOAST_MS));
+    if (sound) beep(mode === 'hoy' ? TONES.hoy : TONES[kind]);
+  };
+  const visit = toast => { const node = state.current.nodes.find(n => n.id === toast.nodeId); if (node) { setSelected([node.id]); frame([node], true); } dismiss(toast.id); };
   const cycle = id => setNodes(all => all.map(n => n.id === id ? { ...n, state: NEXT_STATE[n.state], now: '' } : n));
   // Soltar archivos: el fondo marca dónde caerá la referencia, ya ajustada al imán.
   const landing = e => {
@@ -268,7 +308,7 @@ export function LienzoPage({ dir = 'a' }) {
     setNodes(all => [...all, { id, type: 'reference', title: name.replace(/\.[^.]+$/, ''), caption: name, ...landing(e) }]);
     setSelected([id]); setFresh(id); setDrop(null);
   };
-  const reset = () => { setNodes(NODES); setSelected([]); setFresh(null); navigate(START); };
+  const reset = () => { setNodes(NODES); setSelected([]); setFresh(null); setEvents(NO_EVENTS); setToasts([]); navigate(START); };
 
   const step = gridStep(GRID, camera.zoom), lod = lodOf(camera.zoom), worldStep = step / camera.zoom, halo = worldStep * 4;
   // La rejilla se retira al alejar: primero los puntos finos, después los mayores.
@@ -293,7 +333,7 @@ export function LienzoPage({ dir = 'a' }) {
     : <>Arrastra una cabecera · arrastra el fondo para seleccionar · <b>Espacio</b> mueve el mapa</>;
 
   // El contenedor lleva data-v3 para que las reglas «[data-v3] .cv» alcancen a la raíz.
-  return <div data-v3={dir} style={{ display: 'contents' }}><div ref={root} tabIndex={0} className="cv" data-bg={background} data-alive={alive || undefined} data-tint={TINTS[tint] ? '' : undefined} onDragOver={dragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }} onDrop={dropFiles} data-tool={tool === 'hand' || spaceHeld ? 'hand' : 'select'} data-gesture={live?.kind} data-navigating={navigating || undefined} aria-label="Lienzo v3 de ejemplo"
+  return <><div data-v3={dir} style={{ display: 'contents' }}><div ref={root} tabIndex={0} className="cv" data-mode={mode} data-bg={background} data-alive={alive || undefined} data-tint={TINTS[tint] ? '' : undefined} onDragOver={dragOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null); }} onDrop={dropFiles} data-tool={tool === 'hand' || spaceHeld ? 'hand' : 'select'} data-gesture={live?.kind} data-navigating={navigating || undefined} aria-label="Lienzo v3 de ejemplo"
     style={{ '--cv-inv': 1 / camera.zoom, '--cv-label': labelScale(camera.zoom), '--cv-grid': `${step}px`, '--cv-gx': `${camera.x}px`, '--cv-gy': `${camera.y}px`, '--cv-wstep': `${worldStep}px`, '--cv-halo': `${halo}px`, '--cv-fade-minor': fadeMinor, '--cv-fade-major': fadeMajor, ...(TINTS[tint] ? { '--cv-project': TINTS[tint] } : {}) }}
     onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onKeyDown={key} onKeyUp={keyUp} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) { space.current = false; setSpaceHeld(false); } }}>
     <div className="cv-world" data-lod={lod} style={{ transform: `translate(${Math.round(camera.x)}px, ${Math.round(camera.y)}px) scale(${camera.zoom})` }}>
@@ -308,6 +348,10 @@ export function LienzoPage({ dir = 'a' }) {
         // Halo: los puntos del fondo alrededor del panel, alineados con la rejilla del mundo.
         const left = node.x - halo, top = node.y - halo;
         return <React.Fragment key={node.id}>
+          {mode === 'v3' && alive && events[node.id] && <>
+            <span key={`onda-${events[node.id].id}`} className="cv-shock" aria-hidden="true" data-state={events[node.id].kind} style={{ left: left - halo * 2, top: top - halo * 2, width: node.width + halo * 6, height: node.height + halo * 6, backgroundPosition: `${-mod(left - halo * 2)}px ${-mod(top - halo * 2)}px` }} />
+            <span key={`aro-${events[node.id].id}`} className="cv-burst" aria-hidden="true" data-state={events[node.id].kind} style={{ left: node.x, top: node.y, width: node.width, height: node.height }} />
+          </>}
           <span className="cv-aura" aria-hidden="true" data-state={node.state} data-selected={isSelected || undefined} data-dragging={dragging || undefined} style={{ left, top, width: node.width + halo * 2, height: node.height + halo * 2, backgroundPosition: `${-mod(left)}px ${-mod(top)}px` }} />
           <PanelView node={node} selected={isSelected} single={single} dragging={dragging} fresh={fresh === node.id} force={isSelected && keyboard && !live ? 'is-focus' : ''} measure={measure} onCycle={() => cycle(node.id)} />
         </React.Fragment>;
@@ -331,6 +375,25 @@ export function LienzoPage({ dir = 'a' }) {
       <span className="cv-hud" role="status">{hud}</span>
     </div>
 
+    <div className="cv-bar cv-alerts" data-cv-ui role="toolbar" aria-label="Avisos">
+      <span className="cv-hud">Avisos</span>
+      <div className="ds-seg cv-seg-text" role="radiogroup" aria-label="Versión de los avisos">
+        {[['hoy', 'Hoy'], ['v3', 'v3']].map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={mode === value} title={value === 'hoy' ? 'Reproduce el aviso de producción: mismo marcado, estilos, texto, duración y tono' : 'Propuesta v3'} onClick={() => { setMode(value); setToasts([]); }}>{label}</button>)}
+      </div>
+      <i aria-hidden="true" />
+      {FIRE.map(([kind, label]) => <button key={kind} type="button" className="ds-btn ds-btn--ghost ds-btn--sm" title="Dispara el aviso sobre la terminal seleccionada, o sobre la siguiente" onClick={() => fire(kind)}><span className="ds-dot ds-state-dot" data-state={kind} aria-hidden="true" />{label}</button>)}
+      <i aria-hidden="true" />
+      <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={sound} onClick={() => setSound(on => !on)}>Sonido</button>
+    </div>
+    {mode === 'v3' && <div className="cv-toasts" data-cv-ui aria-live="polite">
+      {toasts.map(toast => <div key={toast.id} className="cv-toast" data-state={toast.kind}>
+        <span className="ds-dot ds-state-dot" data-state={toast.kind} aria-hidden="true" />
+        <span className="cv-toast-text"><b>{toast.title}</b><span>{WORDS[toast.kind]} · {REASONS[toast.kind]}</span></span>
+        <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => visit(toast)}>Ir</button>
+        <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" aria-label="Cerrar aviso" onClick={() => dismiss(toast.id)}><X /></button>
+        {toast.kind === 'done' && <i className="cv-toast-time" aria-hidden="true" />}
+      </div>)}
+    </div>}
     <div className="cv-bar cv-ground" data-cv-ui role="toolbar" aria-label="Fondo del lienzo">
       <span className="cv-hud">Fondo</span>
       <div className="ds-seg cv-seg-text" role="radiogroup" aria-label="Rejilla">
@@ -340,7 +403,7 @@ export function LienzoPage({ dir = 'a' }) {
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={alive} title="Fondo y paneles reaccionan a los estados: luz que recorre el borde, aro que respira, ondas y latidos" onClick={() => setAlive(on => !on)}>Vivo</button>
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" aria-pressed={!!TINTS[tint]} title="Matiz del proyecto en el fondo. Cada clic prueba otro color de ejemplo" onClick={() => setTint(index => (index + 1) % TINTS.length)}>Matiz</button>
     </div>
-    {minimap && <Minimap nodes={nodes} camera={camera} size={size} selected={selected} onCenter={(x, y) => setCamera(c => ({ ...c, x: size.width / 2 - x * c.zoom, y: size.height / 2 - y * c.zoom }))} />}
+    {minimap && <Minimap events={mode === 'v3' ? events : NO_EVENTS} nodes={nodes} camera={camera} size={size} selected={selected} onCenter={(x, y) => setCamera(c => ({ ...c, x: size.width / 2 - x * c.zoom, y: size.height / 2 - y * c.zoom }))} />}
     <div className="cv-bar cv-tools" data-cv-ui role="toolbar" aria-label="Navegación del lienzo">
       <div className="ds-seg" role="radiogroup" aria-label="Herramienta">
         <button type="button" role="radio" aria-checked={tool === 'select'} aria-label="Seleccionar" title="Seleccionar · V" onClick={() => setTool('select')}><MousePointer2 /></button>
@@ -354,7 +417,11 @@ export function LienzoPage({ dir = 'a' }) {
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Ajustar todos los paneles" title="Ajustar todo" onClick={() => frame(nodes)}><Scan /></button>
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Minimapa" aria-pressed={minimap} title="Minimapa" onClick={() => setMinimap(on => !on)}><MapIcon /></button>
     </div>
-  </div></div>;
+  </div></div>
+    {mode === 'hoy' && <div className="toast-stack cv-today" aria-live="polite">
+      {toasts.map(toast => <div className={`toast ${toast.kind === 'blocked' ? 'error' : ''}`} key={toast.id}>{toast.kind === 'blocked' ? <X size={16} /> : <Check size={16} />}<span>{toast.title}: {TODAY_TEXT[toast.kind]}.</span><button className="icon-button" aria-label="Cerrar aviso" onClick={() => dismiss(toast.id)}><X size={14} /></button></div>)}
+    </div>}
+  </>;
 }
 
 /* ---------- Comportamiento ---------- */
@@ -418,6 +485,14 @@ const GROUND_STATES = [
   ['Lista', 'Dos ondas verdes al terminar y después silencio.', 'Dos veces'],
   ['En reposo', 'Nada: el fondo no se mueve si no hay nada que decir.', '—'],
 ];
+const ALERTS = [
+  ['Aviso', 'Arriba a la derecha. Mismo icono de visto verde para «te necesita» y para «terminó»; solo el error cambia.', 'Punto del color del estado, título, palabra y motivo, y un botón «Ir» que lleva la cámara al panel.'],
+  ['Duración', 'Todos se van solos a los 6,5 s, también los que te bloquean.', '«Terminó» se va a los 6,5 s con una línea de tiempo. «Te necesita» y «Falló» esperan a que los atiendas.'],
+  ['Sonido', 'Un único tono (660 Hz, 180 ms) para todo.', 'Una firma por estado: dos notas que suben, una nota suave, dos notas graves.'],
+  ['Panel', 'El aro ámbar aparece sin transición; no hay gesto de llegada.', 'Un aro del color del estado sale del panel una vez y después queda el gesto continuo del estado.'],
+  ['Fondo', 'No participa.', 'Una onda de puntos más amplia que el halo sale del panel una vez.'],
+  ['Minimapa', 'El panel queda en ámbar, sin movimiento.', 'El rectángulo del panel late una vez al llegar el aviso.'],
+];
 const PANEL_MOTION = [
   ['Activo (seleccionado)', 'El aro aparece y las cuatro asas entran con un salto corto; el halo del fondo se enciende.', 'Una vez, 180 ms'],
   ['Trabajando', 'Una luz recorre el borde del panel, el cursor de la última línea parpadea y el punto late.', 'Continuo, vuelta de 3,2 s'],
@@ -479,6 +554,15 @@ export function ComportamientoPage({ dir = 'a' }) {
         <tbody>{PANEL_MOTION.map(([name, text, motion]) => <tr key={name}><td>{name}</td><td>{text}</td><td>{motion}</td></tr>)}</tbody>
       </table>
       <p className="v3p-note">El movimiento solo anima opacidad y máscara, nunca medidas. Con «reducir movimiento» el halo queda fijo y no hay ondas.</p>
+    </section>
+
+    <section className="v3p-section">
+      <h2>Avisos</h2>
+      <p className="v3p-note">Qué pasa cuando una sesión vigilada cambia de estado. En la maqueta, la barra «Avisos» los dispara; «Hoy» reproduce el aviso de producción con su marcado, estilos, texto, duración y tono, sobre los paneles de la maqueta.</p>
+      <table className="cv-table">
+        <thead><tr><th>Pieza</th><th>Hoy</th><th>Con v3</th></tr></thead>
+        <tbody>{ALERTS.map(([name, before, after]) => <tr key={name}><td>{name}</td><td>{before}</td><td style={{ whiteSpace: 'normal' }}>{after}</td></tr>)}</tbody>
+      </table>
     </section>
 
     <section className="v3p-section">
