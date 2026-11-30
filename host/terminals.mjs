@@ -12,6 +12,7 @@ import { bootstrapAgentPolicy, shimmedPath } from './agent-policy.mjs';
 import { prepareWorktree } from './worktree-setup.mjs';
 import { roleEnv, roleOf } from './merge-guard.mjs';
 import { grantClaudeTrust, inheritClaudeTrust } from './claude-trust.mjs';
+import { lowerPriority } from './process-priority.mjs';
 import { processIdentity as inspectIdentity, ownedProcesses as inspectOwned, foregroundProcess } from './process-inspect.mjs';
 const require = createRequire(import.meta.url);
 export function dimensions(cols = 80, rows = 24) { assert(Number.isInteger(cols) && cols >= 2 && cols <= 500 && Number.isInteger(rows) && rows >= 1 && rows <= 300, 'Terminal dimensions out of bounds'); return {cols,rows}; }
@@ -204,6 +205,7 @@ export class Terminals {
       check();
       assert(this.live.size < 100, 'Too many terminal sessions');
       child = pty.spawn(shell, args, {...size,name:'xterm-256color',cwd:directory.cwd,env:{...Object.fromEntries(Object.entries(process.env).filter(([key])=>key!=='PHANTOM_WORKSPACE_ID')),...policyEnv,...browser.env,...launchEnv,...(continuation?{PWD:directory.cwd}:{}),PATH:searchPath,TERM:'xterm-256color',COLORTERM:'truecolor',PHANTOM_WORKSPACE_SOCKET:path.join(this.store.dir,'host.sock'),PHANTOM_TERMINAL_SESSION_ID:sessionId,PHANTOM_AGENT_CLI:agentCLI,PHANTOM_AGENT_NODE:process.execPath}});
+      lowerPriority(child.pid);
     }
     catch (error) { browser.revoke(); terminal.dispose(); throw error; }
     const s = {id:sessionId,workspaceId:w.id,nodeId:node.id,pid:child.pid,shell,...directory,status:'running',agentReporting:true,...size,generation:randomUUID(),createdAt:new Date().toISOString(),seq:0,snapshot:'',...(continuation?{continuationId:continuation.id}:{})};

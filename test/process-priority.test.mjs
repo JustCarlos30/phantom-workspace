@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { lowerPriority, resolveNice } from '../host/process-priority.mjs';
+import { lowerPriority, resolveNice, resetOwnPriority } from '../host/process-priority.mjs';
 
 function sleeper() { return spawn(process.execPath, ['-e', 'setTimeout(()=>{},30000)'], { stdio: 'ignore' }); }
 
@@ -23,5 +23,21 @@ test('lowers priority of a child and never lowers a higher nice', () => {
     assert.equal(lowerPriority(child.pid, 12), false);
     assert.equal(os.getPriority(child.pid), after);
   } finally { child.kill('SIGKILL'); }
+});
+test('resetOwnPriority sets negative priority to 0', () => {
+  const calls = [];
+  assert.equal(resetOwnPriority({ getPriority: () => -8, setPriority: (...a) => calls.push(a) }), true);
+  assert.deepEqual(calls, [[0, 0]]);
+});
+test('resetOwnPriority leaves priority >= 0 untouched', () => {
+  for (const value of [0, 5]) {
+    const calls = [];
+    assert.equal(resetOwnPriority({ getPriority: () => value, setPriority: (...a) => calls.push(a) }), false);
+    assert.equal(calls.length, 0);
+  }
+});
+test('resetOwnPriority does not throw when setPriority fails', () => {
+  const failing = { getPriority: () => -8, setPriority: () => { throw new Error('EACCES'); } };
+  assert.doesNotThrow(() => assert.equal(resetOwnPriority(failing), false));
 });
 test('null nice does nothing', () => assert.equal(lowerPriority(process.pid, null), false));
