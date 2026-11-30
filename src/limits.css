@@ -44,7 +44,7 @@
   animation: rail-usage-in var(--ds-dur-2) var(--ds-ease);
 }
 .rail-collapsed .project-rail .rail-usage-panel { left: 0; right: 0; width: auto; border-radius: inherit; }
-@media (max-width: 850px) {
+@media (max-width: 850px), (max-height: 600px) {
   .project-rail .rail-usage-panel { left: 0; right: 0; width: auto; border-radius: inherit; }
 }
 .rail-usage-head { position: relative; display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4); }

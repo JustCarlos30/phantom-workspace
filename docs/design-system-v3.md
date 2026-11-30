@@ -237,21 +237,21 @@ La primera «Parte 1 · fundamentos en producción» (2026-11-28, commit `d2cd5e
 
 Pendientes:
 
-- Acento por defecto de las preferencias: `--accent` de CSS es `#ededed`, pero `defaults.accent` sigue siendo Marfil (`#f2f0eb`) porque `test/appearance-preferences.test.mjs` lo fija y los acentos guardados no se tocan. Falta decidir si se añade un acento neutro por defecto.
-- Decidir cuánto marcar el foco con acento neutro.
-- Sidebar: las tres entregas están en producción (lista, pie y cabecera con Buscar, Bandeja y rail contraído). Sigue abierto: agrupar por proyecto, barra de acento en la fila seleccionada y desvanecido del scroll. Las pruebas de escritorio con Electron (`test/sidebar-*.mjs`) se actualizaron pero no corren en los checks; `test/empty-states-desktop.mjs` aún pulsa el botón «Buscar en paneles» del encabezado retirado.
-- El tinte de acento de la marca de proyecto en producción usa el acento guardado de cada proyecto; sin acento guardado cae en el acento por defecto (Marfil), no en `--surface-3` liso.
-- Botones, texto, color de estado e iconos en producción.
-- Reemplazar los 41 `<select>`.
-- El tinte de acento en las marcas de proyecto no se pudo juzgar: los datos de ejemplo no traen acento.
-- Los datos del detalle del host (dirección, intentos) son de ejemplo.
-- **Defecto real de producción detectado**: en el rail actual, con dos ventanas de límites, el porcentaje se encima sobre «Sem» («64%em») y «Host local conectado» se corta.
-- No se revisaron a fondo las vistas «En el pie» y «Ventana» del detalle, la página Casos ni el rail contraído.
-- El smoke visual de Storybook (`npm run test:storybook`) no forma parte de los checks de estos encargos.
+Hecho y decidido (2026-11-30): fundamentos y Sidebar en producción; el acento por defecto de las preferencias sigue siendo Marfil (`#f2f0eb`, casi neutro) y no se cambia; «Trabajando» sigue en lima; el detalle de proveedores va en panel lateral.
+
+Pendientes (lo que falta de verdad):
+
+- Botones, texto, color de estado e iconos en el resto de pantallas.
+- Reemplazar los 41 `<select>` nativos por el desplegable propio.
+- Datos crudos en pantalla («## Título» sin renderizar, «Fuente: blocked», «hace 331 días»).
+- Pantallas sin antes/después: chat, tarjeta de terminal, Cards, Git, Configuración, Centro de mando, lienzo.
+- Piezas que faltan en el portal: menú contextual, diálogo, pestañas, tooltip, toast, tabla.
+- El foco suave (`--ds-edge-focus`, `--ds-focus-ring`) en los controles de producción.
+- Sidebar, abierto: agrupar por proyecto, barra de acento en la fila seleccionada y desvanecido del scroll; `test/empty-states-desktop.mjs` aún pulsa el botón «Buscar en paneles» del encabezado retirado.
 
 ## 9. Cómo continuar
 
-Orden propuesto: **Sidebar a producción → botones → texto → color de estado → iconos → selects**. Antes, resolver la decisión de la sección 8 sobre qué tokens mandan.
+Orden propuesto: **botones → texto → color de estado → iconos → selects** (fundamentos y Sidebar ya están en producción).
 
 Reglas de trabajo aprendidas:
 
@@ -259,4 +259,5 @@ Reglas de trabajo aprendidas:
 - Ningún valor suelto fuera de tokens.
 - Verificar con capturas además de los checks: los checks no ven cómo se ve.
 - Un solo encargo a la vez por worktree.
+- Las pruebas de escritorio se corren con `setsid timeout -k 5 120 node test/<nombre>.mjs` y necesitan `/tmp/opencode`. Las tres del rail (`sidebar-desktop`, `sidebar-floating`, `sidebar-context`) pasaron tras cada entrega del Sidebar.
 - No pasar el objeto `context` de Storybook como prop de React: rompe el render.
