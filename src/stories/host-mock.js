@@ -12,6 +12,18 @@ export const orchestratorHubWorkspaces = [
   { id: 'hub-alfa', name: 'Alfa · pagos', nodes: [hubTerminal('n-alfa-1', 'Migración de cobros', 's-alfa-1'), hubOrchestrator('n-alfa-orch', 's-alfa-orch', true)] },
   { id: 'hub-beta', name: 'Beta · web', nodes: [hubTerminal('n-beta-1', 'Landing nueva', 's-beta-1'), hubOrchestrator('n-beta-orch', 's-beta-orch', false)] },
   { id: 'hub-gamma', name: 'Gamma · docs', nodes: [] },
+  // Nothing happening: they fold into «2 repos en orden».
+  { id: 'hub-delta', name: 'Delta · api', nodes: [] },
+  { id: 'hub-epsilon', name: 'Épsilon · infra', nodes: [] },
+];
+// Supervisor alerts for Alfa: a stalled task with a long title, an untitled one, one on a non-task entity,
+// one on the card already in «Te necesita» (never repeated) and one more beyond the three shown.
+const hubAlfaAlerts = () => [
+  { kind: 'stalled', entityId: 'task_7f3a9c2e41b0d5', title: 'Reconciliar los cobros duplicados de noviembre entre la pasarela y el libro mayor sin tocar los reembolsos ya emitidos', suggestedAction: null, at: minutesAgo(45) },
+  { kind: 'unattended', entityId: 'task_b81d22aa9c7e', title: null, suggestedAction: 'unblock', at: minutesAgo(90) },
+  { kind: 'stalled', entityId: 'sess-alfa-9', title: 'Sesión de pruebas sin actividad', suggestedAction: null, at: minutesAgo(25) },
+  { kind: 'unattended', entityId: 'task_alfa_card', title: 'Migrar el esquema de facturas', suggestedAction: 'unblock', at: minutesAgo(30) },
+  { kind: 'unattended', entityId: 'task_c0ffee123456', title: 'Revisar la cola de reembolsos', suggestedAction: null, at: minutesAgo(120) },
 ];
 // The global session (workspace 'global', node phantom:global) proposes one catalog action and waits for approval:
 // a dangerous permission, so there is no «always».
@@ -30,13 +42,13 @@ export function orchestratorHubData(workspaceId) {
     sessions: [{ id: 's-alfa-1', nodeId: 'n-alfa-1', workspaceId, status: 'running', screenState: 'awaiting_approval', screenStateAt: Date.now() - 4 * 60000, createdAt: minutesAgo(40) }],
     tasks: { available: true, items: [{ id: 'task_alfa_card', status: 'blocked', title: 'Migrar el esquema de facturas', updatedAt: minutesAgo(30), raw: { reason: 'Conflicto en la rama al incorporar', contract: { goal: 'Migrar el esquema de facturas' } }, location: { path: '/synthetic/alfa', branch: 'feat/facturas' } }] },
     merges: { available: true, queue: [], active: [], history: [] },
-    supervisor: { workspaceId, enabled: true, status: 'pending', summary: 'Una sesión espera permiso para escribir en la base de datos de cobros.', summaryAt: minutesAgo(6), usage: { callsLastHour: 3, maxCallsPerHour: 12 }, alerts: [], pending: 2 },
+    supervisor: { workspaceId, enabled: true, status: 'pending', summary: 'Una sesión espera permiso para escribir en la base de datos de cobros.', summaryAt: minutesAgo(6), usage: { callsLastHour: 3, maxCallsPerHour: 12 }, alerts: hubAlfaAlerts(), pending: 2 },
   };
   if (workspaceId === 'hub-beta') return {
     sessions: [],
     tasks: { available: true, items: [] },
     merges: { available: true, queue: [{ id: 'merge-beta', status: 'conflict', title: 'feat/landing', nodeId: 'n-beta-1', requestedAt: minutesAgo(5) }], active: [], history: [] },
-    supervisor: { workspaceId, enabled: true, status: 'rate-limited', summary: 'La rama de la landing choca con main en dos archivos.', summaryAt: minutesAgo(50), usage: { callsLastHour: 12, maxCallsPerHour: 12 }, alerts: [], pending: 1 },
+    supervisor: { workspaceId, enabled: true, status: 'rate-limited', summary: 'La rama de la landing choca con main en dos archivos.', summaryAt: minutesAgo(30 * 60), usage: { callsLastHour: 12, maxCallsPerHour: 12 }, alerts: [], pending: 1 },
   };
   if (workspaceId === 'hub-gamma') return {
     sessions: [],

@@ -19,7 +19,7 @@ const GROUPINGS = [['status', 'Estado'], ['project', 'Proyecto']];
 export default function SidebarPanels({ nodes = [], types, selected, focused, sessions, onJump, onFocus, onMap, projects = [], workspace = null, onOpenProject }) {
   const [folds, setFolds] = useState(() => ({}));
   const [expanded, setExpanded] = useState(() => new Set());
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(true);
   const [grouping, setGrouping] = useState(() => { try { return localStorage.getItem('phantom.rail.grouping') === 'project' ? 'project' : 'status'; } catch { return 'status'; } });
   const changeGrouping = value => { setGrouping(value); try { localStorage.setItem('phantom.rail.grouping', value); } catch { /* per-viewer preference only */ } };
   const scrollRef = useRef(null);
@@ -39,7 +39,8 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
     for (const child of el.children) ro.observe(child);
     return () => ro.disconnect();
   }, []);
-  const { rows, resources } = buildSessionRows(nodes, sessions);
+  const { rows, resources: loose } = buildSessionRows(nodes, sessions);
+  const resources = [...rows.flatMap(row => row.resources), ...loose];
   const groups = groupSessionRows(rows);
   const byProject = grouping === 'project' ? groupProjectRows(projects, workspace, { nodes, sessions }) : [];
   const total = grouping === 'project' ? byProject.reduce((n, group) => n + group.rows.length, 0) : rows.length;
@@ -64,16 +65,14 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
     const open = project && { title: `Abrir ${project.name} · ${row.title}`, 'aria-label': `Abrir ${project.name} · ${row.title}`, onClick: () => onOpenProject?.(project.id) };
     return <div key={row.id} className="rail-session">
       <div className={`rail-panel-row rail-session-row ${active ? 'selected' : ''} ${row.needsYou ? 'needs-you' : ''}`} data-state={row.needsYou ? 'attention' : row.tone === 'working' ? 'working' : 'rest'}>
-        <button onClick={() => onJump(row.id)} title={`${row.fullTitle} · Ver en el mapa`} aria-label={`Ver ${row.fullTitle} en el mapa`} aria-describedby={`rail-meta-${row.id}`} aria-current={active ? 'true' : undefined} {...open}>
+        <button onClick={() => onJump(row.id)} title={`${row.fullTitle} · ${row.needsYou ? `${row.statusLabel} · ` : ''}Ver en el mapa`} aria-label={`Ver ${row.fullTitle} en el mapa`} aria-describedby={`rail-meta-${row.id}`} aria-current={active ? 'true' : undefined} {...open}>
           <span className="rail-agent-mark" aria-hidden="true"><ProviderGlyph provider={row.provider === 'terminal' ? 'shell' : row.provider} size={16} /></span>
           <span className="rail-panel-label" title={row.fullTitle}>{row.title}</span>
           {row.needsYou ? <span className="rail-session-flag" aria-hidden="true" /> : meta && <span className="rail-session-meta" aria-hidden="true">{meta}</span>}
-          {row.needsYou && <span className="rail-session-reason" aria-hidden="true">{row.statusLabel}</span>}
           <span id={`rail-meta-${row.id}`} className="rail-sr">{[row.providerLabel, row.statusLabel, row.plan?.label, row.time].filter(Boolean).join(' · ')}</span>
         </button>
         {!project && focusButton(row.node)}
       </div>
-      {active && row.resources.length > 0 && <div className="rail-session-resources">{row.resources.map(resourceRow)}</div>}
     </div>;
   };
   const projectNode = (group, index) => {

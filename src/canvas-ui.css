@@ -132,7 +132,7 @@
   --rail-width: 272px;
   /* The canvas bars: a 40px box (32px controls + 4px padding). */
   --dock-h: 40px;
-  --dock-clearance: 24px;
+  --dock-clearance: 36px;
   --inspector-width: 320px;
   --dot: color-mix(in srgb, #f2f0eb 5%, transparent);
   /* Three blacks: canvas, well, object. Interior elevation is object + light,

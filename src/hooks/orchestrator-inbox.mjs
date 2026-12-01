@@ -122,18 +122,48 @@ const SUPERVISOR = {
   'rate-limited': ['Límite por hora alcanzado', 'warning'],
 };
 
+export const SUMMARY_STALE_MS = 86400000;
+// Untrusted host text as one plain line: no control characters, collapsed spaces.
+const plain = value => text(value).replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim();
+
 export function supervisorLine(data, now = Date.now()) {
   const d = obj(data), [state, tone] = SUPERVISOR[d.status] || ['Sin datos', 'neutral'];
   const usage = obj(d.usage), count = usage.callsLastHour, max = usage.maxCallsPerHour;
   const at = typeof d.summaryAt === 'number' ? d.summaryAt : Date.parse(d.summaryAt);
   const summaryText = text(d.summary).trim();
+  const error = d.status === 'error' ? plain(d.error).slice(0, 300) : '';
   return {
-    state, tone,
-    calls: Number.isFinite(count) && Number.isFinite(max) ? `${count} de ${max} llamadas en la última hora` : null,
+    state: error ? `${state}: ${error}` : state, tone,
+    calls: d.status === 'rate-limited' && Number.isFinite(count) && Number.isFinite(max) ? `${count} de ${max} llamadas en la última hora` : null,
     ago: Number.isFinite(at) ? ago(at, now) : '',
+    stale: Number.isFinite(at) && now - at > SUMMARY_STALE_MS,
     summary: summaryText ? { text: summaryText, at: Number.isFinite(at) ? new Date(at).toISOString() : null } : null,
-    alerts: itemsOf(d.alerts).map(a => typeof a === 'string' ? a : text(a?.message) || text(a?.text) || text(a?.title)).filter(Boolean),
   };
+}
+
+const ALERT_STATE = { stalled: 'Estancado', unattended: 'Sin atender' };
+const SUGGESTION = { unblock: 'Sugerencia: desbloquear', 'review-integration': 'Sugerencia: revisar la incorporación', 'resume-parent': 'Sugerencia: retomar la tarea madre' };
+
+// Supervisor alerts as inbox rows. Texts are untrusted data: only strings, shown as plain text.
+// An alert whose entity is already a row of the repo (asks or selfRepairing) is not repeated.
+export function alertRows(workspaceId, supervisor, existing = []) {
+  const known = new Set(itemsOf(existing).flatMap(r => [text(r?.id), text(r?.id).replace(/^(card|feed):/, ''), text(r?.action?.target)]).filter(Boolean));
+  const seen = new Set(), rows = [];
+  for (const raw of itemsOf(obj(supervisor).alerts)) {
+    const a = obj(raw), state = ALERT_STATE[a.kind], entityId = text(a.entityId);
+    if (!state || (entityId && known.has(entityId))) continue;
+    const key = `${a.kind}:${entityId || rows.length}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const task = entityId.startsWith('task_'), title = plain(a.title);
+    const atMs = typeof a.at === 'number' ? a.at : ms(text(a.at));
+    const reason = [!title && task && `ID ${entityId.slice(5, 13)}`, SUGGESTION[a.suggestedAction]].filter(Boolean).join(' · ');
+    rows.push({
+      id: `alert:${key}`, workspaceId, kind: 'task', title: title || 'Encargo sin título', state, reason, at: iso(atMs),
+      action: task ? { kind: 'open-card', label: 'Abrir tarea', target: entityId } : null,
+    });
+  }
+  return rows;
 }
 
 // The global Phantom session: synthetic workspace (never in the store) and its chat node.
