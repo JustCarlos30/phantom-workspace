@@ -11,6 +11,8 @@ export function providerOf(node) {
 
 export function sessionTitle(node) {
   let title = (node.title || '').trim();
+  // Fallback: the bound card's own title, before the provider name.
+  if (!title || title === 'Terminal') title = String(node.data?.agent?.cardTitle || '').trim();
   if (!title || title === 'Terminal') return providerLabels[providerOf(node)];
   title = title.replace(/…$/, '').trimEnd();
   // Remove unfinished punctuation left by a previously truncated title.
