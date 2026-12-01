@@ -1,74 +1,47 @@
 import React from 'react';
-import { AlertCircle, Ban, Check, ChevronRight, CircleDot, CircleHelp, Clock, Compass, Cpu, GitMerge, ListChecks, Network, Pencil, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { AlertCircle, ChevronRight, Cpu, Hourglass, WifiOff } from 'lucide-react';
 import '../terminal-journey.css';
 
-// Recorrido de una terminal a partir de terminalJourney(): franja de fases, actividad con antigüedad y detalle plegable.
-// La palabra y el tono salen de sessionState (session-state.mjs); aquí solo se pintan.
-// Presentación pura; no hay botones propios: los controles existentes de la tarjeta se conservan en sus consumidores.
-const KIND_ICON = { discovery: Search, planning: Compass, develop: Pencil, checks: ListChecks, judge: ShieldCheck, repair: Wrench, children: Network, integration: GitMerge, wait: Clock, step: CircleDot };
-const END_ICON = { done: Check, blocked: AlertCircle, stopped: Ban };
-const STATUS_TEXT = { done: 'Hecha', current: 'En curso', blocked: 'Bloqueada', pending: 'Pendiente', stopped: 'Detenida', unknown: 'Sin estado' };
+// Franja de plan bajo la cabecera, a partir de terminalJourney(): rótulo, fase actual con su nota, una marca por fase y el recuento.
+// Nada se despliega: cada marca dice su fase, su estado, su encargo y su nota al pasar el cursor.
+// La palabra y el tono salen de sessionState (session-state.mjs) y se pintan en la cabecera; aquí quedan para lectores de pantalla.
+const MARK_WORD = { done: 'Hecha', running: 'En curso', blocked: 'Bloqueada', failed: 'Falló', pending: 'Pendiente', stopped: 'Detenida' };
+const DONE_LINE = { Plan: 'Plan completo', Encargo: 'Encargo completo', Cola: 'Cola completa' };
 const SOURCE_LABEL = { subagent: 'Subagente', child: 'Hijo', task: 'Encargo' };
 
-// Único juego de iconos de fase; lo comparten la franja y el plan completo (PlanPhases).
-export function PhaseIcon({ phase }) {
-  const Icon = phase.status === 'done' ? Check : phase.kind === 'end' ? END_ICON[phase.status] || CircleHelp : phase.status === 'blocked' ? AlertCircle : phase.status === 'unknown' ? CircleHelp : KIND_ICON[phase.kind] || CircleDot;
-  return <Icon size={12} strokeWidth={1.75} aria-hidden="true" />;
-}
+// Lo bloqueado espera (ámbar); si la sesión falló, la misma marca es un fallo (rojo).
+const markOf = (phase, tone) => phase.status === 'done' ? 'done' : phase.status === 'current' ? 'running' : phase.status === 'blocked' ? (tone === 'error' ? 'failed' : 'blocked') : phase.status === 'stopped' ? 'stopped' : 'pending';
 
-export function PhaseMark({ phase }) {
-  return <span className="tj-mark" data-status={phase.status}><PhaseIcon phase={phase} /></span>;
-}
-
-// Una sola vez: si el estado solo repite la fase actual no se muestra (queda para lectores); si la antecede, solo el resto.
-function statusText(statusLabel, phases, blocker) {
-  let label = statusLabel || '';
-  if (blocker?.kind === 'unknown' && blocker.title && label.endsWith(` · ${blocker.title}`)) label = label.slice(0, -(blocker.title.length + 3));
-  const current = phases.find(phase => phase.current)?.label;
-  if (!current) return label;
-  if (label === current || (label.startsWith(current) && /^\s*\d*$/.test(label.slice(current.length)))) return '';
-  return label.startsWith(`${current} · `) ? label.slice(current.length + 3) : label;
-}
-
-export default function TerminalJourney({ view, compact = false, hideStatus = false }) {
-  const [open, setOpen] = React.useState(false);
-  const bodyId = React.useId();
-  if (!view) return null;
-  const { tone, statusLabel, activity, phases = [], blocker } = view;
-  const shown = statusText(statusLabel, phases, blocker);
-  const technical = activity?.detail && activity.detail !== activity.label ? activity.detail : '';
-  const rows = [];
-  if (compact) for (const phase of phases) if (phase.detail) rows.push([phase.label, phase.detail]);
-  if (compact && blocker?.summary) rows.push(['Motivo', blocker.summary]);
-  if (blocker?.remedy) rows.push(['Remedio', blocker.remedy]);
-  if (blocker?.retryAt) rows.push(['Reintento', blocker.retryAt]);
-  if (blocker?.commands?.length) rows.push([blocker.commands.length === 1 ? 'Comando' : 'Comandos', blocker.commands, true]);
-  if (technical) rows.push(['Técnico', technical, true]);
-  return <section className="tj" data-tone={tone} data-compact={compact ? 'true' : undefined} aria-label="Recorrido de la terminal">
-    <div className="tj-line">
-      <strong className={shown && !hideStatus ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown || statusLabel}</strong>
-      {phases.length > 0 && <ol className="tj-strip" aria-label="Fases">
-        {phases.map(phase => <li key={phase.key} className="tj-phase" data-status={phase.status} data-kind={phase.kind} aria-current={phase.current ? 'step' : undefined} title={phase.detail ? `${phase.label} · ${phase.detail}` : phase.label}>
-          <PhaseMark phase={phase} />
-          <span className="tj-phase-label">{phase.label}{!compact && phase.detail && <span className="tj-phase-detail"> · {phase.detail}</span>}</span>
-          <span className="tj-sr">{STATUS_TEXT[phase.status] || STATUS_TEXT.unknown}{phase.detail ? `: ${phase.detail}` : ''}</span>
-        </li>)}
-      </ol>}
-      {activity && <p className="tj-now" title={activity.detail ? `${activity.label} · ${activity.detail}` : activity.label}>
-        <span className="tj-now-label">{activity.label}{technical && <span className="tj-now-detail"> {technical}</span>}</span>
-        {activity.age && <span className="tj-age">· hace {activity.age}</span>}
-      </p>}
-      {rows.length > 0 && <button type="button" className="tj-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(value => !value)}>Detalles<ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /></button>}
-    </div>
-    {activity?.warning && <p className="tj-warning">{activity.warning}</p>}
-    {blocker && !compact && blocker.summary && <p className="tj-blocker-summary">{blocker.summary}</p>}
-    {rows.length > 0 && open && <dl className="tj-facts" id={bodyId}>
-      {rows.map(([name, value, mono]) => <div key={name} className="tj-fact">
-        <dt>{name}</dt>
-        <dd>{Array.isArray(value) ? value.map(command => <code key={command} className="tj-code">{command}</code>) : mono ? <code className="tj-code">{value}</code> : value}</dd>
-      </div>)}
-    </dl>}
+export default function TerminalJourney({ view, hideStatus = false }) {
+  const phases = view?.phases || [];
+  if (!phases.length) return null;
+  const { tone, statusLabel } = view;
+  const label = view.track || 'Encargo';
+  const index = phases.findIndex(phase => phase.current), at = phases[index];
+  const done = phases.filter(phase => phase.status === 'done').length;
+  const line = at ? `Fase ${index + 1} de ${phases.length} · ${at.label}` : done === phases.length ? DONE_LINE[label] : phases.some(phase => phase.status === 'stopped') ? 'Cancelado' : 'Sin empezar';
+  const note = at?.note || view.activity?.warning || '';
+  const shown = statusLabel;
+  return <section className="tj" data-tone={tone} aria-label={label}>
+    <strong className={shown && !hideStatus ? 'tj-status' : 'tj-status tj-sr'} role="status">{shown}</strong>
+    <b className="tj-label">{label}</b>
+    <span className="tj-current" title={note ? `${line} · ${note}` : line}>{line}{note && <small className="tj-note"> · {note}</small>}</span>
+    <span className="tj-ticks" role="img" aria-label={`${done} de ${phases.length} fases hechas`}>
+      {phases.map(phase => { const mark = markOf(phase, tone); return <i key={phase.key} data-s={mark} title={[phase.label, MARK_WORD[mark], phase.taskId, phase.note].filter(Boolean).join(' · ')} />; })}
+    </span>
+    <span className="tj-count" aria-hidden="true">{done}/{phases.length}</span>
   </section>;
+}
+
+// Aviso de panel en una línea: icono, texto que trunca y, si existe, su acción (botones .tj-band-action como hijos).
+const BAND_ICON = { offline: WifiOff, error: AlertCircle, attention: AlertCircle, info: Hourglass };
+export function SessionBand({ tone = 'info', lead, text, label, children }) {
+  const Glyph = BAND_ICON[tone] || Hourglass;
+  return <div className="tj-band" data-tone={tone} role="status" aria-label={label}>
+    <Glyph size={14} strokeWidth={1.75} aria-hidden="true" />
+    <span title={[lead, text].filter(Boolean).join(' ')}>{lead && <b>{lead}</b>}{lead && text ? ' ' : null}{text}</span>
+    {children}
+  </div>;
 }
 
 // Delegaciones de la terminal para el pie: una línea resumen que se despliega en la lista.

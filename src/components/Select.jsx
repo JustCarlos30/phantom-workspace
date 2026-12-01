@@ -4,6 +4,7 @@ import '../select.css';
 
 const fold = text => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const printable = e => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+const GAP = 4, EDGE = 8, MAX_H = 280, MAX_W = 360;
 
 function flatten(options) {
   const groups = options.some(o => Array.isArray(o?.options)) ? options : [{ label: null, options }];
@@ -38,6 +39,8 @@ export function Select({
     return i >= 0 ? i : firstEnabled(list);
   });
   const [placement, setPlacement] = useState('bottom');
+  // defaultOpen (demo de Storybook) conserva el menú en línea; el resto sale en la capa superior.
+  const layer = !defaultOpen;
 
   const rootRef = useRef(null), triggerRef = useRef(null), menuRef = useRef(null), searchRef = useRef(null);
   const optionRefs = useRef({}), userOpen = useRef(false), live = useRef(false), typed = useRef({ text: '', timer: 0 });
@@ -109,14 +112,58 @@ export function Select({
     }
   };
 
+  // Capa superior (popover + fixed): coordenadas de pantalla del disparador, sin compensar transforms de ancestros.
+  const place = () => {
+    const menu = menuRef.current, trigger = triggerRef.current;
+    if (!menu || !trigger) return;
+    const t = trigger.getBoundingClientRect(), s = menu.style;
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, room = vw - 2 * EDGE;
+    s.minWidth = `${Math.min(t.width, room)}px`;
+    s.maxWidth = `${Math.min(Math.max(t.width, MAX_W), room)}px`;
+    s.maxHeight = `${MAX_H}px`;
+    const below = vh - t.bottom - GAP - EDGE, above = t.top - GAP - EDGE;
+    const up = menu.offsetHeight > below && above > below;
+    s.maxHeight = `${Math.max(0, Math.min(MAX_H, up ? above : below))}px`;
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    s.left = `${Math.max(EDGE, Math.min(t.left, vw - EDGE - w))}px`;
+    s.top = `${Math.max(EDGE, Math.min(up ? t.top - GAP - h : t.bottom + GAP, vh - EDGE - h))}px`;
+    menu.dataset.placement = up ? 'top' : 'bottom';
+  };
+
   useLayoutEffect(() => {
+    if (!open) return undefined;
+    const menu = menuRef.current, trigger = triggerRef.current;
+    const popup = layer && typeof menu.showPopover === 'function';
+    if (popup && !menu.matches(':popover-open')) menu.showPopover();
+    if (layer) place();
     // defaultOpen (solo demo) no mide ni roba el foco: se abre siempre abajo.
-    if (!open || !userOpen.current) return;
-    userOpen.current = false;
-    const t = triggerRef.current.getBoundingClientRect(), h = menuRef.current.offsetHeight, gap = 4;
-    const below = window.innerHeight - t.bottom - gap, above = t.top - gap;
-    setPlacement(h > below && above > below ? 'top' : 'bottom');
-    if (canSearch) searchRef.current?.focus();
+    if (userOpen.current) {
+      userOpen.current = false;
+      if (!layer) {
+        const t = trigger.getBoundingClientRect(), h = menu.offsetHeight;
+        const below = window.innerHeight - t.bottom - GAP, above = t.top - GAP;
+        setPlacement(h > below && above > below ? 'top' : 'bottom');
+      }
+      if (canSearch) searchRef.current?.focus();
+    }
+    if (!layer) return undefined;
+    let frame = 0;
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); };
+    const sizes = new ResizeObserver(schedule);
+    sizes.observe(trigger);
+    sizes.observe(menu);
+    const seen = new IntersectionObserver(entries => { if (!entries[entries.length - 1].isIntersecting) close(false); });
+    seen.observe(trigger);
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      seen.disconnect();
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      if (popup && menu.matches(':popover-open')) menu.hidePopover();
+    };
   }, [open]);
 
   useEffect(() => {
@@ -168,7 +215,7 @@ export function Select({
         : <span className="ds-select-value ds-select-placeholder">{placeholder}</span>}
       <ChevronDown size={16} className="ds-select-chevron" aria-hidden="true" />
     </button>
-    {open ? <div ref={menuRef} className="ds-select-menu" data-placement={placement} onClick={e => e.preventDefault()}>
+    {open ? <div ref={menuRef} className="ds-select-menu" popover={layer ? 'manual' : undefined} data-placement={layer ? undefined : placement} onClick={e => e.preventDefault()}>
       {canSearch ? <label className="ds-select-search">
         <Search size={16} aria-hidden="true" />
         <input

@@ -22,7 +22,3 @@
 :is(button.active, button[aria-pressed="true"], button[aria-current="true"], button[aria-expanded="true"], .nav-tool[aria-checked="true"], .rail-panel-row.selected) .shell-icon { color: inherit; }
 .shell-icon[data-variant="line"] > .shell-icon__line { display: initial; }
 .shell-icon[data-variant="line"] > .shell-icon__solid { display: none; }
-.canvas-node:is(.selected, .focused) > .node-header > .node-glyph:has(.shell-icon) { background: var(--type, var(--on)); color: var(--on-ink); border-radius: var(--r-ctl); box-shadow: var(--shadow-rim); }
-.canvas-node:is(.selected, .focused) > .node-header > .node-glyph .shell-icon { color: var(--on-ink); }
-.canvas-node:is(.selected, .focused) > .node-header > .node-glyph .shell-icon__line { display: none; }
-.canvas-node:is(.selected, .focused) > .node-header > .node-glyph .shell-icon__solid { display: initial; }

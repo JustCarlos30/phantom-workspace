@@ -86,8 +86,22 @@ test('el tono siempre está dentro de TONES y el objeto conserva sus claves', ()
   for (const input of inputs) {
     const view = terminalJourney(input && { ...input, now: T0 });
     assert.ok(TONES.includes(view.tone), view.tone);
-    for (const key of ['tone', 'statusLabel', 'needsAttention', 'activity', 'phases', 'delegates', 'blocker', 'lastEventAt', 'state', 'detail']) assert.ok(key in view, key);
+    for (const key of ['tone', 'statusLabel', 'needsAttention', 'activity', 'phases', 'track', 'delegates', 'blocker', 'lastEventAt', 'state', 'detail']) assert.ok(key in view, key);
   }
+});
+
+test('el rótulo de la franja dice de dónde salen las fases y cada fase lleva su nota', () => {
+  const plan = { phases: [{ key: 'a', title: 'Explorar', status: 'done', taskId: 'task_a' }, { key: 'b', title: 'Limpiar', status: 'blocked', note: 'Espera tu permiso' }, { key: 'c', title: 'Verificar', status: 'pending' }] };
+  const planned = terminalJourney({ node: node({}, { plan }), now: T0 });
+  assert.equal(planned.track, 'Plan');
+  assert.deepEqual(planned.phases.map(p => [p.label, p.note, p.taskId]), [['Explorar', '', 'task_a'], ['Limpiar', 'Espera tu permiso', ''], ['Verificar', '', '']]);
+  assert.equal(terminalJourney({ node: node({}, { plan, role: 'orchestrator' }), now: T0 }).track, 'Cola');
+  const repair = terminalJourney({ node: node({ run: { ...base, phase: 'repair', round: 2 } }), now: T0 });
+  assert.equal(repair.track, 'Encargo');
+  assert.equal(repair.phases.find(p => p.current).note, 'ronda 2');
+  const stuck = terminalJourney({ node: node({ run: blocked({ category: 'policy', autonomy: 'human' }) }), now: T0 });
+  assert.deepEqual([stuck.phases.at(-1).label, stuck.phases.at(-1).note], ['Bloqueado', 'Política bloqueante']);
+  assert.equal(terminalJourney({ node: node(), now: T0 }).track, '');
 });
 
 test('las fases llevan su dato cuando son la actual', () => {

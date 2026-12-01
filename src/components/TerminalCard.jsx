@@ -8,7 +8,6 @@ import { useNow } from '../hooks/terminalPulse.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
 import { CopyButton } from './CopyButton';
-import { ModeSwitch } from './ChatCard';
 import EmptyState from './EmptyState.jsx';
 import PlanPhases from './PlanPhases';
 import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
@@ -84,10 +83,10 @@ export function useJourneySummary(journey, onSummary) {
   useEffect(() => { onSummary?.(now ? { now, nowDetail, age } : null); }, [onSummary, now, nowDetail, age]);
 }
 
-// Una terminal sin nada que contar (sin plan, run ni actividad) no pinta franja.
-export const journeyVisible = view => !!view && (view.needsAttention || !!view.activity || view.phases.length > 0 || !!view.blocker || ['working', 'error'].includes(view.tone));
+// La franja de plan solo aparece con fases (plan del nodo o encargo); la actividad sube a la cabecera.
+export const journeyVisible = view => !!view && view.phases.length > 0;
 
-// El detalle del bloqueo (con sus acciones) y el registro viven aquí; el resto del progreso lo muestra TerminalJourney.
+// El detalle del bloqueo (con sus acciones) y el registro viven aquí; la fase y el avance los dice la franja (TerminalJourney).
 export function RunProgress({ run, workspaceId, api, notify }) {
   const view = runProgressView(run, Date.now());
   const [open, setOpen] = useState(false);
@@ -152,6 +151,7 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   const signals = useSessionSignals({ workspaceId: workspace?.id, nodeId: node.id });
   const journey = useTerminalJourney({ node, tail, connected, enabled: !overview, integration: signals.integration });
   const showJourney = !overview && journeyVisible(journey);
+  const showRun = !overview && !!agent.run;
   useJourneySummary(journey, onSummary);
   const preparing = !sessionId && node.data?.launchState === 'creating';
   const status = !connected ? 'disconnected' : !sessionId ? 'lost' : tail?.status || 'connecting';
@@ -174,14 +174,15 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   }
   const glimpse = overview ? (tail?.lines || []).filter(line => line.trim()).slice(-3).join('\n') : null;
   return <div ref={card} className={`pt-card ${overview ? 'is-overview' : ''}`} style={reviewOnly ? { display: 'none' } : undefined} data-agent={state || 'idle'} data-session={status} onDoubleClick={e => { if (!e.target.closest('button')) onOpen(); }}>
+    {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
+      {showJourney && <TerminalJourney view={journey} hideStatus />}
+      {showRun && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
+    </div>}
     <div className="pt-card-identity">
-      {!overview && <ModeSwitch node={node} workspace={workspace} api={api} notify={notify} />}
       {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
       {overview && <span className="pt-card-session"><i className={`status-dot ${status}`} aria-hidden="true" />{sessionLabel(status, preparing)}</span>}
       {overview && agent.step && <p className="pt-card-step" title={agent.step}>{agent.step}</p>}
-      {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={{ ...journey, blocker: null }} compact hideStatus /></div>}
-      {!overview && agent.run && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
-      {overview && <PlanPhases plan={node.data?.plan} compact />}
+      {overview && <PlanPhases plan={node.data?.plan} />}
     </div>
     {overview && !agent.step && <p className="pt-card-glimpse" aria-hidden="true">{glimpse || (ended || preparing ? '' : '…')}</p>}
     {!overview && <div className={`pt-card-screen ${alternate ? 'is-alternate' : ''}`} role="log" aria-label={`Últimas líneas de ${node.title}`} aria-live="off" style={alternate ? { '--rows': tail.lines.length || 1, '--cols': tail.cols || 80 } : undefined}>

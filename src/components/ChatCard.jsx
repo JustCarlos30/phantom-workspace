@@ -11,13 +11,12 @@ import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivit
 import { useVoiceDraft } from './VoiceProvider';
 import { Mic } from 'lucide-react';
 import { formatCost, formatDuration, formatElapsed, formatTokens } from '../hooks/chatState';
-import { locationOf } from './TerminalCard';
+import { RunProgress, locationOf } from './TerminalCard';
 import { sessionChipLabel } from '../hooks/sessionChipLabel.mjs';
 import PlanPhases from './PlanPhases';
 import TouchedFiles from './TouchedFiles.jsx';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { appendReviewComment } from '../hooks/changes-canvas.mjs';
-import { planSummary } from '../hooks/plan-view.mjs';
 import Markdown, { CopyButton } from './Markdown';
 import { ProviderTile } from './Glyphs';
 import { phantomRunIds, turnRunIds } from '../hooks/phantom-run-link.mjs';
@@ -27,10 +26,10 @@ import { livePollDelay } from '../hooks/poll-schedule.mjs';
 import { runHealthView } from '../hooks/run-health-view.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
-import TerminalJourney from './TerminalJourney';
+import TerminalJourney, { SessionBand } from './TerminalJourney';
 import { plainMarkdown } from '../hooks/markdownTable.mjs';
 import { compactionBlocked, terminalContinuationBlocked, terminalDestination, TERMINAL_SUMMARY_LIMIT, validTerminalSummary } from '../hooks/context-view.mjs';
-import { AGENT_MODES, AgentChoices, ModeSwitch, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
+import { AGENT_MODES, AgentChoices, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
 import { sessionState } from '../hooks/session-state.mjs';
 import { ContextMeter, ContextNudge, ModelPicker, ReasoningPicker } from './chat/ChatPickers';
 import { PhantomRunCard, QuestionCard, SubagentCard, ToolGroup } from './chat/ChatTools';
@@ -304,13 +303,11 @@ export function useCompaction({ chat, connected, capabilities, compact, continue
     readOnly: !!destination,
     terminalAction,
     meter: { running: !!chat?.running || !!chat?.operation || busy, blocked: blocked || (locked ? 'Revisa o cancela el borrador primero.' : ''), onCompact: act, terminalAction },
-    status: <>
-      {status && <p className="pc-status-line" role="status">{status}</p>}
-      {destination && <div className="pc-continuation pc-terminal-continuation">
-        <p role="status">Continuación abierta en <strong>{target?.title || destination.nodeId}</strong>. Este historial queda en solo lectura.</p>
-        {target && onOpenPanel ? <button type="button" className="button" onClick={() => onOpenPanel('terminal', { focusNodeId: target.id })}>Ir a la terminal</button> : <p>Busca la terminal en la lista de paneles del proyecto.</p>}
-      </div>}
-    </>,
+    status: status && <p className="pc-status-line" role="status">{status}</p>,
+    // Historial de solo lectura: banda de una línea bajo la cabecera (solo ChatCard continúa en una terminal).
+    band: destination && <SessionBand tone="info" lead="Continuación abierta" text={`en «${target?.title || destination.nodeId}». Este historial queda en solo lectura.${target && onOpenPanel ? '' : ' Busca la terminal en la lista de paneles del proyecto.'}`}>
+      {target && onOpenPanel && <button type="button" className="tj-band-action" onClick={() => onOpenPanel('terminal', { focusNodeId: target.id })}>Ir a la terminal</button>}
+    </SessionBand>,
     form: <ContinuationForms capability={capability} terminal={current && { ...current, ...actions, blocked: terminalBlocked, focusDraft }}
       codex={{ summary, busy, blocked, edit: setSummary, proceed, cancel: () => setCapability(null) }} />,
   };
@@ -457,7 +454,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const signals = useSessionSignals({ workspaceId: workspace.id, nodeId: node.id, taskIds: [node.data?.agent?.run?.taskId, ...(lastReply ? turnRunIds(lastReply.parts) : [])] });
   const quotaView = signals.quota ? { ...signals.quota, notBefore: signals.quota.notBefore ? clock(signals.quota.notBefore) : '' } : undefined;
   const journey = terminalJourney({ node, connected, messages, running, quota: quotaView, integration: signals.integration });
-  const showJourney = journey.phases.length > 0 || !!journey.blocker;
+  const showJourney = journey.phases.length > 0, showRun = !!node.data?.agent?.run;
   // Una decisión humana (permiso, pregunta, bloqueo humano o declarado) nunca queda en reposo ni se apaga por «visto».
   // Recuperación automática, espera de dependencia y causa desconocida no se marcan como decisión humana.
   const needsYou = Boolean(waitingOn) || journey.needsAttention || journey.blocker?.kind === 'human';
@@ -508,22 +505,24 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
         <span className="pt-provider is-agent"><ProviderTile provider={provider} /><span>{label}</span></span>
         {!waiting && dictating ? <span className="pt-state is-turn"><i aria-hidden="true" />{listening ? 'Grabando' : 'Transcribiendo'}</span> : (running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
         {lastText && <p className="pt-card-step">{plainMarkdown(lastText).slice(-240)}</p>}
-        {showJourney ? <TerminalJourney view={journey} compact /> : <PlanPhases plan={node.data?.plan} compact />}
+        {showJourney ? <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={journey} hideStatus /></div> : <PlanPhases plan={node.data?.plan} />}
       </div>
     </div>;
   }
   return <div className={`pt-card pc ${focused ? 'is-focused' : ''}`} data-provider={provider} data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
     <span className="pc-live" role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
-    {showJourney && <div className="pc-journey">
-      <TerminalJourney view={journey} />
-      {planSummary(node.data?.plan) && <details className="tj-more pc-journey-plan"><summary><ChevronRight size={14} aria-hidden="true" />Plan completo</summary><PlanPhases plan={node.data.plan} /></details>}
+    {!connected && <SessionBand tone="offline" lead="Sin conexión con el host." text="Lo visible se conserva hasta recuperar la conexión." />}
+    {quotaView?.state === 'waiting' && <SessionBand tone="info" lead="Espera cuota." text={quotaView.notBefore ? `Se reanuda sola a las ${quotaView.notBefore}.` : 'Se reanuda sola.'} />}
+    {compaction.band}
+    {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
+      {showJourney && <TerminalJourney view={journey} hideStatus />}
+      {showRun && <RunProgress run={node.data.agent.run} workspaceId={workspace.id} api={api} notify={notify} />}
     </div>}
     <div ref={thread} className="pc-thread" role="log" aria-label={`Conversación con ${label}`} aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
-        {!messages.length && (!connected || !chat) && <p role="status">{connected ? 'Cargando la conversación…' : 'Sin conexión con el host'}</p>}
+        {!messages.length && connected && !chat && <p role="status">Cargando la conversación…</p>}
         {!messages.length && connected && chat && <div className="pc-session-new">
           <AgentChoices node={node} workspace={workspace} api={api} notify={notify} disabled={running} />
-          <section className="pc-session-section"><h3>Interfaz</h3><ModeSwitch node={node} workspace={workspace} api={api} notify={notify} disabled={running} /></section>
           {context}
         </div>}
         {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} docked integration={signals.integration} />)}

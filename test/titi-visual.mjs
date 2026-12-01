@@ -157,7 +157,7 @@ try {
     assert.ok(await page.locator(sel).isVisible());
     await scene.getByRole('button', { name: 'Mostrar u ocultar Titi' }).click();
     assert.equal(await scene.locator('[data-identity]').count(), 0);
-    assert.ok(await scene.locator('.notch-state-fallback').isVisible());
+    assert.ok(await scene.locator('.activity-notch .notch-dot').isVisible());
     await scene.getByRole('button', { name: 'Mostrar u ocultar Titi' }).click();
     assert.equal(await scene.locator('[data-identity]').count(), 1);
     record(`single-identity-${slot}`, p);
