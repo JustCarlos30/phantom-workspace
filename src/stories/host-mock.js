@@ -58,7 +58,9 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
   if (scenario === 'attention') chat.messages.push({ id: 'permission', role: 'assistant', parts: [{ id: 'permission-demo', type: 'permission', status: 'pending', tool: 'read', detail: 'src/example.jsx', reason: 'Lectura sintética' }] });
   const feedDismissed = new Set();
   const hubChats = new Map();
-  const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread(nodeId)); return hubChats.get(nodeId); };
+  const hubScenario = scenario === 'orchestrator-hub' || scenario === 'orchestrator-hub-off';
+  let globalProvider = scenario === 'orchestrator-hub-off' ? null : 'phantom';
+  const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread(nodeId)); const value = hubChats.get(nodeId); if (nodeId === 'phantom:global') value.provider = globalProvider; return value; };
   const hubUpdate = (p, chat, messages) => emit({ type: 'chat.update', workspaceId: p.workspaceId, nodeId: p.nodeId, provider: chat.provider, sessionId: chat.sessionId, running: chat.running, messages });
   const hubSend = p => {
     const chat = hubChat(p.nodeId), at = chat.messages.length;
@@ -103,7 +105,7 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'chat.send': p => { if (isGlobal(p)) return hubSend(p); chat.messages.push({ id: `sent-${calls.length}`, role: 'user', parts: [{ type: 'text', text: p.text }] }); emit({ type: 'chat.changed', workspaceId: p.workspaceId, nodeId: p.nodeId }); return chat; },
     'chat.clear': () => { chat.messages = []; return chat; },
     'chat.stop': () => { chat.running = false; return chat; },
-    'chat.configure': p => ({ ...p }),
+    'chat.configure': p => { if (isGlobal(p) && 'provider' in p) globalProvider = p.provider ?? null; return { ...p }; },
     'chat.permission.answer': p => { if (isGlobal(p)) return hubAnswer(p); for (const m of chat.messages) for (const part of m.parts) if (part.type === 'permission') part.status = 'answered'; emit({ type: 'chat.changed', workspaceId: p.workspaceId, nodeId: p.nodeId }); return { ok: true }; },
     'phantom.list': p => items(p.topic === 'skills' ? [skill] : tasks),
     'phantom.detail': p => {
@@ -161,11 +163,11 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'voice.stream.cancel': () => ({}),
     'global.feed': async () => {
       // The Bandeja example item only exists while Alfa has sessions (quiet/garbage overrides leave it out).
-      const sessions = scenario === 'orchestrator-hub' && typeof responses['terminal.list'] === 'function' ? await responses['terminal.list']({ workspaceId: 'hub-alfa' }) : [];
+      const sessions = hubScenario && typeof responses['terminal.list'] === 'function' ? await responses['terminal.list']({ workspaceId: 'hub-alfa' }) : [];
       return { items: Array.isArray(sessions) && sessions.length && !feedDismissed.has(globalFeedItem.id) ? [globalFeedItem] : [], updatedAt: date };
     },
     'global.feed.dismiss': p => { const known = p?.id === globalFeedItem.id && !feedDismissed.has(p.id); if (known) feedDismissed.add(p.id); return { dismissed: known }; },
-    ...(scenario === 'orchestrator-hub' ? {
+    ...(hubScenario ? {
       'terminal.list': p => orchestratorHubData(p.workspaceId).sessions,
       'phantom.list': p => orchestratorHubData(p.workspaceId).tasks,
       'merge.status': p => orchestratorHubData(p.workspaceId).merges,

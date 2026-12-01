@@ -158,7 +158,7 @@ function ThreadLine({ name }) {
   return <p className="oh-thread-line oh-muted" role="status">La conversación de {name} no está disponible sin conexión con el host.</p>;
 }
 
-function Composer({ inbox, target, name, onPick, send, api, connected, notify, voiceWorkspaceId }) {
+function Composer({ inbox, target, name, onPick, send, api, connected, notify, voiceWorkspaceId, off }) {
   const [draft, setDraft] = useVoiceDraft(DRAFT_KEY);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -177,7 +177,7 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify, v
   const preview = dictationPreview(voice, draft);
   useComposerSize(input, preview);
   const submit = async (value = draftRef.current, fromVoice = false) => {
-    if (sending || !connected || !target.workspaceId) return;
+    if (sending || !connected || !target.workspaceId || off) return;
     if (!fromVoice) {
       const action = sendAction({ status: voice.status, draft: value, armed: armedRef.current });
       if (action === 'none') return;
@@ -197,14 +197,14 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify, v
     {error && <div role="alert"><p className="oh-msg-error"><AlertCircle size={14} aria-hidden="true" />{error}</p></div>}
     {voice.error && <p className="oh-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="oh-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={14} /></button></p>}
     <div className="oh-field">
-      <div className="oh-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${name}`} placeholder={connected ? `Escribe a ${name}…` : 'Sin conexión con el host'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
+      <div className="oh-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || off} title={off ? 'El agente global está apagado: enciéndelo para escribirle' : undefined} aria-label={`Mensaje para ${name}`} placeholder={connected ? `Escribe a ${name}…` : 'Sin conexión con el host'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
       <div className="oh-tools">
       <label className="oh-target"><span>Para</span>
         <Select value={target.workspaceId || ''} aria-label="Proyecto destino" onChange={onPick} placeholder="Elegir…" options={[{ value: GLOBAL_WORKSPACE, label: GLOBAL_LABEL }, ...inbox.projects.map(p => ({ value: p.workspaceId, label: p.name }))]} />
       </label>
       <div className="oh-controls"><VoiceActivity voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" />
         {voice.status === 'idle' && <button type="button" className="oh-icon" disabled={!connected || !target.workspaceId || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar mensaje'} aria-label="Dictar mensaje" onClick={voice.start}><Mic size={18} /></button>}
-        <button type="submit" className="oh-send" title={dictating ? 'Terminar dictado y enviar · Enter' : 'Enviar · Enter'} aria-label={dictating ? 'Terminar dictado' : `Enviar a ${name}`} aria-busy={armed} disabled={!canSubmit({ status: voice.status, draft, armed, sending, connected, ready: !!target.workspaceId })}><ArrowUp size={18} /></button>
+        <button type="submit" className="oh-send" title={dictating ? 'Terminar dictado y enviar · Enter' : 'Enviar · Enter'} aria-label={dictating ? 'Terminar dictado' : `Enviar a ${name}`} aria-busy={armed} disabled={!canSubmit({ status: voice.status, draft, armed, sending, connected, ready: !!target.workspaceId && !off })}><ArrowUp size={18} /></button>
       </div>
       </div>
     </div>
@@ -228,6 +228,23 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
   // Dictation needs a real project: the global session transcribes in the app's project.
   const voiceWorkspaceId = isGlobal ? (inbox.projects.some(p => p.workspaceId === selectedWorkspaceId) ? selectedWorkspaceId : inbox.projects[0]?.workspaceId) : target.workspaceId;
   const nodeId = target.workspaceId ? `phantom:${target.workspaceId}` : undefined;
+  // The global agent is born off; its switch lives next to the thread.
+  const [agent, setAgent] = useState({ provider: undefined });
+  const [agentTick, setAgentTick] = useState(0);
+  const [agentError, setAgentError] = useState('');
+  useEffect(() => {
+    if (!isGlobal || !connected) return;
+    let disposed = false;
+    api('chat.get', { workspaceId: GLOBAL_WORKSPACE, nodeId: 'phantom:global' }).then(value => { if (!disposed) setAgent({ provider: value?.provider ?? null }); }, () => {});
+    return () => { disposed = true; };
+  }, [isGlobal, connected, api, agentTick]);
+  const switchAgent = async provider => {
+    setAgentError('');
+    try { await api('chat.configure', { workspaceId: GLOBAL_WORKSPACE, nodeId: 'phantom:global', provider }); setAgentTick(t => t + 1); }
+    catch (err) { setAgentError(err?.message || String(err)); }
+  };
+  const agentKnown = isGlobal && connected && agent.provider !== undefined;
+  const agentOff = agentKnown && agent.provider === null;
   const thread = useChat({ workspaceId: target.workspaceId, nodeId, provider: 'phantom', api, connected });
   // useChat drops its reading when the connection goes; keep the last one per thread.
   const threadKey = nodeId || '';
@@ -271,9 +288,13 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
     {target.workspaceId && (chat || connected
       ? <Thread key={threadKey} name={targetName} workspaceId={target.workspaceId} chat={chat} error={connected ? thread.error : ''} connected={connected} answer={thread.answer} reply={thread.reply} api={api} onOpenPanel={onOpenPanel} onSelectWorkspace={onSelectWorkspace} />
       : <ThreadLine name={targetName} />)}
+    {agentKnown && (agentOff
+      ? <p className="oh-thread-line oh-muted" role="status">El agente de la sesión global está apagado: los avisos siguen llegando a la Bandeja. <button type="button" className="oh-link" onClick={() => switchAgent('claude')}>Encender agente</button></p>
+      : <p className="oh-thread-line oh-muted"><button type="button" className="oh-link" onClick={() => switchAgent(null)}>Apagar agente</button></p>)}
+    {isGlobal && agentError && <p className="oh-banner" data-tone="danger" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{agentError}</span></p>}
     {decision && <div className="pc-dock oh-decisions" aria-label={`Decisiones pendientes de ${targetName}`} role="region">{decision.type === 'question'
       ? <QuestionCard key={decision.id} part={decision} onReply={thread.reply} counter={counter} />
       : <PermissionRow key={decision.id} part={decision} onAnswer={thread.answer} counter={counter} />}</div>}
-    <Composer inbox={inbox} target={target} name={targetName} onPick={setPicked} send={thread.send} api={api} connected={connected} notify={notify} voiceWorkspaceId={voiceWorkspaceId} />
+    <Composer inbox={inbox} target={target} name={targetName} onPick={setPicked} send={thread.send} api={api} connected={connected} notify={notify} voiceWorkspaceId={voiceWorkspaceId} off={agentOff} />
   </section>;
 }

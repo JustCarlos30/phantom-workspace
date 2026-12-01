@@ -565,6 +565,38 @@ test('cambiar de «Phantom (global)» a un proyecto muestra el hilo del proyecto
   results.push('Elegir un proyecto en «Para» muestra su hilo y sus decisiones como antes; volver a «Phantom (global)» recupera el hilo global.');
 });
 
+const configures = page => page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.configure').map(call => call.payload));
+
+test('agente global apagado: línea de estado, «Encender agente» y compositor deshabilitado; encender y apagar llaman a chat.configure', async () => {
+  const page = await render({ width: 900, scenario: 'orchestrator-hub-off' });
+  await page.getByText('El agente de la sesión global está apagado: los avisos siguen llegando a la Bandeja.').waitFor();
+  assert.equal(await page.getByRole('textbox', { name: `Mensaje para ${GLOBAL}` }).isDisabled(), true);
+  await page.getByRole('button', { name: 'Encender agente' }).click();
+  await page.getByRole('button', { name: 'Apagar agente' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
+  assert.deepEqual(await configures(page), [{ workspaceId: 'global', nodeId: 'phantom:global', provider: 'claude' }]);
+  assert.equal(await page.getByRole('textbox', { name: `Mensaje para ${GLOBAL}` }).isDisabled(), false);
+  await page.getByRole('button', { name: 'Apagar agente' }).click();
+  await page.getByRole('button', { name: 'Encender agente' }).waitFor();
+  assert.deepEqual((await configures(page)).at(-1), { workspaceId: 'global', nodeId: 'phantom:global', provider: null });
+  await close(page);
+});
+
+test('con un proyecto como destino no hay botones de encender ni apagar agente', async () => {
+  const page = await render({ width: 900, scenario: 'orchestrator-hub-off', target: 'Alfa · pagos' });
+  await page.getByRole('textbox', { name: /Mensaje para Alfa/ }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Apagar agente' }).count(), 0);
+  await close(page);
+});
+
+test('agente global encendido: «Apagar agente» visible y sin «Encender agente»', async () => {
+  const page = await render({ width: 900 });
+  await page.getByRole('button', { name: 'Apagar agente' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
+  await close(page);
+});
+
 async function until(check, ms = 5000) {
   const end = Date.now() + ms;
   while (!await check()) {
