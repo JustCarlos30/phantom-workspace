@@ -63,8 +63,9 @@ const style = panel => panel.evaluate(el => {
     return [token, color];
   }));
   const probe = document.createElement('span');
-  probe.style.backgroundImage = el.classList.contains('selected') ? 'linear-gradient(var(--selected-edge-top), var(--selected-edge-bottom))' : 'linear-gradient(var(--object-edge-top), var(--object-edge-bottom))';
-  probe.style.boxShadow = 'var(--shadow-chrome)';
+  probe.style.backgroundImage = el.classList.contains('selected') ? 'linear-gradient(var(--focus-ink), var(--focus-ink))' : 'linear-gradient(var(--hairline), var(--hairline))';
+  // v3: a panel floats only while dragged or focused; selecting does not lift it.
+  probe.style.boxShadow = el.matches('.focused, .is-dragging') ? 'var(--shadow-chrome)' : 'none';
   el.append(probe); const neutral = getComputedStyle(probe).backgroundImage, shadow = getComputedStyle(probe).boxShadow; probe.remove();
   const label = el.querySelector('.node-header > .panel-state');
   return { colors, neutral, expectedShadow: shadow, state: el.dataset.panelState, label: label?.textContent, labelVisible: !!label?.getClientRects().length, labelColor: label && getComputedStyle(label).color, markColor: label?.querySelector('.panel-state-mark') && getComputedStyle(label.querySelector('.panel-state-mark')).color,

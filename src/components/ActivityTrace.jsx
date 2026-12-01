@@ -1,12 +1,16 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import '../activity-trace.css';
 
-// Only mounted for a real pulse state. No frame loop or geometry measurements:
-// CSS sizes the path and IntersectionObserver follows camera transforms/clipping.
+// Vida del borde (Sistema v3 · sesión): «pulse-working» es una luz en tinta que da la vuelta;
+// «pulse-success», un destello único que después se retira. Sin bucle de fotogramas ni medidas:
+// CSS pinta el anillo e IntersectionObserver sigue la cámara para no pintar fuera de pantalla.
 export default function ActivityTrace({ state }) {
-  const svg = useRef(null);
+  const ring = useRef(null);
+  const [over, setOver] = useState(false);
   useEffect(() => {
-    const element = svg.current, panel = element.parentElement;
+    const element = ring.current;
+    if (!element) return undefined;
+    const panel = element.parentElement;
     const visible = new IntersectionObserver(([entry]) => {
       element.dataset.visible = String(entry.isIntersecting && entry.intersectionRatio > 0);
     });
@@ -15,9 +19,7 @@ export default function ActivityTrace({ state }) {
     visibility();
     document.addEventListener('visibilitychange', visibility);
     return () => { visible.disconnect(); document.removeEventListener('visibilitychange', visibility); };
-  }, []);
-  return <svg ref={svg} className="activity-trace" data-state={state} data-visible="false" aria-hidden="true" focusable="false">
-    {[['26px', .06], ['18px', .14], ['11px', .28], ['6px', .55], ['2.5px', 1]].map(([length, opacity], index) =>
-      <rect key={length} className={index === 4 ? 'activity-trace__head' : 'activity-trace__tail'} pathLength="100" style={{ '--L': length, opacity }} />)}
-  </svg>;
+  }, [over]);
+  if (over) return null;
+  return <span ref={ring} className="activity-trace" data-state={state} data-visible="false" aria-hidden="true" onAnimationEnd={state === 'pulse-success' ? () => setOver(true) : undefined} />;
 }

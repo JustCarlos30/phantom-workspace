@@ -55,12 +55,40 @@ test('the caret is always visible on what opens and turns 90° when open', () =>
   assert.match(tools, /\{expandable && <Caret \/>\}/, 'a row that does not open shows no caret');
 });
 
-test('the shared row: 32 px, 28 px nested, a 20 px mark and «hecho» in ink, not green', () => {
-  assert.match(chat.match(/\n\.pc-tool-row\s*\{([^}]*)\}/)[1], /min-height:\s*32px/);
-  assert.match(chat, /\.pc-tool-row\.is-nested\s*\{[^}]*min-height:\s*28px/);
-  assert.match(chat, /\n\.pc-tool-mark\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px/);
+test('the shared row: 24 px at every level, a 14 px icon in ink-3, verb in ink 500, object on surface-2 and «hecho» in ink, not green', () => {
+  assert.match(chat.match(/\n\.pc-tool-row\s*\{([^}]*)\}/)[1], /min-height:\s*24px/);
+  assert.match(chat, /\.pc-tool-row\.is-nested\s*\{[^}]*min-height:\s*24px/);
+  assert.match(chat, /\n\.pc-tool-mark\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;[^}]*color: var\(--ink-3\)/);
+  assert.match(chat, /\n\.pc-tool-label\s*\{[^}]*color: var\(--ink\);[^}]*font-weight: 500/);
+  assert.match(chat, /\.pc-tool-row > \.pc-tool-detail\s*\{[^}]*border-radius: var\(--r-mark\);[^}]*background: var\(--surface-2\)/);
+  assert.match(chat, /\.pc-tool-row > \.pc-tool-state\s*\{[^}]*font: var\(--t-micro\);[^}]*tabular-nums/);
+  assert.match(chat, /\.pc-tool\.is-running \.pc-tool-mark\s*\{\s*color: var\(--ink\)/, 'in progress: the icon turns to ink');
+  for (const size of [16, 18, 20]) assert.doesNotMatch(tools + permissions, new RegExp(`className="pc-tool-mark"[^>]*>[^\\n]*size=\\{${size}\\}`), `no ${size} px icon in a row`);
+  assert.doesNotMatch(chat, /\.pc-tool\.is-pending > \.pc-tool-row > \.pc-tool-label\s*\{[^}]*color/, 'blocked or failed: the sentence keeps its colour');
+  assert.doesNotMatch(chat, /\.pc-tool[^{]*\.pc-tool-(label|name)\s*\{[^}]*--(danger|attention)/);
   assert.doesNotMatch(chat, /\.pc-tool-state\.is-done\s*\{[^}]*--success/);
   assert.doesNotMatch(chat, /\.pc-subagent\.is-done[^{]*\{[^}]*--success/);
+});
+
+test('what is nested hangs 22 px from its row with a hairline guide; no continuous group line', () => {
+  assert.doesNotMatch(chat, /\.pc-tools::before/);
+  assert.match(chat, /\.pc-subagent > :not\(\.pc-subagent-more\)\s*\{[^}]*calc\(var\(--row-px\) \+ 22px\)/);
+  assert.match(chat, /\.pc-subagent > \.pc-delegate-now\s*\{[^}]*border-left: var\(--divider-width\) solid var\(--divider\)/);
+  assert.match(chat, /\.pc-subagent-steps\s*\{[^}]*border-left: var\(--divider-width\) solid var\(--divider\)/);
+  assert.match(chat, /\n\.pc-closure\s*\{[^}]*calc\(var\(--row-px\) \+ 22px\)[^}]*linear-gradient\(var\(--divider\), var\(--divider\)\) left/);
+});
+
+test('the user message is a right-aligned bubble without the quote bar', () => {
+  assert.match(card, /<blockquote className="pc-message is-user">/);
+  const user = chat.match(/\n\.pc-message\.is-user\s*\{([^}]*)\}/)[1];
+  for (const pattern of [/align-self: flex-end/, /max-width: 80%/, /border-radius: var\(--r-group\)/, /background: var\(--surface-2\)/, /color: var\(--muted\)/]) assert.match(user, pattern);
+  assert.doesNotMatch(user, /border-left/);
+});
+
+test('loading the conversation draws the thread skeleton and keeps its status line', () => {
+  assert.match(card, /<div className="pc-skeleton" aria-hidden="true"><i \/><i \/><i \/><\/div><p className="pc-loading" role="status">Cargando la conversación…<\/p>/);
+  assert.match(chat, /\.pc-skeleton > i\s*\{[^}]*height: 8px;[^}]*background: var\(--surface-2\)/);
+  assert.match(chat, /\.pc-thread\s*\{[^}]*mask-image: linear-gradient\(to bottom, transparent, #000 var\(--ds-space-4\)\)/, 'what does not fit fades at the top');
 });
 
 test('no three-iteration pulse and no unused pc-spin keyframes remain', () => {
@@ -73,7 +101,9 @@ test('only the live mark and the verb shine loop, and reduced motion stops both'
   assert.deepEqual([...new Set(loops)].sort(), ['pc-live', 'pc-shine']);
   assert.match(chat, /@keyframes pc-live \{ 0%, 100% \{ opacity: 1; \} 50% \{ opacity: \.3; \} \}/);
   assert.match(chat, /animation: pc-live 1\.6s ease-in-out infinite/);
-  assert.match(chat, /animation: pc-shine 2\.4s linear infinite/);
+  // Sistema v3 · vida: el paso en curso brilla de lado a lado cada 2,8 s, con desfase por panel y por paso.
+  assert.match(chat, /animation: pc-shine 2\.8s linear infinite/);
+  assert.match(chat, /\.pc-tool\.is-running:nth-child\(2n\)[^{]*\{ animation-delay: calc\(var\(--life-lag, 0ms\) - 1500ms\); \}/);
   assert.match(chat, /background-clip: text/);
   const reduced = [...chat.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/g)].map(match => match[1]).join('\n');
   assert.match(reduced, /\.pc-working-mark\s*\{\s*animation: none/);
@@ -86,7 +116,7 @@ test('the Phantom assignment uses the shared row: no <progress>, no «PHANTOM» 
   const run = fn(tools, 'PhantomRunCard');
   assert.ok(run.length > 200, 'PhantomRunCard found');
   assert.doesNotMatch(run, /<progress|PHANTOM\b|pc-phantom-brand/);
-  assert.match(run, /<Delegate [^>]*glyph=\{<PhantomGlyph size=\{16\} \/>\}/);
+  assert.match(run, /<Delegate [^>]*glyph=\{<PhantomGlyph size=\{14\} \/>\}/);
   for (const verb of ['Ejecutando encargo', 'Completó encargo', 'Encargo bloqueado', 'Encargo en pausa']) assert.ok(run.includes(`'${verb}'`), verb);
   for (const action of ['Resolver bloqueo', 'Ver resultado', 'Abrir en Phantom']) assert.ok(run.includes(action), action);
   assert.match(tools, /Ver detalle e historial/);
@@ -106,6 +136,23 @@ test('pending permission and question share one decision block in the dock', () 
   assert.match(card, /<PendingRow key=\{group\.id\} part=\{group\} \/>/);
   assert.match(permissions, /'Quiere usar' : 'Hace una pregunta'/);
   assert.match(chat, /\.pc-decision-label\s*\{[^}]*color: var\(--attention\)/);
+});
+
+test('the decision block: headline title, one-line well, 28 px actions and options as 28 px control rows', () => {
+  assert.match(chat, /\n\.pc-decision\s*\{[^}]*background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) top/);
+  assert.match(chat, /\.pc-decision-question\s*\{[^}]*font: var\(--t-headline\)/);
+  assert.match(chat, /\.pc-decision-object\s*\{[^}]*white-space: nowrap/);
+  assert.match(chat, /\.pc-decision-reason\s*\{[^}]*font: var\(--t-support\)/);
+  const action = chat.match(/\n\.pc-decision-actions button\s*\{([^}]*)\}/)[1];
+  for (const pattern of [/min-height: 28px/, /border-radius: var\(--r-ctl\)/, /background: var\(--surface-2\)/, /box-shadow: inset 0 0 0 1px var\(--hairline\)/]) assert.match(action, pattern);
+  assert.match(chat, /\.pc-decision-actions button\.is-primary\s*\{[^}]*background: var\(--primary\);[^}]*color: var\(--primary-ink\)/);
+  assert.doesNotMatch(chat, /\.pc-decision[^{]*\{[^}]*(--r-pill|--shadow-key)/);
+  assert.match(chat, /\n\.pc-option\s*\{[^}]*min-height: 28px;[^}]*border-radius: var\(--r-ctl\)/);
+  assert.match(chat, /\.pc-question-group legend\s*\{[^}]*font: var\(--t-headline\)/);
+  const question = fn(tools, 'QuestionCard');
+  assert.match(question, /<input type=\{type\} name=\{name\}/);
+  assert.match(question, /\}Responder<\/button>/);
+  assert.match(question, />No responder<\/button>/);
 });
 
 test('permission actions say their consequence and keep the values sent to onAnswer', () => {
@@ -129,10 +176,12 @@ test('no px font sizes in the ask, question and note rules', () => {
   }
 });
 
-test('system notes sit between hairlines and the turn error keeps role=alert', () => {
+test('system notes sit between hairlines; the turn error is a thread row that keeps role=alert', () => {
   assert.match(chat, /\n\.pc-note\s*\{[^}]*linear-gradient\(var\(--divider\), var\(--divider\)\) top \/ 100% var\(--divider-width\)[^}]*linear-gradient\(var\(--divider\), var\(--divider\)\) bottom \/ 100% var\(--divider-width\)[^}]*font: var\(--t-support\)/);
-  assert.match(card, /<p className="pc-note is-error" role="alert">/);
+  assert.match(card, /message\.error && <div className="pc-tool is-error pc-turn-error" role="alert"><p className="pc-tool-row"><span className="pc-tool-mark" aria-hidden="true"><AlertCircle size=\{14\} \/><\/span><strong className="pc-tool-label">El turno falló<\/strong><span className="pc-turn-error-text">\{message\.error\}<\/span>/);
+  assert.match(chat, /\.pc-turn-error-text\s*\{[^}]*white-space: pre-wrap/, 'the provider error is never cut');
   assert.match(card, /<strong>Respuesta detenida<\/strong>/);
+  assert.match(tools, /<div className="pc-tool is-done pc-closure" role="group" aria-label="Cierre del encargo"><div className="pc-tool-row is-nested">/, 'the closure is a row, not a card');
 });
 
 test('one live line: square mark, shared word, elapsed time, no invented stop hint', () => {
@@ -152,16 +201,17 @@ test('the current activity of a delegation reads with stepVerb, keeping unknown 
   assert.match(model, /label: nowLabel\(current\.label, current\.kind\)/);
 });
 
-test('the Phantom assignment row takes the state tone on its mark and verb; completed stays in ink', () => {
+test('the Phantom assignment row takes the state tone on its icon only; the verb and a completed row stay in ink', () => {
   const run = fn(tools, 'PhantomRunCard');
   assert.match(run, /rowStatus=\{rowStatus\}/);
   assert.match(run, /view\.tone === 'live' \? 'running'/);
   assert.match(run, /\? 'error'/);
   assert.match(run, /\? 'pending' : 'done'/);
   assert.match(fn(tools, 'Delegate'), /const status = rowStatus \|\| TONE_STATUS\[view\.tone\]/);
-  assert.match(chat, /\.pc-phantom-run\.is-error > details > \.pc-tool-row > :is\(\.pc-tool-mark, \.pc-tool-label\) \{ color: var\(--danger\); \}/);
-  assert.match(chat, /\.pc-phantom-run\.is-pending > details > \.pc-tool-row > :is\(\.pc-tool-mark, \.pc-tool-label\) \{ color: var\(--attention\); \}/);
-  assert.match(chat, /\.pc-phantom-run\.is-done > details > \.pc-tool-row > :is\(\.pc-tool-mark, \.pc-tool-label\) \{ color: var\(--ink\); \}/);
+  assert.match(chat, /\.pc-phantom-run\.is-error > details > \.pc-tool-row > \.pc-tool-mark \{ color: var\(--danger\); \}/);
+  assert.match(chat, /\.pc-phantom-run\.is-pending > details > \.pc-tool-row > \.pc-tool-mark \{ color: var\(--attention\); \}/);
+  assert.match(chat, /\.pc-phantom-run\.is-done > details > \.pc-tool-row > \.pc-tool-mark \{ color: var\(--ink\); \}/);
+  assert.doesNotMatch(chat, /\.pc-phantom-run[^{]*\.pc-tool-label[^{]*\{[^}]*color/);
   assert.doesNotMatch(chat, /\.pc-phantom-run\.is-done[^{]*\{[^}]*--success/);
 });
 

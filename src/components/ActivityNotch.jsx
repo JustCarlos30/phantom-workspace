@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Ban, Bell, Check, CheckCircle2, CircleDot, Clock, GitBranch, GitMerge, Hand, LoaderCircle, MessageCircleQuestion, OctagonAlert, Save, ShieldAlert, TriangleAlert, X, XCircle } from 'lucide-react';
-import { PhantomFace } from './Glyphs.jsx';
+import TitiGhost from './TitiGhost.jsx';
 import EmptyState from './EmptyState.jsx';
 import { STUCK_STEPS, ago, excerptLines, freshness, leadNeed, waiting } from '../hooks/activityModel.mjs';
+import { titiMoment, titiVoice } from '../hooks/titi-voice.mjs';
 import { collapseRows, countTitle, formatCount, groupByReason } from '../hooks/attention-levels.mjs';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { TONES } from '../hooks/session-state.mjs';
@@ -33,28 +34,85 @@ const STALE = 'Algunos datos pueden estar desactualizados';
 const workingCount = activity => activity.current ? activity.current.filter(row => row.tone === 'working').length
   : activity.inProgress.filter(item => item.tone === 'working').length + activity.activeSessions.length + activity.integrations.active.filter(item => WORKING.includes(item.status)).length;
 
+// Titi lives outside the bar, to its right on the same baseline. It does what
+// the working agent does (titiVoice); every 7 s it glances at the panel that
+// needs you; one-off moments come from real changes of the model (titiMoment);
+// in Concentración it hides behind the dock.
+function DockTiti({ activity, voice, concentration }) {
+  const face = useRef(null), last = useRef(null), hidden = useRef(concentration);
+  const [moment, setMoment] = useState(null), [cue, setCue] = useState(null), [glance, setGlance] = useState(null);
+  useEffect(() => {
+    const kind = titiMoment(last.current, activity);
+    last.current = activity;
+    if (kind === 'termino' || kind === 'fallo') setMoment(kind);
+    else if (kind) setCue({ name: kind });
+  }, [activity]);
+  useEffect(() => {
+    if (!moment) return undefined;
+    // «termino» goes back to rest by itself (onState); «fallo» after its scene.
+    const timer = setTimeout(() => setMoment(null), moment === 'fallo' ? 5000 : 1600);
+    return () => clearTimeout(timer);
+  }, [moment]);
+  useEffect(() => {
+    if (hidden.current === concentration) return;
+    hidden.current = concentration;
+    setCue({ name: concentration ? 'esconde' : 'sale' });
+  }, [concentration]);
+  useEffect(() => {
+    if (!voice.target) { setGlance(null); return undefined; }
+    // Vector from the dock to the centre of the panel on screen.
+    const aim = () => {
+      const from = face.current?.getBoundingClientRect(), to = document.querySelector(`[data-node-id="${CSS.escape(voice.target)}"]`)?.getBoundingClientRect();
+      if (!from || !to) { setGlance(null); return; }
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2), len = Math.hypot(dx, dy) || 1;
+      setGlance(old => { const next = [Math.round(dx / len * 50) / 100, Math.round(dy / len * 35) / 100]; return old && old[0] === next[0] && old[1] === next[1] ? old : next; });
+    };
+    aim();
+    const timer = setInterval(aim, 7000);
+    return () => clearInterval(timer);
+  }, [voice.target]);
+  return <span ref={face} className="dock-titi" data-hidden={concentration || undefined}>
+    <TitiGhost state={moment || voice.state} glance={glance} cue={cue} size={36} className="phantom-face titi-ghost" data-identity="dock" onState={key => { if (key === 'esperando') setMoment(current => current === 'termino' ? null : current); }} />
+  </span>;
+}
+
 // One ghost control: a 6px dot, the count in mono, a word and, when there is
 // room, why the first one waits. Colour lives only in the dot.
-export default function ActivityNotch({ activity, open, onToggle, buttonRef, identity = false }) {
+// With Titi (identity) the dock is silent at rest and, while an agent works,
+// says its verb and target; the amber dot and the count say who needs you.
+export default function ActivityNotch({ activity, open, onToggle, buttonRef, identity = false, concentration = false }) {
   const fresh = freshness(activity);
   const count = activity.needs.length, working = workingCount(activity);
   const offline = fresh.state === 'offline', loading = !offline && fresh.state === 'loading' && !count;
   const state = offline ? 'offline' : loading ? 'loading' : count ? 'attention' : working ? 'working' : 'rest';
   const shown = state === 'attention', busy = state === 'working', stale = fresh.failing.length > 0;
+  const voice = identity ? titiVoice(activity) : null;
+  const speaks = !!voice?.word;
   const word = shown ? (count === 1 ? 'te necesita' : 'te necesitan') : busy ? 'en curso' : { offline: 'Sin conexión', loading: 'Cargando…', rest: 'Todo en orden' }[state];
   const status = busy ? `${working} en curso` : word;
   const total = countTitle(count, 'pendiente', 'pendientes');
   const lead = shown ? leadNeed(activity) : null, age = lead?.at ? ago(lead.at, activity.now) : '';
   const leadText = lead ? `${lead.where && lead.where !== lead.headline ? `${lead.where}: ` : ''}${lead.headline}${age ? ` · ${age}` : ''}` : '';
-  const label = `${shown ? `Te necesitan, ${total}${leadText ? `, ${leadText}` : ''}` : status}${stale ? `. ${STALE}` : ''}`;
-  return <div className="activity-strip" role="group" aria-label="Te necesitan">
-    <button ref={buttonRef} type="button" className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} data-state={state} aria-label={label} title={[shown ? total : '', stale ? STALE : ''].filter(Boolean).join(' · ') || undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
-      {identity ? <PhantomFace mood={activityMood(activity)} size={16} data-identity="dock" /> : <i className="notch-dot" aria-hidden="true" />}
-      {(shown || busy) && <b className="notch-count" aria-hidden="true">{formatCount(shown ? count : working)}</b>}
-      {stale && <i className="notch-stale" aria-hidden="true" />}
-      <strong>{word}</strong>
-      {lead && <span className="notch-lead" aria-hidden="true">{[lead.headline, lead.where !== lead.headline && lead.where].filter(Boolean).join(' · ')}{age && <time> · {age}</time>}</span>}
-    </button>
+  const said = speaks ? `${voice.word}${voice.lead ? ` ${voice.lead}` : ''}` : '';
+  const label = `${shown ? `Te necesitan, ${total}${leadText ? `, ${leadText}` : ''}${said ? `. ${said}` : ''}` : said || status}${stale ? `. ${STALE}` : ''}`;
+  const quiet = !!voice?.silent && !stale;
+  // Titi stays first so it keeps its rig (and its moments) when the dock falls silent.
+  return <div className="activity-strip" role="group" aria-label="Te necesitan" data-silent={quiet ? '' : undefined}>
+    {identity && <DockTiti activity={activity} voice={voice} concentration={concentration} />}
+    {!quiet && <button ref={buttonRef} type="button" className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} data-state={state} data-voice={voice ? voice.state : undefined} aria-label={label} title={[shown ? total : '', stale ? STALE : ''].filter(Boolean).join(' · ') || undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
+      {voice && ((busy && speaks) || shown) ? <>
+        {speaks && <strong>{voice.word}</strong>}
+        {speaks && voice.lead && <span className="notch-lead" aria-hidden="true">{voice.lead}</span>}
+        {shown && <><i className="notch-dot notch-need" aria-hidden="true" /><b className="notch-count" aria-hidden="true">{formatCount(count)}</b></>}
+        {stale && <i className="notch-stale" aria-hidden="true" />}
+      </> : <>
+        <i className="notch-dot" aria-hidden="true" />
+        {(shown || busy) && <b className="notch-count" aria-hidden="true">{formatCount(shown ? count : working)}</b>}
+        {stale && <i className="notch-stale" aria-hidden="true" />}
+        <strong>{word}</strong>
+        {lead && <span className="notch-lead" aria-hidden="true">{[lead.headline, lead.where !== lead.headline && lead.where].filter(Boolean).join(' · ')}{age && <time> · {age}</time>}</span>}
+      </>}
+    </button>}
   </div>;
 }
 

@@ -1,47 +1,36 @@
-/* Cometa A, on the object's ring. stroke-dashoffset is not compositor
-   accelerated, so a linear animation repaints the whole panel layer every
-   frame (144/s). Measured with 3 panels: linear ~104 % CPU (renderer 30 % +
-   GPU 68 %); steps at 24 fps 35 %; plus own layer 17 %; idle 1.4 %. */
+/* Vida del borde (Sistema v3 · sesión, «Vida»). Trabajando: una luz fina en tinta
+   recorre el aro, una vuelta cada 3,2 s. Lista: un destello único del aro (0,9 s).
+   Solo se anima el ángulo del degradado y la opacidad; la máscara deja el aro de
+   --trace-width en pantalla. Capa propia (will-change, contain) para que el giro
+   repinte solo el aro y no el panel; a 30 pasos por segundo, como medía la traza
+   anterior (lineal ~104 % CPU con 3 paneles; por pasos y en capa propia ~17 %). */
+@property --trace-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .canvas-node > .activity-trace {
   will-change: transform;
   contain: strict;
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
   z-index: 4;
+  padding: calc(var(--trace-width) * var(--overview-scale, 1));
+  border-radius: inherit;
   pointer-events: none;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.canvas-node > .activity-trace > rect {
-  x: calc(var(--trace-width) / 2);
-  y: calc(var(--trace-width) / 2);
-  width: calc(100% - var(--trace-width));
-  height: calc(100% - var(--trace-width));
-  rx: calc(var(--r-obj) * var(--ov, 1) - var(--trace-width) / 2);
-  ry: calc(var(--r-obj) * var(--ov, 1) - var(--trace-width) / 2);
-  fill: none;
-  stroke: var(--working);
-  stroke-width: var(--trace-width);
-  stroke-linecap: butt;
-  pointer-events: none;
-  stroke-dasharray: var(--L) calc(100px - var(--L));
-  stroke-dashoffset: var(--L);
+.canvas-node > .activity-trace[data-state="pulse-working"] {
+  background: conic-gradient(from var(--trace-angle), transparent 0 68%, color-mix(in srgb, var(--ink) 25%, transparent) 86%, color-mix(in srgb, var(--ink) 80%, transparent) 97%, transparent 100%);
+  animation: trace-orbit 3200ms steps(96) infinite;
+  animation-delay: var(--life-lag, 0ms);
 }
-/* Important, scoped animation shorthands preserve the timeline under the
-   studio-wide concentration reset. The separate play-state pauses it. */
-.canvas-node > .activity-trace[data-state="pulse-working"] > rect {
-  animation: trace-orbit var(--trace-duration) steps(134) infinite !important;
+.canvas-node > .activity-trace[data-state="pulse-success"] {
+  background: var(--success); opacity: 0;
+  animation: trace-flash 900ms var(--ds-ease) 1;
 }
-.canvas-node > .activity-trace[data-state="pulse-working"] > .activity-trace__head {
-  stroke: var(--working-head);
-  stroke-linecap: round;
-}
-.studio-concentration .canvas-node > .activity-trace[data-state] > rect,
-.canvas-node > .activity-trace[data-state]:is([data-hidden="true"], [data-visible="false"]) > rect {
-  animation-play-state: paused !important;
-}
-@keyframes trace-orbit { from { stroke-dashoffset: var(--L); } to { stroke-dashoffset: calc(var(--L) - 100px); } }
+/* Fuera de pantalla, con la ventana oculta, por debajo del 45 % de zoom o en Concentración no se pinta. */
+.canvas-node > .activity-trace:is([data-hidden="true"], [data-visible="false"]),
+.canvas-node:is([data-lod="far"], [data-lod="dot"]) > .activity-trace,
+.studio-concentration .canvas-node > .activity-trace { display: none; }
+@keyframes trace-orbit { to { --trace-angle: 360deg; } }
+@keyframes trace-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-node > .activity-trace[data-state] > rect { animation: none !important; }
+  .canvas-node > .activity-trace { display: none; animation: none; }
 }

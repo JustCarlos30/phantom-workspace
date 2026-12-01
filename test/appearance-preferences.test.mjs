@@ -36,6 +36,8 @@ test('appearance v4 retires purple defaults while preserving independent prefere
     }
   }
   for (const [accent] of ACCENTS) assert.equal(normalizeAppearance({ v: 4, accent }).accent, accent);
+  assert.equal(ACCENTS.find(([key]) => key === 'lima')?.[2], '#c6f135');
+  assert.equal(normalizeAppearance({ v: 4, accent: 'lima' }).accent, 'lima');
   assert.equal(defaults.background, 'plain');
   assert.equal(defaults.accent, 'ivory');
   assert.equal(normalizeAppearance().gengar, false);

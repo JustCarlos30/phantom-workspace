@@ -130,12 +130,56 @@ test('TerminalPanel no renderiza AgentState en la barra y fusiona el contexto', 
   const bar = panel.match(/<div className="pt-bar">[\s\S]*?<div className="pt-bar-tools">/)?.[0];
   assert.ok(bar, 'fila única');
   assert.match(bar, /className="pt-context"/);
-  assert.match(panel, /status !== 'running' && <span className="pt-session"/);
+  // El estado vive solo en la cabecera: la barra no repite «Conectando…» ni «Sin sesión activa».
+  assert.doesNotMatch(panel, /className="pt-session"|sessionLabel\(/);
+  const tools = panel.match(/<div className="pt-bar-tools">[\s\S]*?\n      <\/div>/)?.[0];
+  assert.ok(tools, 'herramientas de la barra');
+  assert.match(tools, /className="pt-size"[^>]*>\{grid\.cols\} × \{grid\.rows\}</, 'tamaño «96 × 24» del proceso');
+  for (const label of ['Dictar en esta terminal', 'Reducir texto de la terminal', 'Ampliar texto de la terminal', 'Terminar proceso']) assert.ok(tools.includes(`aria-label="${label}"`), label);
+  assert.match(terminalCss, /\.pt-bar \{[^}]*height: 40px;[^}]*background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) left top \/ 100% 1px no-repeat;/);
+  assert.match(terminalCss, /\.pt-bar-tools button \{[^}]*min-width: 28px; height: 28px;[^}]*border-radius: var\(--r-ctl\); background: transparent;/);
+  assert.match(terminalCss, /\.pt-size \{[^}]*font: var\(--t-code\)/);
+});
+
+test('el pie de la tarjeta no repite el estado: dónde, archivos, dictar, Intro y Abrir en 40 px', () => {
+  const foot = card.match(/<footer className="pt-card-footer">[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(foot);
+  assert.doesNotMatch(foot, /sessionLabel\(|status-dot|pt-card-session/);
+  for (const piece of ['className="pt-card-location"', '<TouchedFiles', 'aria-label="Dictar en esta sesión"', '<kbd className="pt-card-kbd"', 'Nueva sesión', 'title="Abrir terminal · doble clic"']) assert.ok(foot.includes(piece), piece);
+  assert.doesNotMatch(foot, /Confiar en este proyecto/, 'confiar se contesta en el bloque de lo que la sesión te pide');
+  assert.match(terminalCss, /\.pt-card-footer \{[^}]*height: 40px;[^}]*background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) left top \/ 100% 1px no-repeat;/);
+  assert.match(terminalCss, /\.pt-card-kbd \{[^}]*box-shadow: inset 0 0 0 1px var\(--hairline\)/);
+});
+
+test('lo que la sesión te pide se contesta desde la tarjeta con acciones reales', () => {
+  assert.match(card, /<Need title=\{`Claude Code pide confiar en \$\{project\}`\}[\s\S]*?onClick=\{trust\}[\s\S]*?aria-label=\{`Confiar en el proyecto \$\{project\}`\}>Confiar en este proyecto<\/button>/);
+  assert.match(card, /api\('terminal\.trust', \{ sessionId \}\)/);
+  assert.match(card, /\['awaiting_approval', 'awaiting_input'\]\.includes\(tail\?\.screenState\)/);
+  assert.match(card, />Abrir para responder<\/button>/);
+  assert.match(card, /onClick=\{review\}>Revisar cambios<\/button>/);
+  assert.match(card, /changes \? changes\.open\(node\.id\)/);
+  assert.match(card, /<RunProgress run=\{agent\.run\}[^>]*onOpen=/);
+  assert.match(card, /blocker\.commands\.map\(command => <div key=\{command\} className="pt-run-command"><code>\{command\}<\/code><CopyButton/);
+  assert.match(card, /action: 'amend'/);
+  assert.match(terminalCss, /\.pt-need, \.pt-run \{[^}]*padding: var\(--s-3\); background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) left top \/ 100% 1px no-repeat;/);
+  assert.match(terminalCss, /\.pt-need > strong, \.pt-run-blocker > strong \{[^}]*font: var\(--t-headline\)/);
+  assert.match(terminalCss, /\.pt-need-line \{[^}]*background: var\(--well-terminal\);[^}]*font: var\(--t-code\);[^}]*white-space: nowrap;/);
+  assert.match(terminalCss, /\.pt-card-action, \.pt-card-icon \{[^}]*height: 28px;/);
+});
+
+test('el pozo: líneas en --muted, la actual en --ink, esqueleto al crear y captura atenuada sin sesión', () => {
+  assert.match(terminalCss, /\.pt-card-screen pre \{[^}]*font: var\(--t-code\); color: var\(--muted\)/);
+  assert.match(terminalCss, /\.pt-card-line\.is-current \{ color: var\(--ink\); \}/);
+  assert.match(terminalCss, /\.pt-card:is\(\[data-session="lost"\], \[data-session="exited"\]\) \.pt-card-screen pre \{ opacity: \.55; \}/);
+  assert.match(card, /index === currentLine && working && <i className="pt-card-caret"/);
+  assert.match(card, /const working = state === 'working' && status === 'running';/);
+  assert.match(card, /className="pt-card-skel"[\s\S]*?Preparando una copia del proyecto para esta sesión…/);
+  assert.doesNotMatch(terminalCss, /\.pt-card-line\.is-current::before/);
 });
 
 test('status-dot running/connecting sin --success ni --warning', () => {
   for (const state of ['running', 'connecting']) {
-    const rule = terminalCss.match(new RegExp(`\\.pt-focus \\.status-dot\\.${state}[^{]*\\{([^}]*)\\}`))?.[1];
+    const rule = terminalCss.match(new RegExp(`\\.pt-card \\.status-dot\\.${state}[^{]*\\{([^}]*)\\}`))?.[1];
     assert.ok(rule, state);
     assert.doesNotMatch(rule, /--success|--warning/);
   }

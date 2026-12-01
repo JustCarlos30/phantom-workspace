@@ -168,3 +168,14 @@ export function projectStatus(project, sessions = null) {
   const label = attention ? `${attention} ${attention === 1 ? 'necesita' : 'necesitan'} tu atención` : working ? `${working} trabajando` : terminals.length ? 'En reposo' : 'Sin sesiones';
   return { state, label, needs: attention, working, sessions: terminals.length };
 }
+
+// Rail grouped by project: the open one first with its live rows, then every
+// other project with the sessions its saved nodes declare.
+export function groupProjectRows(projects = [], active = null, { nodes = [], sessions = {}, now = Date.now() } = {}) {
+  const current = active ? projects.find(project => project.id === active.id) || active : null;
+  const open = current ? [{ project: current, active: true, rows: buildSessionRows(nodes, sessions, now).rows, needs: projectStatus({ ...current, nodes }, sessions).needs }] : [];
+  const others = projects.filter(project => project !== current && (!current || project.id !== current.id)).map(project => ({
+    project, active: false, rows: buildSessionRows(project.nodes || [], {}, now).rows, needs: projectStatus(project, {}).needs,
+  }));
+  return [...open, ...others];
+}

@@ -62,8 +62,9 @@
    text never leaves the square. */
 .project-initials {
   display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; overflow: hidden; border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--project-accent, var(--surface-3)) 22%, var(--surface-3)); color: var(--ink); font: 600 10px/1 var(--sans); letter-spacing: .02em; white-space: nowrap;
+  background: var(--project-accent, var(--surface-3)); color: #0a0a0a; font: 600 10px/1 var(--sans); letter-spacing: .02em; white-space: nowrap;
 }
+.project-initials:not([style]) { color: var(--ink); }
 .project-initials[data-size="sm"] { width: 20px; height: 20px; margin-inline: 2px; border-radius: calc(var(--r-ctl) - 1px); font: 600 11px/1 var(--sans); letter-spacing: 0; }
 .project-switcher-label { min-width: 0; flex: 1 1 auto; }
 .space-switcher-trigger .project-switcher-label { flex: 0 1 auto; }
@@ -118,7 +119,7 @@
 .context-search svg { flex-shrink: 0; opacity: .72; }
 .context-search input { min-width: 0; width: 100%; padding: var(--s-1) 0; border: 0; background: transparent; color: var(--ink); font: var(--t-support); }
 .context-search input:focus { outline: none; }
-.context-search:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.context-search:focus-within { outline: 2px solid var(--focus-ink); outline-offset: -2px; }
 .context-menu-panel :is(.project-list, .space-list) { display: flex; flex-direction: column; gap: var(--s-1); flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; padding: 0; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .context-empty { margin: 0; padding: var(--s-2) var(--row-pad); color: var(--muted); font: var(--t-support); }
 
@@ -140,7 +141,7 @@
 /* As in every menu, the current value is a lit veil, not a light key. */
 .project-rail :is(.project-item.active, .space-row.active) { background: var(--fill-2); color: var(--ink); box-shadow: var(--shadow-rim); }
 .project-rail .space-row.active .space-select i { background: var(--accent); }
-.project-rail :is(.space-rename, .space-remove) { display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; margin: 0 var(--circle-inset) 0 0; border-radius: 50%; color: inherit; opacity: 0; }
+.project-rail :is(.space-rename, .space-remove) { display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; margin: 0 var(--circle-inset) 0 0; border-radius: var(--r-ctl); color: inherit; opacity: 0; }
 .project-rail .space-row:is(:hover, :focus-within) :is(.space-rename, .space-remove) { opacity: .72; }
 .project-rail :is(.space-rename, .space-remove):is(:hover, :focus-visible) { opacity: 1; background: var(--fill-3); }
 .project-rail .space-input { min-width: 0; width: 100%; }
@@ -165,7 +166,7 @@
 .project-rail :is(.rail-attention, .rail-map-action, .rail-panel-row) > svg,
 .project-rail .rail-panel-row > button:first-child > svg { flex-shrink: 0; color: inherit; }
 .project-rail :is(.rail-attention, .rail-map-action) :is(kbd, b, svg:last-child:not(:first-child)) { margin-left: auto; }
-.project-rail kbd { height: 20px; padding: 0 7px; border-radius: var(--r-pill); background: var(--fill-2); color: inherit; font: var(--t-micro); opacity: .72; }
+.project-rail kbd { height: 20px; padding: 0 7px; border-radius: var(--r-mark); background: var(--fill-2); color: inherit; font: var(--t-micro); opacity: .72; }
 .rail-attention { margin-bottom: var(--s-1); font-weight: 400; }
 .rail-map-action { font-weight: 400; }
 .rail-attention > span { flex: 1; min-width: 0; }
@@ -178,6 +179,8 @@
 /* Selection and attention retain independent, readable signals. */
 .rail-panel-row, .rail-panel-row > button:not(:focus-visible) { outline: 0; }
 .project-rail .rail-panel-row.selected { background-color: var(--row-selected); color: var(--ink); }
+/* The selected row also carries a 2px accent bar on its left edge, 4px from top and bottom. */
+.project-rail .rail-panels .rail-panel-row.selected::before { content: ""; position: absolute; inset-block: 4px; left: 0; width: 2px; border-radius: var(--r-pill); background: var(--accent); pointer-events: none; }
 @media (hover: hover) { .project-rail .rail-panel-row.selected:hover { background-color: var(--row-selected-hover); } }
 .project-rail .rail-panel-row.selected:has(> button:active:not(:disabled)) { background-color: var(--row-selected-press); }
 .project-rail .rail-attention[aria-expanded=true] { background-color: var(--row-selected); color: var(--ink); box-shadow: none; }
@@ -202,6 +205,13 @@
 .rail-panel-scroll::-webkit-scrollbar-track { background: transparent; }
 .rail-panel-scroll::-webkit-scrollbar-thumb { border-radius: var(--r-pill); background: transparent; }
 .rail-panel-scroll:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: var(--surface-3); }
+/* Hidden content fades out over 16px, only on the side where it is hidden. */
+.rail-panel-scroll[data-fade-top] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px); mask-image: linear-gradient(to bottom, transparent, #000 16px); }
+.rail-panel-scroll[data-fade-bottom] { -webkit-mask-image: linear-gradient(to top, transparent, #000 16px); mask-image: linear-gradient(to top, transparent, #000 16px); }
+.rail-panel-scroll[data-fade-top][data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}
 .rail-panel-group { --empty-inset: var(--row-pad); }
 /* Groups are separated by space alone: no rules between them. */
 .rail-panel-group + .rail-panel-group { margin-top: var(--ds-space-5); }
@@ -232,6 +242,32 @@
 }
 .project-rail :is(.rail-group-label > button, .rail-more):active:not(:disabled) { background-color: var(--row-press); }
 .project-rail .rail-empty { padding: 4px var(--row-pad) 8px; color: var(--muted); font: var(--t-support); opacity: .72; }
+
+/* «Estado | Proyecto»: the shared segmented recipe at 28px, 24px options in micro type. */
+.project-rail .rail-heading .rail-seg { --seg-height: 28px; flex: none; }
+.project-rail .rail-heading .rail-seg > button[role="radio"] { min-width: 0; padding: 0 var(--ds-space-2); border-radius: var(--r-mark); font: var(--t-micro); }
+
+/* By project: a 40px head per project, its rows one column in on a hairline guide. */
+.project-rail .rail-project + .rail-project { margin-top: var(--ds-space-1); }
+.project-rail .rail-project[data-open] + .rail-project { margin-top: var(--ds-space-4); }
+.project-rail .rail-project-label { margin: 0; padding: 0; font: inherit; }
+.project-rail .rail-project-head {
+  display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: 40px; padding: 0 var(--ds-space-2);
+  border-radius: var(--r-ctl); background: none; color: var(--ink); font: var(--t-control); text-align: left;
+  transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease);
+}
+.project-rail .rail-project-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-rail .rail-project-head[data-quiet] .rail-project-name { color: var(--muted); }
+.project-rail .rail-project-needs { display: inline-flex; flex: none; align-items: center; gap: var(--ds-space-1); color: var(--muted); font: var(--t-micro); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.project-rail .rail-project-needs-dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--attention); }
+.project-rail .rail-project-head > svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); transition: transform var(--ds-dur-2) var(--ds-ease); }
+.project-rail .rail-project-head[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+@media (hover: hover) { .project-rail .rail-project-head:hover { background-color: var(--row-hover); } }
+.project-rail .rail-project-head:active:not(:disabled) { background-color: var(--row-press); }
+.project-rail .rail-project-list { position: relative; padding-left: calc(var(--rail-icon) + var(--ds-space-3)); }
+.project-rail .rail-project-list::before { content: ""; position: absolute; inset-block: 0; left: calc(var(--ds-space-2) + var(--rail-icon) / 2); width: 1px; background: var(--hairline); pointer-events: none; }
+.project-rail .rail-project-list .rail-more { padding-left: var(--ds-space-2); }
+.project-rail .rail-project-empty { margin: 0; padding: var(--ds-space-1) var(--ds-space-2); color: var(--ink-3); font: var(--t-support); }
 
 /* Rows: 36px, one line; a session that needs you takes a second line (56px). */
 .project-rail .rail-panels .rail-panel-row {
@@ -305,7 +341,7 @@
    (named by tooltip and for assistive tech) instead of four more list rows.
    The list above keeps the height for sessions. */
 .project-rail .rail-bottom { display: flex; flex-flow: row wrap; align-items: center; gap: var(--rail-gap); flex-shrink: 0; margin-top: auto; padding: 0; border: 0; }
-.project-rail .rail-bottom > button { position: relative; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--fill-2); box-shadow: var(--shadow-rim); color: var(--ink); }
+.project-rail .rail-bottom > button { position: relative; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--r-ctl); background: var(--fill-2); box-shadow: var(--shadow-rim); color: var(--ink); }
 .project-rail .rail-bottom > button:hover:not(:disabled) { background: var(--fill-3); }
 .project-rail .rail-bottom > button:disabled { opacity: .45; }
 .project-rail .rail-bottom > button > svg { width: 20px; height: 20px; }
@@ -352,7 +388,7 @@
   .project-rail { overflow-y: auto; }
 }
 
-.project-rail :is(.space-rename, .space-remove) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: 50%; }
+.project-rail :is(.space-rename, .space-remove) { width: var(--target); height: var(--target); min-width: var(--target); flex-shrink: 0; padding: calc((var(--target) - var(--control-size)) / 2); background-clip: content-box; border-radius: var(--r-ctl); }
 .project-rail .rail-heading { min-height: var(--target); }
 .project-rail :is(.space-select, .open-folder) { min-height: var(--target); height: auto; }
 .project-rail .project-item { min-height: 36px; }

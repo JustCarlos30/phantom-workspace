@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { PhantomFace } from './Glyphs.jsx';
+import React, { useEffect, useRef, useState } from 'react';
+import TitiGhost from './TitiGhost.jsx';
 import '../identity.css';
 
 export function useSpriteMotion(ref, enabled = true) {
@@ -26,7 +26,28 @@ export function useSpriteMotion(ref, enabled = true) {
   return enabled && moving;
 }
 
-/** Decorative identity; the surrounding EmptyState always supplies the text. */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** Decorative identity; the surrounding EmptyState always supplies the text.
+    72px rig (88px box with its 1u of air) that follows the pointer with its
+    eyes; 3 s after the pointer stops it goes back to rest and stops drawing. */
 export default function TitiMascot() {
-  return <PhantomFace className="titi-mascot" data-identity="hero" size={88} />;
+  const ref = useRef(null);
+  const [gaze, setGaze] = useState(null);
+  useEffect(() => {
+    let timer = 0;
+    const follow = event => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      const dx = event.clientX - (r.left + r.width / 2), dy = event.clientY - (r.top + r.height / 2);
+      setGaze([clamp(dx / 240, -.5, .5), clamp(dy / 240, -.35, .35)]);
+      clearTimeout(timer);
+      timer = setTimeout(() => setGaze(null), 3000);
+    };
+    const leave = () => { clearTimeout(timer); setGaze(null); };
+    document.addEventListener('pointermove', follow);
+    document.documentElement.addEventListener('pointerleave', leave);
+    return () => { clearTimeout(timer); document.removeEventListener('pointermove', follow); document.documentElement.removeEventListener('pointerleave', leave); };
+  }, []);
+  return <TitiGhost ref={ref} state="esperando" gaze={gaze} size={72} className="phantom-face titi-ghost titi-mascot" data-identity="hero" />;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { terminalJourney } from './terminal-journey.mjs';
+import { sessionGlance, terminalJourney } from './terminal-journey.mjs';
 import { TONES, stepVerb } from './session-state.mjs';
 
 const T0 = Date.parse('2026-11-27T12:00:00Z');
@@ -111,6 +111,18 @@ test('las fases llevan su dato cuando son la actual', () => {
   assert.equal(children.phases.find(p => p.kind === 'children').detail, '1 de 3');
   const checks = terminalJourney({ node: node({ run: { ...base, phase: 'checks' } }), now: T0 });
   assert.equal(checks.phases.find(p => p.kind === 'checks').detail, '');
+});
+
+test('«Ahora» de lejos: paso en curso solo si trabaja o te necesita, y cifras de subagentes y encargos', () => {
+  const live = terminalJourney({ node: node(), messages: [turn([{ type: 'tool', id: 't', name: 'Edit', detail: 'src/a.css', status: 'running' }])], running: true, now: T0 });
+  const glance = sessionGlance(live);
+  assert.deepEqual(glance.steps.map(step => [step.verb, step.target, step.s]), [[stepVerb('edit', 'running'), 'src/a.css', 'running']]);
+  assert.equal(sessionGlance(terminalJourney({ node: node(), messages: [turn([{ type: 'tool', id: 't', name: 'Edit', detail: 'x', status: 'done' }], 'done')], now: T0 })).steps.length, 0);
+  const run = { ...base, phase: 'children', children: { done: 0, total: 2, items: [{ key: 'a', status: 'running' }, { key: 'b', status: 'done' }] } };
+  const coordinated = sessionGlance(terminalJourney({ node: node({ run }), now: T0 }));
+  assert.deepEqual([coordinated.runs, coordinated.subagents], [2, 0]);
+  assert.ok(coordinated.steps.some(step => step.verb === 'Delegando a'));
+  assert.deepEqual(sessionGlance(undefined), { steps: [], subagents: 0, runs: 0 });
 });
 
 test('delegaciones usan el vocabulario de childState sin perder información', () => {

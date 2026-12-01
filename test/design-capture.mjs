@@ -128,8 +128,8 @@ const shot = async scene => {
       const probe = document.createElement('div'); el.append(probe);
       probe.style.position = 'absolute';
       probe.style.backgroundImage = el.matches('.canvas-node.selected')
-        ? 'linear-gradient(var(--selected-edge-top), var(--selected-edge-bottom))'
-        : 'linear-gradient(var(--object-edge-top), var(--object-edge-bottom))';
+        ? 'linear-gradient(var(--focus-ink), var(--focus-ink))'
+        : 'linear-gradient(var(--hairline), var(--hairline))';
       if (el.matches('.canvas-node[data-panel-state="attention"]')) probe.style.background = 'var(--attention-ring)';
       probe.style.mask = 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)';
       probe.style.maskComposite = 'exclude';
@@ -286,27 +286,18 @@ try {
       if (selected) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
       button.setAttribute('aria-label', `Estado sintético: ${title}`);
-      const heading = copy.querySelector('.rail-panel-label > span');
+      // The v3 row (SidebarPanels.jsx): label, then a flag + reason when it needs you or a meta («plan · tiempo») otherwise.
+      const heading = copy.querySelector('.rail-panel-label');
       heading.textContent = `Sintético: ${title}`;
       heading.title = heading.textContent;
-      const meta = copy.querySelector('.rail-session-meta');
-      const statusLabel = meta.querySelector('.rail-session-status');
-      if (!statusLabel) throw new Error('Missing current rail-session-status markup');
-      statusLabel.textContent = status;
-      const details = meta.querySelector('.rail-session-details');
-      if (details) details.textContent = ' · Terminal · fixture de metadatos largos';
-      else {
-        meta.querySelector('.rail-session-type').textContent = 'Terminal';
-        meta.querySelector('.rail-session-time')?.remove();
-        const time = document.createElement('span');
-        time.className = 'rail-session-time'; time.textContent = 'hace 2 min'; meta.append(time);
-        meta.id = `fixture-${title.replaceAll(' ', '-')}`;
-        button.setAttribute('aria-describedby', meta.id);
-        meta.title = `Terminal · ${status} · hace 2 min`;
-      }
-      const dot = copy.querySelector('.rail-session-dot');
-      if (dot) dot.className = `rail-session-dot ${tone}`;
-      else inner.dataset.state = needs ? 'attention' : tone === 'working' ? 'working' : 'rest';
+      for (const stale of button.querySelectorAll('.rail-session-flag, .rail-session-meta, .rail-session-reason')) stale.remove();
+      const sr = button.querySelector('.rail-sr');
+      const add = (className, text) => { const span = document.createElement('span'); span.className = className; span.setAttribute('aria-hidden', 'true'); if (text) span.textContent = text; sr.before(span); };
+      if (needs) { add('rail-session-flag'); add('rail-session-reason', status); } else add('rail-session-meta', 'hace 2 min');
+      sr.id = `fixture-${title.replaceAll(' ', '-')}`;
+      sr.textContent = `Terminal · ${status} · hace 2 min`;
+      button.setAttribute('aria-describedby', sr.id);
+      inner.dataset.state = needs ? 'attention' : tone === 'working' ? 'working' : 'rest';
       copy.querySelector('.rail-session-resources')?.remove();
       row.parentNode.append(copy);
     };
@@ -315,15 +306,18 @@ try {
     variant('Permiso seleccionado', 'Pide permiso', 'warning', true, true);
     variant('Pregunta', 'Te hizo una pregunta', 'warning', true);
     const attention = document.querySelector('.rail-attention');
-    attention.classList.add('needs-you');
-    attention.querySelector('span').textContent = 'Te necesitan';
-    const count = attention.querySelector('b');
-    if (count) count.textContent = '2';
-    else attention.insertAdjacentHTML('beforeend', '<b>2</b>');
-    attention.title = 'Estado sintético: dos permisos pendientes';
+    if (attention) {
+      attention.classList.add('needs-you');
+      attention.querySelector('span').textContent = 'Te necesitan';
+      const count = attention.querySelector('b');
+      if (count) count.textContent = '2';
+      else attention.insertAdjacentHTML('beforeend', '<b>2</b>');
+      attention.title = 'Estado sintético: dos permisos pendientes';
+    }
     const notch = document.querySelector('.activity-notch');
     notch.classList.add('needs-you');
-    notch.querySelector('strong').textContent = 'Sintético: 2 te necesitan';
+    const notchWord = notch.querySelector('strong');
+    if (notchWord) notchWord.textContent = 'Sintético: 2 te necesitan';
     // The bell only exists when the rail is collapsed or narrow.
     document.querySelector('.attention-button')?.insertAdjacentHTML('beforeend', '<i></i>');
   });
@@ -350,8 +344,8 @@ try {
         const rs = getComputedStyle(rail), ds = getComputedStyle(dock), coarse = matchMedia('(pointer: coarse)').matches;
         const rows = [...rail.querySelectorAll('.rail-session-row')].map(row => {
           const badge = row.querySelector('.rail-agent-mark'), glyph = badge.querySelector('svg');
-          const status = row.querySelector('.rail-session-status'), label = row.querySelector('.rail-panel-label');
-          const bs = getComputedStyle(badge), title = label.firstElementChild;
+          const status = row.querySelector('.rail-session-reason, .rail-session-meta') || row.querySelector('.rail-panel-label'), label = row.querySelector('.rail-panel-label');
+          const bs = getComputedStyle(badge), title = label.firstElementChild || label;
           return { bounds: rect(row), badge: rect(badge), glyph: rect(glyph), ink: bs.color, fill: bs.backgroundColor, image: bs.backgroundImage, shadow: bs.boxShadow, radius: bs.borderRadius, stroke: getComputedStyle(glyph).strokeWidth, state: row.dataset.state,
             titleLines: getComputedStyle(title).whiteSpace, clipped: status.scrollWidth > status.clientWidth || rect(status).right > rect(label).right + 1,
             jump: rect(row.firstElementChild), focus: rect(row.querySelector('.rail-panel-focus')) };
@@ -665,7 +659,12 @@ try {
       if (style.borderTopColor !== 'rgba(0, 0, 0, 0)') throw new Error('Attention well must have no coloured edge');
     }
     const action = getComputedStyle(fixture.querySelector('.pt-card-action'));
-    if (action.backgroundColor !== 'rgb(236, 230, 216)' || action.color !== 'rgb(20, 20, 20)') throw new Error('Attention action must be ivory/dark');
+    const primary = document.createElement('i');
+    primary.style.cssText = 'background: var(--primary); color: var(--primary-ink)';
+    fixture.append(primary);
+    const expectedPrimary = getComputedStyle(primary);
+    if (action.backgroundColor !== expectedPrimary.backgroundColor || action.color !== expectedPrimary.color) throw new Error('Attention action must use --primary and --primary-ink');
+    primary.remove();
     const toggle = fixture.querySelector('.inc-switch');
     if (getComputedStyle(toggle).backgroundColor !== 'rgb(236, 230, 216)' || getComputedStyle(toggle.querySelector('i')).backgroundColor !== 'rgb(20, 20, 20)') throw new Error('Incorporation switch must be ivory/dark');
   });
@@ -866,17 +865,14 @@ try {
             return el.scrollWidth <= el.clientWidth && r.left >= bounds.left - .001 && r.right <= bounds.right + .001 && r.bottom <= bounds.bottom + .001;
           }), true, 'Composer controls stay contained');
           if (await panel.locator('.pc-message.is-user').count()) {
-            const quote = await panel.locator('.pc-message.is-user').evaluate(el => {
-              const bar = el.getBoundingClientRect(), text = el.querySelector('.md').getBoundingClientRect(), next = el.nextElementSibling.getBoundingClientRect();
+            const quote = await panel.locator('.pc-message.is-user').first().evaluate(el => {
+              const bubble = el.getBoundingClientRect(), column = (el.closest('.pc-column') || el.parentElement).getBoundingClientRect();
               const style = getComputedStyle(el);
-              return { height: bar.height, textHeight: text.height, textTop: text.top - bar.top, nextTurnGap: next.top - bar.bottom, width: parseFloat(style.borderLeftWidth), token: style.getPropertyValue('--quote-width').trim(), pixelRatio: devicePixelRatio };
+              return { width: bubble.width, columnWidth: column.width, rightGap: column.right - bubble.right, borderLeft: parseFloat(style.borderLeftWidth), alignSelf: style.alignSelf };
             });
-            assert.ok(quote.textHeight > 0, `${name}${suffix}: quote has text`);
-            assert.ok(Math.abs(quote.height - quote.textHeight) <= .5, `${name}${suffix}: quote bar follows text height ${JSON.stringify(quote)}`);
-            assert.ok(Math.abs(quote.textTop) <= .5, `${name}${suffix}: quote bar starts with text`);
-            assert.ok(Math.abs(quote.nextTurnGap - 20) <= .5, `${name}${suffix}: next turn is 20px after quote ${JSON.stringify(quote)}`);
-            assert.equal(quote.token, '2px');
-            assert.ok(quote.width > 0 && Math.abs(quote.width - 2) < 1 / quote.pixelRatio, 'Quote bar retains 2 CSS px with device-pixel snapping');
+            assert.equal(quote.alignSelf, 'flex-end', `${name}${suffix}: user bubble aligns right`);
+            assert.ok(quote.width <= quote.columnWidth * .8 + .5, `${name}${suffix}: user bubble is at most 80% of the column ${JSON.stringify(quote)}`);
+            assert.equal(quote.borderLeft, 0, `${name}${suffix}: no quote bar`);
             observations.push({ scene: `${name}${suffix}`, quote });
           }
           if (name === 'session-dictating') {
@@ -941,9 +937,9 @@ try {
       assert.equal(await panel.locator('.voice-aura,.voice-waves').count(), 0);
       await scenes('session-dictating');
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      assert.deepEqual(await panel.locator('.voice-bars i').evaluateAll(elements => elements.map(el => [getComputedStyle(el).animationName, getComputedStyle(el).transitionDuration])), Array.from({ length: 6 }, () => ['none', '0s']));
+      assert.deepEqual(await panel.locator('.pc-input > .voice-level').evaluateAll(elements => elements.map(el => [getComputedStyle(el).animationName, getComputedStyle(el).transitionDuration])), [['none', '0s']]);
       await page.evaluate(() => window.sessionDesignAudio.gains.forEach(gain => { gain.gain.value = 0; }));
-      await page.waitForFunction(() => [...document.querySelectorAll('.voice-bars i')].every(el => parseFloat(getComputedStyle(el).height) <= 2.1));
+      await page.waitForFunction(() => [...document.querySelectorAll('.pc-input > .voice-level')].every(el => parseFloat(getComputedStyle(el).getPropertyValue('--voice-level')) <= .05));
       await shot('session-dictating-reduced');
       await input.press('Escape'); assert.equal(await input.inputValue(), 'Borrador previo.');
       assert.equal(await app.evaluate(() => globalThis.sessionDesignFixture.sent.length), 0);

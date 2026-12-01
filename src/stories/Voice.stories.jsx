@@ -48,14 +48,16 @@ const voiceHost = { overrides: {
 const startDictation = async canvasElement => {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: /^Dictar/ }));
-  const finish = await canvas.findByRole('button', { name: 'Terminar dictado', exact: true });
+  // The field dictates: the real level in a 28 × 3 px bar, and the send button itself finishes and sends.
+  await canvas.findByRole('status', { name: 'Dictando' });
+  const finish = await canvas.findByRole('button', { name: 'Terminar dictado y enviar', exact: true });
   await waitFor(() => expect(finish).toBeEnabled());
   return finish;
 };
 export const CompositorGrabando = { ...Compositor320, decorators: [SyntheticAudio], parameters: { host: voiceHost, docs: { description: { story: 'ChatCard/PhantomChat y recorder reales; MediaStream generado sin micrófono ni altavoz y ASR sintético. Ancho y superficie se eligen en Controls.' } } }, play: async ({ canvasElement }) => { await startDictation(canvasElement); } };
 export const CompositorTranscribiendo = { ...CompositorGrabando, parameters: { ...CompositorGrabando.parameters, host: { overrides: { ...voiceHost.overrides, 'voice.stream.finish': () => new Promise(() => {}) } } }, play: async ({ canvasElement }) => {
   await userEvent.click(await startDictation(canvasElement));
-  await within(canvasElement).findByText('Transcribiendo…');
+  await within(canvasElement).findByRole('status', { name: 'Transcribiendo…' });
 } };
 export const CompositorRevision = { ...CompositorGrabando, play: async ({ canvasElement }) => {
   await userEvent.click(await startDictation(canvasElement));

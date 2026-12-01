@@ -130,10 +130,13 @@ async function reviewContinuation(canvasElement, narrow = false) {
   const requests = canvas.getByLabelText('Solicitudes de continuidad');
   await expect(requests).toBeEmptyDOMElement();
   const actionName = 'Continuar en una terminal nueva';
-  if (narrow) {
-    await userEvent.click(canvas.getByRole('button', { name: /^Contexto:/ }));
-    await userEvent.click(within(canvas.getByRole('dialog', { name: 'Ventana de contexto' })).getByRole('button', { name: actionName }));
-  } else await userEvent.click(within(alert).getByRole('button', { name: actionName }));
+  // The notice is one line with «Ver opciones»; continuing in a terminal lives in the meter's panel it opens.
+  // Under 520 px the meter steps out of the row, so the notice is the way in at every width.
+  if (narrow) await expect(canvas.queryByRole('button', { name: /^Contexto:/ })).not.toBeInTheDocument();
+  else await expect(canvas.getByRole('button', { name: /^Contexto:/ })).toBeVisible();
+  await expect(within(alert).queryByRole('button', { name: actionName })).not.toBeInTheDocument();
+  await userEvent.click(within(alert).getByRole('button', { name: 'Ver opciones' }));
+  await userEvent.click(within(await canvas.findByRole('dialog', { name: 'Ventana de contexto' })).getByRole('button', { name: actionName }));
   const form = within(await canvas.findByRole('region', { name: 'Revisar continuidad en terminal' }));
   const summary = await form.findByRole('textbox', { name: 'Resumen para la terminal nueva' });
   await expect(summary).toHaveValue(draftSummary);

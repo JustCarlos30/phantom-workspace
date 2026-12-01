@@ -1,6 +1,6 @@
 ---
 name: Phantom Workspace
-description: Negro profundo, aro único, sesión por dentro y dictado en el campo; etapas 1–5 del sistema visual v2 y, del v3 en producción, fundamentos, Sidebar, botones y barras del lienzo.
+description: Negro profundo, aro único, sesión por dentro y dictado en el campo; etapas 1–5 del sistema visual v2 y el sistema v3 entero en producción: fundamentos, Sidebar (también por proyecto), botones, barras del lienzo, sesión (cabecera, hilo, terminal, compositor, niveles de zoom), lienzo (aspecto, gestos, vida y fondo vivo), color «Señal», Titi, avisos y resto de pantallas.
 colors:
   accent: "#ededed"
   accent-soft: "color-mix(in srgb, var(--accent) 17%, transparent)"
@@ -232,7 +232,7 @@ Mandato de Carlos del 2026-11-30: integrar en la app lo que el v3 tiene en Story
 - **Segmentado.** `.control-segmented` y `.st-seg` dejan la píldora: pista `--surface-2` de radio `--r-ctl` (32 px, padding 2) y opción marcada `--surface-3` con radio interior concéntrico `--r-mark`. En `chat.css` no cambia nada; en `phantom-chat.css` la pestaña marcada de `.pd-tabs` pasa de marfil a `--surface-3`; en `settings.css` solo `.st-seg`.
 - **Foco suave.** `--ds-edge-hover`, `--ds-edge-focus` y `--ds-focus-ring` en el `:root` de `src/canvas-ui.css` (valores de `design-system/v3/tokens.css`). Controles de las dos barras, filas del menú «Más», `.icon-button` y `.button` dibujan `box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring)`, sin sumar borde.
 - **Bordes por hoja** (`drawnEdges`): `activity.css` 2 → 1 (el notch deja `border: 1px solid var(--hairline)`); `canvas-ui.css` 7, `shell.css` 0, `studio.css` 5, `styles.css` 24, `references.css` 8, `settings.css` 2, `phantom-chat.css` 0, `hubs.css` 0 y `identity.css` 0 sin cambio.
-- **No es de esta entrega.** Titi «a la derecha de la barra» y el dock callado en reposo.
+- **No era de esta entrega** (ya publicado el 2026-12-01 en «Titi y avisos»): Titi «a la derecha de la barra» y el dock callado en reposo. La regla de **Posición** de arriba (umbrales de 1050 a 1666 px) y la «Con Titi, la cara de 16 px sustituye al punto» quedan derogadas por «lienzo: aspecto y gestos» (`--nav-width`) y «Titi y avisos».
 
 ### Sistema v3 en producción · sesión (2026-11-30)
 
@@ -247,6 +247,126 @@ Mandato de Carlos del 2026-11-30, entrega 1 de 4 de la sesión: cabecera, franja
 - **Se conserva** arrastrar desde la cabecera, doble clic para enfocar, renombrar en línea con su error, chip de misión, vigilar sesión, menú, cerrar (`[data-panel-close]`), glifo «Responde …», `data-panel-state`, clases `pulse-*` y el resumen que ChatCard y TerminalCard suben por `onPulse`/`onSummary`.
 - **Bordes por hoja** (`drawnEdges`): `canvas-ui.css` 7 → 6 y `styles.css` 24 → 23 (la cabecera deja `border-bottom: 1px solid transparent`); `shell.css`, `identity.css`, `panels.css` y `canvas-attention.css` sin bordes. Ninguna declaración `border` nueva.
 - **Retirado.** La marca cuadrada y la palabra teñida, el ajuste de 96 px del título y el truco de salto de línea del estado, el contenedor `terminal-header`, la placa de color del glifo seleccionado (`identity.css`, `panels.css`) y el acento del glifo seleccionado.
+
+### Sistema v3 en producción · hilo del chat (2026-12-01)
+
+Entrega 2 de la sesión. Especificación: `design-system/v3/session.css` y `src/stories/v3-session.jsx`; código: `src/chat.css`.
+
+- **Mensaje del usuario:** burbuja alineada a la derecha, `max-width: 80%`, `--surface-2`, `--r-group`, tinta `--muted`, `--t-body`; sin barra de cita (`--quote-width` y `--quote-inset` ya no se usan en `chat.css`; el orquestador conserva la suya). Se deroga «cita sin burbuja».
+- **Fila de 24 px** para pasos, subagentes, encargos, cierre de encargo y error de turno (`.pc-tool-row`): icono de 14 px en `--ink-3`, verbo (`.pc-tool-label`) en `--ink` 500, objeto en code sobre `--surface-2` (`--r-mark`, `.pc-tool-detail`) y dato en `--t-micro` tabular. En curso el icono pasa a `--ink` y late (`pc-live`) y el verbo brilla; pendiente o bloqueado, icono y dato en ámbar; fallido, en rojo; la frase queda sin color. Las clases `.pc-tool-*` las comparten otros paneles (`DelegateRow` de `phantom-chat`), que heredan la fila.
+- **Anidado:** lo que cuelga de una fila (22 px de sangría) lleva guía hairline; se retira la línea continua del grupo (`.pc-tools::before`).
+- **Lo que la sesión te pide:** bloque bajo hairline sobre el compositor; título `--t-headline`, comando en un pozo de una línea, detalle `--t-support`, acciones de 28 px (primario y secundarios, sin `--shadow-key`); opciones de 28 px con anillo inset.
+- **Cargando:** esqueleto de tres barras de 8 px (`.pc-skeleton`) y la frase de estado; el hilo se desvanece por arriba (`mask-image`, `--ds-space-4`).
+- **Glifo de Phantom:** 14 px en el hilo. Selección de texto: `--accent` con `--primary-ink`.
+- **Bordes:** `chat.css` 6 → 6 (el borde de la cita pasa a la guía de `.pc-delegate-now`).
+
+### Sistema v3 en producción · terminal (2026-12-01)
+
+Código: `src/terminal.css`, `src/terminal-journey.css`, `src/components/TerminalCard.jsx`.
+
+- **Tarjeta:** pozo `--well-terminal` en `--t-code`; líneas `--muted`, la actual `--ink`, alineadas abajo; cursor de bloque solo si trabaja (`tj-caret`, en `terminal-journey.css`); esqueleto de tres líneas al crear; captura atenuada al `.55` sin sesión o finalizada.
+- **Lo que la sesión te pide** (`.pt-need`): se contesta desde la tarjeta. Cuatro casos: confiar, pregunta en pantalla («Abrir para responder»), bloqueo de Phantom (`RunProgress`) y terminó («Revisar cambios» · «Abrir»). Hairline arriba, título `--t-headline`, línea en pozo de una línea (`.pt-need-line`), botones de 28 px (`.pt-card-action`: secundario `--surface-2` con anillo; `.is-primary` en `--primary`). «Terminó» no dice cuántos archivos: ese resumen sigue en la insignia del pie.
+- **Pie de 40 px:** dónde · archivos · dictar · Intro · Abrir (o «Nueva sesión»); el estado vive solo en la cabecera. Sin conexión o sin sesión, banda de 32 px. Se retiran la píldora de cambios de 30 px y el pie de 44 px.
+- **Delegados:** filas de paso de 24 px (`.tj-step`), anidado a 22 px con guía hairline de fondo.
+- **Terminal abierta:** barra de 40 px con dónde · `cols × rows` · dictar · tamaño del texto · terminar; fantasmas de 28 px.
+- **Bordes:** `terminal.css` 1 → 1; `terminal-journey.css` 0 → 0. Se conserva el motor xterm, la entrada del PTY y `data-session`.
+
+### Sistema v3 en producción · compositor (2026-12-01)
+
+Código: `src/chat.css` (`.pc-composer`, `.pc-field`), `src/voice.css`.
+
+- **Caja** con hairline inset y `--r-group`, fondo transparente sobre el pozo; foco `--ds-edge-focus`. Relleno del compositor `0 --ds-space-2 --ds-space-2`. Campo de 20 px y **una sola fila de controles de 28 px**; se deroga la segunda fila de selectores y el divisor del compositor.
+- **Selectores** rectangulares de `--r-ctl`, sin caja hasta el hover; enviar o detener es un cuadrado de 28 px en `--primary` (`--primary-ink`).
+- **Medidor de contexto:** barra de 28 × 3 px y porcentaje, neutro a todo nivel; por debajo de 520 px de tarjeta sale de la fila y se abre desde «Ver opciones» (`.pc-selectors` cede con `flex: 0 10 auto` el nombre del modelo).
+- **Cola y aviso de contexto:** líneas de 32 px con hairline y `--r-group` sobre el compositor. El aviso es una frase con una sola acción: desde el 70 %, «Continuar en una terminal nueva» (desactivada si hay bloqueo) cuando recibe `terminalAction`; si no, «Ver opciones».
+- **Dictado:** el campo muestra el nivel real del micrófono (`.pc-input > .voice-level`, 28 × 3 px, `--voice-level`) y lo transcrito; el mismo botón de enviar termina y envía. Se deroga la píldora de 36 px con seis barras.
+
+### Sistema v3 en producción · lienzo: aspecto y gestos (2026-12-01)
+
+Código: `src/canvas-ui.css`, `src/hooks/canvas-snap.mjs`, `src/components/Canvas.jsx`.
+
+- **Fondo:** transparente sobre `--bg`, sin viñeta. Rejilla «escala»: finos al 18 % y mayores al 34 % de `--ink` (`--grid-dot`, `--grid-dot-major`; +16 % mientras se mueve o redimensiona, `data-gesture`); los finos se retiran por debajo del 60 % de zoom y los mayores por debajo del 35 % (`--grid-fade-*`). ASCII, píxeles e imagen personal se conservan.
+- **Panel:** aro enmascarado de 1 px en pantalla (`--overview-scale`): `--hairline`, `--ds-edge-hover` con el puntero y, seleccionado o arrastrado, 1,5 px en `--focus-ink` (blanco al 60 %). Sin sombra en reposo ni al seleccionar (se derogan `--shadow-float` y `--selected-edge-*` al seleccionar): solo flota el que se arrastra o tiene foco (`--shadow-workplane-lift`). El foco de teclado suma halo de 4 px al 24 %. Solo «Te necesita» tiñe el aro.
+- **Zona:** etiqueta de texto con punto de 6 px del color de la zona y recuento en `--ink-3`; mismo aro que un panel; tinte del 4 % (8 % al arrastrar).
+- **Marco de selección:** relleno al 6 % y borde de 1 px en `--focus-ink`, sin sombra.
+- **Marca de borde:** flecha ámbar y título de la sesión más cercana (trunca) más «+N»; 28 px, `--r-ctl`, hairline inset, sin sombra.
+- **Ocho asas:** las esquinas, cuadrados de 8 px con aro de 1,5 px en `--focus-ink`, se ven con un solo panel o zona seleccionado; los bordes solo cambian el cursor. `.resize-handle` es la esquina inferior derecha y conserva el teclado.
+- **Imán** (`canvas-snap.mjs`): 8 px (`SNAP`) con guías de 1 px en `--focus-ink` hacia bordes y centros a menos de 6 px de pantalla (`GUIDE`); Alt lo suelta; interruptor «Imán» en «Vista del canvas», recordado por usuario. Etiqueta de medida o posición en `--on` / `--on-ink` y `--t-code`, a tamaño de pantalla bajo el panel.
+- **Teclado:** Esc cancela el gesto; Alt + flechas mueve la selección 8 px, o 24 px con Mayús.
+- **Barras en una fila:** `Canvas.jsx` mide la navegación y publica su ancho natural (`--nav-width`); marca `data-nav-lift` solo si el lienzo libre mide menos de 900 px. El hueco del dock es ese ancho + 24 px (+ 44 px de Titi si está activo). Se retiran `--tools-column` y los cuatro cortes por ancho de ventana; esto sustituye la regla de posición de «barras del lienzo» (umbrales 1050/1334/1382/1666).
+
+### Sistema v3 en producción · color «Señal» (2026-12-01)
+
+- **Señal:** el color del proyecto va sólido y con tinta `#0a0a0a` (`--primary-ink`) en lo que actúa: marca de proyecto, botón primario y selección de texto. Se deroga `--primary-ink: #141414`. `::selection` usa `--accent` con `--primary-ink` en `chat.css` y `canvas-ui.css`; el de `tools.css` sigue al 32 %.
+- **Cambios:** `+`/`−` en `--success` y `--danger`; línea de diff al 9 % sobre `--well`; A en verde, D en rojo, M en gris.
+- **Código:** palabra clave azul, texto verde, número naranja, comentarios en `--ink-3`.
+- **Motores:** Claude conserva `#d97757` solo en su glifo.
+- **Acentos:** Lima · Phantom (`#c6f135`) disponible; Marfil sigue por defecto. `--identity-ink` sigue neutro.
+
+### Sistema v3 en producción · Titi y avisos (2026-12-01)
+
+Código: `src/components/TitiGhost.jsx`, `src/components/ActivityNotch.jsx`, `src/hooks/titi-voice.mjs`, `src/shell.css`, `src/notices.css`.
+
+- **Titi** vive fuera del dock (`.dock-titi`), a su derecha y sobre su línea de base (36 px, `left: calc(100% + 8px)`), sin descentrar el dock. Es `TitiGhost`; `PhantomFace` ya no está en `ActivityNotch`.
+- **El dock calla en reposo** (`.activity-strip[data-silent]`) con «Mostrar Titi»; mientras un agente trabaja dice el verbo y el destino del paso en curso en mono (`titiVoice`: Delegando, Leyendo, Buscando, Escribiendo, Pensando). Quien te necesita es el punto ámbar y la cuenta.
+- **Concentración esconde a Titi** (`data-hidden`: baja 4 px y se desvanece) en lugar de atenuarlo.
+- **Avisos** (`.app-notice`, `src/notices.css`, en `.toast-stack` de 340 px): caja `--surface`, `--r-obj`, hairline inset y `--shadow-chrome`; punto de estado de 6 px (ámbar con latido, verde, rojo; el color vive solo en el punto), nombre en `--t-headline`, «palabra · motivo» en `--muted`, «Ir» de 28 px y cerrar de 28 px. «Terminó» se va a los 6,5 s con una línea de tiempo de 1 px; «Te necesita» y «Falló» esperan. Firma de sonido por estado. `.toast` queda sin uso (se deroga el tono único); `.toast-stack` sigue. Bordes: `notices.css` 0.
+- **Pendiente:** icono de bandeja y notificaciones con la cara de Titi; en ventana estrecha Titi (44 px) puede montarse sobre la navegación.
+
+### Sistema v3 en producción · vida y fondo vivo (2026-12-01)
+
+Código: `src/components/ActivityTrace.jsx` y `src/activity-trace.css` (luz del borde), `src/canvas-motion.css` (cabecera, halo, llegada, minimapa), `src/hooks/canvas-halo.mjs` (geometría del halo, con pruebas), `src/components/canvas/CanvasNode.jsx`, `src/components/Canvas.jsx`, `src/components/Minimap.jsx`, `src/terminal-journey.css` y `src/chat.css` (paso en curso). Valores de las páginas: «Color: solo el punto» (lo que está en curso va en tinta, no en lima), «Trabajando: lima» solo en el punto y fondo «Vivo», sin matiz de proyecto. Deroga «No hay animación continua en la card» y la cometa de 5,6 s / 7 s (`--trace-duration`, `--working-head` y las longitudes 26…2,5 y 14…1,2 px desaparecen).
+
+- **Un gesto por estado; solo «trabajando» y «te necesita» tienen bucle.**
+  - **Trabajando:** una luz fina en tinta recorre el aro, una vuelta cada 3,2 s (`.activity-trace[data-state="pulse-working"]`: `conic-gradient` girado por `--trace-angle`, aro enmascarado de `--trace-width` en pantalla, capa propia con `will-change` y `contain: strict`, `steps(96)` ≈ 30 por segundo para no repintar a la frecuencia del monitor). La palabra de estado brilla de lado a lado cada 2,2 s y el verbo del paso en curso cada 2,8 s (`.tj-step[data-s="running"] > b`, `.pc-tool.is-running .pc-tool-label`), degradado `--muted → --ink → --muted` con `background-clip: text`. El cursor de la última línea parpadea a 1,1 s (`.pt-card-caret`) y la marca de la fase en curso late (`tj-pulse`). El punto sigue latiendo en lima (2 s).
+  - **Te necesita:** el aro ámbar respira (opacidad de `::before` a .45, 2,4 s; no con el panel seleccionado, arrastrado o en foco) y el punto emite un anillo de 1,5 px al mismo compás.
+  - **Lista / terminó:** un destello único del aro en `--success` (0,9 s; `ActivityTrace` con `pulse-success` se retira al acabar) y el punto salta una vez (escala 1,7, 420 ms). Después, quieto.
+  - **Cambio de estado:** la palabra y el motivo entran con un fundido de 2 px en 180 ms (`--ds-dur-2`); `TerminalActivityStatus` se vuelve a montar con cada estado.
+  - **Desfase:** cada panel trae su retraso propio (`--life-lag`, `haloLag(id)`: hasta −2,4 s, estable por panel); los pasos de un mismo hilo y la marca de la fase entran a destiempo (`nth-child`).
+- **Fondo vivo** (`.canvas-halo`, hermano del panel en el mundo, debajo de todo con `z-index: -1`): una rejilla propia en una caja alineada con la del mundo (`haloBox`: el panel más 4 pasos por lado, bordes en múltiplos del paso; `haloStep` = paso de la rejilla en el mundo, que solo cambia cuando la rejilla dobla su espaciado), con máscara que se desvanece en ese alcance. Puntos de 1,25 px en pantalla.
+  - Seleccionado: tinta clara al 60 %, fijo. Arrastrando: plena intensidad, va con el panel. Trabajando: `--working` al 55 %, late cada 2 s. Te necesita: ámbar al 30 % y una onda de puntos hacia fuera cada 2,4 s. Lista: dos ondas verdes y silencio. En reposo y con error: sin halo. Sin rejilla (`.studio-no-grid`), tampoco.
+- **Llegada de un aviso** de una sesión vigilada (te necesita, terminó, falló; `Canvas.jsx` envuelve el `notify` de `useSessionAlerts` y `ChatAlertWatcher`): un aro del color del estado sale del panel una vez (`.canvas-burst`, 720 ms), una onda de puntos de 12 pasos por lado, más amplia que el halo, sale una vez (`.canvas-shock`, 1,1 s) y el rectángulo del panel en el minimapa late una vez (`[data-pulse]`, escala 1,6, 640 ms).
+- **Límites.** Los fotogramas solo tocan opacidad, máscara, fondo y ángulo; el salto y el anillo del punto, el fundido de 2 px y el aro de llegada usan además `transform` o una sombra de anillo, como en Storybook. Nunca medidas (lo prueba `design-tokens.test.mjs`). Con «reducir movimiento» todo queda quieto: sin luz, palabra en tinta sólida, halo fijo, sin ondas, aros ni latido del minimapa. En Concentración `studio.css` detiene toda animación y además se retiran la luz, el aro y la onda de llegada; el halo queda fijo. Nada se pinta por debajo del 45 % de zoom (niveles lejos y muy lejos) ni en foco. Fuera de pantalla la luz se retira (IntersectionObserver + visibilidad del documento) y el halo queda oculto y en pausa (`visibility`, para seguir observándolo). Rendimiento: el halo se calcula al renderizar el panel memoizado y solo cambia con su geometría, su estado o el paso de la rejilla; mover la cámara no lo toca ni añade trabajo por fotograma en JavaScript.
+- **Pruebas:** `src/hooks/canvas-halo.test.mjs` (paso, caja alineada, onda más amplia, estados, desfase), `test/motion-contract.test.mjs` (solo trabajando y te necesita tienen bucle; movimiento reducido y Concentración lo apagan todo) y `test/design-tokens.test.mjs` (duraciones, luz en tinta, nada en lejos/muy lejos, ningún fotograma con medidas). Bordes: ninguna declaración nueva; `design-budget.json` sin cambios.
+- **Pendiente:** el cursor de la última línea del chat (en el hilo solo late la marca viva de `.pc-working`); al cargar la app, una sesión ya terminada destella una vez al verse por primera vez.
+
+### Sistema v3 en producción · niveles de zoom (2026-12-01)
+
+Código: `src/hooks/canvas-lod.mjs`, `src/canvas-attention.css`, `src/components/TerminalJourney.jsx`, `src/components/TerminalCard.jsx`, `src/components/ChatCard.jsx`, `src/components/Canvas.jsx`. Deroga los niveles de detalle anteriores (resumen sobre la tarjeta encogida, `.terminal-overview`, bajo 70 % «cromo secundario oculto» y bajo 45 % «tarjeta resumen» de las secciones antiguas): donde un párrafo posterior los describa, manda esta sección.
+
+- **Cuatro niveles** (`lodOf`): completo ≥ 70 %, medio 45–70 %, lejos 25–45 %, muy lejos < 25 % (`LOD_FULL .7`, `LOD_MID .45`, `LOD_FAR .25`, tope de cámara `LOD_MIN_ZOOM .15`).
+- **Reescalado.** Bajo el 70 % la cabecera, y en una sesión también el cuerpo, se componen a (ancho / k) × (alto / k) y se reescalan por k = 1 / zoom (`--lod-k`, entre 1 y 1/0,15; `lodScale`): textos, puntos y botones miden en pantalla lo mismo que a 100 %. `Canvas.jsx` publica `--lod-k` en el mundo y en cada `.canvas-node[data-lod]`; los paneles que no son sesión solo reescalan la cabecera.
+- **Medio:** cabecera sin acciones, motivo, chip de misión ni interruptor; bandas, franja de plan y «Ahora» (`SessionNow`: pasos en curso, lo último dicho en 3 líneas, subagentes, encargos y archivos tocados). Si te necesita, la petición con sus botones sustituye al texto.
+- **Lejos:** ficha `.pt-card.is-overview` (`data-lod="far"`) con glifo, nombre en 2 líneas (`--t-title`), punto y palabra, lo que pide o hace (`.ses-tile-what`), el primer paso y, al pie, las marcas del plan o las cifras con la acción principal.
+- **Muy lejos:** punto de 10 px (6 px en ámbar), palabra en `--t-micro`, nombre en `--t-headline` y las marcas del plan a todo el ancho (`.ses-mark`).
+- **Vista rápida** (`.ses-peek`): 320 px a tamaño real junto a la ficha (`left: calc(100% + 8px)`), con puntero o foco; nunca mientras se arrastra o se mueve el mapa. `--surface-2`, `--r-obj`, hairline como anillo (`--ds-edge-hover`), sin borde, con `--shadow-float`; cabecera con punto de 6 px, nombre y tiempo, estado y motivo, línea del plan, primer paso, todas las acciones y «Clic para ir · doble clic para abrir».
+- **Se conserva** el motor xterm (una terminal sin enfocar pinta la ficha y monta xterm al enfocarla), el doble clic para abrir, `data-session` y `data-agent`. Nada se anima por debajo del 45 % (ver «vida y fondo vivo»).
+- **Pruebas:** `src/hooks/canvas-lod.test.mjs`, `test/design-tokens.test.mjs`; `test/conversation-windows.mjs` mide la ficha y la vista rápida (Electron, sin ejecutar).
+
+### Sistema v3 en producción · Sidebar por proyecto (2026-12-01)
+
+Código: `src/components/SidebarPanels.jsx`, `src/hooks/sidebarModel.mjs` (`groupProjectRows`), `src/sidebar.css`.
+
+- La cabecera de sesiones lleva el segmentado Estado | Proyecto (`.rail-seg`; 28 px, opciones de 24 px, `--t-micro`, radio `--r-mark`). La elección se recuerda en `phantom.rail.grouping` (`status` por defecto).
+- En Proyecto, el abierto va primero y desplegado con sus filas vivas. Los demás van plegados con las sesiones que declaran sus nodos guardados, y pulsar una fila abre ese proyecto. El contador de «te necesitan» se suma por proyecto.
+- La fila seleccionada lleva una barra de acento de 2 px (`.rail-panel-row.selected::before`, `inset-block: 4px`, `--accent`). La lista se desvanece 16 px (`mask-image`) solo donde hay contenido oculto (`data-fade-top`, `data-fade-bottom`).
+- Los botones de icono del rail usan `--r-ctl` y sus teclas `--r-mark`.
+- Se conserva el eje de 24 px, la fila de 36/56 px y los grupos por estado de «Sidebar» y sus entregas; esto retira «sin barra de acento ni desvanecido» y «agrupar por proyecto no está en producción».
+
+### Sistema v3 en producción · resto de pantallas (2026-12-01)
+
+Código: `src/settings.css`, `src/plugins.css`, `src/empty-state.css`, `src/styles.css`, `src/canvas-ui.css`, `src/chat.css`, `src/components/PluginPrimitives.jsx`, ramas, Incorporaciones, Cards, Skills y Centro de mando. Deroga: botones y segmentados en píldora o círculo, campos de 38 px, frases enteras en color de estado, interruptor de 44 × 26, discos de color en la navegación de Configuración y los triángulos nativos de `<details>`.
+
+- **Segmentados** (`.pc-views`, `.pc-tablist`, `.sk-segments`, `.tw-tabs`, `.hub-tabs`, filtros de la bandeja): pista `--surface-2` de radio `--r-group` o `--r-ctl` y opción activa `--surface-3` en tinta, con la receta única de las barras del lienzo.
+- **Campos y buscadores** de Git, Configuración, Cards, Skills y la barra superior: **32 px** sobre `--surface-2` con hairline de 1 px como sombra interior, radio `--r-ctl`, foco que cambia el borde a `--focus-ink` (`--ds-edge-focus`) sin halo; botones con foco suave; las filas conservan su foco interior. Se deroga la altura mínima de 38 px y el campo transparente de Configuración. Los presupuestos de bordes cuentan el hairline: branches 2, canvas-ui 8, chat 7, panels 1, plugins 8, shell 1.
+- **Interruptor** de Configuración: 32 × 18 con pulgar de 12 px y recorrido de 14 px (`--settings-switch-width/height/thumb`); los discos de la navegación son neutros (`--surface-3`, `--muted`); el estado del proveedor es punto de 6 px con tono más palabra en tinta.
+- **Color de estado solo en el punto:** motivo, bloqueo y fuente en `--muted` con un punto de 6 px que conserva el tono; ramas e Incorporaciones igual, con el título de «¿Qué pasó?» y el paso fallido en tinta; ✓ ✗ de Cards como punto.
+- **Ancho de lectura** de 880 px en el Centro de mando y el contrato. Estados del Centro de mando en palabras; fechas de Cards con tope de una semana.
+- **Chevrones dibujados:** un único chevron para `<details>` en `src/styles.css` (Git, Configuración, panel Phantom), que gira al abrir, sin marcador nativo.
+- **Estados de pantalla:** `ResourceState` carga con esqueleto de filas y `ErrorNotice` pliega el detalle técnico.
+- **Conciliación con la capa «Después»:** `--r-group` = `max(8px, calc(var(--r-obj) - var(--box-pad)))` (8 px); `--composer-fill` y `--composer-fill-lit` siguen a `--surface-2` y `--surface-3`; radios `--r-ctl` en `.pc-icon`, `.pc-permission`, `.pc-model`, `.pc-session-chip`, `.pc-reasoning`, `.pc-agent-trigger` y `.terminal-history-end`; textos mínimos de 11 px (kbd base, `.menu-kbd`, `.index-group-title`, `.pc-context-bands`, `.tool-item small`); todos los contornos de foco en `--focus-ink` en lugar de `--accent`.
+- **Paridad:** `design-system/v3/parity.mjs` da 0 diferencias en las 162 stories de producción; desviaciones aceptadas: `--ink-3` `#909090` y «Trabajando» en lima.
+- **Pendiente:** banda «sin conexión» con reintento en Centro de mando y Cards (necesita decisión de producto); título con «## » sin renderizar, no localizado.
 
 ### Atención y escala (2026-11-27)
 
@@ -286,7 +406,7 @@ La selección de un panel aclara el mismo aro: blanco al 36 % arriba y 10 % abaj
 
 ### Formularios de Configuración, Cards y Skills (2026-11-18)
 
-- Cards y Skills conservan campos de texto, textarea y selects con `--surface-2` y borde de 1 px `--hairline`. Configuración (E4, revisado en 6·5) usa fondo transparente sin borde y aro `inset 0 0 0 1px` de tinta al 12 % que se aclara al 40 % al enfocar. Todas estas familias usan radio `--r-ctl`, padding 8×12 px y altura mínima de 38 px. Texto a la izquierda; cantidades a la derecha. Controles en `--t-control`, comandos/identidades en mono 12/20 y ayudas en `--t-support`.
+- **Derogado el 2026-12-01 por «Sistema v3 en producción · resto de pantallas»: campos de 32 px sobre `--surface-2` con hairline y foco `--focus-ink`; ya no hay altura mínima de 38 px ni campo transparente en Configuración.** Cards y Skills conservan campos de texto, textarea y selects con `--surface-2` y borde de 1 px `--hairline`. Configuración (E4, revisado en 6·5) usa fondo transparente sin borde y aro `inset 0 0 0 1px` de tinta al 12 % que se aclara al 40 % al enfocar. Todas estas familias usan radio `--r-ctl`, padding 8×12 px y altura mínima de 38 px. Texto a la izquierda; cantidades a la derecha. Controles en `--t-control`, comandos/identidades en mono 12/20 y ayudas en `--t-support`.
 - Hover de Configuración cambia el relleno a `--control-hover`; Cards/Skills cambian el borde a `--muted`, solo en controles habilitados y editables. Foco de teclado: contorno de 2 px `--accent`, offset 2 px. Solo lectura mantiene selección/copiar y foco, con tinta `--muted`; disabled usa opacidad .55 y cursor de indisponibilidad, también dentro de fieldsets, sin hover activo.
 - Búsquedas y filtros compuestos tienen una sola superficie: la caja exterior recibe borde y foco, el input/select interior es transparente. Las pistas de búsqueda usan el tipo de apoyo de 12 px. A ≤340 px de contenedor, Skills prioriza el texto del buscador sobre su icono decorativo y reduce el inset de filtros a 8 px. Los menús abiertos siguen perteneciendo a `menus.css`.
 - Configuración usa grupos planos de nivel 2, `--interior-flat:#111113`, radio 12 px, sin aro ni degradado; Detalles comparte ese plano. Filas de al menos 60 px, padding 12×16 px, gap 12 px y etiqueta/ayuda separados por 4 px. Los formularios embebidos se limitan a 720 px; en compacto apilan campos largos y conservan scroll, foco y acciones. Las filas apiladas mantienen una sola columna sin wrapping lateral ni bases flex porcentuales de altura; los comandos largos se ajustan al ancho disponible conservando su texto seleccionable y copiable.
@@ -325,7 +445,7 @@ Tres reglas deciden casi todo. Las pruebas de tokens expresan restricciones est�
 La fila «ahora» reúne marca cuadrada de 6 px, paso legible a 13 px y antigüedad a 12 px con fecha y fuente en el título; overview conserva su resumen sin hora.
 La píldora de trabajo usa una marca cuadrada pixelada; lima `--working` para trabajo y ámbar `--attention` para atención.
 La línea actual usa una marca lima trabajando y ámbar al pedir permiso o ceder el turno. Solo trabajo recibe borde superior y lavado lima estático del 7 %; atención conserva el pozo neutro, sin lavado ni anillo. Su etiqueta ámbar descansa sobre `--fill-2`; la acción primaria es marfil.
-No hay animación continua en la card: solo `materialize` al cambiar de paso, desactivada con movimiento reducido; el único bucle es la marca de trabajo del header. El punto de sesión (`status-dot`) es tinta (`--muted`/`--ink-3`) y en foco solo se muestra cuando la sesión no está en ejecución.
+*Derogado el 2026-12-01 por «Sistema v3 en producción · vida y fondo vivo» (trabajando y te necesita tienen bucle):* ~~No hay animación continua en la card: solo `materialize` al cambiar de paso,~~ desactivada con movimiento reducido; el único bucle es la marca de trabajo del header. El punto de sesión (`status-dot`) es tinta (`--muted`/`--ink-3`) y en foco solo se muestra cuando la sesión no está en ejecución.
 El recorrido (`terminalJourney`) toma tono y palabra de `sessionState()`: working lima, attention ámbar, error rojo, success verde solo con integración hecha, idle en tinta `--muted`; «Lista para revisar», «Terminó», «Sin conexión» y la ausencia de datos son idle, nunca verde. Sus verbos de actividad son los de `stepVerb` («Ejecutando» + detalle).
 
 ### Tokens (`src/canvas-ui.css`, bloque `:root`)
@@ -509,11 +629,13 @@ La especificación describe «por estado» como **predeterminado recomendado, pe
 
 ## Card de chat y terminal
 
+> **Derogado el 2026-12-01 por «Sistema v3 en producción · hilo, terminal y compositor»** (secciones de «Reglas»): la cita con barra marfil de 2 px (ahora burbuja), la pila de 12 px y la línea continua de pasos, el compositor «isla» a sangre con selectores en segunda fila, el chip píldora «Contexto de la sesión», la píldora de cambios de 30 px del pie de la terminal (pie de 40 px) y el primario marfil. Donde un párrafo de abajo contradiga esas secciones, manda la sección nueva.
+
 El hilo y la terminal nunca se desplazan en horizontal; los bloques de código conservan su propio scroll.
 
 La card es la caja. Dentro no hay líneas:
 
-- **Cabecera:** una sola banda de 48 px para toda terminal, con o sin chat (ver «Header de una banda»); sin apilar otra cabecera de identidad. «Conversación nueva» sigue accesible en los controles del compositor. La sesión interior reutiliza `ActivityTrace` con duración 7 s y longitudes 14/10/6/3/1,2 px, sin modificar observadores ni suspensión; mapa de terminal y zoom semántico conservan la receta E2.
+- **Cabecera:** una sola banda de 48 px para toda terminal, con o sin chat (ver «Header de una banda»); sin apilar otra cabecera de identidad. «Conversación nueva» sigue accesible en los controles del compositor. ~~La sesión interior reutiliza `ActivityTrace` con duración 7 s y longitudes 14/10/6/3/1,2 px~~ (derogado el 2026-12-01: la luz del borde es la misma en chat y terminal, ver «vida y fondo vivo»), sin modificar observadores ni suspensión; mapa de terminal y zoom semántico conservan la receta E2.
 - **Nueva sesión:** proveedores habilitados por la política en filas de 64 px con insignia plana de 32 px y radio de 20 px; flechas, Inicio/Fin y `aria-checked`. Un proveedor histórico no habilitado se identifica como historial y no se ofrece como opción. La receta `control-segmented` común se usa para Chat/Terminal. No se crean catálogos ni capacidades a partir del mock.
 - **Contexto:** Carpeta, Permisos y Modelo son filas etiqueta–valor–chevrón con borde derecho común. Carpeta despliega la ruta y rama reales; no ofrece un cambio de destino ficticio. Permisos conserva su ciclo y descripciones; Modelo conserva catálogo, errores y elección explícita. Effort/Variant sigue disponible. Al existir mensajes, estos controles se pliegan en «Contexto de la sesión», un chip píldora dentro de la isla (carpeta + nombre corto) cuyo contenido abre como popover en un portal a `document.body` con `position: fixed`, anclado al chip: abre hacia el lado con más espacio, limita ancho y alto al viewport con margen de 12 px y se recoloca al redimensionar o hacer scroll, sin recorte por la card, el nodo ni el dock. En reposo cabe sin scroll desde 720 px de alto (filas de 44 px, ayuda de permisos en una línea con `title`); las listas de modelo y effort hacen scroll propio (200 px) y solo en viewports realmente pequeños scrollea el popover. Escape (devuelve el foco al chip) o clic fuera lo cierran; un clic dentro no.
 - **Hilo:** pozo opaco a sangre, Lectura 14/20 y prosa `#d9d6cf`. El mensaje propio es una cita con barra marfil de 2 px, padding izquierdo 12, margen horizontal 16 y final 8 px, sin burbuja. Pila de 12 px. Modelo, tiempo y costo disponibles se dicen una vez al pie del turno; tiempo vivo durante trabajo, duración medida al finalizar y hora como fallback. Copiar sigue disponible.
@@ -530,6 +652,8 @@ La card es la caja. Dentro no hay líneas:
 - **Zoom semántico:** por debajo del 45 % la card es una ficha (título, estado, tres líneas de salida); por debajo del 25 %, título y estado.
 
 ## Sesión: estado, header, hilo y decisión
+
+> **Derogado el 2026-12-01:** la «fila única del hilo» y el «bloque de decisión» se rehacen en «Sistema v3 en producción · hilo del chat» (fila de 24 px, bloque bajo hairline sobre el compositor, acciones de 28 px sin `--shadow-key`). El tono ámbar único del aviso pasa a punto de estado en `.app-notice` (ver «Titi y avisos»).
 
 Especificación aprobada el 2026-11-27; implementación por fases 2 a 5. Entregado en la fase 2: «Fila única del hilo», «Línea viva», «Bloque de decisión» (permiso y pregunta), la parte de «Nota de sistema» para error de turno y respuesta detenida, y «Movimiento». Entregado en la fase 3a: el recorrido (franja de fases de `TerminalJourney` y plan de `PlanPhases` con un único juego de iconos y el vocabulario de sesión). Entregado en la fase 3b: el header de una banda. Cuota, integración y cierre siguen pendientes.
 
@@ -625,9 +749,9 @@ Pendiente: el nodo orquestador de cada proyecto sigue listándose como una sesi�
 
 - **Jerarquía E2.** Solo «Te necesita» colorea el aro de 1 px: `--attention-ring`, ámbar al 80 %, sin relleno ni resplandor. Trabajo conserva aro neutro y cometa lima. «Terminó», «Falló» y «En reposo» conservan aro neutro. Las palabras de la cabecera salen de `sessionState` y son tinta, sin superficie: «Trabajando» lima `--working`, «Terminó» y «En reposo» `--muted` (verde `--success` solo para éxito verificado), «Te necesita» ámbar `--attention` y «Falló» rojo `--danger`. La marca compacta `--run-tone` de `.pt-run` sigue el mismo mapa (terminado o listo para revisar = tinta; bloqueo, permiso o turno = ámbar).
 - **Selección.** Aclara el mismo aro (blanco 36 % arriba, 10 % abajo), sin outline ni doble contorno. Atención prevalece y mantiene `aria-current`. Los vecinos conservan lectura y luminosidad. Foco oculta vecinos; no cambia la geometría persistida.
-- **Cometa A.** `ActivityTrace.jsx` se monta únicamente trabajando: cinco rectángulos SVG, `pathLength="100"`, inset x/y de 0,75 px, ancho/alto 100 % − 1,5 px y rx/ry de 23,25 px (ajustados al radio del zoom semántico). Trazo de 1,5 px, sin relleno ni filtro, z-index 4 sobre el aro de z-index 3. Longitudes cola→cabeza: 26, 18, 11, 6 y 2,5 px; opacidades .06, .14, .28, .55 y 1. Cada capa usa `stroke-dasharray:var(--L) calc(100px - var(--L))`, offset de `var(--L)` a `calc(var(--L) - 100px)` en 5,6 s, continuo lineal. Solo la cabeza usa extremos redondos y `--working-head:#e2ff7a`; cola `--working`.
+- **Cometa A** *(derogada el 2026-12-01; la sustituye la luz en tinta de 3,2 s de «Sistema v3 en producción · vida y fondo vivo»)*. `ActivityTrace.jsx` se monta únicamente trabajando: cinco rectángulos SVG, `pathLength="100"`, inset x/y de 0,75 px, ancho/alto 100 % − 1,5 px y rx/ry de 23,25 px (ajustados al radio del zoom semántico). Trazo de 1,5 px, sin relleno ni filtro, z-index 4 sobre el aro de z-index 3. Longitudes cola→cabeza: 26, 18, 11, 6 y 2,5 px; opacidades .06, .14, .28, .55 y 1. Cada capa usa `stroke-dasharray:var(--L) calc(100px - var(--L))`, offset de `var(--L)` a `calc(var(--L) - 100px)` en 5,6 s, continuo lineal. Solo la cabeza usa extremos redondos y `--working-head:#e2ff7a`; cola `--working`.
 - **Fuente y precedencia.** `terminalBorderState.mjs` y los estados canónicos permanecen intactos. Un `pulse-turn` de terminal que solicita respuesta es atención; la respuesta de chat meramente no leída se presenta como «Terminó», aunque conserve su pulso canónico. Permiso/pregunta pendiente prevalece sobre trabajo. Error de chat/encargo se presenta como error, nunca éxito; terminar un proceso revoca trabajo o permisos antiguos.
-- **Suspensión.** IntersectionObserver y visibilidad del documento pausan la cometa; Concentración conserva su fase sin movimiento. Al pasar a reposo se desmonta. Movimiento reducido deja cometa quieta y palabra legible, sin flash ni fundido de sustitución. Canvas ya no monta `PixelField`: no hay ondas ni halos exteriores. El motor y su mapa de señales permanecen disponibles sin refactorización.
+- **Suspensión** *(derogada en lo que contradiga «vida y fondo vivo»: ahora la luz se retira fuera de pantalla y en Concentración, y el lienzo sí tiene halos y ondas)*. IntersectionObserver y visibilidad del documento pausan la cometa; Concentración conserva su fase sin movimiento. Al pasar a reposo se desmonta. Movimiento reducido deja cometa quieta y palabra legible, sin flash ni fundido de sustitución. Canvas ya no monta `PixelField`: no hay ondas ni halos exteriores. El motor y su mapa de señales permanecen disponibles sin refactorización.
 - **Mapa y foco.** «Ver en el mapa» selecciona y realza el mismo recorrido del aro durante 900 ms (opacidad 0→1 al 18 %→0), sin escala; atención conserva ámbar y texto. Maximizar/doble clic y retorno/Esc hacen FLIP desde el rectángulo real, 320 ms con `cubic-bezier(.22,1,.36,1)`; cancelan ante cambio de destino o desmontaje. Movimiento reducido aplica destino directo. Retorno restaura foco y selección, respeta menús/edición/dictado y no roba teclas a xterm. La oclusión del navegador nativo se mantiene durante la transición.
 - **Presupuesto E2.** No se añaden declaraciones `border`: canvas 7, terminal 1 y activity-trace 0. `test/design-budget.json` conserva exactamente el presupuesto E1; el realce usa una máscara coincidente, no un segundo aro desplazado.
 
@@ -671,8 +795,8 @@ El acento de Apariencia (`--accent`, marfil por defecto) significa «tú y tu ac
 | 900 ms | `--ease-settle` | Destello del aro al saltar a un panel |
 | `--dur-enter` 200 ms | `--ease-settle` | Entrada de fila nueva del hilo (opacidad + 4 px) |
 | bucle 1,6 s | ease-in-out | Marca viva (opacidad 1 → .3) de la fila en curso y de la línea viva |
-| bucle 2,4 s | linear | Brillo del verbo en curso (gradiente con `background-clip: text`) |
-| bucle | — | Cometa de «trabajando» |
+| bucle 2,8 s | linear | Brillo del verbo en curso (gradiente con `background-clip: text`; antes 2,4 s) |
+| bucle 3,2 s | por pasos | Luz en tinta del borde de «trabajando» (deroga la cometa; ver «vida y fondo vivo») |
 
 No se anima: altura del compositor, color de estado, rebotes/escala de botones, bucles decorativos; en el hilo no hay spinners. Movimiento reducido desactiva la entrada de mensajes y de filas, detiene la marca viva y devuelve el verbo a color sólido.
 
@@ -733,7 +857,7 @@ El foco de teclado usa contorno de 2 px; en filas el offset es −2 px para no r
 - Grupos planos `#111113`, radio concéntrico `24 − 12 = 12 px`, gap 12 px y títulos de apoyo con gap 8 px. Cabeceras de 32 px, margen superior 4 px e inset izquierdo 16 px. No hay aro ni degradado interior de grupo.
 - Categorías existentes: discos de 32 px y glifos blancos de 18 px/trazo 1.75, sin cambio de silueta/color al interactuar. Git/repositorio y Datos/carpeta usan acero; Voz usa violeta; conceptos sin asignación en la tabla aprobada usan neutral. Se conserva la paleta literal L=0.64, C=0.10/0.11, sin normalizarla.
 - Columna de icono de 32 px, gap 12 px y padding horizontal 16 px: icono a 28 px del exterior, etiqueta con insignia a 72 px. Divisores finos con sangría 60 px en categorías, 16 px en filas sin icono; valores y controles al mismo borde derecho. Hover/pulsado sobre toda la fila, radio 12 px, sin escala/desplazamiento; se ocultan por opacidad los divisores vecinos.
-- Switch 44×26 px, thumb de 20 px a 3 px del borde y recorrido 18 px; apagado `#4e4e50`, encendido marfil/oscuro. Fondo 160 ms linear, thumb 200 ms de asentamiento. Botones y campos sin borde ni relieve; foco visible y estados disabled/readonly conservados. Objetivos táctiles de al menos 44 px con puntero grueso.
+- **Derogado el 2026-12-01 por «Sistema v3 en producción · resto de pantallas»: el interruptor mide 32 × 18 con pulgar de 12 px, y los campos y botones ya no son píldoras de 38 px.** Switch 44×26 px, thumb de 20 px a 3 px del borde y recorrido 18 px; apagado `#4e4e50`, encendido marfil/oscuro. Fondo 160 ms linear, thumb 200 ms de asentamiento. Botones y campos sin borde ni relieve; foco visible y estados disabled/readonly conservados. Objetivos táctiles de al menos 44 px con puntero grueso.
 - Los dos ranges existentes usan píldora de 32 px, icono interior, pista `linear-gradient(#323234,#222224)`, relleno `linear-gradient(#ece6d8,#cfcac0)` y contacto `inset 0 1px 0 #ffffff14`, sin aro. El input nativo conserva etiqueta, teclado, límites 0–100 y persistencia. La escala de interfaz conserva su select y catálogo real.
 
 **Decisiones del orquestador sujetas a revisión de Carlos:** se admite exclusivamente la especialización del slider aprobada en Apariencia; «un solo fantasma por escena» cuenta la mascota, no los glifos pequeños de operación. Los controles ficticios del mock (animar sesiones, avisos, sonidos y escala 80–130) no se crean ni se conectan. La preferencia de personaje conserva `gengar`/`gengarIntensity`, versión y migraciones; cambia el nombre visible a Titi. Los assets heredados y `useSpriteMotion` se conservan. Estas decisiones delimitan E4; no acreditan aprobación de la implementación ni completan E5.

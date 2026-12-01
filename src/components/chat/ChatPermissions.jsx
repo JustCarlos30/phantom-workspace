@@ -100,7 +100,7 @@ export function PendingRow({ part }) {
   const permission = part.type === 'permission';
   const object = permission ? part.tool : part.questions?.map(q => q.header || q.question).join(' · ');
   return <div className="pc-tool is-pending pc-pending-row"><div className="pc-tool-row">
-    <span className="pc-tool-mark" aria-hidden="true">{permission ? <ShieldAlert size={16} /> : <MessageCircleQuestion size={16} />}</span>
+    <span className="pc-tool-mark" aria-hidden="true">{permission ? <ShieldAlert size={14} /> : <MessageCircleQuestion size={14} />}</span>
     <span className="pc-tool-label">{permission ? 'Quiere usar' : 'Hace una pregunta'}</span>
     {object && <span className={`pc-tool-detail${permission ? ' is-code' : ''}`} title={object}>{object}</span>}
   </div></div>;
@@ -112,7 +112,7 @@ export function PermissionRow({ part, onAnswer, counter }) {
   const pending = part.status === 'pending';
   const answer = async decision => { setBusy(true); try { await onAnswer?.(part.id, decision); } catch { setBusy(false); } };
   if (!pending) return <div className={`pc-tool is-done pc-ask is-${part.status}`}><div className="pc-tool-row">
-    <span className="pc-tool-mark" aria-hidden="true"><ShieldCheck size={16} /></span>
+    <span className="pc-tool-mark" aria-hidden="true"><ShieldCheck size={14} /></span>
     <span className="pc-tool-label">Pidió usar</span>
     <span className="pc-tool-detail is-code" title={part.detail || part.tool}>{part.tool}</span>
     <span className="pc-tool-state pc-ask-state">{PERMISSION_STATUS[part.status] || part.status}</span>

@@ -46,7 +46,8 @@ function activityOf(s) {
     connected: s.state !== 'offline',
     sources: s.state === 'loading' ? {} : s.stale ? { ...fresh, sessions: { error: 'SYNTHETIC' } } : fresh,
     needs: Array.from({ length: s.count || 0 }, (_, i) => ({ ...need, key: `need-${i}`, headline: s.lead?.what, title: s.lead?.where, at: now - 4 * 60000 })),
-    current: Array.from({ length: s.working || 0 }, (_, i) => ({ id: `w-${i}`, tone: 'working' })),
+    // `step`: the step in progress the model publishes; with Titi the dock says it («Leyendo …»).
+    current: Array.from({ length: s.working || 0 }, (_, i) => ({ id: `w-${i}`, key: `session:w-${i}`, tone: 'working', step: i ? '' : 'Read design-system/v3/dock.css' })),
   };
 }
 
@@ -208,6 +209,7 @@ const OBSERVED = [
   'Lo que se coloca en el mapa va solo con icono y su etiqueta; los hubs con icono y nombre; «Más» abre el menú de filas de 32 px.',
   'La herramienta activa es un plano gris; V, H y C viven en la etiqueta.',
   'Menos, más, ajustar, minimapa y ayuda son iconos del mismo trazo; el zoom va en mono («79 %»).',
+  'Titi vive fuera del dock, a su derecha y sobre su línea de base (36 px), y el dock calla en reposo; Concentración lo esconde. La navegación sube 8 px solo si el lienzo libre mide menos de 900 px (data-nav-lift).',
   'Diferencias con «Después»: el atajo usa el formato de producción (Ctrl+Shift+T), los nombres accesibles siguen siendo los de producción («Herramienta de selección», «Gestos y atajos del canvas») y la etiqueta de «Ajustar» dice «Ajustar todos los paneles».',
 ];
 const CHANGES = [
@@ -286,7 +288,7 @@ export function DockPage({ dir = 'a' }) {
       <label className="v3sp-ctl"><span className="v3sp-ctl-label">Estado</span><Select aria-label="Estado" size="sm" value={set} onChange={setSet} options={Object.entries(DOCK_SETS).map(([value, s]) => ({ value, label: s.label }))} /></label>
       <label className="v3sp-ctl"><span className="v3sp-ctl-label">Ancho del lienzo</span><Select aria-label="Ancho del lienzo" size="sm" value={width} onChange={setWidth} options={WIDTHS} /></label>
       <label className="v3sp-ctl"><span className="v3sp-ctl-label">Titi</span><Select aria-label="Titi" size="sm" value={titi} onChange={setTiti} options={[{ value: 'no', label: 'Sin Titi' }, { value: 'si', label: 'Con Titi' }]} /></label>
-      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>«Hoy» monta el dock y la navegación de producción con su CSS.</span><span>La bandeja que se abre al pulsar el estado no cambia en esta propuesta.</span></p>
+      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>«Hoy» monta el dock y la navegación de producción con su CSS.</span><span>«Hoy» es ya la producción (barras del lienzo, 2026-11-30; una sola fila con --nav-width y Titi fuera del dock, 2026-12-01). Difiere de «Después»: el hueco del dock lo marca el ancho natural de la navegación y la voz del dock sale de titi-voice.mjs. La bandeja que se abre al pulsar el estado no cambia.</span></p>
     </div>
     <section className="v3dk-row">
       <header className="v3sp-col-head" data-v3={dir}>Hoy <small>producción · src/App.jsx y src/components/Canvas.jsx</small></header>

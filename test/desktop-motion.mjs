@@ -166,8 +166,8 @@ try {
   assert.equal(await panel.count(), 1, 'removing a sibling preserves the first panel');
   assert.equal((await invoke('terminal.list', { workspaceId })).find(value => value.id === session.id).pid, session.pid, 'Map/focus and sibling removal preserve the PTY');
   await page.getByRole('button', { name: /Ver todo el mapa/ }).click();
-  await page.locator('.toast-stack .toast').getByRole('button', { name: 'Cerrar aviso' }).click();
-  await page.locator('.toast-stack .toast').waitFor({ state: 'detached' });
+  await page.locator('.toast-stack .app-notice').getByRole('button', { name: 'Cerrar aviso' }).click();
+  await page.locator('.toast-stack .app-notice').waitFor({ state: 'detached' });
   await page.screenshot({ path: path.join(temp, 'workspace.png') });
   await page.setViewportSize({ width: 1100, height: 760 });
   await page.screenshot({ path: path.join(temp, 'narrow.png') });

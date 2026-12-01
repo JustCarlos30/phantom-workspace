@@ -146,8 +146,9 @@ try {
   await waitLit(moodSel('working'));
 
   // 6. Una identidad por escena; el glifo de operación permanece quieto.
+  // Dock: Titi de 36 px fuera de la barra (caja de 44 con 1u de aire); lienzo vacío: mascota de 72 (caja de 88).
   const scene = page.locator('[data-titi-scene]');
-  for (const [slot, size] of [['dock', 28], ['hero', 88]]) {
+  for (const [slot, size] of [['dock', 44], ['hero', 88]]) {
     if (slot === 'hero') await scene.getByRole('button', { name: 'Cambiar escena' }).click();
     assert.equal(await scene.locator('[data-identity]').count(), 1);
     const sel = `[data-titi-scene] [data-identity="${slot}"]`;

@@ -104,7 +104,7 @@ else { console.error('stub: unsupported command ' + command); process.exit(2); }
     await delay(300);
     const box = await section.boundingBox(), view = page.viewportSize();
     assert.ok(box && box.y >= 0 && box.y + box.height <= view.height, `.pc-execution cortada por el viewport: ${JSON.stringify(box)}`);
-    assert.equal(await page.locator('.toast.error').count(), 0, `aviso de error: ${await page.locator('.toast.error').allInnerTexts()}`);
+    assert.equal(await page.locator('.app-notice[data-state="error"]').count(), 0, `aviso de error: ${await page.locator('.app-notice[data-state="error"]').allInnerTexts()}`);
     assert.equal(await page.getByText(/Invalid panelId|No se pudo guardar la referencia/).count(), 0);
   };
 
@@ -134,7 +134,7 @@ else { console.error('stub: unsupported command ' + command); process.exit(2); }
   await settle(sheet);
   await shot('04-card-history-readable');
 
-  assert.equal(await page.locator('.toast.error').count(), 0, 'sin avisos de error al seleccionar cards');
+  assert.equal(await page.locator('.app-notice[data-state="error"]').count(), 0, 'sin avisos de error al seleccionar cards');
   assert.deepEqual((await invoke('phantom.controllers', { workspaceId: workspace.id })).items, [], 'no run was started');
   assert.deepEqual(errors, [], 'unexpected renderer errors');
   pass('sin ejecuciones ni errores de renderer');

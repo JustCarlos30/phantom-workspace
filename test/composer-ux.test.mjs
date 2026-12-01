@@ -104,7 +104,7 @@ async function geometry(page, surface, width, state, menu = null) {
     const rect = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
     const visible = el => el.checkVisibility() && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
     const field = document.querySelector('.pc-field'), bounds = rect(field);
-    const targets = [...field.querySelectorAll('.pc-selectors > .pc-session-settings > summary, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > button, .pc-selectors > .pc-effort > button, .pc-composer-actions button')].filter(visible);
+    const targets = [...field.querySelectorAll('.pc-selectors > .pc-session-settings > summary, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > button, .pc-selectors > .pc-effort > button, .pc-controls > .pc-context-wrap > button, .pc-composer-send button')].filter(visible);
     const controls = targets.map(el => ({ name: el.getAttribute('aria-label') || el.title || el.textContent, ...rect(el), disabled: el.disabled }));
     const overlaps = [];
     for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
@@ -241,18 +241,27 @@ test('Geometría: 320/480/640/960, menús completos, controles clicables y foco 
   }
 });
 
-test('Barra en una sola fila: selectores y acciones comparten línea a 960', async () => {
-  for (const surface of ['card', 'dock']) for (const width of [960]) {
+test('Barra en una sola fila de 28 px: selectores, medidor y acciones comparten línea a todos los anchos', async () => {
+  for (const surface of ['card', 'dock']) for (const width of [320, 480, 640, 960]) {
     const page = await render({ surface, width });
     try {
       const data = await geometry(page, surface, width, 'one-row');
-      const centers = await page.evaluate(() => {
+      const { centers, heights, meter } = await page.evaluate(() => {
         const visible = el => el.checkVisibility() && el.getBoundingClientRect().width > 0;
-        return [...document.querySelectorAll('.pc-selectors > *, .pc-composer-actions button')].filter(visible)
-          .map(el => { const r = el.getBoundingClientRect(); return r.y + r.height / 2; });
+        const items = [...document.querySelectorAll('.pc-selectors > .pc-session-settings > summary, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > button, .pc-selectors > .pc-effort > button, .pc-controls > .pc-context-wrap > button, .pc-composer-send button')].filter(visible);
+        const meter = document.querySelector('.pc-controls > .pc-context-wrap > button.pc-context');
+        return { centers: items.map(el => { const r = el.getBoundingClientRect(); return r.y + r.height / 2; }), heights: items.map(el => Math.round(el.getBoundingClientRect().height)), meter: meter ? visible(meter) : null };
       });
       assert.ok(centers.length >= 5, `${surface}/${width}px: controles visibles`);
       assert.ok(Math.max(...centers) - Math.min(...centers) < 4, `${surface}/${width}px: una sola fila ${JSON.stringify(centers)}`);
+      assert.ok(heights.every(height => height === 28), `${surface}/${width}px: controles de 28 px ${JSON.stringify(heights)}`);
+      assert.equal(await page.locator('.pc-controls').count(), 1, `${surface}/${width}px: una sola fila de controles`);
+      // Under 520 px of card the meter steps out; from there it shows a 28 × 3 px bar and «75 %», neutral.
+      if (width >= 640) {
+        assert.equal(meter, true, `${surface}/${width}px: medidor visible`);
+        assert.match(await page.locator('button.pc-context').textContent(), /^75 %$/);
+        assert.deepEqual(await page.locator('.pc-context-bar').evaluate(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]), [28, 3]);
+      } else assert.equal(meter, false, `${surface}/${width}px: medidor oculto`);
       assert.deepEqual(data.overlaps, []);
       assert.deepEqual(data.outside, []);
       assert.equal(data.overflow, 0);
@@ -356,11 +365,13 @@ test('Voz: recorder real con audio sintético, grabación/transcripción/revisi�
     try {
       const initial = await geometry(page, surface, width, 'voice-idle');
       await page.getByRole('button', { name: /^Dictar/ }).click();
-      await page.locator('.voice-activity[data-state=recording]').waitFor();
+      await page.locator('.pc-input > .voice-level[data-state=recording]').waitFor();
       const recording = await geometry(page, surface, width, 'recording');
+      assert.deepEqual(await page.locator('.pc-input > .voice-level').evaluate(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]), [28, 3], 'El campo enseña el nivel en una barra de 28 × 3 px');
+      assert.equal(await page.locator('.pc-controls').count(), 1, 'Dictar no abre otra fila');
       await page.getByRole('button', { name: 'Descartar dictado' }).click({ trial: true });
-      await page.locator('.voice-finish').click();
-      await page.locator('.voice-activity[data-state=transcribing]').waitFor();
+      await page.getByRole('button', { name: 'Terminar dictado y enviar', exact: true }).click();
+      await page.locator('.pc-input > .voice-level[data-state=transcribing]').waitFor();
       const transcribing = await geometry(page, surface, width, 'transcribing');
       await page.waitForFunction(() => typeof window.fixture.finish === 'function');
       await page.evaluate(() => window.fixture.finish());
@@ -372,7 +383,7 @@ test('Voz: recorder real con audio sintético, grabación/transcripción/revisi�
         assert.deepEqual(sample.controls.slice(0, 3).map(({ x, y, width, height }) => ({ x, y, width, height })), initial.controls.slice(0, 3).map(({ x, y, width, height }) => ({ x, y, width, height })), 'Selectores estables');
       }
       assert.equal(await page.locator('textarea').getAttribute('readonly'), null);
-      assert.equal(await page.evaluate(() => window.fixture.calls.filter(call => call.method === 'chat.send').length), 1, 'La palomita termina el dictado y envía directamente');
+      assert.equal(await page.evaluate(() => window.fixture.calls.filter(call => call.method === 'chat.send').length), 1, 'El mismo botón de enviar termina el dictado y envía directamente');
       results.push(`${surface}/${width}px: grabando → transcribiendo → revisión, sin salto de isla/selectores, con respuesta concurrente y botones de detener/enviar; audio/ASR sintéticos.`);
     } finally { await close(page); }
   }

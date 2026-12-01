@@ -61,9 +61,19 @@ async function captureBoth(name, surface) {
     await capture(`${label}-${name}`);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const bars = surface.locator('.voice-bars i');
-  assert.equal(await bars.count(), 6);
-  assert.deepEqual(await bars.evaluateAll(elements => elements.map(el => getComputedStyle(el).transitionDuration)), Array(6).fill('0s'), `${name}: reduced-motion removes interpolation`);
+  // Composer surfaces show the real mic level as one 28 × 3 px bar (.pc-input > .voice-level); the dialog keeps its bars.
+  const level = surface.locator('.pc-input > .voice-level');
+  if (await level.count()) {
+    assert.equal(await level.count(), 1);
+    const bar = await level.evaluate(el => { const r = el.getBoundingClientRect(); return { width: r.width, height: r.height, level: getComputedStyle(el).getPropertyValue('--voice-level').trim(), transition: getComputedStyle(el).transitionDuration }; });
+    assert.ok(Math.abs(bar.width - 28) <= .5 && Math.abs(bar.height - 3) <= .5, `${name}: level bar is 28 x 3 px ${JSON.stringify(bar)}`);
+    assert.notEqual(bar.level, '', `${name}: --voice-level is set`);
+    assert.equal(bar.transition, '0s', `${name}: reduced-motion removes interpolation`);
+  } else {
+    const bars = surface.locator('.voice-bars i');
+    assert.equal(await bars.count(), 6);
+    assert.deepEqual(await bars.evaluateAll(elements => elements.map(el => getComputedStyle(el).transitionDuration)), Array(6).fill('0s'), `${name}: reduced-motion removes interpolation`);
+  }
   assert.equal(await surface.locator('.voice-waves,.voice-aura,canvas.voice-waves').count(), 0);
   assert.doesNotMatch(await surface.locator('.voice-activity').textContent(), /Te escucho|Cancelar audio/);
   await capture(`narrow-${name}-reduced`);

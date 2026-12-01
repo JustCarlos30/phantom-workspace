@@ -15,10 +15,10 @@ test('subagent card and its children shrink within the available width', () => {
   const children = chat.match(/(?:^|\n)\.pc-subagent\s*>\s*\*\s*\{([^}]*)\}/)?.[1];
   assert.ok(children, '.pc-subagent > * rule exists');
   assert.match(children, /(?:^|;)\s*min-width:\s*0\s*(?:;|$)/);
-  // The row is the shared 32 px thread row: the title gives way (ellipsis) so state and time stay visible on narrow sessions.
+  // The row is the shared 24 px thread row: the title gives way (ellipsis) so state and time stay visible on narrow sessions.
   const row = chat.match(/(?:^|\n)\.pc-tool-row\s*\{([^}]*)\}/)?.[1];
   assert.ok(row, '.pc-tool-row rule exists');
-  assert.match(row, /(?:^|;)\s*min-height:\s*32px\s*(?:;|$)/);
+  assert.match(row, /(?:^|;)\s*min-height:\s*24px\s*(?:;|$)/);
   assert.match(row, /(?:^|;)\s*min-width:\s*0\s*(?:;|$)/);
   assert.doesNotMatch(row, /flex-wrap:\s*wrap/);
   const title = chat.match(/(?:^|\n)\.pc-delegate-title\s*\{([^}]*)\}/)?.[1];

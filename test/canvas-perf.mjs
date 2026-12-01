@@ -33,7 +33,8 @@ try {
   await page.locator('.app-shell').waitFor();
   for (let i = 0; i < count; i++) {
     await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click();
-    await page.waitForFunction(n => document.querySelectorAll('.status-dot.running').length >= n, i + 1);
+    // Every zoom level keeps TerminalCard mounted; its root says the PTY state.
+    await page.waitForFunction(n => document.querySelectorAll('.canvas-node .pt-card[data-session="running"]').length >= n, i + 1);
   }
   sessions = await invoke('terminal.list', { workspaceId: workspace.id });
   // Continuous colored output in every terminal.

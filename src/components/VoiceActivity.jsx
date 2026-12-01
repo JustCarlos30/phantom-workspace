@@ -21,8 +21,17 @@ export function VoiceTranscript({ voice, draft = '' }) {
   useEffect(() => { if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight; }, [confirmed, text.partial]);
   if (voice.status === 'idle') return null;
   return <div ref={transcript} className="voice-live" aria-live="polite" aria-atomic="true">
-    <span className="voice-live-confirmed">{confirmed}</span>{text.partial && <span className="voice-live-partial">{confirmed ? ' ' : ''}{text.partial}</span>}
+    <span className="voice-live-confirmed">{confirmed}</span>{text.partial ? <span className="voice-live-partial">{confirmed ? ' ' : ''}{text.partial}</span> : !confirmed && <span className="voice-live-partial">{LABELS[voice.status]}</span>}
   </div>;
+}
+
+// In the composer the field itself dictates: the real microphone level as one 28 × 3 px bar before the transcript.
+export function VoiceLevel({ voice }) {
+  const root = useRef(null);
+  useLayoutEffect(() => { if (voice.status !== 'idle') root.current?.closest('.pc-composer')?.querySelector('textarea')?.focus({ preventScroll: true }); }, [voice.status]);
+  if (voice.status === 'idle') return null;
+  const level = voice.status === 'recording' && Number.isFinite(voice.level) ? Math.max(0, Math.min(1, voice.level)) : 0;
+  return <span ref={root} className="voice-activity voice-level" data-state={voice.status} data-mode={voice.mode || undefined} role="status" aria-label={LABELS[voice.status]} title={MODES[voice.mode]} style={{ '--voice-level': level }} />;
 }
 
 export function VoiceActivity({ voice, onFinish, hint, finishLabel = 'Terminar dictado y revisar' }) {

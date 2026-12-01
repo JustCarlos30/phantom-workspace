@@ -70,8 +70,8 @@ test('radii come from the three shapes', () => {
   for (const name of ['obj', 'isle']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '10px');
   for (const name of ['ctl', 'row']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '6px');
   assert.equal(rootDeclarations(canvas, '--r-mark')[0], '4px');
-  // Concentric interior radius never goes negative: --r-obj (10px) is smaller than --box-pad (12px).
-  assert.equal(rootDeclarations(canvas, '--r-group')[0], 'max(4px, calc(var(--r-obj) - var(--box-pad)))');
+  // Concentric interior radius with an 8px floor (Sistema v3): --r-obj (10px) is smaller than --box-pad (12px).
+  assert.equal(rootDeclarations(canvas, '--r-group')[0], 'max(8px, calc(var(--r-obj) - var(--box-pad)))');
 });
 
 test('shadows use chrome or matte workplane elevations, or a state ring', () => {
@@ -80,14 +80,14 @@ test('shadows use chrome or matte workplane elevations, or a state ring', () => 
   for (const { name, css } of sheets)
     for (const value of declarations(css, 'box-shadow')) {
       if (/^(none|inherit|initial|unset)$/.test(value)) continue;
-      if (name === 'src/settings.css' && value === 'inset 0 1px 0 #ffffff14') continue;
       for (const layer of split(value, ','))
         if (!/^var\(--(?:shadow-(chrome|rest|float|workplane-rest|workplane-lift|key|well|rim)|ds-focus-ring)\)$/.test(layer) && !ring.test(layer)) bad.push(`${name}: box-shadow ${value}`);
     }
   assert.deepEqual(bad, [], 'Use shared object elevation tokens. Zero-offset, zero-blur rings are allowed for state only.');
   const settings = sheets.find(sheet => sheet.name === 'src/settings.css').css;
   const contacts = [...settings.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => declarations(body, 'box-shadow').includes('inset 0 1px 0 #ffffff14'));
-  assert.deepEqual(contacts.map(([, selector]) => selector.trim()), ['.st-slider'], 'Only the approved slider has inner contact');
+  assert.deepEqual(contacts.map(([, selector]) => selector.trim()), [], 'Sistema v3: the slider is flat, without inner contact');
+  assert.match(settings, /\.st-slider\s*\{[^}]*border-radius: var\(--r-ctl\); background: var\(--surface-3\); box-shadow: none/);
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   assert.equal(rootDeclarations(canvas, '--shadow-chrome')[0], '0 8px 24px rgb(0 0 0 / .32)');
   for (const name of ['float', 'workplane-lift'])
@@ -106,7 +106,9 @@ test('shadows use chrome or matte workplane elevations, or a state ring', () => 
     for (const [property, value] of Object.entries({ position: 'absolute', inset: '0', 'z-index': '3', 'border-radius': 'inherit', padding: 'var(--object-ring-width)', 'pointer-events': 'none', background: 'var(--object-ring)', mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)', '-webkit-mask-composite': 'xor', 'mask-composite': 'exclude' }))
       assert.equal(declarations(ring[2], property)[0], value, `${name}: ${property}`);
   }
-  assert.match(canvas, /\.canvas-node\.selected\s*\{\s*--object-ring: linear-gradient\(var\(--selected-edge-top\), var\(--selected-edge-bottom\)\)/);
+  // Sistema v3 lienzo: selection and drag are a 1.5 px focus-ink ring at screen size, without lift.
+  assert.match(canvas, /\.canvas \.canvas-node:is\(\.selected, \.is-dragging\):not\(\.focused\)\s*\{\s*--object-ring: linear-gradient\(var\(--focus-ink\), var\(--focus-ink\)\);\s*--object-ring-width: calc\(1\.5px \* var\(--overview-scale, 1\)\)/);
+  assert.doesNotMatch(canvas, /\.canvas-node\.selected[^{,]*\{[^}]*box-shadow: var\(--shadow-float\)/, 'selection does not float');
   for (const { name, css } of sheets.filter(sheet => /(?:canvas-ui|studio|terminal|menus)\.css$/.test(sheet.name))) {
     for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!split(selectors, ',').some(selector => /^(?:\.(?:canvas|app-shell)\s+)?\.canvas-node[^\s>+~]*$/.test(selector))) continue;
@@ -196,8 +198,9 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
     if (!/rail-(?:session|panel|resource|agent|group|more)/.test(selector)) continue;
     assert.doesNotMatch(body, /(?<![-\w])color:\s*var\(--(?:attention|working|danger|success)\)/, `No state colour in row text: ${selector.trim()}`);
   }
-  // The single colour of the list is one amber flag, drawn only for a session that needs you.
-  assert.deepEqual([...sidebar.matchAll(/([^{}]+)\{[^{}]*background: var\(--attention\)/g)].map(([, selector]) => selector.trim()), ['.rail-session-flag']);
+  // The single colour of the list is one amber flag for a session that needs you, and a 6px dot on a project node.
+  assert.deepEqual([...sidebar.matchAll(/([^{}]+)\{[^{}]*background: var\(--attention\)/g)].map(([, selector]) => selector.trim()), ['.project-rail .rail-project-needs-dot', '.rail-session-flag']);
+  assert.match(sidebar, /\.project-rail \.rail-project-needs-dot \{ width: 6px; height: 6px; border-radius: var\(--r-pill\)/);
   assert.match(source, /row\.needsYou \? <span className="rail-session-flag" aria-hidden="true" \/> : meta &&/);
   assert.equal(source.match(/rail-session-flag/g).length, 1);
   // The reason appears only when the session needs you.
@@ -241,7 +244,9 @@ test('rail head: one 52px block, collapse on hover or focus, Buscar and Bandeja 
   assert.match(sidebar, /\.project-rail \.rail-actions \{[^}]*background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) left bottom \/ 100% 1px no-repeat/);
   assert.match(sidebar, /\.project-rail \.oh-rail-count \{[^}]*color: var\(--attention\); font: var\(--t-micro\); font-family: var\(--mono\)/);
   // The session heading is a bare count; search moved to the row above the list.
-  assert.match(source, /<div className="rail-heading"><span>\{countTitle\(rows\.length, 'sesión', 'sesiones'\) \|\| 'Sin sesiones'\}<\/span><\/div>/);
+  // Sidebar por proyecto: the count sits beside the «Estado | Proyecto» segmented control.
+  assert.match(source, /<div className="rail-heading"><span>\{countTitle\(total, 'sesión', 'sesiones'\) \|\| 'Sin sesiones'\}<\/span>\s*<div className="control-segmented rail-seg" role="radiogroup" aria-label="Agrupar sesiones">/);
+  assert.match(source, /role="radio" aria-checked=\{grouping === value\}/);
   assert.doesNotMatch(source, /onSearch|Buscar en paneles/);
 });
 
@@ -485,7 +490,7 @@ test('workplanes and wells are opaque without blur and composer height never ani
   assert.match(chat, /\.pc-thread\s*\{[^}]*background:\s*var\(--well-terminal\)/);
   assert.match(chat, /\.pc-composer\s*\{[^}]*background:\s*var\(--well-terminal\)/);
   assert.match(side, /\.phantom-chat \.pc-composer\s*\{[^}]*background:\s*var\(--well\)/);
-  assert.match(chat, /\.pc-field\s*\{[^}]*border-radius:\s*var\(--r-obj\);[^}]*background:\s*var\(--composer-fill\);[^}]*box-shadow:\s*inset 0 0 0 1px var\(--composer-ring\)/);
+  assert.match(chat, /\.pc-field\s*\{[^}]*border-radius:\s*var\(--r-group\);[^}]*background:\s*transparent;[^}]*box-shadow:\s*inset 0 0 0 1px var\(--hairline\)/);
   assert.match(terminal, /\.pt-card-screen,[^{]+\{[^}]*background:\s*var\(--well-terminal\)/);
   const plane = /(?:^|[\s>+~])(?:\.pc|\.pc-thread|\.pc-composer|\.phantom-chat|\.pt-card|\.pt-card-screen|\.terminal-panel|\.terminal-host|\.canvas-node\[data-type="terminal"\])(?=[:.\[#]|$)(?:[^\s>+~]*)$/;
   for (const { name, css } of sheets) {
@@ -512,25 +517,29 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   assert.match(source, /AGENT_MODES\.filter\(mode => enabled\.includes\(mode.id\)\)/);
   assert.equal(rootDeclarations(canvas, '--panel-header-session')[0], '56px');
   assert.equal(rootDeclarations(canvas, '--t-terminal-preview')[0], '400 12px/18px var(--mono)');
-  assert.match(chat, /\.activity-trace\s*\{ --trace-duration: 7s/);
-  for (const [index, length] of ['14px', '10px', '6px', '3px', '1.2px'].entries()) assert.ok(chat.includes(`rect:nth-child(${index + 1}) { --L: ${length} !important; }`));
+  // Sistema v3 · vida: la luz del borde es la misma en chat y terminal; el chat ya no la retoca.
+  assert.doesNotMatch(chat, /\.activity-trace|--trace-duration/);
   assert.match(source, /className="pc-modes control-segmented"/);
   assert.match(source, /role="radio" aria-checked=\{active === mode.id\}/);
   assert.match(source, /'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'/);
   assert.match(source, /<blockquote className="pc-message is-user">/);
-  assert.match(source, /phantom \? <PhantomGlyph size=\{16\}/);
+  assert.match(source, /phantom \? <PhantomGlyph size=\{14\}/);
   // Checks progress is said as text from the real counts («1 de 3 checks»), never drawn from observed steps.
   assert.match(source, /state.total > 0 \? state.live \? `\$\{state.passed\} de \$\{state.total\} checks`/);
   assert.doesNotMatch(source, /<progress/);
-  assert.match(chat, /\.pc-message.is-user\s*\{[^}]*border-left: var\(--quote-width\) solid var\(--on\);[^}]*background: none/);
-  assert.match(chat, /\.pc-tools::before\s*\{[^}]*left: 32px; top: 10px; bottom: 18px;[^}]*background: var\(--divider\)/);
+  // The user message is a right-aligned bubble, no quote bar; nested steps hang from their row, no group line.
+  assert.match(chat, /\.pc-message\.is-user\s*\{[^}]*align-self: flex-end;[^}]*max-width: 80%;[^}]*border-radius: var\(--r-group\);[^}]*background: var\(--surface-2\)/);
+  assert.doesNotMatch(chat.match(/\n\.pc-message\.is-user\s*\{([^}]*)\}/)[1], /border-left/);
+  assert.doesNotMatch(chat, /\.pc-tools::before/);
+  assert.match(chat, /\n\.pc-tool-row\s*\{[^}]*min-height:\s*24px/);
+  assert.match(chat, /\n\.pc-tool-mark\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;[^}]*color: var\(--ink-3\)/);
   assert.match(chat, /\.pc-subagent\s*\{[^}]*background: none/);
   assert.match(chat, /\.pc-session-row\s*\{[^}]*border-radius: var\(--r-row\)/);
-  assert.match(chat, /\.pc-composer\s*\{[^}]*padding: 0 24px 24px;/);
+  assert.match(chat, /\.pc-composer\s*\{[^}]*padding: 0 var\(--ds-space-2\) var\(--ds-space-2\);/);
   assert.doesNotMatch(chat, /\.pc-composer\s*\{[^}]*border-top:/);
-  assert.match(chat, /\.pc-field:focus-within\s*\{[^}]*background:\s*var\(--composer-fill-lit\)/);
+  assert.match(chat, /\.pc-field:focus-within\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ds-edge-focus\)/);
   assert.match(chat, /\.pc-field textarea:focus-visible\s*\{[^}]*outline:\s*0/);
-  for (const [name, value] of Object.entries({ 'composer-fill': 'color-mix(in srgb, #fff 3%, transparent)', 'composer-fill-lit': 'color-mix(in srgb, #fff 5%, transparent)', 'composer-ring': 'color-mix(in srgb, #fff 8%, transparent)', 'composer-light-top': 'color-mix(in srgb, #fff 30%, transparent)', 'composer-max': '720px' }))
+  for (const [name, value] of Object.entries({ 'composer-fill': 'var(--surface-2)', 'composer-fill-lit': 'var(--surface-3)', 'composer-ring': 'color-mix(in srgb, #fff 8%, transparent)', 'composer-light-top': 'color-mix(in srgb, #fff 30%, transparent)', 'composer-max': '720px' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
   for (const css of [chat, sheets.find(sheet => sheet.name === 'src/phantom-chat.css').css]) {
     assert.doesNotMatch(css, /\.pc-field(?::hover|\.is-listening)\s*\{/);
@@ -541,7 +550,7 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
 test('E5 dictation is a field preview and a real-level meter without decorative loops', () => {
   const css = sheets.find(sheet => sheet.name === 'src/voice.css').css;
   const source = readFileSync(path.join(root, 'src/components/VoiceActivity.jsx'), 'utf8');
-  for (const [name, value] of Object.entries({ 'meter-height': '36px', 'meter-px': '12px', 'meter-gap': '8px', 'meter-fill': '#ffffff14', 'bar-width': '3px', 'bar-gap': '3px', 'bar-radius': '2px', 'bars-height': '16px', 'composer-divider': '#ffffff26' }))
+  for (const [name, value] of Object.entries({ 'meter-height': '36px', 'meter-px': '12px', 'meter-gap': '8px', 'meter-fill': '#ffffff14', 'bar-width': '3px', 'bar-gap': '3px', 'bar-radius': '2px', 'bars-height': '16px' }))
     assert.equal(rootDeclarations(css, `--voice-${name}`)[0], value);
   assert.doesNotMatch(source + css, /requestAnimationFrame|VoiceOrb|voice-aura|Te escucho|te escucho|Cancelar audio/);
   assert.match(source, /voice.status === 'recording' && Number.isFinite\(voice.level\)/);
@@ -632,19 +641,24 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.equal(rootDeclarations(canvas, '--map-flash-duration')[0], '900ms');
   assert.equal(rootDeclarations(canvas, '--dur-open')[0], '320ms');
   const trace = sheets.find(sheet => sheet.name === 'src/activity-trace.css').css;
+  // Sistema v3 · vida (deroga la cometa de 5,6 s / 7 s): una luz fina en tinta da la vuelta al aro cada 3,2 s
+  // y «lista» destella una vez 0,9 s. Aro enmascarado de --trace-width en pantalla y capa propia.
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
-  assert.equal(rootDeclarations(canvas, '--trace-duration')[0], '5.6s');
-  assert.equal(rootDeclarations(canvas, '--working-head')[0], '#e2ff7a');
-  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) steps\(134\) infinite/);
+  assert.deepEqual([...rootDeclarations(canvas, '--trace-duration'), ...rootDeclarations(canvas, '--working-head')], []);
+  assert.match(trace, /\[data-state="pulse-working"\]\s*\{[^}]*conic-gradient\(from var\(--trace-angle\)[^}]*var\(--ink\)[^}]*animation: trace-orbit 3200ms steps\(\d+\) infinite/);
+  assert.doesNotMatch(trace.match(/\[data-state="pulse-working"\]\s*\{([^}]*)\}/)[1], /--working|--success/, 'lo que está en curso se marca en tinta');
+  assert.match(trace, /\[data-state="pulse-success"\]\s*\{[^}]*animation: trace-flash 900ms var\(--ds-ease\) 1;/);
+  assert.match(trace, /@keyframes trace-orbit \{ to \{ --trace-angle: 360deg; \} \}/);
   assert.match(trace, /will-change: transform/);
   assert.match(trace, /contain: strict/);
-  assert.doesNotMatch(trace, /drop-shadow|trace-error|pulse-success|pulse-attention|pulse-turn/);
-  assert.match(trace, /stroke-dasharray: var\(--L\) calc\(100px - var\(--L\)\)/);
-  assert.match(trace, /\.studio-concentration[\s\S]*animation-play-state: paused/);
-  assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
+  assert.match(trace, /mask: linear-gradient\(#000 0 0\) content-box exclude, linear-gradient\(#000 0 0\)/);
+  assert.doesNotMatch(trace, /drop-shadow|stroke-dash|pulse-attention|pulse-turn/);
+  assert.match(trace, /\.studio-concentration \.canvas-node > \.activity-trace\s*\{\s*display: none/);
+  assert.match(trace, /\.canvas-node:is\(\[data-lod="far"\], \[data-lod="dot"\]\) > \.activity-trace/);
+  assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*\.canvas-node > \.activity-trace\s*\{\s*display: none/);
   const source = ['src/components/Canvas.jsx', 'src/components/canvas/CanvasNode.jsx'].map(file => readFileSync(path.join(root, file), 'utf8')).join('\n');
   assert.doesNotMatch(source, /PixelField|PIXEL_KIND/);
-  assert.match(source, /state === 'working' && <ActivityTrace/);
+  assert.match(source, /\(level === 'full' \|\| level === 'mid'\) && \(state === 'working' \|\| state === 'finished'\) && <ActivityTrace key=\{state\}/);
   for (const state of ['working', 'error', 'success']) assert.match(canvas, new RegExp(`\\.canvas-node\\.pulse-${state}\\s*\\{\\s*--pulse:`));
   for (const name of ['canvas-ui', 'terminal', 'chat', 'phantom-chat', 'sidebar', 'studio']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
@@ -657,6 +671,48 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.match(sidebar, /\.rail-session-row\[data-state="working"\] > button > \.rail-agent-mark \{ animation: rail-breathe 2\.4s ease-in-out infinite; \}/);
   assert.match(sidebar, /@keyframes rail-breathe \{ 0%, 100% \{ opacity: \.55; \} 50% \{ opacity: 1; \} \}/);
   assert.match(sidebar, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.project-rail \.rail-agent-mark \{ animation: none !important; \}/);
+});
+
+test('Sistema v3 · vida: un gesto por estado con sus duraciones, y el fondo vivo alrededor del panel', () => {
+  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
+  const motion = sheets.find(sheet => sheet.name === 'src/canvas-motion.css').css;
+  const journey = sheets.find(sheet => sheet.name === 'src/terminal-journey.css').css;
+  const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
+  // Trabajando: la palabra brilla 2,2 s, el paso en curso 2,8 s, el cursor parpadea 1,1 s y la marca de la fase late.
+  assert.match(motion, /\[data-panel-state="working"\] > \.node-header > \.panel-state > \.panel-state-word\s*\{[^}]*background-clip: text;[^}]*animation: life-shine 2200ms linear infinite/);
+  assert.match(journey, /\.tj-step\[data-s="running"\] > b\s*\{[^}]*animation: tj-shine 2800ms linear infinite/);
+  assert.match(chat, /animation: pc-shine 2\.8s linear infinite/);
+  assert.match(journey, /\.pt-card-caret \{ animation: tj-caret 1100ms step-end infinite; \}/);
+  assert.match(journey, /\.tj-ticks > i\[data-s="running"\] \{[^}]*animation: tj-pulse/);
+  // Te necesita: el aro respira y el punto emite un anillo, los dos a 2,4 s.
+  assert.match(motion, /\.canvas-node\[data-panel-state="attention"\]:not\(\.selected, \.is-dragging, \.focused\)::before \{ animation: life-need 2400ms ease-in-out infinite;/);
+  assert.match(motion, /\.panel-state\[data-tone="attention"\] > \.panel-state-mark::after\s*\{[^}]*animation: life-ping 2400ms/);
+  // Lista: el punto salta una vez; cambio de estado: palabra y motivo con un fundido de 2 px y 180 ms.
+  assert.match(motion, /\[data-panel-state="finished"\] > \.node-header > \.panel-state > \.panel-state-mark \{ animation: life-pop 420ms var\(--ds-ease\) 1; \}/);
+  assert.match(motion, /:is\(\.panel-state > \.panel-state-word, \.panel-now\) \{ animation: life-word var\(--ds-dur-2\)/);
+  assert.equal(rootDeclarations(canvas, '--ds-dur-2')[0], '180ms');
+  assert.match(motion, /@keyframes life-word \{ from \{ opacity: 0; transform: translateY\(2px\); \} \}/);
+  // Desfase: retraso propio por panel y por paso.
+  for (const css of [motion, journey]) assert.match(css, /animation-delay: (?:calc\()?var\(--life-lag, 0ms\)/);
+  // Fondo vivo: seleccionado fijo, arrastrando pleno, trabajando late 2 s, te necesita una onda cada 2,4 s, lista dos ondas.
+  assert.match(motion, /\.canvas-halo\[data-kind="selected"\] \{ opacity: \.6; \}/);
+  assert.match(motion, /\.canvas-halo\[data-kind="dragging"\] \{ opacity: 1; \}/);
+  assert.match(motion, /\.canvas-halo\[data-kind="working"\] \{ --halo-ink: var\(--working\); opacity: \.55; animation: halo-breathe 2s ease-in-out infinite;/);
+  assert.match(motion, /\.canvas-halo\[data-kind="attention"\] \{ --halo-ink: var\(--attention\); opacity: \.3; \}/);
+  assert.match(motion, /::after\s*\{[^}]*animation: halo-ripple 2400ms/);
+  assert.match(motion, /\.canvas-halo\[data-kind="done"\]::after \{[^}]*animation-iteration-count: 2;/);
+  // Llegada de un aviso: aro y onda una vez; el minimapa late una vez.
+  assert.match(motion, /\.canvas-burst \{[^}]*animation: life-burst 720ms var\(--ds-ease\) both/);
+  assert.match(motion, /\.canvas-shock \{[^}]*animation: life-shock 1100ms var\(--ds-ease\) both/);
+  assert.match(motion, /\.minimap-node\[data-pulse\] \{[^}]*animation: minimap-alert 640ms/);
+  // Nunca medidas: los fotogramas tocan opacidad, máscara, fondo, ángulo, sombra de anillo o transform.
+  const trace = sheets.find(sheet => sheet.name === 'src/activity-trace.css').css;
+  for (const css of [motion, trace]) for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+) \{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g))
+    assert.doesNotMatch(body, /(?<![-\w])(?:width|height|left|top|right|bottom|inset|padding|margin|x|y|r)\s*:/, `${name} anima una medida`);
+  const node = readFileSync(path.join(root, 'src/components/canvas/CanvasNode.jsx'), 'utf8');
+  assert.match(node, /const near = !anyFocused && \(level === 'full' \|\| level === 'mid'\)/, 'nada por debajo del 45 %');
+  assert.match(node, /haloBox\(geometry, haloStep\)/);
+  assert.match(node, /<TerminalActivityStatus key=\{state\}/, 'la palabra entra de nuevo al cambiar de estado');
 });
 
 test('deep black planes step up in order and menus share the object material', () => {
@@ -677,7 +733,8 @@ test('deep black planes step up in order and menus share the object material', (
   assert.equal(rootDeclarations(canvas, '--menu')[0], 'var(--surface)');
   assert.equal(rootDeclarations(canvas, '--dot')[0], 'color-mix(in srgb, #f2f0eb 5%, transparent)');
   assert.doesNotMatch(canvas, /var\(--dot-major\)/);
-  assert.match(canvas, /radial-gradient\(var\(--dot\) 1px, transparent 1\.2px\)/);
+  // Grid «escala»: a fine dot and a major dot, each its own token.
+  assert.match(canvas, /radial-gradient\(circle, var\(--grid-dot-major\) 1\.25px, transparent 1\.75px\), radial-gradient\(circle, var\(--grid-dot\) 1px, transparent 1\.5px\)/);
   assert.match(menus, /background-image: var\(--object-fill\)/);
   assert.match(menus, /mask-composite: exclude/);
   assert.match(menus, /select:not\(\[multiple\]\):not\(\[size\]\)\s*\{[^}]*appearance: base-select/);
@@ -714,11 +771,12 @@ test('stable badge palette is defined, rail uses state and active switches stay 
   assert.doesNotMatch(categories, /'working'|'success'|'attention'|'danger'|'accent'/);
   assert.match(source, /className="st-ico" data-tone=\{tone\}/);
   const css = sheets.find(sheet => sheet.name === 'src/settings.css').css;
-  assert.match(css, /\.st-ico\s*\{[^}]*width: var\(--badge-size\); height: var\(--badge-size\); border-radius: 50%; background: var\(--badge-neutral\); color: var\(--badge-ink\)/);
+  assert.match(css, /\.st-ico\s*\{[^}]*width: var\(--badge-size\); height: var\(--badge-size\); border-radius: 50%; background: var\(--surface-3\); color: var\(--muted\)/);
+  assert.doesNotMatch(css, /\.st-ico\[data-tone/, 'Sistema v3: settings discs are neutral');
   assert.doesNotMatch(css, /(?:hover|active|aria-current)[^{]*\.st-ico\s*\{/);
   assert.match(css, /\.st-switch\[aria-checked="true"\]\s*\{\s*background: var\(--on\)/);
   assert.match(css, /\.st-switch\[aria-checked="true"\] > i\s*\{[^}]*background: var\(--on-ink\)/);
-  assert.match(css, /\.st :is\(button, input, select, textarea, summary\):focus-visible\s*\{\s*outline: 2px solid var\(--accent\)/);
+  assert.match(css, /\.st :is\(button, input, select, textarea, summary\):focus-visible\s*\{\s*outline: 0; box-shadow: inset 0 0 0 1px var\(--ds-edge-focus\), var\(--ds-focus-ring\)/);
   const incorporaciones = sheets.find(sheet => sheet.name === 'src/incorporaciones.css').css;
   assert.match(incorporaciones, /\.inc-switch\[aria-checked="true"\]\s*\{\s*background: var\(--on\)/);
   assert.match(incorporaciones, /\.inc-switch\[aria-checked="true"\] i\s*\{[^}]*background: var\(--on-ink\)/);
@@ -733,7 +791,7 @@ test('stable badge palette is defined, rail uses state and active switches stay 
 test('E4 settings use flat groups, inset dividers and borderless aligned controls', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const css = sheets.find(sheet => sheet.name === 'src/settings.css').css;
-  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'max(4px, calc(var(--r-obj) - var(--box-pad)))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '44px', 'settings-switch-height': '26px', 'settings-switch-thumb': '20px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
+  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'max(8px, calc(var(--r-obj) - var(--box-pad)))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '32px', 'settings-switch-height': '18px', 'settings-switch-thumb': '12px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
   assert.match(css, /\.inspector-host\.settings-sheet\s*\{[^}]*inset: var\(--gutter\) var\(--gutter\) var\(--gutter\) auto;[^}]*width: min\(var\(--inspector-width\)/);
   assert.match(css, /\.st-list\s*\{[^}]*border: 0; border-radius: var\(--r-group\); background: var\(--interior-flat\); box-shadow: none/);
@@ -741,10 +799,15 @@ test('E4 settings use flat groups, inset dividers and borderless aligned control
   assert.match(css, /:is\(:hover, :active\) \+ \*::before/);
   assert.match(css, /\.st-row:hover\s*\{ background-color: var\(--row-hover\)/);
   assert.match(css, /\.st-row:active\s*\{ background-color: var\(--row-press\)/);
-  assert.match(css, /\.st :is\(\.st-input, \.st-select\)\s*\{[^}]*border: 0; background: transparent; box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--ink\) 12%, transparent\)/);
-  assert.match(css, /\.st :is\(\.st-input, \.st-select\):is\(:focus, :focus-visible\)\s*\{ outline: none; box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--ink\) 40%, transparent\)/);
+  // Sistema v3: 32px fields on --surface-2; the hairline is the shared field edge (plugins.css), focus turns it to --focus-ink.
+  assert.match(css, /\.st :is\(\.st-input, \.st-select\)\s*\{[^}]*min-height: 32px; border-color: var\(--hairline\); background: var\(--surface-2\); box-shadow: none/);
+  assert.match(css, /\.st :is\(\.st-input:not\(textarea\), \.st-select\) \{ height: 32px; \}/);
+  assert.match(css, /\.st :is\(\.st-input, \.st-select\):is\(:focus, :focus-visible\)\s*\{ outline: none; border-color: var\(--focus-ink\); box-shadow: none/);
   assert.match(css, /\.st-switch > i\s*\{[^}]*transition: transform 200ms var\(--ease-settle\)/);
-  assert.match(css, /\.st-switch\[aria-checked="true"\] > i\s*\{ transform: translateX\(18px\)/);
+  // Sistema v3: a 32 × 18 switch with a 12px thumb that travels 14px.
+  assert.match(css, /\.st-switch \{[^}]*width: var\(--settings-switch-width\); height: var\(--settings-switch-height\)/);
+  assert.match(css, /\.st-switch > i \{[^}]*width: var\(--settings-switch-thumb\); height: var\(--settings-switch-thumb\)/);
+  assert.match(css, /\.st-switch\[aria-checked="true"\] > i\s*\{ transform: translateX\(14px\)/);
   for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (selectors.includes('.settings-sheet') || selectors.trim() === '.st-slider' || selectors.trim() === '.st-slider-fill') continue;
     for (const value of declarations(body, 'background(?:-image)?')) assert.doesNotMatch(value, /gradient\(|--object-(?:fill|ring)/, selectors);
@@ -768,8 +831,11 @@ test('E4 identity reuses Titi, preserves legacy preference keys and stops decora
   assert.match(source('src/components/TitiGhost.jsx'), /cancelAnimationFrame\(raf\)/);
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   for (const [name, value] of Object.entries({ 'identity-glyph-size': '16px', 'identity-ink': 'var(--on)' })) assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
-  // Barras del lienzo: with Titi on, the face replaces the 6px status dot at icon size.
-  assert.match(source('src/components/ActivityNotch.jsx'), /identity \? <PhantomFace mood=\{activityMood\(activity\)\} size=\{16\} data-identity="dock" \/> : <i className="notch-dot" aria-hidden="true" \/>/);
+  // Titi lives outside the dock, on its baseline; concentration hides it instead of dimming it.
+  const notch = source('src/components/ActivityNotch.jsx');
+  assert.match(notch, /<span ref=\{face\} className="dock-titi" data-hidden=\{concentration \|\| undefined\}>/);
+  assert.match(notch, /<TitiGhost state=\{moment \|\| voice\.state\}[^>]*size=\{36\}[^>]*data-identity="dock"/);
+  assert.doesNotMatch(notch, /PhantomFace/);
   for (const name of ['identity-size', 'identity-inset']) assert.deepEqual(rootDeclarations(canvas, `--${name}`), [], `--${name} is retired`);
 });
 
@@ -784,7 +850,13 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
       if (!aliases.has(name) && usesAttention(value)) { aliases.add(name); changed = true; }
     }
   } while (changed);
-  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.rail-usage-(?:track|bar)\[data-tone="warn"\] > i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i|\.tj-ticks > i\[data-s="blocked"\])$/;
+  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.rail-usage-(?:track|bar)\[data-tone="warn"\] > i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i|\.tj-ticks > i\[data-s="blocked"\]|\.project-rail \.rail-project-needs-dot|\.st-status\[data-tone="warn"\]::before|\.br-warning::before|\.br-notice:is\(\.is-ok, \.is-warn\) > :first-child::before|\.cc-blocked::before|\.cc-stale:not\(\.cc-freshness > \*\)::before|\.pc-title p\.is-stale::before|\.pc-zone-decide \.pc-card-reason::before|\.pc-card-reason\.is-alert::before)$/;
+  // Sistema v3 «color solo en el punto»: each of those text marks is a 6px dot, the text itself stays --muted.
+  for (const [sheet, selector] of [['plugins', '.pc-card-reason.is-alert::before'], ['branches', '.br-warning::before'], ['settings', '.st-status[data-tone]::before']]) {
+    const css = sheets.find(entry => entry.name === `src/${sheet}.css`).css;
+    const body = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selectors]) => split(selectors.trim(), ',').includes(selector))?.[2] || '';
+    assert.match(body, /width: 6px; height: 6px/, `${sheet}: ${selector} is a 6px dot`);
+  }
   const bad = [];
   for (const { name, css } of sheets) for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const declaration of body.split(';')) {
@@ -797,6 +869,8 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
         if (property === 'stroke' && selector.includes('.phantom-face')) continue;
         if (name === 'src/sidebar.css' && property === 'background' && value.trim() === 'var(--badge-attention)' && selector === '.rail-session-row[data-state="attention"] > button > .rail-agent-mark') continue;
         if (name === 'src/canvas-ui.css' && property === 'background' && value.trim() === 'var(--attention-ring)' && /^\.canvas-node\[data-panel-state="attention"\]::(?:before|after)$/.test(selector)) continue;
+        // Sistema v3 · vida: el anillo que emite el punto, los puntos del halo y de la onda y el aro de llegada son marcas, no superficies.
+        if (name === 'src/canvas-motion.css' && ((property === 'background-image' && /^radial-gradient\(circle, var\(--(?:halo-ink|event)\) calc\(/.test(value.trim())) || (property === 'box-shadow' && /^0 0 0 /.test(value.trim())))) continue;
         bad.push(`${name}: ${selector}: ${property}: ${value}`);
       }
     }
@@ -810,6 +884,63 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
   assert.match(canvas, /\.canvas-node\[data-panel-state="attention"\]::before\s*\{\s*background: var\(--attention-ring\)/);
 });
 
+test('Sistema v3 en producción: canvas bars share one row, navigation at natural width, dock in the room left', () => {
+  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
+  const source = readFileSync(path.join(root, 'src/components/Canvas.jsx'), 'utf8');
+  assert.match(canvas, /--nav-space: calc\(var\(--nav-width, 0px\) \+ 24px \+ var\(--titi-room\)\)/);
+  assert.match(canvas, /\.app-shell:has\(\.activity-dock \.dock-titi\) \{ --titi-room: 44px; \}/, 'Titi keeps its 44px out of the dock room');
+  assert.match(canvas, /\.app-shell\[data-nav-lift\]:not\(\.studio-focused\) \{ --nav-space: var\(--titi-room\); --nav-lift: calc\(var\(--dock-h\) \+ 8px\); \}/);
+  assert.doesNotMatch(canvas, /--tools-column|@media[^{]*\{ \.app-shell[^{]*\{ --nav-space: 0px/, 'no fixed navigation column and no window breakpoints for the lift');
+  assert.match(source, /shell\.style\.setProperty\('--nav-width', `\$\{node\.offsetWidth\}px`\)/);
+  assert.match(source, /shell\.toggleAttribute\('data-nav-lift', !!free && free\.clientWidth < 900\)/);
+  assert.match(source, /<div ref=\{navShelf\} className="canvas-navigation"/);
+});
+
+test('Sistema v3 en producción: terminal, colour, gestures and notices keep their published recipes', () => {
+  const css = name => sheets.find(sheet => sheet.name === `src/${name}.css`).css;
+  // Terminal: well in code, 40px foot, 24px step rows nested 22px with a hairline guide.
+  assert.match(css('terminal'), /\.pt-card-screen pre\s*\{[^}]*font: var\(--t-code\);[^}]*color: var\(--muted\)/);
+  assert.match(css('terminal'), /\.pt-card-footer\s*\{[^}]*height: 40px/);
+  assert.match(css('terminal'), /\.pt-need-line\s*\{[^}]*background: var\(--well-terminal\);[^}]*white-space: nowrap/);
+  assert.match(css('terminal-journey'), /\.tj-step\s*\{[^}]*min-height: 24px/);
+  assert.match(css('terminal-journey'), /\.tj-step\.is-child\s*\{[^}]*margin-left: 22px;[^}]*linear-gradient\(var\(--hairline\), var\(--hairline\)\) left top \/ 1px 100%/);
+  // Señal: solid accent with dark ink in what acts, text selection included everywhere.
+  assert.equal(rootDeclarations(css('studio'), '--primary-ink')[0], '#0a0a0a');
+  for (const name of ['studio', 'canvas-ui', 'chat'])
+    for (const [, body] of css(name).matchAll(/::selection\s*\{([^}]*)\}/g)) assert.match(body, /background: var\(--accent\); color: var\(--primary-ink\)/, `${name}: ::selection`);
+  // Gestures: 8px corners with a 1.5px focus-ink ring, 1px guides and a screen-size measure in --on.
+  assert.match(css('canvas-ui'), /\[data-handle="se"\]\) \{\s*z-index: 5; font-size: var\(--handle\);[^}]*box-shadow: 0 0 0 calc\(1\.5px \* var\(--overview-scale, 1\)\) var\(--focus-ink\)/);
+  assert.match(css('canvas-ui'), /\.canvas-guide\[data-axis="x"\] \{ width: calc\(1px \* var\(--overview-scale, 1\)\); \}/);
+  assert.match(css('canvas-ui'), /\.canvas-measure\s*\{[^}]*background: var\(--on\); color: var\(--on-ink\);[^}]*font: var\(--t-code\)/);
+  // Notices: status dot, headline name, support line, 28px close and a 6.5s timer for «Terminó».
+  assert.match(css('notices'), /\.app-notice-dot \{[^}]*width: 6px; height: 6px;/);
+  assert.match(css('notices'), /\.app-notice \.app-notice-close \{[^}]*width: 28px; height: 28px;/);
+  assert.match(css('notices'), /animation: app-notice-time 6500ms linear both/);
+});
+
+test('Sistema v3 en producción: zoom levels, segmented controls, 32px fields, one chevron and one focus ink', async () => {
+  const css = name => sheets.find(sheet => sheet.name === `src/${name}.css`).css;
+  // Zoom: four levels at 70/45/25 %; below full the header (and the session body) is rescaled by --lod-k.
+  const { lodOf, lodScale } = await import('../src/hooks/canvas-lod.mjs');
+  assert.deepEqual([1, .7, .69, .45, .44, .25, .24].map(lodOf), ['full', 'full', 'mid', 'mid', 'far', 'far', 'dot']);
+  assert.equal(lodScale(.5), 2);
+  assert.match(css('canvas-attention'), /\.canvas-node\[data-lod\] > \.node-header \{ zoom: var\(--lod-k, 1\)/);
+  // Segmented: one recipe, a --surface-2 track with --r-group (8px) and 2px inset.
+  for (const [sheet, selector] of [['plugins', '.pc-views'], ['plugins', '.pc-tablist'], ['skills', '.sk-segments'], ['hubs', '.hub-tabs'], ['tools', '.tw-tabs']])
+    assert.match(css(sheet), new RegExp(`${selector.replace('.', '\\.')} \\{[^}]*padding: 2px;[^}]*border-radius: var\\(--r-group\\); background: var\\(--surface-2\\); box-shadow: none`), `${sheet}: ${selector}`);
+  // Fields and search boxes: 32px, --surface-2, a hairline edge; focus turns the edge to --focus-ink without a halo.
+  assert.match(css('tools'), /\.tw-field > :is\(input, select\) \{ height: 32px; \}/);
+  assert.match(css('canvas-ui'), /\.tool-search \{[^}]*height: 32px; min-height: 32px;[^}]*border: 1px solid var\(--hairline\); border-radius: var\(--r-ctl\); background: var\(--surface-2\); box-shadow: none/);
+  assert.match(css('plugins'), /\.cc-filters input \{ height: 32px; min-height: 32px;[^}]*border: 1px solid var\(--hairline\)/);
+  assert.match(css('tools'), /\.tw-field > :is\(input, select, textarea\):focus-visible[^{]*\{ outline: 0; border-color: var\(--focus-ink\); box-shadow: none/);
+  // <details>: no native marker anywhere; one drawn chevron for summaries without an icon.
+  assert.match(css('styles'), /summary\{list-style:none\}/);
+  assert.match(css('styles'), /details>summary:not\(:has\(svg\)\)::after\{content:"";[^}]*border-style:solid;border-color:currentColor;border-width:0 1\.5px 1\.5px 0;transform:rotate\(-45deg\)/);
+  // One keyboard focus ink: no component outline paints the accent any more (background selection keeps its own mark).
+  const accentOutlines = sheets.flatMap(({ name, css: text }) => [...text.matchAll(/([^{}]+)\{[^}]*outline:\s*2px solid var\(--accent\)/g)].map(([, selector]) => `${name}: ${selector.trim()}`));
+  assert.deepEqual(accentOutlines, ['src/studio.css: .background-option[aria-pressed=true]:focus-visible']);
+});
+
 test('neutral CSS fallback agrees between CSS and terminal without losing saved accents or ANSI', () => {
   const studio = sheets.find(sheet => sheet.name === 'src/studio.css').css;
   for (const [name, color] of Object.entries({ attention: '#f5c04a', success: '#65ba83', working: '#c6f135', action: '#c6f135', danger: '#f27670', accent: '#ededed' })) {
@@ -817,7 +948,7 @@ test('neutral CSS fallback agrees between CSS and terminal without losing saved 
   }
   // Saved preferences keep their key and hex: Marfil stays #f2f0eb and remains the preference default.
   assert.equal(defaults.accent, 'ivory');
-  assert.deepEqual(ACCENTS.map(([key, , color]) => [key, color]), [['blue', '#5b9cff'], ['orange', '#f3a45b'], ['green', '#65ba83'], ['red', '#f27670'], ['ivory', '#f2f0eb']]);
+  assert.deepEqual(ACCENTS.map(([key, , color]) => [key, color]), [['blue', '#5b9cff'], ['orange', '#f3a45b'], ['green', '#65ba83'], ['red', '#f27670'], ['ivory', '#f2f0eb'], ['lima', '#c6f135']]);
   for (const value of [undefined, null, '', 'missing']) {
     assert.equal(accentColor(value), '#f2f0eb');
     assert.equal(normalizeAppearance({ accent: value }).accent, 'ivory');

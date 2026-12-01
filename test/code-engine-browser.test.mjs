@@ -41,9 +41,9 @@ test('CodeEditor con Monaco colorea tokens, entrega ediciones, guarda con Ctrl+S
   await page.locator('.code-editor[data-engine="monaco"] .monaco-editor .view-lines').waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.code-editor .view-lines span[class^="mtk"]')].some(el => el.textContent === 'const'));
   const tokenColor = (text, color) => page.waitForFunction(([text, color]) => [...document.querySelectorAll('.code-editor .view-lines span[class^="mtk"]')].some(el => el.textContent.replace(/\s/g, ' ').trim() === text && getComputedStyle(el).color === color), [text, color]);
-  await tokenColor('const', 'rgb(197, 134, 192)');
-  await tokenColor('42', 'rgb(181, 206, 168)');
-  await tokenColor('// nota', 'rgb(140, 184, 120)');
+  await tokenColor('const', 'rgb(91, 156, 255)');
+  await tokenColor('42', 'rgb(243, 164, 91)');
+  await tokenColor('// nota', 'rgb(144, 144, 144)');
   assert.match((await spanColor(page, 'const')).className, /^mtk\d+/);
   assert.ok(await page.locator('.code-editor .monaco-editor [aria-label^="Editor de prueba"]').count() > 0);
   assert.ok(await page.locator('.code-editor .minimap').count() > 0);
@@ -63,10 +63,10 @@ test('CodeEditor con Monaco colorea tokens, entrega ediciones, guarda con Ctrl+S
   await page.evaluate(() => window.setTheme('light'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.code-editor .monaco-editor-background')).backgroundColor === 'rgb(255, 255, 255)');
   const letColor = color => tokenColor('let', color);
-  await letColor('rgb(121, 51, 128)');
+  await letColor('rgb(11, 87, 196)');
   await page.evaluate(() => window.setTheme('contrast'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.code-editor .monaco-editor-background')).backgroundColor === 'rgb(0, 0, 0)');
-  await letColor('rgb(255, 157, 255)');
+  await letColor('rgb(128, 180, 255)');
 });
 
 const lineNumbers = (page, side) => page.locator(`.code-diff .editor.${side} .line-numbers`).evaluateAll(nodes => nodes.map(node => node.textContent.trim()).filter(Boolean));

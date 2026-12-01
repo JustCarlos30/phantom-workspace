@@ -4,12 +4,12 @@ import { PhantomGlyph } from './Glyphs';
 import Select from './Select.jsx';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
-import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivity';
+import { VoiceLevel, VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
 import { useComposerSize } from '../hooks/useComposerSize';
 import { useVoiceDraft } from './VoiceProvider';
 import Incorporaciones from './Incorporaciones';
-import { preferredCardMode } from './ChatCard';
+import { ComposerControls, preferredCardMode } from './ChatCard';
 import { ErrorNotice, Switch, useResource } from './PluginPrimitives';
 import { buildCola } from '../hooks/incorporaciones-model.mjs';
 import { agentTree, agoLabel, buildDelegation, delegateView, mergeTraceEvents, traceEventOwner, traceEventView, traceResult, traceView, withCardPlans, withChatSubagents } from '../hooks/delegation-model.mjs';
@@ -417,11 +417,11 @@ function OrchestratorComposer({ workspace, api, connected, nodeId, title }) {
     {error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></p>}
     {voice.error && <p className="pc-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{voice.error}</span><button type="button" className="pc-icon" aria-label="Descartar aviso de voz" onClick={voice.clearError}><X size={14} /></button></p>}
     <div className="pd-field pc-field">
-      <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${title}`} placeholder={running ? `${title} está trabajando · lo que envíes queda en espera` : `Indica algo a ${title}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
-      <div className="pc-controls"><VoiceActivity voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" />
-        {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar al orquestador'} aria-label="Dictar al orquestador" onClick={voice.start}><Mic size={18} /></button>}
-        <button type="submit" className="pc-send" title={dictating ? 'Terminar dictado y enviar · Enter' : 'Enviar · Enter'} aria-label={dictating ? 'Terminar dictado' : `Enviar mensaje a ${title}`} aria-busy={armed} disabled={!canSubmit({ status: voice.status, draft, armed, sending, connected, ready: !!chat })}><ArrowUp size={18} /></button>
-      </div>
+      <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}><VoiceLevel voice={voice} /><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${title}`} placeholder={running ? `${title} está trabajando · lo que envíes queda en espera` : `Indica algo a ${title}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
+      <ComposerControls voice={voice}>
+        {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar al orquestador'} aria-label="Dictar al orquestador" onClick={voice.start}><Mic size={16} /></button>}
+        <button type="submit" className="pc-send" title={dictating ? 'Terminar dictado y enviar · Enter' : 'Enviar · Enter'} aria-label={dictating ? 'Terminar dictado' : `Enviar mensaje a ${title}`} aria-busy={armed} disabled={!canSubmit({ status: voice.status, draft, armed, sending, connected, ready: !!chat })}><ArrowUp size={16} /></button>
+      </ComposerControls>
     </div>
   </form>;
 }

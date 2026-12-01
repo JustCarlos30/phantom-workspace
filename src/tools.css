@@ -30,7 +30,9 @@
 .tw-form { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 10px; }
 .tw-field { display: flex; flex-direction: column; min-width: 0; gap: 5px; margin-bottom: 9px; flex: 1; }
 .tw-field > label { color: var(--ink); font-size: 12px; font-weight: 600; }
-.tw-field > input, .tw-field > select, .tw-field > textarea, .tw-palette-search > input { font: inherit; color: var(--ink); background: var(--surface); min-width: 0; width: 100%; border: 1px solid var(--hairline); border-radius: var(--r-ctl); padding: 7px 9px; min-height: 34px; }
+.tw-field > input, .tw-field > select, .tw-field > textarea, .tw-palette-search > input { font: inherit; color: var(--ink); background: var(--surface-2); min-width: 0; width: 100%; border: 1px solid var(--hairline); border-radius: var(--r-ctl); padding: 5px 10px; min-height: 32px; box-shadow: none; }
+.tw-field > :is(input, select) { height: 32px; }
+.tw-field > :is(input, select, textarea):focus-visible, .tw-palette-search > input:focus-visible { outline: 0; border-color: var(--focus-ink); box-shadow: none; }
 .tw-field > textarea { resize: vertical; line-height: 1.6; }
 .tw-field > input::placeholder, .tw-field > textarea::placeholder, .tw-palette-search > input::placeholder { color: var(--muted); opacity: 1; }
 .tw-field input[type="file"] { font-size: 12px; padding: 6px; }
@@ -46,15 +48,16 @@
 .tw-button.tw-danger:hover:not(:disabled) { background: var(--error-bg); }
 .tw-button.tw-danger:active:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
 .tw-button:disabled { cursor: not-allowed; opacity: .45; }
-.tw-content :focus-visible, .tw-inspector-header :focus-visible, .tw-palette :focus-visible, .tw-voice :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tw-content :focus-visible, .tw-inspector-header :focus-visible, .tw-palette :focus-visible, .tw-voice :focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 3px; }
 .tw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
 .tw-row > .tw-field { margin: 0; min-width: 120px; }
 .tw-search { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .tw-search .tw-field { margin: 0; min-width: 150px; }
 .tw-search > .tw-button { margin-bottom: 1px; }
-.tw-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 14px; }
-.tw-tabs .tw-button { border-color: transparent; color: var(--muted); }
-.tw-tabs .tw-button[aria-pressed="true"] { color: var(--ink); background: var(--surface-2); border-color: transparent; }
+.tw-tabs { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; padding: 2px; margin-bottom: 14px; border-radius: var(--r-group); background: var(--surface-2); box-shadow: none; }
+.tw-tabs .tw-button { min-height: 28px; border-color: transparent; border-radius: var(--r-ctl); background: transparent; box-shadow: none; color: var(--muted); }
+.tw-tabs .tw-button[aria-pressed="true"] { color: var(--ink); background: var(--surface-3); border-color: transparent; box-shadow: none; }
+.tw-tabs .tw-button:focus-visible, .tw-button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 .tw-item { min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--hairline); }
 .tw-item:last-child { border-bottom: 0; }
 .tw-item > .tw-row { margin-top: 10px; }
@@ -71,9 +74,9 @@
 .tw-code, .tw-field > .tw-code-input { font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
 .tw-code { background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-ctl); margin: 8px 0; padding: 10px; overflow: auto; max-height: 360px; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tw-error, .tw-warning { display: block; padding: 10px; border: 0; border-radius: var(--r-ctl); margin: 10px 0; overflow-wrap: anywhere; }
-.tw-error { color: var(--danger); background: var(--danger-soft, var(--surface)); }
+.tw-error { color: var(--ink); background: var(--surface-2); }
 .tw-error > .tw-row { margin-top: 8px; }
-.tw-warning { color: var(--warning); background: var(--warning-soft, var(--surface)); }
+.tw-warning { color: var(--ink); background: var(--surface-2); }
 .tw-check { display: flex; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; }
 .tw-check input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
 .tw-table-scroll { width: 100%; overflow: auto; }

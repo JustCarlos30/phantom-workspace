@@ -61,6 +61,7 @@ import { AgentOpenContext, useAgentOpener } from './hooks/useAgentTraces';
 import './phantom-chat.css';
 import './panels.css';
 import './menus.css';
+import './notices.css';
 import GlobalSites from './components/GlobalSites';
 
 const TYPES = [
@@ -123,9 +124,14 @@ class WorkspaceErrorBoundary extends React.Component {
 
 export default function App() {
   const [toasts, setToasts] = useState([]);
-  const notify = useCallback((message, kind = 'info') => {
-    const id = crypto.randomUUID(); setToasts(t => [...t.slice(-2), { id, message, kind }]);
-    setTimeout(() => setToasts(t => t.filter(t => t.id !== id)), 6500);
+  // notify(text, kind, notice): `notice` is a watched session (useSessionAlerts).
+  // «Te necesita» and «Falló» wait (sticky) until attended or settled; the rest
+  // leave after 6,5 s. One notice per session, at most 3 visible.
+  const notify = useCallback((message, kind = 'info', notice = null) => {
+    const own = item => !!notice?.nodeId && item.notice?.nodeId === notice.nodeId;
+    if (kind === 'settle') { setToasts(t => t.filter(item => !own(item))); return; }
+    const id = crypto.randomUUID(); setToasts(t => [...t.filter(item => !own(item)).slice(-2), { id, message, kind, notice }]);
+    if (!notice?.sticky) setTimeout(() => setToasts(t => t.filter(t => t.id !== id)), 6500);
   }, []);
   // Keep the model and durable queue above the boundary. Retrying the UI never
   // discards local edits or restarts a PTY, even if a panel threw during render.
@@ -713,7 +719,7 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
         {workspace && <button type="button" className="rail-search rail-action" title={`Buscar paneles · ${formatBinding(bindings.panels)}`} onClick={() => { setSitesOpen(false); setSidebar(false); setList(v => !v); }}><span className="rail-action-icon" aria-hidden="true"><Search size={16} /></span><span>Buscar</span><kbd aria-hidden="true">{formatBinding(bindings.panels)}</kbd></button>}
         <OrchestratorRailEntry pending={hubPending} active={hubOpen} onClick={() => { setSidebar(false); toggleHub(); }} />
       </div>
-      {workspace && <SidebarPanels nodes={view.nodes} types={TYPES} selected={selected} focused={focused} sessions={terminalActivity} onJump={id => { setSitesOpen(false); jump(id); }} onFocus={id => { setSitesOpen(false); setSidebar(false); focusPanel(id); }} onMap={() => { setSitesOpen(false); setSidebar(false); focusPanel(null); setFitRequest(n => n + 1); }} />}
+      {workspace && <SidebarPanels nodes={view.nodes} types={TYPES} selected={selected} focused={focused} sessions={terminalActivity} onJump={id => { setSitesOpen(false); jump(id); }} onFocus={id => { setSitesOpen(false); setSidebar(false); focusPanel(id); }} onMap={() => { setSitesOpen(false); setSidebar(false); focusPanel(null); setFitRequest(n => n + 1); }} projects={state.workspaces} workspace={workspace} onOpenProject={id => { setSitesOpen(false); setSidebar(false); selectWorkspace(id); }} />}
       <RailUsage data={activity.sources.limits?.data} loading={activity.sources.limits?.loading} error={activity.sources.limits?.error} onRefresh={async () => { await api('limits.read', { workspaceId: workspace?.id, force: true }); activity.retry(); }} connection={connection} hostLabel={connectionLabel} onRetryHost={() => refresh()}>
         <VoiceLauncher disabled={!workspace || connection.status !== 'connected'} /><button className={`icon-button ${['settings', 'appearance'].includes(inspector) ? 'active' : ''}`} title="Configuración" aria-label="Configuración" onClick={() => { setSidebar(false); setInspector(['settings', 'appearance'].includes(inspector) ? null : 'settings'); }}><Settings2 size={16} /></button>
       </RailUsage>
@@ -738,7 +744,7 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
            {workspace ? <AgentOpenContext.Provider value={openAgent}><Canvas key={`${workspace.id}:${spaces.active || 'main'}`} workspace={view} terminalActivity={terminalActivity} connection={connection} api={api} refresh={refresh} flush={flush} registerBeforeFlush={registerBeforeFlush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onCamera={onCamera} focused={focused} onFocus={focusPanel} selected={selected} onSelect={setSelected} keyboardMode={keyboardMode} onKeyboardMode={onKeyboardMode} focusRequest={canvasFocusRequest} bindings={bindings} inputBlocked={inputBlocked || sitesOpen} navigationBlocked={overlayNavigationBlocked || railOwnsFocus || (chatOpen && chatOwnsFocus) || sitesOpen} obscured={focusMoving || sitesOpen || browserObscured || !!projectRename.editing} spaceId={spaces.active} renameRequest={renameRequest} onMenu={openMenu} onRelaunch={relaunch} onCloseTerminal={onCloseTerminal} fitRequest={fitRequest} jumpRequest={jumpRequest} onShortcuts={() => setShortcutsOpen(true)} showCharacter={appearance.gengar} /></AgentOpenContext.Provider> : <section className="canvas welcome-canvas"><EmptyState className="canvas-empty" size="hero" icon={appearance.gengar ? <TitiMascot /> : FolderOpen} heading="h1" title="Un espacio para cada proyecto" description="Elige una carpeta de tu equipo. Terminales, páginas y contexto quedan vinculados a ella, listos para volver." actions={<button className="button primary" onClick={openFolder} disabled={busy === 'folder'}>{busy === 'folder' ? <LoaderCircle size={16} className="spinning" /> : <FolderOpen size={16} />} Abrir carpeta</button>} hint="El trabajo vive en tu equipo · No se crean archivos en la carpeta" /></section>}
           {!!busy && busy !== 'folder' && <div key="canvas-busy" className="canvas-busy" role="status"><LoaderCircle size={14} className="spinning" />Preparando {TYPES.some(t => t[0] === busy) ? label(busy).toLowerCase() : 'sesión'}…</div>}
           {workspace && <div key="create-dock" ref={dockFit} role="toolbar" aria-label="Crear panel" onKeyDown={roveToolbar} className={`create-dock activity-dock ${tray ? 'activity-open' : ''}`}>
-            <ActivityNotch activity={activity} open={tray} buttonRef={activityButton} onToggle={toggleActivity} identity={appearance.gengar && view.nodes.some(node => !node.data?.hidden)} />
+            <ActivityNotch activity={activity} open={tray} buttonRef={activityButton} onToggle={toggleActivity} identity={appearance.gengar && view.nodes.some(node => !node.data?.hidden)} concentration={!!appearance.concentration} />
             <div className="dock-main">
               <i aria-hidden="true" />
               <button className="dock-action dock-primary" data-type="terminal" aria-label="Nueva sesión" disabled={!!busy} title={DOCK_ACTIONS[0][2]} onClick={() => onOpenPanel('terminal')}><PlusIcon size={16} aria-hidden="true" /><span>Nueva sesión</span>{bindings['create-terminal'] && <kbd className="dock-kbd" aria-hidden="true">{formatBinding(bindings['create-terminal'])}</kbd>}</button>
@@ -769,7 +775,13 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
     {closeRequest?.status === 'saving' && <div className="app-modal-backdrop close-progress"><div className="app-dialog close-status" role="status" aria-live="polite"><LoaderCircle size={20} className="spinning" /><h2>Guardando antes de cerrar…</h2><p>Esperando a que se guarden todos los cambios pendientes.</p></div></div>}
     <VoiceCapture key="voice-capture" open={voice} initialText={voiceText} workspace={workspace} connected={connection.status === 'connected'} api={api} refresh={refresh} notify={notify} onClose={() => setVoice(false)} />
     {edit && <div className="app-modal-backdrop" onPointerDown={e => { if (e.target === e.currentTarget) setEdit(null); }}><form className="app-dialog" onSubmit={saveEdit} role="dialog" aria-modal="true" aria-label={edit.title}><div className="popover-heading"><h2>{edit.title}</h2><button type="button" className="icon-button" aria-label="Cancelar" onClick={() => setEdit(null)}><X size={16} /></button></div><label>Nombre<input autoFocus value={edit.value} onChange={e => setEdit({ ...edit, value: e.target.value })} placeholder="¿Qué quieres conseguir?" /></label><div className="dialog-actions"><button type="button" className="button" onClick={() => setEdit(null)}>Cancelar</button><button className="button primary" disabled={!edit.value.trim()}>Crear misión</button></div></form></div>}
-    <div key="toast-stack" className="toast-stack" aria-live="polite"><PresenceGroup>{toasts.map(t => <div className={`toast ${t.kind}`} key={t.id}>{t.kind === 'error' ? <AlertCircle size={16} /> : <Check size={16} />}<span>{t.message}</span><button className="icon-button" aria-label="Cerrar aviso" onClick={() => setToasts(v => v.filter(item => item.id !== t.id))}><X size={14} /></button></div>)}</PresenceGroup></div>
+    <div key="toast-stack" className="toast-stack" aria-live="polite"><PresenceGroup>{toasts.map(t => { const close = () => setToasts(v => v.filter(item => item.id !== t.id)); return <div className="app-notice" key={t.id} data-state={t.notice?.state || (t.kind === 'error' ? 'error' : 'neutral')}>
+      <i className="app-notice-dot notch-dot" aria-hidden="true" />
+      {t.notice ? <span className="app-notice-text"><b>{t.notice.title}</b><span>{t.notice.word} · {t.notice.reason}</span></span> : <span className="app-notice-text"><span>{t.message}</span></span>}
+      {t.notice && <button type="button" className="app-notice-go" aria-label={`Ir a ${t.notice.title}`} onClick={() => { close(); setSitesOpen(false); jump(t.notice.nodeId); }}>Ir</button>}
+      <button type="button" className="icon-button app-notice-close" aria-label="Cerrar aviso" onClick={close}><X size={14} /></button>
+      {!t.notice?.sticky && <i className="app-notice-time" aria-hidden="true" />}
+    </div>; })}</PresenceGroup></div>
     </PresenceGroup>
   </div>;
 }

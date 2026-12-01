@@ -14,8 +14,107 @@
   35% { transform: scale(1.35); filter: brightness(1.8); }
   100% { transform: scale(1); filter: brightness(1); }
 }
+/* Llegada de un aviso: el rectángulo del panel late una vez. */
+.minimap-node[data-pulse] { transform-box: fill-box; transform-origin: center; animation: minimap-alert 640ms var(--ds-ease); }
+@keyframes minimap-alert { 35% { transform: scale(1.6); } }
+
+/* ---------- Vida del panel (Sistema v3 · sesión «Vida» y lienzo «El panel también se mueve») ----------
+   Un gesto por estado, en tinta y sin cambiar medidas:
+   trabajando → la luz del borde (activity-trace.css), la palabra brilla de lado a lado (2,2 s), el paso en curso
+     (2,8 s, terminal-journey.css y chat.css), el cursor parpadea (1,1 s) y la marca de la fase late;
+   te necesita → el aro ámbar respira (2,4 s) y el punto emite un anillo al mismo compás;
+   lista → un destello único del borde (0,9 s) y el punto salta una vez (0,42 s);
+   cambio de estado → la palabra y el motivo entran con un fundido de 2 px (180 ms).
+   Desfase: cada panel trae su retraso (--life-lag, CanvasNode). */
+.canvas-node > .node-header > :is(.panel-state > .panel-state-word, .panel-now) { animation: life-word var(--ds-dur-2) var(--ds-ease) both; }
+.canvas-node[data-panel-state="working"] > .node-header > .panel-state > .panel-state-word {
+  background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: life-shine 2200ms linear infinite; animation-delay: var(--life-lag, 0ms);
+}
+.canvas-node[data-panel-state="attention"]:not(.selected, .is-dragging, .focused)::before { animation: life-need 2400ms ease-in-out infinite; animation-delay: var(--life-lag, 0ms); }
+.canvas-node > .node-header > .panel-state > .panel-state-mark { position: relative; }
+.canvas-node > .node-header > .panel-state[data-tone="attention"] > .panel-state-mark::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--attention);
+  animation: life-ping 2400ms var(--ds-ease) infinite; animation-delay: var(--life-lag, 0ms);
+}
+.canvas-node[data-panel-state="finished"] > .node-header > .panel-state > .panel-state-mark { animation: life-pop 420ms var(--ds-ease) 1; }
+@keyframes life-word { from { opacity: 0; transform: translateY(2px); } }
+@keyframes life-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes life-need { 50% { opacity: .45; } }
+@keyframes life-ping { 0% { transform: scale(1); opacity: .8; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes life-pop { 40% { transform: scale(1.7); } }
+
+/* ---------- Fondo vivo (Sistema v3 · lienzo «Halo») ----------
+   Los puntos del fondo alrededor de cada panel: una rejilla propia en una caja alineada con la del mundo
+   (hooks/canvas-halo.mjs) que solo se ve cerca del panel. Seleccionado: tinta clara, fijo. Arrastrando: plena
+   intensidad. Trabajando: color de trabajo, late cada 2 s. Te necesita: ámbar tenue y una onda cada 2,4 s.
+   Lista: dos ondas verdes y silencio. En reposo no hay halo. Solo se animan opacidad y máscara. */
+.canvas-halo {
+  --halo-ink: var(--ink);
+  position: absolute; z-index: -1; opacity: 0; pointer-events: none;
+  background-image: radial-gradient(circle, var(--halo-ink) calc(1.25px * var(--overview-scale, 1)), transparent calc(1.75px * var(--overview-scale, 1)));
+  background-size: var(--halo-step) var(--halo-step);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--halo-reach), #000 calc(100% - var(--halo-reach)), transparent), linear-gradient(transparent, #000 var(--halo-reach), #000 calc(100% - var(--halo-reach)), transparent);
+  mask-composite: intersect;
+  transition: opacity var(--ds-dur-2) var(--ds-ease);
+}
+.canvas-halo[data-kind="selected"] { opacity: .6; }
+.canvas-halo[data-kind="dragging"] { opacity: 1; }
+.canvas-halo[data-kind="working"] { --halo-ink: var(--working); opacity: .55; animation: halo-breathe 2s ease-in-out infinite; animation-delay: var(--life-lag, 0ms); }
+.canvas-halo[data-kind="attention"] { --halo-ink: var(--attention); opacity: .3; }
+/* «Lista» no deja halo fijo: solo la onda. */
+.canvas-halo[data-kind="done"] { --halo-ink: var(--success); opacity: 1; background-image: none; }
+.canvas-halo:is([data-kind="attention"], [data-kind="done"])::after {
+  content: ""; position: absolute; inset: 0; opacity: 0;
+  background-image: radial-gradient(circle, var(--halo-ink) calc(1.5px * var(--overview-scale, 1)), transparent calc(2px * var(--overview-scale, 1)));
+  background-size: var(--halo-step) var(--halo-step);
+  mask-image: radial-gradient(closest-side, transparent 58%, #000 78%, transparent 100%); mask-repeat: no-repeat; mask-position: center; mask-size: 60% 60%;
+  animation: halo-ripple 2400ms var(--ds-ease) infinite; animation-delay: var(--life-lag, 0ms);
+}
+.canvas-halo[data-kind="done"]::after { animation-delay: 0ms; animation-iteration-count: 2; }
+/* Fuera de pantalla no se pinta ni corre (visibility conserva la caja para IntersectionObserver). */
+.canvas-halo[data-visible="false"] { visibility: hidden; animation-play-state: paused; }
+.canvas-halo[data-visible="false"]::after { animation-play-state: paused; }
+@keyframes halo-breathe { 50% { opacity: .15; } }
+@keyframes halo-ripple { 0% { opacity: 0; mask-size: 60% 60%; } 25% { opacity: 1; } 100% { opacity: 0; mask-size: 104% 104%; } }
+
+/* ---------- Llegada de un aviso (una vez) ----------
+   Un aro del color del estado sale del panel y una onda de puntos, más amplia que el halo, cruza el fondo. */
+:is(.canvas-burst, .canvas-shock) { --event: var(--attention); position: absolute; pointer-events: none; }
+:is(.canvas-burst, .canvas-shock)[data-kind="done"] { --event: var(--success); }
+:is(.canvas-burst, .canvas-shock)[data-kind="blocked"] { --event: var(--danger); }
+.canvas-burst { border-radius: var(--r-obj); animation: life-burst 720ms var(--ds-ease) both; }
+.canvas-shock {
+  z-index: -1; opacity: 0;
+  background-image: radial-gradient(circle, var(--event) calc(1.5px * var(--overview-scale, 1)), transparent calc(2px * var(--overview-scale, 1)));
+  background-size: var(--halo-step) var(--halo-step);
+  mask-image: radial-gradient(closest-side, transparent 55%, #000 80%, transparent 100%); mask-repeat: no-repeat; mask-position: center; mask-size: 40% 40%;
+  animation: life-shock 1100ms var(--ds-ease) both;
+}
+@keyframes life-burst {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--event) 70%, transparent); }
+  to { box-shadow: 0 0 0 calc(18px * var(--overview-scale, 1)) color-mix(in srgb, var(--event) 0%, transparent); }
+}
+@keyframes life-shock { 0% { opacity: 0; mask-size: 40% 40%; } 20% { opacity: 1; } 100% { opacity: 0; mask-size: 100% 100%; } }
+/* Sin rejilla no hay fondo que reaccione. */
+.studio-no-grid :is(.canvas-halo, .canvas-shock) { display: none; }
+
+/* Concentración: todo quieto (studio.css detiene toda animación). El halo queda fijo; sin ondas, aros ni brillo. */
+.studio-concentration :is(.canvas-burst, .canvas-shock) { display: none; }
+.studio-concentration .canvas-halo[data-kind="done"] { opacity: 0; }
+.studio-concentration .canvas-node > .node-header > .panel-state > .panel-state-mark::after { content: none; }
+.studio-concentration .canvas-node[data-panel-state="working"] > .node-header > .panel-state > .panel-state-word { background: none; color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
   .minimap-view { transition: none; }
-  .minimap-node.pulse { animation: none; }
+  .minimap-node:is(.pulse, [data-pulse]) { animation: none; }
+  /* Sin movimiento: el halo queda fijo y la onda no sale; el estado sigue en el punto. */
+  .canvas-halo { transition: none; }
+  .canvas-halo, .canvas-halo::after { animation: none; }
+  .canvas-halo[data-kind="done"] { opacity: 0; }
+  :is(.canvas-burst, .canvas-shock) { display: none; }
+  .canvas-node > .node-header > :is(.panel-state > .panel-state-word, .panel-state > .panel-state-mark, .panel-now), .canvas-node[data-panel-state]::before { animation: none !important; }
+  .canvas-node > .node-header > .panel-state > .panel-state-mark::after { content: none; }
+  .canvas-node[data-panel-state="working"] > .node-header > .panel-state > .panel-state-word { background: none; color: var(--ink); }
 }

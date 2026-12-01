@@ -1,0 +1,44 @@
+/* =====================================================================
+   Sistema v3 en producción · avisos (2026-12-01)
+   Ported from the «Avisos» block of design-system/v3/canvas.css (.cv-toast).
+   One recipe for every notice in .toast-stack (top right): state dot, name,
+   «word · reason», «Ir» for a watched session, close, and a time line for
+   the ones that leave on their own (6,5 s). Colour lives only in the dot.
+   No border: the hairline is an inset box-shadow.
+   ===================================================================== */
+.app-shell .toast-stack { width: 340px; }
+.app-notice {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--ds-space-3);
+  box-sizing: border-box; min-height: 48px; padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--r-obj); background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-chrome);
+  pointer-events: auto;
+}
+.app-notice-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--ink-3); }
+.app-notice[data-state="attention"] > .notch-dot { background: var(--attention); animation: notch-beat 2s var(--ds-ease) infinite; }
+.app-notice[data-state="done"] > .app-notice-dot { background: var(--success); }
+.app-notice:is([data-state="blocked"], [data-state="error"]) > .app-notice-dot { background: var(--danger); }
+.app-notice-text { display: grid; flex: 1; min-width: 0; }
+.app-notice-text > b { overflow: hidden; color: var(--ink); font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+.app-notice-text > span { overflow: hidden; color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+/* A plain notify(text): the whole message in ink, wrapping. */
+.app-notice-text > span:only-child { overflow: visible; color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+
+/* «Ir»: secondary button, 28px (boton-produccion.md). */
+.app-notice-go {
+  flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 0;
+  border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--ink); font: var(--t-control); cursor: pointer;
+}
+.app-notice-go:hover { background: var(--surface-3); }
+.app-notice-go:active { background: var(--surface-2); }
+.app-notice .app-notice-close { flex: none; width: 28px; height: 28px; }
+.app-notice :is(.app-notice-go, .app-notice-close):focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
+
+/* Time line: how long the notice that leaves on its own has left. */
+.app-notice-time { position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; background: var(--ink-3); transform-origin: 0 50%; animation: app-notice-time 6500ms linear both; }
+@keyframes app-notice-time { to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-notice > .app-notice-dot, .app-notice-time { animation: none !important; }
+}

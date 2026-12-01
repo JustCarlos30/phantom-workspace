@@ -5,99 +5,17 @@ import '../../design-system/v3/primitives.css';
 import '../../design-system/v3/sidebar-page.css';
 import '../../design-system/v3/dock.css';
 import '../../design-system/v3/titi.css';
-import { Rig, drawGhost, LOD, ACT } from '../components/titi/ghost.js';
-import { STATES as BASE } from '../components/titi/states-v4.js';
-import { STATES as EXT } from '../components/titi/estados.js';
-import { P } from '../components/titi/parameters.js';
-import { rng, withRandom } from '../components/titi/motion.js';
-import { useSpriteMotion } from '../components/GengarMascot.jsx';
+import { ACT } from '../components/titi/ghost.js';
+import TitiGhost from '../components/TitiGhost.jsx';
 import { ClaudeGlyph, CodexGlyph, PhantomFace } from '../components/Glyphs';
 import { Select } from './v3-select';
 
-/* Propuesta: Titi como voz de Phantom. No toca producción.
-   TitiGhost (producción) solo expone 5 moods; este actor usa el MISMO rig
-   (components/titi) con todos sus estados, gestos y la mirada dirigible. */
+/* Titi como voz de Phantom. Usa el Titi de producción (src/components/TitiGhost.jsx):
+   el mismo rig (components/titi) con estado, mirada dirigida (gaze), vistazo (glance),
+   gestos de una vez (cue) y onState. Aquí solo se le pone la clase de la página. */
 
-const STATES = { ...BASE, ...EXT };
-const STEP = 1 / 60;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-export function TitiActor({ state = 'esperando', size = 36, gaze = null, glance = null, cue = null, still = false, onState, className = '', ...props }) {
-  const canvasRef = useRef(null), simRef = useRef(null), live = useRef({});
-  live.current = { gaze, glance, onState };
-  const moving = useSpriteMotion(canvasRef, !still);
-
-  const ensure = () => {
-    if (simRef.current) return simRef.current;
-    const rig = new Rig(P, { states: STATES, onState: key => live.current.onState?.(key) });
-    const sim = simRef.current = { rig, random: rng(2000), t: 0, started: false };
-    withRandom(rng(1000), () => rig.setup());
-    return sim;
-  };
-
-  useEffect(() => {
-    const sim = ensure();
-    if (sim.started && sim.rig.G.state === state) return;
-    sim.started = true;
-    withRandom(sim.random, () => sim.rig.setState(state));
-  }, [state]);
-
-  useEffect(() => { if (cue) ensure().rig.act(cue.name); }, [cue]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current, ctx = canvas.getContext('2d');
-    if (!ctx) return undefined;
-    const sim = ensure(), { rig } = sim;
-    // Rejilla canónica de 9u. u se elige para que el buffer caiga al píxel del tamaño pedido.
-    const u = clamp(Math.round(size * (window.devicePixelRatio || 1) / 9), 2, 6), px = 9 * u;
-    // Buffer de 11u: 1u de aire por lado sobre la rejilla de 9u, para que saltar, hundirse o lanzar el brazo no recorte el cuerpo.
-    const side = px + 2 * u;
-    canvas.width = side; canvas.height = side;
-    let colors = null, frames = 0;
-    const read = () => {
-      const css = getComputedStyle(canvas);
-      colors = { body: css.getPropertyValue('--identity-ink').trim() || '#ededed', dark: css.getPropertyValue('--bg').trim() || '#0a0a0a', attention: css.getPropertyValue('--ds-state-attention').trim() || '#f5c04a' };
-    };
-    const step = dt => {
-      sim.t += dt;
-      const target = live.current.gaze;
-      rig.G.ptr = target;
-      if (target) rig.G.ptrT = sim.t;
-      // Vistazo: sin cambiar de estado, cada tanto mira un momento hacia un punto y sigue con lo suyo.
-      const peek = live.current.glance;
-      if (peek !== sim.peek) { sim.peek = peek; sim.nextPeek = sim.t + .5; }
-      if (peek && sim.t >= sim.nextPeek) { rig.dart(peek, sim.t); rig.G.nextGaze = sim.t + 1.3; sim.nextPeek = sim.t + 7; }
-      withRandom(sim.random, () => rig.update(dt, sim.t));
-    };
-    const draw = () => {
-      if (!colors || frames++ % 45 === 0) read();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, side, side);
-      const eye = rig.G.state === 'necesita' ? colors.attention : colors.dark;
-      drawGhost(ctx, Math.round(2.5 * u), 2 * u, u, rig.small || rig.G, { ...(LOD[u] || LOD[4]), body: colors.body, eye }, P);
-    };
-    let raf = 0;
-    if (moving) {
-      let last = 0;
-      const frame = now => {
-        const dt = last ? Math.min((now - last) / 1000, .1) : 0;
-        last = now;
-        step(dt);
-        draw();
-        raf = requestAnimationFrame(frame);
-      };
-      raf = requestAnimationFrame(frame);
-    } else {
-      // Quieto: se avanza 2 s para representar el estado y se dibuja un solo cuadro.
-      for (let i = 0; i < 120; i += 1) step(STEP);
-      draw();
-    }
-    return () => { if (raf) cancelAnimationFrame(raf); };
-  }, [state, cue, moving, size]);
-
-  return <canvas {...props} ref={canvasRef} aria-hidden="true" className={`titi-ghost v3t-titi ${className}`} data-state={state} data-motion={moving ? 'running' : 'stopped'} style={{ width: size * 11 / 9, height: size * 11 / 9, margin: -size / 9 }} />;
-}
+const Titi = ({ state = 'esperando', className = '', ...props }) => <TitiGhost {...props} state={state} className={`titi-ghost v3t-titi ${className}`} />;
 
 /* ---------- Escena: el dock y tres sesiones (SYNTHETIC) ---------- */
 
@@ -154,7 +72,7 @@ function Scene({ verb, need, notice, label, place, hidden, located, onLocate, on
   const silent = label === 'cuando' && !calls && (verb === 'esperando' || verb === 'idle');
   const hasStatus = place === 'dentro' || !silent || quiet;
   const word = calls ? 'Te necesita' : v.word, lead = calls ? `${asking.ask} · ${asking.title}` : v.lead;
-  const titi = <span ref={face} className="v3t-face" data-place={place} data-hidden={hidden || undefined}><TitiActor state={state} gaze={calls ? gaze : null} glance={quiet && notice === 'mira' ? gaze : null} cue={cue} size={place === 'dentro' ? 27 : 36} onState={onState} /></span>;
+  const titi = <span ref={face} className="v3t-face" data-place={place} data-hidden={hidden || undefined}><Titi state={state} gaze={calls ? gaze : null} glance={quiet && notice === 'mira' ? gaze : null} cue={cue} size={place === 'dentro' ? 27 : 36} onState={onState} /></span>;
   return <div ref={stage} className="v3t-stage" data-hidden={hidden || undefined}>
     {PANELS.map(p => {
       const needs = need === p.id, own = p.id === 'b';
@@ -192,7 +110,7 @@ function Hero() {
     setGaze([clamp(dx / 240, -.5, .5), clamp(dy / 240, -.35, .35)]);
   };
   return <div ref={box} className="v3t-hero" onPointerMove={follow} onPointerLeave={() => setGaze(null)}>
-    <TitiActor state="esperando" gaze={gaze} size={72} />
+    <Titi state="esperando" gaze={gaze} size={72} />
     <strong>Lienzo vacío</strong>
     <p>Crea una sesión y Titi se va al dock a trabajar contigo.</p>
     <button type="button" className="ds-btn ds-btn--primary"><Plus aria-hidden="true" />Nueva sesión</button>
@@ -207,7 +125,7 @@ const THREAD = [
 ];
 function Thread() {
   return <ul className="v3t-thread" aria-label="Hilo de ejemplo">{THREAD.map(([who, name, what, meta]) => <li key={what}>
-    <span className="v3t-mark" aria-hidden="true">{who === 'titi' ? <TitiActor still size={18} /> : who === 'claude' ? <ClaudeGlyph size={14} /> : <CodexGlyph size={14} />}</span>
+    <span className="v3t-mark" aria-hidden="true">{who === 'titi' ? <Titi still size={18} /> : who === 'claude' ? <ClaudeGlyph size={14} /> : <CodexGlyph size={14} />}</span>
     <b>{name}</b><span>{what}</span><small>{meta}</small>
   </li>)}</ul>;
 }
@@ -215,9 +133,9 @@ function Thread() {
 const TRAY = [['esperando', 'En orden'], ['pensando', 'Trabajando'], ['necesita', 'Te necesita']];
 function Outside() {
   return <div className="v3t-outside">
-    <ul className="v3t-tray" aria-label="Icono de bandeja por estado">{TRAY.map(([state, label]) => <li key={state}><span className="v3t-tray-icon"><TitiActor still state={state} size={18} /></span><small>{label}</small></li>)}</ul>
+    <ul className="v3t-tray" aria-label="Icono de bandeja por estado">{TRAY.map(([state, label]) => <li key={state}><span className="v3t-tray-icon"><Titi still state={state} size={18} /></span><small>{label}</small></li>)}</ul>
     <div className="v3t-toast" role="img" aria-label="Notificación del sistema con la cara de Titi">
-      <span className="v3t-toast-face"><TitiActor still state="necesita" size={36} /></span>
+      <span className="v3t-toast-face"><Titi still state="necesita" size={36} /></span>
       <div><b>Migrar tipografía a Geist te necesita</b><p>Pide permiso para escribir en src/shell.css</p></div>
     </div>
   </div>;
@@ -240,7 +158,7 @@ function Moments() {
     if (action.state) { setCue(null); setState(action.state); } else { setState('esperando'); setCue({ name: action.cue }); }
   };
   return <div className="v3t-moments">
-    <div className="v3t-moments-stage"><TitiActor state={state} cue={cue} size={72} onState={key => { if (key === 'esperando') setState('esperando'); }} /></div>
+    <div className="v3t-moments-stage"><Titi state={state} cue={cue} size={72} onState={key => { if (key === 'esperando') setState('esperando'); }} /></div>
     <div className="v3t-moments-list">
       {MOMENTS.map(([label, action, act]) => <button key={label} type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => fire(action)}>{label}{act && <small>{ACT[act].dur.toFixed(1)} s</small>}</button>)}
       <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" onClick={() => fire({ state: 'esperando' })}>Volver a reposo</button>
@@ -252,10 +170,10 @@ function Moments() {
 
 const CHANGES = [
   'En reposo el dock no dice nada: sin «Todo en orden». Titi tranquilo ya es esa señal, y el texto aparece solo cuando pasa algo.',
-  'El dock dice qué hace el agente con un verbo y su destino: leyendo, buscando, escribiendo, delegando. Hoy todo eso es el mismo «trabajando».',
+  'El dock dice qué hace el agente con un verbo y su destino: leyendo, buscando, escribiendo, delegando. Ya está en producción (titi-voice.mjs); antes todo era el mismo «trabajando».',
   'Cuando una sesión te necesita, Titi no interrumpe: sigue con lo suyo y le echa un vistazo de vez en cuando. Pulsar el estado te lleva a ella. «Te llama» y «No cambia» quedan como variantes para comparar.',
   'Terminar, fallar y aprobar son gestos de una vez; después vuelve a reposo.',
-  'En Concentración Titi se esconde tras el dock en vez de atenuarse al 12 %.',
+  'En Concentración Titi se esconde tras el dock en vez de atenuarse al 12 %. Ya está en producción.',
   'Titi firma lo que hace Phantom en el hilo. Claude y Codex conservan su marca: son el motor.',
   'Fuera de la ventana: bandeja y notificaciones con su cara y ojos ámbar cuando te necesita.',
 ];
@@ -298,11 +216,11 @@ export function TitiPage({ dir = 'a' }) {
       <div className="v3sp-ctl"><span className="v3sp-ctl-label">Lugar de Titi</span><Select aria-label="Lugar de Titi" size="sm" value={place} onChange={setPlace} options={PLACE_OPTIONS} /></div>
       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={playing} onClick={() => { setNeed('nadie'); setPlaying(v => !v); }}>{playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}{playing ? 'Detener' : 'Reproducir un turno'}</button>
       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={hidden} onClick={() => setHidden(v => !v)}>Concentración</button>
-      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>Propuesta: no cambia producción.</span><span>Usa el rig de producción con sus estados ya dibujados.</span></p>
+      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>En producción desde 2026-12-01: Titi fuera del dock (36 px), dock callado en reposo, verbo y destino (titi-voice.mjs) y Concentración que lo esconde. Pendiente: bandeja y notificaciones con su cara, y «Te llama».</span><span>Usa el rig de producción con sus estados ya dibujados.</span></p>
     </div>
 
     <section className="v3t-row">
-      <header className="v3sp-col-head">Hoy <small>producción · 5 moods en src/components/TitiGhost.jsx</small></header>
+      <header className="v3sp-col-head">Antes <small>el Titi anterior a la voz de Phantom · 5 moods en src/components/TitiGhost.jsx</small></header>
       <div className="v3t-today">
         <span className="v3t-today-face"><PhantomFace mood={mood} size={36} /></span>
         <div><b>{TODAY_WORD[mood]}</b><p>mood «{mood}». Leer, buscar, escribir y delegar se ven igual; terminar no se distingue del reposo.</p></div>
@@ -310,7 +228,7 @@ export function TitiPage({ dir = 'a' }) {
     </section>
 
     <section className="v3t-row">
-      <header className="v3sp-col-head">Propuesta <small>Titi hace lo que hace el agente. Cuando te necesitan: {noticeNote}</small></header>
+      <header className="v3sp-col-head">Producción y variantes <small>Titi hace lo que hace el agente (en producción: «Te necesita» es el punto ámbar y la cuenta; «Mira» y «Te llama» siguen siendo variantes de comparación). Cuando te necesitan: {noticeNote}</small></header>
       <Scene verb={verb} need={active} notice={notice} label={label} place={place} hidden={hidden} located={located} onLocate={setLocated} onAllow={() => choose('nadie')} onState={key => { if (key === 'esperando') setVerb(current => (current === 'termino' ? 'esperando' : current)); }} />
     </section>
 

@@ -311,7 +311,7 @@ export function ProjectsPage({ dir = 'a' }) {
   return <div className="v3sp">
     <div data-v3={dir} className="v3sp-bar">
       <h1 className="v3sp-title">Sidebar · proyectos</h1>
-      <p className="v3sp-notes"><span>32 sesiones en el proyecto activo. Después agrupa por proyecto; hoy el rail no tiene esa vista.</span></p>
+      <p className="v3sp-notes"><span>32 sesiones en el proyecto activo. El rail de producción también agrupa por proyecto (segmentado Estado | Proyecto).</span></p>
     </div>
     <div className="v3sp-trio">
       {columns.map(({ set, scenario, after }) => <section key={set.id} className="v3sp-trio-col" aria-label={set.label}>
