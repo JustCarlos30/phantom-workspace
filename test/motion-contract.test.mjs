@@ -50,3 +50,37 @@ test('solo el pulso lento es infinito', () => {
   assert.equal(infinite.length, 1);
   assert.match(infinite[0], /pulse-slow/);
 });
+
+// Sistema v3 · vida (DESIGN.md «vida y fondo vivo»): deroga «sin animación continua en la card».
+// En el panel y en el fondo solo «trabajando» y «te necesita» tienen bucle; «lista» y los avisos van una vez.
+const read = file => readFileSync(path.join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const life = read('src/canvas-motion.css'), trace = read('src/activity-trace.css'), studio = read('src/studio.css');
+const rules = sheet => [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
+
+test('vida: solo «trabajando» y «te necesita» tienen bucle', () => {
+  const loops = [life, trace].flatMap(rules).filter(rule => /animation\s*:[^;]*\binfinite\b/.test(rule.body));
+  assert.ok(loops.length >= 6, 'luz, brillo, aro, anillo, latido del halo y onda');
+  for (const { selector } of loops) assert.match(selector, /working|attention/, selector);
+  const once = [life, trace].flatMap(rules).filter(rule => /done|finished|success|burst|shock|data-pulse/.test(rule.selector) && !/working|attention/.test(rule.selector) && /animation/.test(rule.body));
+  assert.ok(once.length >= 5, 'destello, salto del punto, dos ondas, aro, onda de llegada y latido del minimapa');
+  for (const { selector, body } of once) assert.doesNotMatch(body, /\binfinite\b/, selector);
+  assert.match(life, /\.canvas-halo\[data-kind="done"\]::after \{ animation-delay: 0ms; animation-iteration-count: 2; \}/);
+});
+
+test('vida: movimiento reducido y Concentración lo dejan todo quieto', () => {
+  const reduced = life.slice(life.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduced, /\.canvas-halo, \.canvas-halo::after \{ animation: none; \}/, 'halo fijo, sin ondas');
+  assert.match(reduced, /:is\(\.canvas-burst, \.canvas-shock\) \{ display: none; \}/, 'sin aro ni onda de llegada');
+  assert.match(reduced, /\.minimap-node:is\(\.pulse, \[data-pulse\]\) \{ animation: none; \}/);
+  assert.match(reduced, /\.panel-state-word, \.panel-state > \.panel-state-mark, \.panel-now\), \.canvas-node\[data-panel-state\]::before \{ animation: none !important; \}/);
+  assert.match(reduced, /\.panel-state-mark::after \{ content: none; \}/);
+  assert.match(trace, /@media \(prefers-reduced-motion: reduce\) \{\s*\.canvas-node > \.activity-trace \{ display: none; animation: none; \}/, 'sin luz');
+  // Concentración: studio.css detiene toda animación; la luz, el aro y la onda de llegada ni se pintan.
+  assert.match(studio, /\.studio-concentration \*, \.studio-concentration \*::before, \.studio-concentration \*::after \{ animation: none !important; \}/);
+  assert.match(trace, /\.studio-concentration \.canvas-node > \.activity-trace \{ display: none; \}/);
+  assert.match(life, /\.studio-concentration :is\(\.canvas-burst, \.canvas-shock\) \{ display: none; \}/);
+  assert.doesNotMatch(trace + life, /animation:[^;]*infinite[^;]*!important/, 'ningún bucle resiste a Concentración');
+  // Fuera de pantalla no se pinta: la luz se retira y el halo queda oculto y en pausa.
+  assert.match(trace, /\.activity-trace:is\(\[data-hidden="true"\], \[data-visible="false"\]\)/);
+  assert.match(life, /\.canvas-halo\[data-visible="false"\] \{ visibility: hidden; animation-play-state: paused; \}/);
+});

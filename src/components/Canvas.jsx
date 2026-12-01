@@ -27,6 +27,7 @@ import { CommentLayer } from './References';
 import { INLINE_LIMIT, readTransfer, toBase64, visibleComments } from '../hooks/references.mjs';
 import { fitCapture } from '../hooks/pageCapture';
 import { gridFade, gridStep } from '../hooks/canvasGrid.js';
+import { haloStep } from '../hooks/canvas-halo.mjs';
 import { HANDLES, SNAP, moveBy, resizeBy } from '../hooks/canvas-snap.mjs';
 import '../references.css';
 
@@ -186,7 +187,17 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   }, [stopInertia]);
   const nodes = useMemo(() => (workspace.nodes || []).filter(n => !n.data?.hidden && !n.hidden).sort((a, b) => Number(b.type === 'zone') - Number(a.type === 'zone')), [workspace.nodes]);
   const connected = !connection || connection.status === 'connected';
-  const watchAudio = useSessionAlerts(nodes, terminalActivity, connected, notify);
+  // Llegada de un aviso de una sesión vigilada: el panel lanza un aro y una onda, y su rectángulo del minimapa late, una vez.
+  const [arrivals, setArrivals] = useState({}), arrivalSerial = useRef(0);
+  const alertNotify = useCallback((text, kind, notice) => {
+    if (text && notice?.nodeId && notice.state) {
+      const id = ++arrivalSerial.current, nodeId = notice.nodeId;
+      setArrivals(all => ({ ...all, [nodeId]: { id, kind: notice.state } }));
+      setTimeout(() => setArrivals(all => { if (all[nodeId]?.id !== id) return all; const { [nodeId]: _, ...rest } = all; return rest; }), 1200);
+    }
+    return notify?.(text, kind, notice);
+  }, [notify]);
+  const watchAudio = useSessionAlerts(nodes, terminalActivity, connected, alertNotify);
   // Terminals and browsers only read these fields; a stable object keeps
   // edits to other panels from re-rendering every terminal.
   const panelWorkspace = useMemo(() => ({ id: workspace.id, path: workspace.path, canonicalPath: workspace.canonicalPath, missions: workspace.missions }), [workspace.id, workspace.path, workspace.canonicalPath, workspace.missions]);
@@ -790,6 +801,8 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   // Four levels (canvas-lod.mjs): full ≥ 70 %, mid 45–70 %, far 25–45 %, dot < 25 %. Each panel paints its own.
   const level = focused ? 'full' : lodOf(camera.zoom);
   const lod = level === 'full' ? undefined : level;
+  // Paso de la rejilla en el mundo para el fondo vivo: solo cambia cuando la rejilla dobla su espaciado.
+  const worldStep = focused ? undefined : haloStep(GRID, camera.zoom);
   const blocking = useMemo(() => nodes.filter(n => isBlocking(n, terminalActivity[n.id], chatPulses[n.id])), [nodes, terminalActivity, chatPulses]);
   const blockingIds = useMemo(() => blocking.map(n => n.id), [blocking]);
   const [offscreen, setOffscreen] = useState([]), offscreenKey = useRef('[]');
@@ -805,7 +818,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     if (key !== offscreenKey.current) { offscreenKey.current = key; setOffscreen(next); }
   });
   return <ChangesCanvasContext.Provider value={changesContext}><section ref={root} tabIndex={0} data-keyboard-mode={keyboardMode} data-gesture={Object.keys(preview).length ? gesture.current?.kind : undefined} onFocusCapture={e => { if (e.target === root.current) onKeyboardMode?.('navigation'); else if (e.target.closest('.canvas-node') && editable(e.target)) onKeyboardMode?.('interaction', e.target.closest('.canvas-node').dataset.nodeId); }} className={`canvas ${focused ? 'focus-mode' : ''} ${panning ? 'is-panning' : ''} ${tool === 'hand' || spaceHeld ? 'hand-tool' : ''} ${tool === 'comment' ? 'comment-tool' : ''}`} aria-label="Lienzo espacial del proyecto" onPointerMove={e => { pointer.current = { x: e.clientX, y: e.clientY }; move(e); }} onDragOver={e => { if (droppable(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={drop} onMouseDown={blockMiddle} onMouseUp={blockMiddle} onAuxClick={blockMiddle} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onPointerDownCapture={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; if (tool === 'comment' && e.button === 0 && !inputBlocked && !e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor,.node-header,.zone-label,.browser-toolbar')) { placeComment(e); return; } if (!e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor') && (e.button === 1 || tool === 'hand' || space.current)) begin(e, 'pan'); }} onPointerDown={e => { if (e.target === e.currentTarget || e.target.closest('.canvas-world') === e.target || (e.target.closest('.canvas-empty') && !e.target.closest('button'))) begin(e, 'select'); }} onContextMenu={e => { if (!e.target.closest('.canvas-node,.changes-canvas-world,.changes-canvas-expanded')) { e.preventDefault(); onMenu(null, e.clientX, e.clientY); } }}>
-    {nodes.filter(node => node.type === 'terminal' && node.data?.chat?.provider && node.data?.watchAlerts && connected).map(node => <ChatAlertWatcher key={`${node.id}:${node.data.chat.provider}`} node={node} workspaceId={workspace.id} api={api} connected={connected} notify={notify} />)}
+    {nodes.filter(node => node.type === 'terminal' && node.data?.chat?.provider && node.data?.watchAlerts && connected).map(node => <ChatAlertWatcher key={`${node.id}:${node.data.chat.provider}`} node={node} workspaceId={workspace.id} api={api} connected={connected} notify={alertNotify} />)}
     <Presence>{focusedNode && <div className="focus-return"><button onClick={() => onFocus(null)}><ArrowLeft size={14} /> Volver al mapa</button><span>{focusedNode.title}</span><kbd>{formatBinding(bindings?.['leave-panel'])}</kbd></div>}</Presence>
     <div ref={stage} className="canvas-stage" onPointerDown={e => { if (e.target === e.currentTarget && tool === 'select' && !space.current && e.button === 0) begin(e, 'select'); }} onFocusCapture={e => {
       // Keyboard focus (Tab) reveals the panel. Pointer focus is handled on
@@ -835,7 +848,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
         }
         const editing = rename.editing?.id === node.id ? rename.editing : null;
         const sharedWorkspace = node.type === 'terminal' || node.type === 'browser' || node.type === 'note' || node.type === 'reference' ? panelWorkspace : workspace;
-        return <CanvasNode key={node.id} node={node} preview={preview[node.id]} changesActive={currentChanges?.id === node.id} focusSize={isFocused ? size : null} anyFocused={!!focused} selected={selected.includes(node.id)} single={selected.length === 1 && selected[0] === node.id} flash={flash?.id === node.id ? flash : null} onFlashEnd={setFlash} small={tier > 0} compact={tier > 1} magnified={tier < 0} lod={level} missionTitle={node.groupId ? workspace.missions?.find(m => m.id === node.groupId)?.title : undefined} activity={node.type === 'terminal' ? terminalActivity[node.id] : undefined} chatPulse={chatPulses[node.id]} editing={editing} anyEditing={!!rename.editing} workspace={sharedWorkspace} handlers={handlers} api={api} refresh={refresh} flush={flush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onRelaunch={onRelaunch} connected={connected} active={!inputBlocked && (isFocused || (!focused && selected.length === 1 && selected[0] === node.id))} keyboardMode={keyboardMode} inputBlocked={inputBlocked} obscured={obscured} comments={node.type === 'reference' ? commentsByNode.get(node.id) || NO_COMMENTS : undefined} commenting={node.type === 'browser' && isFocused && (tool === 'comment' || draft?.nodeId === node.id || (!!openComment && commentsByNode.get(node.id)?.some(c => c.id === openComment)))} commentCount={node.type === 'browser' ? (commentsByNode.get(node.id) || NO_COMMENTS).filter(c => !c.resolved).length : undefined} />;
+        return <CanvasNode key={node.id} node={node} preview={preview[node.id]} changesActive={currentChanges?.id === node.id} focusSize={isFocused ? size : null} anyFocused={!!focused} selected={selected.includes(node.id)} single={selected.length === 1 && selected[0] === node.id} flash={flash?.id === node.id ? flash : null} onFlashEnd={setFlash} small={tier > 0} compact={tier > 1} magnified={tier < 0} lod={level} haloStep={worldStep} arrival={arrivals[node.id]} missionTitle={node.groupId ? workspace.missions?.find(m => m.id === node.groupId)?.title : undefined} activity={node.type === 'terminal' ? terminalActivity[node.id] : undefined} chatPulse={chatPulses[node.id]} editing={editing} anyEditing={!!rename.editing} workspace={sharedWorkspace} handlers={handlers} api={api} refresh={refresh} flush={flush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onRelaunch={onRelaunch} connected={connected} active={!inputBlocked && (isFocused || (!focused && selected.length === 1 && selected[0] === node.id))} keyboardMode={keyboardMode} inputBlocked={inputBlocked} obscured={obscured} comments={node.type === 'reference' ? commentsByNode.get(node.id) || NO_COMMENTS : undefined} commenting={node.type === 'browser' && isFocused && (tool === 'comment' || draft?.nodeId === node.id || (!!openComment && commentsByNode.get(node.id)?.some(c => c.id === openComment)))} commentCount={node.type === 'browser' ? (commentsByNode.get(node.id) || NO_COMMENTS).filter(c => !c.resolved).length : undefined} />;
       })}</PresenceGroup></ReviewContext.Provider>
       {snapView?.guides.map(guide => <span key={guide.axis} className="canvas-guide" data-axis={guide.axis} aria-hidden="true" style={guide.axis === 'x' ? { left: guide.at, top: guide.from, height: guide.to - guide.from } : { top: guide.at, left: guide.from, width: guide.to - guide.from }} />)}
       {snapView && <span className="canvas-measure" aria-hidden="true" style={{ left: snapView.x, top: snapView.y }}>{snapView.text}</span>}
@@ -848,7 +861,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     {!focused && <OffscreenMarks marks={offscreen} nodes={nodes} onJump={frameNode} />}
     </div>
     <div className="canvas-view-controls">
-    {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} attention={blockingIds} onUpdate={next => { stopInertia(); updateCamera(next); }} />}
+    {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} attention={blockingIds} arrivals={arrivals} onUpdate={next => { stopInertia(); updateCamera(next); }} />}
     {!focused && <><div ref={navShelf} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas" onKeyDown={roveToolbar}>
       <div className="nav-tools" role="radiogroup" aria-label="Herramientas del canvas">{[['select', 'Herramienta de selección', 'Seleccionar', 'V', MousePointer2], ['hand', 'Herramienta de mano', 'Mover el mapa · mantén Espacio', 'H', Hand], ['comment', 'Herramienta de comentarios', 'Comentar', 'C', MessageCircle]].map(([id, label, name, key, Icon]) => {
         const open = id === 'comment' ? comments.filter(c => !c.resolved).length : 0;

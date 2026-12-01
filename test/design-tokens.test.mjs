@@ -517,8 +517,8 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   assert.match(source, /AGENT_MODES\.filter\(mode => enabled\.includes\(mode.id\)\)/);
   assert.equal(rootDeclarations(canvas, '--panel-header-session')[0], '56px');
   assert.equal(rootDeclarations(canvas, '--t-terminal-preview')[0], '400 12px/18px var(--mono)');
-  assert.match(chat, /\.activity-trace\s*\{ --trace-duration: 7s/);
-  for (const [index, length] of ['14px', '10px', '6px', '3px', '1.2px'].entries()) assert.ok(chat.includes(`rect:nth-child(${index + 1}) { --L: ${length} !important; }`));
+  // Sistema v3 · vida: la luz del borde es la misma en chat y terminal; el chat ya no la retoca.
+  assert.doesNotMatch(chat, /\.activity-trace|--trace-duration/);
   assert.match(source, /className="pc-modes control-segmented"/);
   assert.match(source, /role="radio" aria-checked=\{active === mode.id\}/);
   assert.match(source, /'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'/);
@@ -641,19 +641,24 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.equal(rootDeclarations(canvas, '--map-flash-duration')[0], '900ms');
   assert.equal(rootDeclarations(canvas, '--dur-open')[0], '320ms');
   const trace = sheets.find(sheet => sheet.name === 'src/activity-trace.css').css;
+  // Sistema v3 · vida (deroga la cometa de 5,6 s / 7 s): una luz fina en tinta da la vuelta al aro cada 3,2 s
+  // y «lista» destella una vez 0,9 s. Aro enmascarado de --trace-width en pantalla y capa propia.
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
-  assert.equal(rootDeclarations(canvas, '--trace-duration')[0], '5.6s');
-  assert.equal(rootDeclarations(canvas, '--working-head')[0], '#e2ff7a');
-  assert.match(trace, /animation: trace-orbit var\(--trace-duration\) steps\(134\) infinite/);
+  assert.deepEqual([...rootDeclarations(canvas, '--trace-duration'), ...rootDeclarations(canvas, '--working-head')], []);
+  assert.match(trace, /\[data-state="pulse-working"\]\s*\{[^}]*conic-gradient\(from var\(--trace-angle\)[^}]*var\(--ink\)[^}]*animation: trace-orbit 3200ms steps\(\d+\) infinite/);
+  assert.doesNotMatch(trace.match(/\[data-state="pulse-working"\]\s*\{([^}]*)\}/)[1], /--working|--success/, 'lo que está en curso se marca en tinta');
+  assert.match(trace, /\[data-state="pulse-success"\]\s*\{[^}]*animation: trace-flash 900ms var\(--ds-ease\) 1;/);
+  assert.match(trace, /@keyframes trace-orbit \{ to \{ --trace-angle: 360deg; \} \}/);
   assert.match(trace, /will-change: transform/);
   assert.match(trace, /contain: strict/);
-  assert.doesNotMatch(trace, /drop-shadow|trace-error|pulse-success|pulse-attention|pulse-turn/);
-  assert.match(trace, /stroke-dasharray: var\(--L\) calc\(100px - var\(--L\)\)/);
-  assert.match(trace, /\.studio-concentration[\s\S]*animation-play-state: paused/);
-  assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
+  assert.match(trace, /mask: linear-gradient\(#000 0 0\) content-box exclude, linear-gradient\(#000 0 0\)/);
+  assert.doesNotMatch(trace, /drop-shadow|stroke-dash|pulse-attention|pulse-turn/);
+  assert.match(trace, /\.studio-concentration \.canvas-node > \.activity-trace\s*\{\s*display: none/);
+  assert.match(trace, /\.canvas-node:is\(\[data-lod="far"\], \[data-lod="dot"\]\) > \.activity-trace/);
+  assert.match(trace, /prefers-reduced-motion: reduce[\s\S]*\.canvas-node > \.activity-trace\s*\{\s*display: none/);
   const source = ['src/components/Canvas.jsx', 'src/components/canvas/CanvasNode.jsx'].map(file => readFileSync(path.join(root, file), 'utf8')).join('\n');
   assert.doesNotMatch(source, /PixelField|PIXEL_KIND/);
-  assert.match(source, /state === 'working' && <ActivityTrace/);
+  assert.match(source, /\(level === 'full' \|\| level === 'mid'\) && \(state === 'working' \|\| state === 'finished'\) && <ActivityTrace key=\{state\}/);
   for (const state of ['working', 'error', 'success']) assert.match(canvas, new RegExp(`\\.canvas-node\\.pulse-${state}\\s*\\{\\s*--pulse:`));
   for (const name of ['canvas-ui', 'terminal', 'chat', 'phantom-chat', 'sidebar', 'studio']) {
     const css = sheets.find(sheet => sheet.name === `src/${name}.css`).css;
@@ -666,6 +671,48 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   assert.match(sidebar, /\.rail-session-row\[data-state="working"\] > button > \.rail-agent-mark \{ animation: rail-breathe 2\.4s ease-in-out infinite; \}/);
   assert.match(sidebar, /@keyframes rail-breathe \{ 0%, 100% \{ opacity: \.55; \} 50% \{ opacity: 1; \} \}/);
   assert.match(sidebar, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.project-rail \.rail-agent-mark \{ animation: none !important; \}/);
+});
+
+test('Sistema v3 · vida: un gesto por estado con sus duraciones, y el fondo vivo alrededor del panel', () => {
+  const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
+  const motion = sheets.find(sheet => sheet.name === 'src/canvas-motion.css').css;
+  const journey = sheets.find(sheet => sheet.name === 'src/terminal-journey.css').css;
+  const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
+  // Trabajando: la palabra brilla 2,2 s, el paso en curso 2,8 s, el cursor parpadea 1,1 s y la marca de la fase late.
+  assert.match(motion, /\[data-panel-state="working"\] > \.node-header > \.panel-state > \.panel-state-word\s*\{[^}]*background-clip: text;[^}]*animation: life-shine 2200ms linear infinite/);
+  assert.match(journey, /\.tj-step\[data-s="running"\] > b\s*\{[^}]*animation: tj-shine 2800ms linear infinite/);
+  assert.match(chat, /animation: pc-shine 2\.8s linear infinite/);
+  assert.match(journey, /\.pt-card-caret \{ animation: tj-caret 1100ms step-end infinite; \}/);
+  assert.match(journey, /\.tj-ticks > i\[data-s="running"\] \{[^}]*animation: tj-pulse/);
+  // Te necesita: el aro respira y el punto emite un anillo, los dos a 2,4 s.
+  assert.match(motion, /\.canvas-node\[data-panel-state="attention"\]:not\(\.selected, \.is-dragging, \.focused\)::before \{ animation: life-need 2400ms ease-in-out infinite;/);
+  assert.match(motion, /\.panel-state\[data-tone="attention"\] > \.panel-state-mark::after\s*\{[^}]*animation: life-ping 2400ms/);
+  // Lista: el punto salta una vez; cambio de estado: palabra y motivo con un fundido de 2 px y 180 ms.
+  assert.match(motion, /\[data-panel-state="finished"\] > \.node-header > \.panel-state > \.panel-state-mark \{ animation: life-pop 420ms var\(--ds-ease\) 1; \}/);
+  assert.match(motion, /:is\(\.panel-state > \.panel-state-word, \.panel-now\) \{ animation: life-word var\(--ds-dur-2\)/);
+  assert.equal(rootDeclarations(canvas, '--ds-dur-2')[0], '180ms');
+  assert.match(motion, /@keyframes life-word \{ from \{ opacity: 0; transform: translateY\(2px\); \} \}/);
+  // Desfase: retraso propio por panel y por paso.
+  for (const css of [motion, journey]) assert.match(css, /animation-delay: (?:calc\()?var\(--life-lag, 0ms\)/);
+  // Fondo vivo: seleccionado fijo, arrastrando pleno, trabajando late 2 s, te necesita una onda cada 2,4 s, lista dos ondas.
+  assert.match(motion, /\.canvas-halo\[data-kind="selected"\] \{ opacity: \.6; \}/);
+  assert.match(motion, /\.canvas-halo\[data-kind="dragging"\] \{ opacity: 1; \}/);
+  assert.match(motion, /\.canvas-halo\[data-kind="working"\] \{ --halo-ink: var\(--working\); opacity: \.55; animation: halo-breathe 2s ease-in-out infinite;/);
+  assert.match(motion, /\.canvas-halo\[data-kind="attention"\] \{ --halo-ink: var\(--attention\); opacity: \.3; \}/);
+  assert.match(motion, /::after\s*\{[^}]*animation: halo-ripple 2400ms/);
+  assert.match(motion, /\.canvas-halo\[data-kind="done"\]::after \{[^}]*animation-iteration-count: 2;/);
+  // Llegada de un aviso: aro y onda una vez; el minimapa late una vez.
+  assert.match(motion, /\.canvas-burst \{[^}]*animation: life-burst 720ms var\(--ds-ease\) both/);
+  assert.match(motion, /\.canvas-shock \{[^}]*animation: life-shock 1100ms var\(--ds-ease\) both/);
+  assert.match(motion, /\.minimap-node\[data-pulse\] \{[^}]*animation: minimap-alert 640ms/);
+  // Nunca medidas: los fotogramas tocan opacidad, máscara, fondo, ángulo, sombra de anillo o transform.
+  const trace = sheets.find(sheet => sheet.name === 'src/activity-trace.css').css;
+  for (const css of [motion, trace]) for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+) \{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g))
+    assert.doesNotMatch(body, /(?<![-\w])(?:width|height|left|top|right|bottom|inset|padding|margin|x|y|r)\s*:/, `${name} anima una medida`);
+  const node = readFileSync(path.join(root, 'src/components/canvas/CanvasNode.jsx'), 'utf8');
+  assert.match(node, /const near = !anyFocused && \(level === 'full' \|\| level === 'mid'\)/, 'nada por debajo del 45 %');
+  assert.match(node, /haloBox\(geometry, haloStep\)/);
+  assert.match(node, /<TerminalActivityStatus key=\{state\}/, 'la palabra entra de nuevo al cambiar de estado');
 });
 
 test('deep black planes step up in order and menus share the object material', () => {
@@ -822,6 +869,8 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
         if (property === 'stroke' && selector.includes('.phantom-face')) continue;
         if (name === 'src/sidebar.css' && property === 'background' && value.trim() === 'var(--badge-attention)' && selector === '.rail-session-row[data-state="attention"] > button > .rail-agent-mark') continue;
         if (name === 'src/canvas-ui.css' && property === 'background' && value.trim() === 'var(--attention-ring)' && /^\.canvas-node\[data-panel-state="attention"\]::(?:before|after)$/.test(selector)) continue;
+        // Sistema v3 · vida: el anillo que emite el punto, los puntos del halo y de la onda y el aro de llegada son marcas, no superficies.
+        if (name === 'src/canvas-motion.css' && ((property === 'background-image' && /^radial-gradient\(circle, var\(--(?:halo-ink|event)\) calc\(/.test(value.trim())) || (property === 'box-shadow' && /^0 0 0 /.test(value.trim())))) continue;
         bad.push(`${name}: ${selector}: ${property}: ${value}`);
       }
     }

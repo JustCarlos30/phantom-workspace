@@ -26,7 +26,7 @@ function measure(nodes, camera, size) {
 // Miro/Figma-style overview: every panel as a block plus the current viewport.
 // Click to glide there; grab the viewport (or keep dragging after a click) to
 // steer the camera continuously.
-export default function Minimap({ nodes, camera, cameraRef, frameRef, size, selected, attention = [], onUpdate }) {
+export default function Minimap({ nodes, camera, cameraRef, frameRef, size, selected, attention = [], arrivals = {}, onUpdate }) {
   // The canvas paints camera frames without re-rendering React, so follow
   // them here directly or the viewport rectangle lags behind and then jumps.
   const [live, setLive] = useState(() => cameraRef?.current || camera);
@@ -113,7 +113,7 @@ export default function Minimap({ nodes, camera, cameraRef, frameRef, size, sele
     onPointerLeave={e => e.currentTarget.classList.remove('over-view')}
     onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
     <svg ref={svg} width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-      {nodes.map(n => <rect key={n.id} className={`minimap-node type-${n.type} ${selected.includes(n.id) ? 'selected' : ''}${attention.includes(n.id) ? ' is-attention' : ''}${pulsing.includes(n.id) ? ' pulse' : ''}`} x={ox + n.x * scale} y={oy + n.y * scale} width={Math.max(2, n.width * scale)} height={Math.max(2, n.height * scale)} rx={2} />)}
+      {nodes.map(n => <rect key={`${n.id}:${arrivals[n.id]?.id || 0}`} data-pulse={arrivals[n.id] ? '' : undefined} className={`minimap-node type-${n.type} ${selected.includes(n.id) ? 'selected' : ''}${attention.includes(n.id) ? ' is-attention' : ''}${pulsing.includes(n.id) ? ' pulse' : ''}`} x={ox + n.x * scale} y={oy + n.y * scale} width={Math.max(2, n.width * scale)} height={Math.max(2, n.height * scale)} rx={2} />)}
       <rect className="minimap-view" x={ox + view.x * scale} y={oy + view.y * scale} width={view.width * scale} height={view.height * scale} rx={3} />
     </svg>
   </div>;

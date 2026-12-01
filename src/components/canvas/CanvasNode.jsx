@@ -17,7 +17,9 @@ import { useSessionAlerts } from '../../hooks/useSessionAlerts';
 import { useChat } from '../../hooks/useChat';
 import ReferencePanelContent from '../References';
 import { HANDLES, minSize } from '../../hooks/canvas-snap.mjs';
+import { SHOCK_REACH, haloBox, haloKind, haloLag } from '../../hooks/canvas-halo.mjs';
 import '../../canvas-attention.css';
+import '../../canvas-motion.css';
 
 const icons = { ...PANEL_ICONS, 'skills-catalog': PANEL_ICONS['phantom-skills'] };
 const TerminalPanel = React.memo(function CanvasTerminal({ node, onFocus, ...props }) {
@@ -64,7 +66,7 @@ export function ChatAlertWatcher({ node, workspaceId, api, connected, notify }) 
 
 // One panel on the map. Memoized: camera movement, other panels' edits and
 // selection changes elsewhere must not re-render this panel or its terminal.
-const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive, focusSize, anyFocused, selected, single, flash, onFlashEnd, small, compact, magnified, lod = 'full', missionTitle, activity, chatPulse, editing, anyEditing, workspace, handlers, api, refresh, flush, notify, onOpenPanel, onChange, onRelaunch, connected, active, keyboardMode, inputBlocked, obscured, comments, commenting, commentCount }) {
+const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive, focusSize, anyFocused, selected, single, flash, onFlashEnd, small, compact, magnified, lod = 'full', haloStep, arrival, missionTitle, activity, chatPulse, editing, anyEditing, workspace, handlers, api, refresh, flush, notify, onOpenPanel, onChange, onRelaunch, connected, active, keyboardMode, inputBlocked, obscured, comments, commenting, commentCount }) {
   const panel = useRef(null);
   const [entering, setEntering] = useState(true);
   useEffect(() => { const timer = setTimeout(() => setEntering(false), 400); return () => clearTimeout(timer); }, []);
@@ -95,12 +97,31 @@ const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive
   const engine = provider ? ENGINES[providerKey(provider, 'agent')] || provider : 'la terminal';
   // Nivel de zoom (canvas-lod.mjs): el lienzo reescala cabecera y cuerpo por --lod-k; revisar cambios pide la tarjeta completa.
   const level = isFocused || changesActive ? 'full' : lod;
-  return <article ref={panel} data-node-id={node.id} data-type={node.type} data-panel-state={state} data-lod={level === 'full' ? undefined : level} aria-current={selected || undefined} data-role={node.data?.role || undefined} className={`canvas-node ${selected ? 'selected' : ''} ${single ? 'is-single' : ''} ${flash ? 'map-flash' : ''} ${entering ? 'is-entering' : ''} ${isFocused ? 'focused' : ''} ${small ? 'overview' : ''} ${compact ? 'compact' : ''} ${preview ? 'is-dragging' : ''} ${pulse}`} style={{ left: geometry.x, top: geometry.y, width: geometry.width, height: geometry.height, display: anyFocused && !isFocused ? 'none' : undefined }} onPointerDownCapture={e => handlers.press(e, node.id)} onClick={e => handlers.click(e, node.id)} onContextMenu={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; e.preventDefault(); e.stopPropagation(); handlers.menu(node.id, e.clientX, e.clientY); }}>
-    {state === 'working' && <ActivityTrace state="pulse-working" />}
+  // Vida (Sistema v3): nada por debajo del 45 % de zoom ni en foco. El halo y la llegada de un aviso son
+  // hermanos del panel en el mundo; su caja cae en la rejilla (canvas-halo.mjs) y solo cambia con el panel o el paso.
+  const near = !anyFocused && (level === 'full' || level === 'mid');
+  const kind = near && haloStep ? haloKind(state, { selected, dragging: !!preview }) : null;
+  const lag = useMemo(() => `${haloLag(node.id)}ms`, [node.id]);
+  const halo = useRef(null), haloOn = !!kind;
+  useEffect(() => {
+    const element = halo.current;
+    if (!element) return undefined;
+    const watch = new IntersectionObserver(([entry]) => { element.dataset.visible = String(entry.isIntersecting); });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [haloOn]);
+  const haloArea = kind ? haloBox(geometry, haloStep) : null;
+  const shock = near && haloStep && arrival ? haloBox(geometry, haloStep, SHOCK_REACH) : null;
+  return <>
+    {haloArea && <span ref={halo} className="canvas-halo" aria-hidden="true" data-kind={kind} style={{ left: haloArea.left, top: haloArea.top, width: haloArea.width, height: haloArea.height, '--halo-step': `${haloStep}px`, '--halo-reach': `${haloArea.reach}px`, '--life-lag': lag }} />}
+    {shock && <span key={`shock-${arrival.id}`} className="canvas-shock" aria-hidden="true" data-kind={arrival.kind} style={{ left: shock.left, top: shock.top, width: shock.width, height: shock.height, '--halo-step': `${haloStep}px` }} />}
+    {shock && <span key={`burst-${arrival.id}`} className="canvas-burst" aria-hidden="true" data-kind={arrival.kind} style={{ left: geometry.x, top: geometry.y, width: geometry.width, height: geometry.height }} />}
+    <article ref={panel} data-node-id={node.id} data-type={node.type} data-panel-state={state} data-lod={level === 'full' ? undefined : level} aria-current={selected || undefined} data-role={node.data?.role || undefined} className={`canvas-node ${selected ? 'selected' : ''} ${single ? 'is-single' : ''} ${flash ? 'map-flash' : ''} ${entering ? 'is-entering' : ''} ${isFocused ? 'focused' : ''} ${small ? 'overview' : ''} ${compact ? 'compact' : ''} ${preview ? 'is-dragging' : ''} ${pulse}`} style={{ left: geometry.x, top: geometry.y, width: geometry.width, height: geometry.height, display: anyFocused && !isFocused ? 'none' : undefined, '--life-lag': lag }} onPointerDownCapture={e => handlers.press(e, node.id)} onClick={e => handlers.click(e, node.id)} onContextMenu={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; e.preventDefault(); e.stopPropagation(); handlers.menu(node.id, e.clientX, e.clientY); }}>
+    {(level === 'full' || level === 'mid') && (state === 'working' || state === 'finished') && <ActivityTrace key={state} state={state === 'working' ? 'pulse-working' : 'pulse-success'} />}
     <header className="node-header" onPointerDown={e => { if (!e.target.closest('button,input') && !anyFocused) handlers.begin(e, 'move', node); }} onDoubleClick={e => { if (!e.target.closest('button,input')) handlers.focus(isFocused ? null : node.id); }}>
       {node.type === 'terminal' ? <span className="node-glyph" data-type={node.type} data-provider={provider ? providerKey(provider, 'agent') : undefined} role="img" aria-label={`Responde ${engine}`} title={`Responde ${engine}`}>{provider ? <ProviderGlyph provider={providerKey(provider, 'agent')} size={16} /> : <Icon size={16} />}</span> : <span className="node-glyph" data-type={node.type} aria-hidden="true"><Icon size={16} /></span>}<div className="node-title">{editing ? <><input ref={handlers.renameInput} className="inline-name-input" aria-label="Nombre del panel" aria-invalid={!!editing.error} aria-describedby={editing.error ? `name-error-${node.id}` : undefined} value={editing.value} readOnly={editing.saving} onChange={e => handlers.renameChange(e.target.value)} onPointerDown={e => e.stopPropagation()} onBlur={() => handlers.renameCommit(false)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); handlers.renameCommit(true); } if (e.key === 'Escape') { e.preventDefault(); handlers.renameCancel(); } }} />{editing.error && <span className="inline-name-error" id={`name-error-${node.id}`} role="alert">{editing.error}</span>}</> : <button ref={titleRef} className="title-button" title="Renombrar panel" onClick={() => handlers.renameStart(node)}>{node.title}</button>}{node.data?.role === 'orchestrator' && !editing && <span className="node-role" title="Sesión orquestadora: ordena e incorpora el trabajo de las terminales">Orquestador</span>}</div>
       {node.groupId && <span className="mission-chip" title={missionTitle}>{missionTitle || 'Misión'}</span>}
-      <TerminalActivityStatus session={activity} panelState={state} summary={summary} />
+      <TerminalActivityStatus key={state} session={activity} panelState={state} summary={summary} />
       <span className="node-actions">
       {node.type === 'terminal' && <button type="button" className="icon-button session-watch" aria-label="Vigilar sesión" aria-pressed={!!node.data?.watchAlerts} title={node.data?.watchAlerts ? 'Desactivar avisos de esta sesión' : 'Activar avisos de esta sesión'} onClick={() => { handlers.watchAudio(node); onChange(node.id, { data: { ...node.data, watchAlerts: !node.data?.watchAlerts } }); }}><Bell size={16} aria-hidden="true" /></button>}
       <button className="icon-button" aria-label={isFocused ? 'Volver al mapa' : 'Enfocar panel'} title={isFocused ? 'Volver al mapa' : 'Enfocar panel'} onClick={() => handlers.focus(isFocused ? null : node.id)}>{isFocused ? <ArrowLeft size={16} /> : <Maximize2 size={16} />}</button>
@@ -117,7 +138,7 @@ const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive
     </div>
     {!anyFocused && HANDLES.filter(handle => handle !== 'se').map(handle => <span key={handle} className="canvas-handle" data-handle={handle} aria-hidden="true" onPointerDown={e => handlers.begin(e, 'resize', node, handle)} />)}
     {!anyFocused && <button className="resize-handle" data-handle="se" aria-label="Cambiar tamaño del panel" title="Arrastra un borde o una esquina para cambiar tamaño" onPointerDown={e => handlers.begin(e, 'resize', node, 'se')} onKeyDown={e => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); const [minWidth, minHeight] = minSize(node.type); onChange(node.id, { width: Math.max(minWidth, node.width + (e.key === 'ArrowRight' ? 24 : e.key === 'ArrowLeft' ? -24 : 0)), height: Math.max(minHeight, node.height + (e.key === 'ArrowDown' ? 24 : e.key === 'ArrowUp' ? -24 : 0)) }); } }} />}
-  </article>;
+  </article></>;
 });
 
 export default CanvasNode;

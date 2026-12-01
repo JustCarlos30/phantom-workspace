@@ -12,12 +12,6 @@
   --pc-add: var(--success); --pc-del: var(--danger); --pc-caution: var(--attention);
   --pc-solid: var(--on); --pc-solid-ink: var(--on-ink); }
 .pc[data-provider="opencode"] { --pc-hue: var(--hue-opencode); }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace { --trace-duration: 7s; }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(1) { --L: 14px !important; }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(2) { --L: 10px !important; }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(3) { --L: 6px !important; }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(4) { --L: 3px !important; }
-.canvas-node:has(> .node-body > .pc:not(.is-overview)) > .activity-trace rect:nth-child(5) { --L: 1.2px !important; }
 
 .pc-modes { min-width: 0; flex-shrink: 0; }
 .pc-modes::before { content: none; }
@@ -113,7 +107,11 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-tool-label { flex-shrink: 0; color: var(--ink); font: var(--t-support); font-weight: 500; white-space: nowrap; }
 /* Only two loops: the live mark and the shine of the verb in progress. */
 .pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: pc-live 1.6s ease-in-out infinite; }
-.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.4s linear infinite; }
+.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.8s linear infinite; }
+/* Desfase (Sistema v3 · vida): cada panel trae su --life-lag y los pasos de un mismo hilo no brillan a la vez. */
+.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { animation-delay: calc(var(--life-lag, 0ms) - 600ms); }
+.pc-tool.is-running:nth-child(2n) > .pc-tool-row > .pc-tool-label, .pc-tool.is-running:nth-child(2n) > details > .pc-tool-row > .pc-tool-label { animation-delay: calc(var(--life-lag, 0ms) - 1500ms); }
+.pc-tool.is-running:nth-child(3n) > .pc-tool-row > .pc-tool-label, .pc-tool.is-running:nth-child(3n) > details > .pc-tool-row > .pc-tool-label { animation-delay: calc(var(--life-lag, 0ms) - 2300ms); }
 @keyframes pc-live { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 @keyframes pc-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) {
