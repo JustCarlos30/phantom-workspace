@@ -1,4 +1,4 @@
-import { state, workspace, tasks, taskRun, messages, date, graph, branches, merge, environment, plugin, skill, conventions } from './fixtures.js';
+import { globalFeedItem, state, workspace, tasks, taskRun, messages, date, graph, branches, merge, environment, plugin, skill, conventions } from './fixtures.js';
 import { claudeModelCatalog, executionPolicy } from '../../shared/execution-policy.mjs';
 
 // SYNTHETIC: three projects for the global Orquestador (scenario 'orchestrator-hub').
@@ -49,6 +49,7 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
   const emit = event => { if (!disposed) for (const listener of listeners) listener(structuredClone(event)); };
   const chat = { messages: scenario === 'empty' ? [] : structuredClone(messages), running: scenario === 'working', queue: [], meta: { model: 'Modelo sintético', inputTokens: 1200, outputTokens: 240 } };
   if (scenario === 'attention') chat.messages.push({ id: 'permission', role: 'assistant', parts: [{ id: 'permission-demo', type: 'permission', status: 'pending', tool: 'read', detail: 'src/example.jsx', reason: 'Lectura sintética' }] });
+  const feedDismissed = new Set();
   const hubChats = new Map();
   const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread(nodeId)); return hubChats.get(nodeId); };
   const hubUpdate = (p, chat, messages) => emit({ type: 'chat.update', workspaceId: p.workspaceId, nodeId: p.nodeId, provider: chat.provider, sessionId: chat.sessionId, running: chat.running, messages });
@@ -140,6 +141,12 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'node.update': p => { const node = model.workspaces[0].nodes.find(n => n.id === p.id); if (node) Object.assign(node, p.patch); return node || p.patch; },
     'orchestrator.send': p => ({ workspaceId: p.workspaceId, nodeId: 'orchestrator-demo', mode: 'chat', created: false }),
     'voice.stream.cancel': () => ({}),
+    'global.feed': async () => {
+      // The Bandeja example item only exists while Alfa has sessions (quiet/garbage overrides leave it out).
+      const sessions = scenario === 'orchestrator-hub' && typeof responses['terminal.list'] === 'function' ? await responses['terminal.list']({ workspaceId: 'hub-alfa' }) : [];
+      return { items: Array.isArray(sessions) && sessions.length && !feedDismissed.has(globalFeedItem.id) ? [globalFeedItem] : [], updatedAt: date };
+    },
+    'global.feed.dismiss': p => { const known = p?.id === globalFeedItem.id && !feedDismissed.has(p.id); if (known) feedDismissed.add(p.id); return { dismissed: known }; },
     ...(scenario === 'orchestrator-hub' ? {
       'terminal.list': p => orchestratorHubData(p.workspaceId).sessions,
       'phantom.list': p => orchestratorHubData(p.workspaceId).tasks,

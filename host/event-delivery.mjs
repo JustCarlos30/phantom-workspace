@@ -9,14 +9,18 @@
  * - Entrega al menos una vez: el lote se persiste como inflight con key estable y se reentrega con la
  *   misma key tras reiniciar. Nada se descarta en silencio: lo descartado se cuenta en dropped.
  * - Escalado: un evento crítico sin entregar > escalateAfterMs, o cuyo suscriptor desaparece, pasa al
- *   parentId marcado {escalated:true, from}; sin padre queda en unrouted. Máximo dos niveles.
+ *   parentId marcado {escalated:true, from}; sin padre queda en unrouted. Máximo dos niveles entre agentes.
+ * - Rol 'global' (feed del operador, sin agente): acepta lo que solo resuelve el operador de cualquier workspace,
+ *   sin tope de frecuencia. Escalar a él es un salto final fuera de MAX_LEVEL; con un global activo, un crítico
+ *   sin padre va al global en vez de a unrouted.
  * - Los textos de los eventos son datos no confiables: render() es responsable de sanearlos.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ROLES = ['worker', 'orchestrator', 'assistant'];
+const ROLES = ['worker', 'orchestrator', 'assistant', 'global'];
+const TERMINAL_STATUS = new Set(['completed', 'cancelled', 'integrated', 'rejected']);
 const WORKER_CARD = new Set(['blocked', 'review', 'completed', 'failed', 'cancelled']);
 const ORCH_CARD = new Set(['blocked', 'failed', 'review']);
 const ORCH_INTEGRATION = new Set(['ready', 'conflict', 'failed', 'integrated']);
@@ -32,6 +36,18 @@ export function isCritical(ev) {
 
 export function isMaterial(ev, sub) {
   if (!ev || typeof ev !== 'object' || !sub) return false;
+  if (sub.role === 'global') {
+    // Lo que solo resuelve el operador, de cualquier workspace. Nunca terminales ni estados finales.
+    if ((ev.kind !== 'card' && ev.kind !== 'integration') || TERMINAL_STATUS.has(ev.status)) return false;
+    if (ev.escalated) return true;
+    if (ev.alert) return ev.alert === 'unattended';
+    if (ev.audience !== 'workspace') return false;
+    if (ev.kind === 'card') {
+      const a = ev.blocker?.autonomy;
+      return !ev.parentId && (ev.status === 'blocked' || ev.status === 'failed') && (a === 'ask_user' || a === 'human');
+    }
+    return ev.status === 'conflict' || ev.status === 'failed';
+  }
   if (ev.kind === 'terminal' && ev.entityId === sub.id) return false;
   if (sub.workspaceId && ev.workspaceId && ev.workspaceId !== sub.workspaceId) return false;
   const card = ev.kind === 'card';
@@ -141,7 +157,10 @@ export function createEventDelivery({
   const active = (id) => { const s = subs.get(id); return s && s.sub ? s : null; };
   const has = (id) => !!active(id);
   const prune = (s) => { const t = now(); s.sent = s.sent.filter((x) => t - x < rate.perMs); };
-  const throttled = (s) => { prune(s); return s.sent.length >= rate.max; };
+  // El global no es un prompt: sin tope de frecuencia ni escalado propio.
+  const isGlobal = (s) => s?.sub?.role === 'global';
+  const throttled = (s) => { prune(s); return !isGlobal(s) && s.sent.length >= rate.max; };
+  const activeGlobal = () => { for (const s of subs.values()) if (isGlobal(s)) return s; return null; };
 
   function schedule(id, delay) {
     if (closed) return;
@@ -163,7 +182,7 @@ export function createEventDelivery({
     if (closed || !s.sub) return;
     const t = now();
     let next = Infinity;
-    for (const e of [...s.queue, ...(s.inflight?.entries ?? [])]) {
+    for (const e of isGlobal(s) ? [] : [...s.queue, ...(s.inflight?.entries ?? [])]) {
       if (e.critical && !e.unrouted && !e.copied) next = Math.min(next, e.queuedAt + escalateAfterMs + 1);
     }
     if (s.inflight || s.queue.length) {
@@ -202,15 +221,21 @@ export function createEventDelivery({
     rearm(s);
   }
 
+  // El global es un salto final: no cuenta contra MAX_LEVEL y recoge lo que, sin él, quedaría en unrouted.
   function escalate(s, entry) {
-    const parent = s.sub?.parentId ? active(s.sub.parentId) : null;
-    if (!parent || parent === s || entry.level >= MAX_LEVEL) return false;
-    enqueue(parent, { ...entry.event, escalated: true, from: s.sub.id }, entry.level + 1);
+    if (isGlobal(s)) return false;
+    let parent = s.sub?.parentId ? active(s.sub.parentId) : null;
+    if (parent === s || (parent && !isGlobal(parent) && entry.level >= MAX_LEVEL)) parent = null;
+    parent ??= activeGlobal();
+    if (!parent) return false;
+    const level = isGlobal(parent) ? entry.level : entry.level + 1;
+    enqueue(parent, { ...entry.event, escalated: true, from: s.sub.id }, level);
     s.stats.escalated += 1;
     return true;
   }
 
   function checkEscalation(s) {
+    if (isGlobal(s)) return;
     const t = now();
     let changed = false;
     const due = (e) => e.critical && !e.unrouted && !e.copied && t - e.queuedAt > escalateAfterMs;

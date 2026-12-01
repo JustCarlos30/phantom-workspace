@@ -428,6 +428,76 @@ test('archivo corrupto o ausente empieza vacío', () => {
   h.d.close();
 });
 
+const G = { id: 'g', role: 'global', filter: { workspaceIds: ['w1', 'w2'], audiences: ['workspace'] } };
+const root = (o) => ev({ workspaceId: 'w2', audience: 'workspace', ownerNodeId: undefined, ...o });
+
+test('isMaterial global: escalados, card raíz ask_user|human, integración conflict|failed y unattended de cualquier workspace', () => {
+  assert.equal(isMaterial(root({ status: 'blocked', blocker: { category: 'budget', autonomy: 'ask_user' } }), G), true);
+  assert.equal(isMaterial(root({ status: 'failed', blocker: { category: 'policy', autonomy: 'human' } }), G), true);
+  assert.equal(isMaterial(root({ kind: 'integration', status: 'conflict' }), G), true);
+  assert.equal(isMaterial(root({ kind: 'integration', status: 'failed' }), G), true);
+  assert.equal(isMaterial(root({ status: undefined, alert: 'unattended' }), G), true);
+  assert.equal(isMaterial(ev({ status: 'blocked', escalated: true, from: 't1' }), G), true);
+});
+
+test('isMaterial global: nunca terminales, cards hijas ni bloqueos que resuelve un agente', () => {
+  assert.equal(isMaterial(root({ kind: 'terminal', entityId: 't1', status: 'blocked' }), G), false);
+  assert.equal(isMaterial(root({ kind: 'terminal', entityId: 't1', status: 'blocked', escalated: true }), G), false);
+  for (const status of ['completed', 'cancelled']) assert.equal(isMaterial(root({ status, escalated: true }), G), false, status);
+  for (const status of ['integrated', 'rejected', 'ready', 'queued']) assert.equal(isMaterial(root({ kind: 'integration', status }), G), false, status);
+  assert.equal(isMaterial(root({ status: 'blocked', parentId: 'p', blocker: { category: 'budget', autonomy: 'ask_user' } }), G), false);
+  assert.equal(isMaterial(root({ status: 'blocked', blocker: { category: 'contract', autonomy: 'orchestrator' } }), G), false);
+  assert.equal(isMaterial(root({ status: 'blocked' }), G), false);
+  assert.equal(isMaterial(root({ status: 'review' }), G), false);
+  assert.equal(isMaterial(root({ status: undefined, alert: 'stalled' }), G), false);
+  assert.equal(isMaterial(ev({ status: 'blocked', blocker: { category: 'budget', autonomy: 'ask_user' } }), G), false, 'audiencia owner');
+});
+
+test('escalar al global es un salto final que no cuenta contra MAX_LEVEL', async () => {
+  const h = harness();
+  h.state.ready = (s) => s.role === 'global';
+  h.d.addSubscriber({ ...W, parentId: 'b' });
+  h.d.addSubscriber({ ...A, id: 'b', parentId: 'c' });
+  h.d.addSubscriber({ ...A, id: 'c', parentId: 'g' });
+  h.d.addSubscriber(G);
+  h.emit(ev({ status: 'blocked' }));
+  await h.timers.advance(400000);
+  const toGlobal = h.calls.filter((c) => c.sub.id === 'g');
+  assert.equal(toGlobal.length, 1);
+  assert.equal(toGlobal[0].events[0].escalated, true);
+  assert.equal(toGlobal[0].events[0].from, 'c');
+  assert.equal(sub(h.d, 'c').queued, 0);
+  assert.equal(h.d.status().unrouted, 0);
+  h.d.close();
+});
+
+test('con un global activo un crítico sin padre va al global y no a unrouted', async () => {
+  const h = harness();
+  h.state.ready = (s) => s.role === 'global';
+  h.d.addSubscriber(W);
+  h.d.addSubscriber(G);
+  h.emit(ev({ status: 'failed' }));
+  await h.timers.advance(125000);
+  assert.equal(h.d.status().unrouted, 0);
+  assert.equal(sub(h.d, 't1').queued, 0);
+  const [call] = h.calls.filter((c) => c.sub.id === 'g');
+  assert.equal(call.events[0].from, 't1');
+  assert.equal(call.events[0].escalated, true);
+  h.d.close();
+});
+
+test('el suscriptor global no tiene tope de frecuencia', async () => {
+  const h = harness({ opts: { rate: { max: 1, perMs: 600000 } } });
+  h.d.addSubscriber(G);
+  for (const entityId of ['i1', 'i2', 'i3']) {
+    h.emit(root({ kind: 'integration', entityId, status: 'conflict' }));
+    await h.timers.advance(2000);
+  }
+  assert.equal(h.calls.length, 3);
+  assert.equal(sub(h.d, 'g').throttled, false);
+  h.d.close();
+});
+
 test('close cancela timers y suscripciones sin perder lo persistido', async () => {
   const file = tmpFile();
   const h = harness({ file });

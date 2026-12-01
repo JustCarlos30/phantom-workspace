@@ -64,7 +64,30 @@ function withOwner(row, now) {
   return { ...row, owner: 'self' };
 }
 
-export function buildInbox({ workspaces, perWorkspace, connected = true, now = Date.now() } = {}) {
+// Host-escalated items (global.feed). Texts are untrusted data: only strings, shown as plain text.
+function feedRows(workspaceId, feed, existing) {
+  const known = new Set(existing.flatMap(r => [r.id, text(r.id).replace(/^card:/, ''), r.action?.target]).filter(Boolean));
+  const seen = new Set(), rows = [];
+  for (const item of Array.isArray(obj(feed).items) ? feed.items : []) {
+    const it = obj(item), id = text(it.id), entityId = text(it.entityId);
+    if (!id || !entityId || it.workspaceId !== workspaceId || !['card', 'integration'].includes(it.kind) || seen.has(id) || known.has(entityId)) continue;
+    seen.add(id);
+    const integration = it.kind === 'integration', status = text(it.status);
+    const bad = integration ? ['conflict', 'failed'].includes(status) : status === 'failed';
+    const state = integration && status === 'conflict' ? 'Conflicto de incorporación' : integration && status === 'failed' ? 'Incorporación fallida' : bad ? 'Falló'
+      : obj(it.blocker).autonomy === 'user' ? 'Bloqueado: te necesita' : text(it.alert) ? 'Sin atender' : it.escalated === true ? 'Escalado' : 'Te necesita';
+    const reason = text(it.reason) || text(it.alert) || text(obj(it.blocker).category);
+    const at = Number.isFinite(ms(text(it.at))) ? new Date(ms(text(it.at))).toISOString() : Number.isFinite(ms(text(it.receivedAt))) ? new Date(ms(text(it.receivedAt))).toISOString() : null;
+    rows.push({
+      id: `feed:${id}`, workspaceId, kind: integration ? 'integration' : 'task', title: text(it.title) || 'Sin título', state, reason, at,
+      action: integration ? { kind: 'review-integration', label: 'Revisar incorporación', target: entityId } : { kind: 'open-card', label: 'Abrir tarea', target: entityId },
+      _broken: bad,
+    });
+  }
+  return rows;
+}
+
+export function buildInbox({ workspaces, perWorkspace, feed, connected = true, now = Date.now() } = {}) {
   const per = obj(perWorkspace);
   let pending = 0, broken = 0, askTotal = 0, selfTotal = 0;
   const projects = itemsOf(workspaces).filter(w => w && typeof w === 'object' && w.id).map(workspace => {
@@ -72,13 +95,15 @@ export function buildInbox({ workspaces, perWorkspace, connected = true, now = D
     const list = v => itemsOf(v).filter(x => x && typeof x === 'object');
     const data = { sessions: list(raw.sessions), tasks: list(raw.tasks), cards: list(raw.cards), chats: list(raw.chats), merges: raw.merges && typeof raw.merges === 'object' ? raw.merges : null };
     const activity = buildActivity({ workspace: { ...workspace, nodes: list(workspace.nodes) }, sessions: data.sessions, tasks: data.tasks, merges: data.merges, chats: data.chats, connected, now });
-    const rows = [...activity.needs.map(n => needRow(workspace.id, n)), ...stuckRows(workspace.id, workspace, data.sessions, data.tasks, data.cards, connected, now)].sort(byUrgency);
+    const base = [...activity.needs.map(n => needRow(workspace.id, n)), ...stuckRows(workspace.id, workspace, data.sessions, data.tasks, data.cards, connected, now)];
+    const extra = feedRows(workspace.id, feed, base);
+    const rows = [...base, ...extra].sort(byUrgency);
     const owned = rows.map(r => withOwner(r, now)).sort(byUrgency);
     const asks = owned.filter(r => r.owner === 'you').map(clean), selfRepairing = owned.filter(r => r.owner === 'self').map(clean);
     askTotal += asks.length;
     selfTotal += selfRepairing.length;
     const brokenRows = rows.filter(r => r._broken).map(clean), needsYou = rows.filter(r => !r._broken).map(clean);
-    pending += activity.count;
+    pending += activity.count + extra.length;
     broken += brokenRows.length;
     const working = activity.current.length;
     return {

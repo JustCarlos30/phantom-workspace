@@ -71,6 +71,8 @@ export const environment = {
     }],
   },
 };
+// SYNTHETIC: one item the host escalated to the global feed (Bandeja de Alfa).
+export const globalFeedItem = { id: 'feed-alfa-1', workspaceId: 'hub-alfa', kind: 'card', entityId: 'task_alfa_tokens', title: 'Regenerar el informe de cobros', status: 'blocked', reason: 'Presupuesto de tokens agotado', blocker: { category: 'policy', autonomy: 'user' }, escalated: true, at: '2026-01-01T09:50:00Z', receivedAt: '2026-01-01T09:51:00Z' };
 export const appearance ={ background: 'plain', accent: 'ivory', intensity: 35, gengar: true, gengarIntensity: 60, pulse: false, concentration: false, grid: true, image: '' };
 export const need = { key: 'permission-demo', need: 'permission', headline: '¿Permitir la lectura de ejemplo?', title: 'Sesión de ejemplo', context: 'Catálogo sintético', at: Date.parse(date), code: 'Leer src/example.jsx', chatId: chatNode.id, requestId: 'permission-demo', target: 'terminal', nodeId: chatNode.id };
 export const activity = { connected: true, now: Date.parse(date), sources: {}, needs: [need], pending: { now: [need], later: [] }, inProgress: [], activeSessions: [], integrations: { active: [] }, current: [], today: [], retry: noop };

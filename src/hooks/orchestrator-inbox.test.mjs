@@ -142,6 +142,45 @@ test('totales globales y campos antiguos intactos', () => {
   assert.equal(inbox.pending, 2);
 });
 
+const feedItem = (over = {}) => ({ id: 'f1', workspaceId: 'a', kind: 'card', entityId: 'card-nueva', title: 'Tarea escalada', status: 'blocked', escalated: true, at: new Date(now - 5000).toISOString(), receivedAt: new Date(now - 4000).toISOString(), ...over });
+const withFeed = (items, workspaces = [A, B, C]) => buildInbox({ workspaces, perWorkspace: per, feed: { items, updatedAt: null }, now });
+
+test('feed: ítem nuevo aparece en asks del proyecto correcto', () => {
+  const inbox = withFeed([feedItem()]);
+  const a = inbox.projects.find(p => p.workspaceId === 'a'), row = a.asks.find(r => r.id === 'feed:f1');
+  assert.deepEqual([row.kind, row.state, row.owner, row.action.kind, row.action.target], ['task', 'Escalado', 'you', 'open-card', 'card-nueva']);
+  assert.equal(a.needsYou.length, 2);
+  assert.ok(!inbox.projects.find(p => p.workspaceId === 'b').asks.some(r => r.id === 'feed:f1'));
+});
+
+test('feed: entidad ya representada no se duplica', () => {
+  const inbox = withFeed([feedItem({ workspaceId: 'b', entityId: 'k1', status: 'failed' }), feedItem({ id: 'f2', entityId: 'n1' })]);
+  assert.equal(inbox.projects.flatMap(p => p.asks).filter(r => r.id.startsWith('feed:')).length, 0);
+  assert.equal(inbox.asks, 2);
+});
+
+test('feed: integración en conflicto va a broken', () => {
+  const inbox = withFeed([feedItem({ id: 'f3', workspaceId: 'c', kind: 'integration', entityId: 'int-1', status: 'conflict' })]);
+  const c = inbox.projects.find(p => p.workspaceId === 'c');
+  assert.equal(c.broken.length, 1);
+  assert.deepEqual([c.broken[0].kind, c.broken[0].state, c.broken[0].action.kind, c.broken[0].action.target], ['integration', 'Conflicto de incorporación', 'review-integration', 'int-1']);
+  assert.equal(c.asks.length, 1);
+});
+
+test('feed inválido o de workspace desconocido se ignora', () => {
+  const base = buildInbox({ workspaces: [A, B, C], perWorkspace: per, now });
+  for (const feed of [undefined, null, 'x', { items: 'x' }, { items: [null, 3, {}, { id: 'q', workspaceId: 'a', kind: 'otra', entityId: 'e' }] }, { items: [feedItem({ workspaceId: 'zz' })] }]) {
+    const inbox = buildInbox({ workspaces: [A, B, C], perWorkspace: per, feed, now });
+    assert.deepEqual([inbox.pending, inbox.broken, inbox.asks], [base.pending, base.broken, base.asks]);
+  }
+});
+
+test('feed: contadores coherentes con las filas añadidas', () => {
+  const base = buildInbox({ workspaces: [A, B, C], perWorkspace: per, now });
+  const inbox = withFeed([feedItem(), feedItem({ id: 'f4', workspaceId: 'c', kind: 'integration', entityId: 'int-2', status: 'failed' })]);
+  assert.deepEqual([inbox.pending, inbox.broken, inbox.asks], [base.pending + 2, base.broken + 1, base.asks + 2]);
+});
+
 test('supervisor: etiquetas de todos los estados', () => {
   const labels = { disabled: 'Desactivado', idle: 'En espera', pending: 'Esperando para resumir', running: 'Resumiendo', error: 'Con error', unavailable: 'No disponible', 'rate-limited': 'Límite por hora alcanzado' };
   for (const [status, label] of Object.entries(labels)) assert.equal(supervisorLine({ status }, now).state, label);

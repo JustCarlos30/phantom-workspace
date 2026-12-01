@@ -1,6 +1,6 @@
 # Propuesta v2: tres niveles de conversación
 
-> **Estado: documento de diseño, aprobado por Carlos el 2026-11-27. Aún no implementado.**
+> **Estado: documento de diseño, aprobado por Carlos el 2026-11-27. Implementado solo en parte: ver la fase 3 en «Fases».**
 > Nada de lo descrito aquí existe en el código salvo donde se indica «hoy».
 
 ## Objetivo
@@ -62,6 +62,8 @@ En v2:
 1. Este documento.
 2. Enrutado de bloqueos a la terminal dueña con tope de 2 intentos (`integrations/run-blockers.mjs`, `host/run-wake.mjs`, `host/event-notice.mjs`, `host/run-binding.mjs`).
 3. Conversación padre y conversación por repo en el host (`host/orchestrator-route.mjs`).
+   - Hecho (2026-12-01): destino único y feed. El suscriptor `phantom:global` (`host/event-delivery.mjs`) es el padre de los chats de cada repo y reúne en un feed durable (`host/global-feed.mjs`, RPC `global.feed` y `global.feed.dismiss`) lo que solo Carlos resuelve de todos los proyectos; un crítico sin padre ya no queda sin enrutar. Es un feed: no hay agente ni modelo. Detalle en `docs/phantom-workflow.md` («Entrega a los agentes»).
+   - Falta: la conversación padre con agente, el enrutado de la respuesta de Carlos a la terminal dueña y la interfaz propia del padre.
 4. Interfaz: vista padre y vista de repo (`src/components/OrchestratorHub.jsx`, `src/components/PhantomOrchestrator.jsx`, `src/hooks/orchestrator-inbox.mjs`).
 5. Juez con reparación y veredicto humano.
 

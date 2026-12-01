@@ -116,10 +116,10 @@ test('una fila que se repara sola no está en «Te necesita» y sí en el desple
 test('la fila de repo cuenta en texto lo que te necesita, lo que se repara y lo que está en marcha, o «Todo en orden»', async () => {
   const page = await render({ width: 900 });
   const item = name => region(page, 'Repos').locator('.oh-fine-item', { hasText: name }).locator('.oh-fine-text');
-  assert.equal(await item('Alfa · pagos').innerText(), '2 te necesitan');
+  assert.equal(await item('Alfa · pagos').innerText(), '3 te necesitan');
   assert.equal(await item('Beta · web').innerText(), '1 reparándose sola');
   assert.equal(await item('Gamma · docs').innerText(), '1 en marcha');
-  assert.match(await page.locator('.oh-summary').innerText(), /^2 te necesitan · 1 reparándose sola$/);
+  assert.match(await page.locator('.oh-summary').innerText(), /^3 te necesitan · 1 reparándose sola$/);
   await close(page);
   const quiet = await render({ width: 900, quiet: true, ready: 'Repos' });
   assert.equal(await quiet.locator('.oh-fine-text').first().innerText(), 'Todo en orden');
