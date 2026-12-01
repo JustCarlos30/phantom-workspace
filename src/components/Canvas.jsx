@@ -22,7 +22,7 @@ import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { changesLayout, changesSession } from '../hooks/changes-canvas.mjs';
 import '../changes-canvas.css';
 import { useSessionAlerts } from '../hooks/useSessionAlerts';
-import TitiMascot from './GengarMascot.jsx';
+import TitiMascot from './TitiMascot.jsx';
 import { CommentLayer } from './References';
 import { INLINE_LIMIT, readTransfer, toBase64, visibleComments } from '../hooks/references.mjs';
 import { fitCapture } from '../hooks/pageCapture';

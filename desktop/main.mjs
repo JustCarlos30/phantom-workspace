@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, protocol, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, protocol, session, shell, systemPreferences, Tray } from 'electron';
 import { constants, createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
@@ -7,6 +7,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveNodeBinary } from './shell-env.mjs';
+import { createTray, loadIcon } from './tray.mjs';
 import { BrowserManager } from './browser-manager.mjs';
 import { startAgentBrowser } from './agent-browser.mjs';
 import { readLocalImage, imagePreviewRoots } from './local-image.mjs';
@@ -219,6 +220,13 @@ function configureUISession(ses) {
 }
 
 let uiSession;
+const TITI_ICON = fileURLToPath(new URL('../assets/phantom-icon.png', import.meta.url));
+let tray = null;
+let notificationIcon;
+function titiNotificationIcon() {
+  if (notificationIcon === undefined) notificationIcon = loadIcon(nativeImage, TITI_ICON);
+  return notificationIcon;
+}
 function openMainWindow() {
   if (quitting) return;
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -391,7 +399,8 @@ async function invokeLocal(method, payload) {
     const { title, body = '', workspaceId, nodeId } = payload;
     // 'global' abre la Bandeja con la sesión global como destino.
     const target = ['branches', 'session', 'global'].includes(payload.target) ? payload.target : undefined;
-    const notification = new Notification({ title, body, silent: false });
+    const icon = titiNotificationIcon();
+    const notification = new Notification({ title, body, silent: false, ...(icon ? { icon } : {}) });
     notification.on('click', () => {
       openMainWindow();
       emit({ type: 'desktop.notification', action: 'open', target, workspaceId, nodeId });
@@ -400,6 +409,7 @@ async function invokeLocal(method, payload) {
     return { shown: true };
   }
   if (method === 'desktop.badge') {
+    tray?.setPending(payload.count);
     return { supported: app.setBadgeCount(payload.count) === true };
   }
   if (method === 'desktop.closeReady') {
@@ -528,6 +538,8 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     quitting = true;
+    tray?.destroy();
+    tray = null;
     if (agentBrowser) {
       event.preventDefault();
       const bridge = agentBrowser;
@@ -575,6 +587,8 @@ if (!app.requestSingleInstanceLock()) {
     { label: 'Editar', submenu: [menuRole('undo'), menuRole('redo'), { type: 'separator' }, menuRole('cut'), menuRole('copy'), menuRole('paste'), menuRole('selectAll')] },
     { label: 'Ver', submenu: [menuRole('reload'), menuRole('togglefullscreen'), ...(!app.isPackaged ? [menuRole('toggleDevTools')] : [])] },
   ]));
+  tray = createTray({ Tray, Menu, nativeImage, iconPath: TITI_ICON,
+    onOpen: () => openMainWindow(), onQuit: () => quit().catch(report) });
    openMainWindow();
    agentBrowser = await startAgentBrowser({ dataDir, hostInvoke, getManager: () => browsers, emit,
      focusWindow: () => { openMainWindow(); } });

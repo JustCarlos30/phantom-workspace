@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Layers } from 'lucide-react';
 import AgentIdentity, { CardAgents } from '../components/AgentIdentity';
-import TitiMascot from '../components/GengarMascot';
+import TitiMascot from '../components/TitiMascot';
 import ActivityNotch from '../components/ActivityNotch';
 import * as Glyphs from '../components/Glyphs';
 import TitiGhost from '../components/TitiGhost';

@@ -9,7 +9,7 @@ export const BACKGROUNDS = [
 export const ACCENTS = [['blue', 'Azul', '#5b9cff'], ['orange', 'Naranja', '#f3a45b'], ['green', 'Verde', '#65ba83'], ['red', 'Rojo', '#f27670'], ['ivory', 'Marfil', '#f2f0eb'], ['lima', 'Lima · Phantom', '#c6f135']];
 const VERSION = 4;
 const retiredAccents = { lilac: 'blue', iris: 'blue', mint: 'green', amber: 'orange', rose: 'red', cyan: 'blue' };
-export const defaults = { background: 'plain', accent: 'ivory', grid: true, intensity: 55, image: '', gengar: false, gengarIntensity: 55, pulse: false, concentration: false };
+export const defaults = { background: 'plain', accent: 'ivory', grid: true, intensity: 55, image: '', titi: false, titiIntensity: 55, pulse: false, concentration: false };
 const keyFor = id => `phantom:studio:${id || 'default'}`;
 export function accentColor(key) {
   return (ACCENTS.find(([accent]) => accent === key) || ACCENTS.find(([accent]) => accent === defaults.accent))[2];
@@ -19,16 +19,19 @@ export function normalizeAppearance(saved = {}) {
   const intensity = Number.isFinite(saved.intensity) ? Math.min(100, Math.max(0, saved.intensity)) : defaults.intensity;
   const legacy = !Number.isFinite(saved.v) || saved.v < VERSION;
   const accent = legacy ? retiredAccents[saved.accent] || saved.accent : saved.accent;
+  const { gengar: legacyTiti, gengarIntensity: legacyIntensity, ...current } = saved;
+  const titi = typeof saved.titi === 'boolean' ? saved.titi : legacyTiti;
+  const titiIntensity = Number.isFinite(saved.titiIntensity) ? saved.titiIntensity : legacyIntensity;
   return {
-    ...saved,
+    ...current,
     background: BACKGROUNDS.some(([key]) => key === saved.background) ? saved.background : defaults.background,
     accent: ACCENTS.some(([key]) => key === accent) ? accent : defaults.accent,
     grid: typeof saved.grid === 'boolean' ? saved.grid : defaults.grid,
     intensity,
     image: typeof saved.image === 'string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(saved.image) && saved.image.length < 2800000 ? saved.image : '',
     // Only an explicit artwork choice survives the retired ambient defaults.
-    gengar: typeof saved.gengar === 'boolean' ? saved.gengar : defaults.gengar,
-    gengarIntensity: Number.isFinite(saved.gengarIntensity) ? Math.min(100, Math.max(0, saved.gengarIntensity)) : intensity,
+    titi: typeof titi === 'boolean' ? titi : defaults.titi,
+    titiIntensity: Number.isFinite(titiIntensity) ? Math.min(100, Math.max(0, titiIntensity)) : intensity,
     pulse: typeof saved.pulse === 'boolean' ? saved.pulse : false,
     concentration: typeof saved.concentration === 'boolean' ? saved.concentration : false,
     v: VERSION,

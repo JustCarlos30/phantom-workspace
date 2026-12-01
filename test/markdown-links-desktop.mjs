@@ -12,7 +12,7 @@ const temp = await mkdtemp('/tmp/opencode/phantom-markdown-');
 const folder = path.join(temp, 'SYNTHETIC-project'); await mkdir(folder);
 // A capture outside the project reproduces agent-generated review links.
 const image = path.join(temp, 'captura con espacios.png');
-await copyFile(path.join(root, 'assets/gengar.png'), image);
+await copyFile(path.join(root, 'assets/phantom-icon.png'), image);
 const missing = path.join(temp, 'missing.png');
 const corrupt = path.join(temp, 'corrupt.png'); await writeFile(corrupt, 'not an image');
 const server = createServer((request, response) => { response.setHeader('Content-Type', 'text/html'); response.end('<title>Documentación local</title><p>Fixture</p>'); });

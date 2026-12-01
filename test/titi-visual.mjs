@@ -77,7 +77,9 @@ try {
     moodProbes[mood] = p;
     assert.ok(p.lit >= 40, `${mood}: canvas vacío (lit=${p.lit})`);
     assert.equal(p.ariaHidden, 'true', `${mood}: debe ser aria-hidden`);
-    assert.equal(p.bufferWidth, Math.round(44 * dpr), `${mood}: buffer HiDPI`);
+    // Muestras por mood: rejilla canónica de 9u con u=4 (búfer de 36), escalada por CSS en pixelado.
+    assert.equal(p.bufferWidth, 36, `${mood}: búfer canónico de 36`);
+    assert.equal(p.bufferHeight, 36, `${mood}: búfer canónico de 36`);
     assert.equal(p.cssWidth, 32, `${mood}: tamaño CSS 32px`);
     record(`mood-${mood}`, p);
   }
@@ -158,7 +160,9 @@ try {
     assert.ok(await page.locator(sel).isVisible());
     await scene.getByRole('button', { name: 'Mostrar u ocultar Titi' }).click();
     assert.equal(await scene.locator('[data-identity]').count(), 0);
-    assert.ok(await scene.locator('.activity-notch .notch-dot').isVisible());
+    // Sin Titi vuelve el control de estado con su punto (el tamaño de 6 px lo da .activity-dock, ausente en la historia).
+    assert.ok(await scene.locator('.activity-notch').isVisible());
+    assert.equal(await scene.locator('.activity-notch > .notch-dot').count(), 1);
     await scene.getByRole('button', { name: 'Mostrar u ocultar Titi' }).click();
     assert.equal(await scene.locator('[data-identity]').count(), 1);
     record(`single-identity-${slot}`, p);
