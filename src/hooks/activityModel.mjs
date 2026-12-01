@@ -183,7 +183,10 @@ export function buildActivity({ workspace, sessions = [], tasks = [], git = null
     const node = nodes.find(n => n.type === 'terminal' && n.data?.sessionId === s.id);
     const linkedTasks = itemsOf(tasks).filter(t => taskLinks(t, [s], nodes).length);
     const cardId = node?.data?.agent?.cardId || (linkedTasks.length === 1 ? linkedTasks[0].id : '');
-    return { ...s, descriptor: true, nodeId: node?.id || null, cardId, title: node?.title || 'Sesión anterior', hidden: !!node?.data?.hidden, linkedTasks, ...sessionState(s, connected, linkedTasks), ...chatState(node) };
+    // Output counters change with every terminal write and nothing reads them here;
+    // carrying them would defeat structural sharing of unchanged rows.
+    const { seq, snapshotSeq, ...descriptor } = s;
+    return { ...descriptor, descriptor: true, nodeId: node?.id || null, cardId, title: node?.title || 'Sesión anterior', hidden: !!node?.data?.hidden, linkedTasks, ...sessionState(s, connected, linkedTasks), ...chatState(node) };
   });
   for (const node of nodes.filter(n => n.type === 'terminal' && !sessionRows.some(s => s.nodeId === n.id))) {
     sessionRows.push({ id: `node:${node.id}`, nodeId: node.id, title: node.title, hidden: !!node.data?.hidden, ...sessionState(null, connected), ...chatState(node), linkedTasks: [] });

@@ -365,7 +365,7 @@ try {
           tokens: Object.fromEntries(['rail-width', 'gutter', 'box-pad', 'row-detail', 'badge-size', 'glyph-primary', 'dock-h', 'dock-clearance', 'seg-height', 'seg-pad', 'seg-gap', 'focus-width'].map(name => [name, rs.getPropertyValue(`--${name}`).trim()])),
           segment: seg && { height: rect(seg).height, padding: getComputedStyle(seg).padding, gap: getComputedStyle(seg).gap, children: [...seg.children].filter(el => getComputedStyle(el).display !== 'none').map(el => rect(el).height) } };
       });
-      assert.deepEqual(measurement.tokens, { 'rail-width': '272px', gutter: '12px', 'box-pad': '12px', 'row-detail': '56px', 'badge-size': '32px', 'glyph-primary': '18px', 'dock-h': '40px', 'dock-clearance': '24px', 'seg-height': '32px', 'seg-pad': '2px', 'seg-gap': '2px', 'focus-width': '2px' });
+      assert.deepEqual(measurement.tokens, { 'rail-width': '272px', gutter: '12px', 'box-pad': '12px', 'row-detail': '56px', 'badge-size': '32px', 'glyph-primary': '18px', 'dock-h': '40px', 'dock-clearance': '36px', 'seg-height': '32px', 'seg-pad': '2px', 'seg-gap': '2px', 'focus-width': '2px' });
       dimension(measurement.header.height, 48, 'Top bar height');
       dimension(measurement.rail.width, 272, 'Rail width'); dimension(measurement.rail.x, 12, 'Rail left'); dimension(measurement.rail.y, 12, 'Rail top');
       for (const padding of measurement.padding) dimension(padding, 12, 'Rail padding');
@@ -760,7 +760,7 @@ try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1520, 980)); await delay(400);
     await page.getByRole('switch', { name: 'Mostrar Titi', exact: true }).click();
     assert.equal(await page.locator('[data-identity]').count(), 0);
-    assert.equal(await page.locator('#gengar-intensity').isDisabled(), true);
+    assert.equal(await page.locator('#titi-intensity').isDisabled(), true);
     await page.getByRole('switch', { name: 'Mostrar Titi', exact: true }).click();
     assert.equal(await page.locator('[data-identity]').count(), 1);
     await page.locator('.st-back').click();

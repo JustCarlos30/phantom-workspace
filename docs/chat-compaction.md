@@ -50,6 +50,22 @@ verificado. Solo después del éxito se retira la lectura de contexto anterior:
 la próxima petición aportará una lectura nueva. No se atribuyen tokens ahorrados
 al resumidor. Los turnos posteriores conservan el historial visible del hilo.
 
+## Claude Code
+
+La consulta de capacidades solo ejecuta `claude --version` (sin compactar ni
+enviar mensajes) y registra versión y origen. La operación lanza el binario
+configurado con `-p --output-format stream-json --verbose --resume SESIÓN
+[--model M]` y escribe `/compact` por stdin; sin `--mcp-config`, gate ni modo de
+permisos. El modelo explícito no es obligatorio; si existe, pasa por la política.
+
+Para declarar éxito exige, en el stream JSONL: `compact_result: 'success'`, un
+`compact_boundary` con `trigger: 'manual'`, un resumen de texto no vacío
+posterior al boundary y un `result` sin `is_error`, con salida 0. Hooks, `init`
+y `rate_limit_event` se ignoran. Si falta algo, el registro queda en error
+(«sin verificar») y se conserva la lectura de contexto previa. El registro guarda
+resumen y `preTokens`/`postTokens` informados por el CLI; el ID de sesión
+devuelto se adopta si difiere. Detener mata el grupo de procesos.
+
 ## Codex
 
 Se ejecuta únicamente `codex exec --help` para comprobar la interfaz instalada.
@@ -84,10 +100,9 @@ mutación ya realizada por el proveedor: el resultado se declara sin verificar.
 Al reiniciar, los registros que seguían en curso quedan `interrupted`, con error
 explícito; una continuidad aún sin sesión recupera su origen.
 
-Otros proveedores muestran que la compactación explícita no está integrada.
-Los proveedores deshabilitados conservan lectura del historial, pero el host
-rechaza operaciones nuevas. Este flujo no ejecuta Claude ni modifica los motores
-habilitados. Los métodos nuevos validan campos RPC; no se incorporan a un gateway
+Otros proveedores muestran que no ofrecen compactación. Los proveedores
+deshabilitados conservan lectura del historial, pero el host rechaza operaciones
+nuevas. Los métodos nuevos validan campos RPC; no se incorporan a un gateway
 remoto ni se sustituyen sus controles de autorización.
 
 ## Evidencia y regresiones declaradas

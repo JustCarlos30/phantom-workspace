@@ -110,6 +110,13 @@ const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive
     watch.observe(element);
     return () => watch.disconnect();
   }, [haloOn]);
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return undefined;
+    const watch = new IntersectionObserver(([entry]) => { element.dataset.visible = String(entry.isIntersecting); });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
   const haloArea = kind ? haloBox(geometry, haloStep) : null;
   const shock = near && haloStep && arrival ? haloBox(geometry, haloStep, SHOCK_REACH) : null;
   return <>

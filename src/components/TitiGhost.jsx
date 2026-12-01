@@ -4,7 +4,7 @@ import { STATES as BASE } from './titi/states-v4.js';
 import { STATES as EXT } from './titi/estados.js';
 import { P } from './titi/parameters.js';
 import { rng, withRandom } from './titi/motion.js';
-import { useSpriteMotion } from './GengarMascot.jsx';
+import { useSpriteMotion } from './TitiMascot.jsx';
 
 const MOODS = { calm: 'esperando', working: 'pensando', grin: 'necesita', unsure: 'fallo', asleep: 'idle' };
 const STATES = { ...BASE, ...EXT };

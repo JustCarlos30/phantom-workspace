@@ -79,8 +79,8 @@ test('«Te necesita» agrupa por repo sin grupo «Se rompió», «Repos» resume
   assert.doesNotMatch(needs, /Beta|Gamma|feat\/landing/, 'las filas que se reparan solas no se listan');
   const projects = await region(page, 'Repos').innerText();
   assert.match(projects, /Gamma · docs[\s\S]*1 en marcha/);
-  // Each row offers exactly one action button.
-  const rows = page.locator('.oh-row:visible');
+  // Each row that needs you offers exactly one action button.
+  const rows = region(page, /^Te necesita/).locator('.oh-row');
   for (let index = 0; index < await rows.count(); index++) assert.equal(await rows.nth(index).getByRole('button').count(), 1);
   // Tab reaches the first action; arrows move between actions; Escape closes.
   let focused = '';
@@ -130,6 +130,7 @@ test('la fila de repo cuenta en texto lo que te necesita, lo que se repara y lo 
   assert.match(await page.locator('.oh-summary').innerText(), /^3 te necesitan · 1 reparándose sola$/);
   await close(page);
   const quiet = await render({ width: 900, quiet: true, ready: 'Repos' });
+  await quiet.getByRole('button', { name: '5 repos en orden' }).click();
   assert.equal(await quiet.locator('.oh-fine-text').first().innerText(), 'Todo en orden');
   assert.equal(await quiet.locator('.oh-summary').innerText(), 'Nada te necesita');
   await quiet.getByText('Nada te necesita ahora mismo.').waitFor();
@@ -155,9 +156,10 @@ test('la sección «Por proyecto» ya no existe y cada repo tiene su botón «Ir
   const page = await render({ width: 900 });
   assert.equal(await region(page, 'Por proyecto').count(), 0);
   assert.equal(await page.getByText('Se rompió').count(), 0);
+  await region(page, 'Repos').getByRole('button', { name: /repos en orden$/ }).click();
   const items = await region(page, 'Repos').locator('.oh-fine-item').count();
-  assert.ok(items >= 3);
-  assert.equal(await region(page, 'Repos').getByRole('button', { name: /^Ir\b/ }).count(), items);
+  assert.ok(items >= 5);
+  assert.equal(await region(page, 'Repos').getByRole('button', { name: /^Ir a / }).count(), items);
   await close(page);
   results.push('«Por proyecto» y «Se rompió» desaparecen; cada fila de «Repos» tiene su «Ir».');
 });
@@ -194,8 +196,9 @@ test('la línea del supervisor muestra su estado real, llamadas y resumen con ho
   const projects = region(page, 'Repos');
   const alfa = projects.locator('.oh-fine-item', { hasText: 'Alfa · pagos' });
   await alfa.getByText('Una sesión espera permiso para escribir en la base de datos de cobros.').waitFor();
-  assert.match(await alfa.innerText(), /Supervisor: Esperando para resumir · 3 de 12 llamadas en la última hora · resumen hace 6 min/);
-  assert.equal(await alfa.locator('.oh-sup-summary time').count(), 1, 'el resumen lleva su hora');
+  assert.match(await alfa.innerText(), /Supervisor: Esperando para resumir · resumen hace 6 min/);
+  assert.doesNotMatch(await alfa.innerText(), /llamadas/, 'sin límite alcanzado no hay contador');
+  assert.equal(await alfa.locator('.oh-sup-meta time').count(), 1, 'el resumen lleva su hora');
   const beta = await projects.locator('.oh-fine-item', { hasText: 'Beta · web' }).innerText();
   assert.match(beta, /Límite por hora alcanzado · 12 de 12 llamadas/);
   const [limit, attention] = await page.evaluate(() => {
@@ -245,7 +248,7 @@ test('lecturas con error, entrada malformada y desconexión se muestran sin romp
 
   // Unusable shapes from the host: no crash, projects still listed, composer usable.
   page = await render({ width: 900, malformed: true, ready: 'Repos' });
-  assert.equal(await page.locator('.oh-fine-item').count(), 3);
+  assert.equal(await page.locator('.oh-fine-item').count(), 5);
   assert.ok(await page.getByRole('textbox', { name: /^Mensaje para / }).isEnabled());
   await close(page);
 
@@ -596,6 +599,110 @@ test('agente global encendido: «Apagar agente» visible y sin «Encender agente
   await page.getByRole('button', { name: 'Apagar agente' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
   await close(page);
+});
+
+const alfaRepo = page => region(page, 'Repos').locator('.oh-fine-item', { hasText: 'Alfa · pagos' });
+
+test('avisos del supervisor como filas: tipo, estado, título a una línea, sin ID crudo y «Abrir tarea» solo con task_', async () => {
+  const page = await render({ width: 900 });
+  const repo = alfaRepo(page);
+  await repo.getByText('Avisos (4)').waitFor();
+  const list = repo.getByRole('list', { name: 'Avisos · Alfa · pagos' });
+  const rows = list.locator('.oh-row');
+  assert.equal(await rows.count(), 3, 'como mucho 3 visibles');
+  const long = rows.filter({ hasText: /Reconciliar los cobros/ });
+  assert.match(await long.innerText(), /Encargo · Estancado · hace 45 min/);
+  const title = long.locator('.oh-row-title');
+  assert.match(await title.getAttribute('title'), /sin tocar los reembolsos ya emitidos$/, 'texto completo en title');
+  const box = await title.evaluate(el => ({ white: getComputedStyle(el).whiteSpace, cut: el.scrollWidth > el.clientWidth, height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }));
+  assert.equal(box.white, 'nowrap');
+  assert.ok(box.height <= box.line + 1, `una línea (${JSON.stringify(box)})`);
+  const untitled = rows.filter({ hasText: 'Encargo sin título' });
+  assert.match(await untitled.innerText(), /Sin atender[\s\S]*ID b81d22aa/);
+  assert.doesNotMatch(await repo.innerText(), /task_/, 'nunca el ID crudo');
+  assert.equal(await rows.filter({ hasText: 'Sesión de pruebas sin actividad' }).getByRole('button').count(), 0, 'sin task_ no hay botón');
+  await long.getByRole('button', { name: /^Abrir tarea: Reconciliar/ }).click();
+  const opened = (await page.evaluate(() => window.hub.opened)).at(-1);
+  assert.deepEqual([opened.type, opened.data.cardId, opened.workspaceId], ['phantom-cards', 'task_7f3a9c2e41b0d5', 'hub-alfa']);
+  await close(page);
+  results.push('Avisos del supervisor como filas «Avisos (N)»: tipo, estado (Estancado / Sin atender), hora, título a una línea con texto completo en title, «Encargo sin título» + ID corto, sin ID crudo; «Abrir tarea» solo con task_.');
+});
+
+test('un aviso cuya entidad ya está en «Te necesita» no se repite y el resto se ve con «Ver N más»', async () => {
+  const page = await render({ width: 900 });
+  const repo = alfaRepo(page);
+  await repo.getByText('Avisos (4)').waitFor();
+  assert.equal(await repo.locator('.oh-row', { hasText: 'Migrar el esquema de facturas' }).count(), 0, 'la card ya está en «Te necesita»');
+  const more = repo.getByRole('button', { name: 'Ver 1 más' });
+  assert.equal(await more.getAttribute('aria-expanded'), 'false');
+  assert.equal(await repo.getByText('Revisar la cola de reembolsos').isVisible(), false);
+  await more.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await repo.getByRole('button', { name: 'Ver menos' }).getAttribute('aria-expanded'), 'true');
+  assert.ok(await repo.getByText('Revisar la cola de reembolsos').isVisible());
+  await close(page);
+  results.push('Un aviso sobre una entidad ya listada en el repo no se duplica; más de 3 avisos se pliegan en «Ver N más» (aria-expanded).');
+});
+
+test('resumen del supervisor plegado a una línea con «Ver más» y «Desactualizado» si tiene más de 24 h', async () => {
+  const page = await render({ width: 900 });
+  const repo = alfaRepo(page);
+  const summary = repo.locator('.oh-sup-summary');
+  await summary.waitFor();
+  assert.equal(await summary.evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap', 'plegado a una línea');
+  const toggle = repo.getByRole('button', { name: 'Ver más' });
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.ok(await toggle.getAttribute('aria-controls'));
+  await toggle.click();
+  assert.equal(await repo.getByRole('button', { name: 'Ver menos' }).getAttribute('aria-expanded'), 'true');
+  assert.notEqual(await summary.evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap');
+  assert.equal(await repo.getByText('Desactualizado').count(), 0, 'resumen reciente');
+  const beta = region(page, 'Repos').locator('.oh-fine-item', { hasText: 'Beta · web' });
+  const tag = beta.locator('.oh-tag');
+  assert.equal(await tag.innerText(), 'Desactualizado');
+  assert.match(await beta.innerText(), /resumen hace 1 d[\s\S]*Desactualizado|resumen hace \d+ h[\s\S]*Desactualizado/);
+  const [color, muted] = [await tag.evaluate(el => getComputedStyle(el).color), await resolve(page, '--muted')];
+  assert.equal(color, muted, 'tono neutro');
+  assert.match(await beta.innerText(), /12 de 12 llamadas/, 'con rate-limited sí hay contador');
+  await close(page);
+  results.push('Resumen del supervisor plegado a una línea con «Ver más»/«Ver menos» (aria-expanded); «Desactualizado» en --muted con más de 24 h; contador solo con rate-limited.');
+});
+
+test('los repos en orden se juntan en un desplegable cerrado «N repos en orden» con su «Ir»', async () => {
+  const page = await render({ width: 900 });
+  const repos = region(page, 'Repos');
+  const toggle = repos.getByRole('button', { name: '2 repos en orden' });
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.deepEqual((await repos.locator('.oh-fine-item:visible .oh-project-name').allInnerTexts()), ['Alfa · pagos', 'Beta · web', 'Gamma · docs'], 'arriba solo los repos con algo');
+  assert.equal(await repos.getByRole('button', { name: 'Ir a Delta · api' }).count(), 0);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  await repos.getByRole('button', { name: 'Ir a Épsilon · infra' }).click();
+  assert.equal((await page.evaluate(() => window.hub.selections)).at(-1).workspaceId, 'hub-epsilon');
+  assert.ok(await repos.getByRole('button', { name: 'Ir a Delta · api' }).isVisible());
+  await close(page);
+  results.push('Repos con algo arriba; los «Todo en orden» en un único desplegable cerrado «2 repos en orden» que al abrir lista cada uno con «Ir».');
+});
+
+test('cabecera de la sesión global: nombre, estado del agente en texto e interruptor en la misma cabecera', async () => {
+  const page = await render({ width: 900, scenario: 'orchestrator-hub-off' });
+  const head = globalThread(page).locator('.oh-thread-head');
+  await head.getByText('Agente apagado').waitFor();
+  assert.match(await head.innerText(), /Phantom \(global\)[\s\S]*Agente apagado[\s\S]*Encender agente[\s\S]*los avisos siguen llegando a la Bandeja/);
+  assert.equal(await page.locator('.oh-thread-line').count(), 0, 'sin línea suelta');
+  await head.getByRole('button', { name: 'Encender agente' }).click();
+  await head.getByText('Agente encendido').waitFor();
+  assert.equal(await head.getByRole('button', { name: 'Apagar agente' }).count(), 1);
+  assert.doesNotMatch(await head.innerText(), /los avisos siguen llegando/);
+  await head.getByRole('button', { name: 'Apagar agente' }).focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Apagar agente', 'las flechas llegan al interruptor');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid', 'foco visible');
+  await pick(page, 'Alfa · pagos');
+  assert.equal(await page.locator('.oh-thread-head').count(), 0, 'un proyecto no lleva cabecera global');
+  await close(page);
+  results.push('Cabecera del hilo global con «Phantom (global)», «Agente apagado/encendido» e interruptor; sin .oh-thread-line; con un proyecto como destino no hay cabecera.');
 });
 
 async function until(check, ms = 5000) {

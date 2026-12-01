@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GLOBAL_LABEL, GLOBAL_WORKSPACE, SELF_STALE_MS, buildInbox, routeTarget, supervisorLine } from './orchestrator-inbox.mjs';
+import { GLOBAL_LABEL, GLOBAL_WORKSPACE, SELF_STALE_MS, alertRows, buildInbox, routeTarget, supervisorLine } from './orchestrator-inbox.mjs';
 import { buildActivity } from './activityModel.mjs';
 
 const now = Date.parse('2026-11-26T12:00:00Z');
@@ -186,15 +186,66 @@ test('supervisor: etiquetas de todos los estados', () => {
   for (const [status, label] of Object.entries(labels)) assert.equal(supervisorLine({ status }, now).state, label);
 });
 
-test('supervisor: resumen, summaryAt, llamadas y alertas', () => {
+test('supervisor: resumen, summaryAt y sin avisos como texto suelto', () => {
   const at = now - 5 * 60000;
   const line = supervisorLine({ status: 'idle', summary: 'Todo bien', summaryAt: new Date(at).toISOString(), usage: { callsLastHour: 3, maxCallsPerHour: 10 }, alerts: ['Aviso'] }, now);
-  assert.equal(line.calls, '3 de 10 llamadas en la última hora');
   assert.equal(line.ago, 'hace 5 min');
+  assert.equal(line.stale, false);
   assert.deepEqual(line.summary, { text: 'Todo bien', at: new Date(at).toISOString() });
-  assert.deepEqual(line.alerts, ['Aviso']);
-  assert.equal(supervisorLine({ status: 'idle' }, now).calls, null);
+  assert.ok(!('alerts' in line), 'los avisos ya no salen como strings');
   assert.equal(supervisorLine({ status: 'idle' }, now).summary, null);
+});
+
+test('supervisor: el contador de llamadas solo aparece con rate-limited', () => {
+  const usage = { callsLastHour: 12, maxCallsPerHour: 12 };
+  assert.equal(supervisorLine({ status: 'rate-limited', usage }, now).calls, '12 de 12 llamadas en la última hora');
+  for (const status of ['idle', 'pending', 'running', 'error', 'disabled']) assert.equal(supervisorLine({ status, usage }, now).calls, null, status);
+});
+
+test('supervisor: resumen de más de 24 h queda «Desactualizado» (stale)', () => {
+  assert.equal(supervisorLine({ status: 'idle', summary: 'x', summaryAt: now - 25 * 3600000 }, now).stale, true);
+  assert.equal(supervisorLine({ status: 'idle', summary: 'x', summaryAt: now - 23 * 3600000 }, now).stale, false);
+  assert.equal(supervisorLine({ status: 'idle', summary: 'x' }, now).stale, false);
+});
+
+test('supervisor: con error muestra el texto saneado solo si es string', () => {
+  assert.equal(supervisorLine({ status: 'error', error: 'falló\u0000 el\n\nmodelo  ' }, now).state, 'Con error: falló el modelo');
+  assert.equal(supervisorLine({ status: 'error', error: { message: 'x' } }, now).state, 'Con error');
+  assert.equal(supervisorLine({ status: 'idle', error: 'viejo' }, now).state, 'En espera');
+});
+
+const alert = (over = {}) => ({ kind: 'stalled', entityId: 'task_0123456789ab', title: 'Encargo parado', suggestedAction: null, at: new Date(now - 60000).toISOString(), ...over });
+
+test('avisos: filas con tipo, estado, hora y «Abrir tarea» solo para task_', () => {
+  const rows = alertRows('a', { alerts: [alert(), alert({ kind: 'unattended', entityId: 'sess-1', title: 'Sesión quieta', at: now - 120000 })] });
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['action', 'at', 'id', 'kind', 'reason', 'state', 'title', 'workspaceId']);
+  assert.deepEqual([rows[0].workspaceId, rows[0].state, rows[0].title, rows[0].at], ['a', 'Estancado', 'Encargo parado', new Date(now - 60000).toISOString()]);
+  assert.deepEqual(rows[0].action, { kind: 'open-card', label: 'Abrir tarea', target: 'task_0123456789ab' });
+  assert.equal(rows[1].state, 'Sin atender');
+  assert.equal(rows[1].action, null);
+  assert.equal(rows[1].at, new Date(now - 120000).toISOString());
+});
+
+test('avisos: sin título usa «Encargo sin título» y el ID corto, nunca el crudo', () => {
+  const [row] = alertRows('a', { alerts: [alert({ title: null, suggestedAction: 'unblock' })] });
+  assert.equal(row.title, 'Encargo sin título');
+  assert.match(row.reason, /^ID 01234567 · Sugerencia: desbloquear$/);
+  assert.doesNotMatch(JSON.stringify([row.title, row.reason, row.state]), /task_/);
+});
+
+test('avisos: título a una línea y textos no confiables como texto plano', () => {
+  const rows = alertRows('a', { alerts: [alert({ title: 'Uno\n\tdos   tres' }), alert({ entityId: 'task_x', title: { html: '<b>' } }), alert({ kind: 'otro' }), null, 3, 'texto'] });
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].title, 'Uno dos tres');
+  assert.equal(rows[1].title, 'Encargo sin título');
+  assert.deepEqual(alertRows('a', null), []);
+  assert.deepEqual(alertRows('a', { alerts: 'x' }), []);
+});
+
+test('avisos: no duplica una entidad que ya está en asks o selfRepairing', () => {
+  const p = proj({ tasks: [blocked('task_k1', 'git_dirty'), blocked('task_k2', 'pruebas suficientes no alcanzadas')] });
+  const rows = alertRows('c', { alerts: [alert({ entityId: 'task_k1' }), alert({ entityId: 'task_k2' }), alert({ entityId: 'task_k3' }), alert({ entityId: 'task_k3' })] }, [...p.asks, ...p.selfRepairing]);
+  assert.deepEqual(rows.map(r => r.action.target), ['task_k3']);
 });
 
 test('supervisor nunca devuelve coste', () => {

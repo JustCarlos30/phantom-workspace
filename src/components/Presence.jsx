@@ -47,25 +47,29 @@ export function Presence({ children, show = !!children, onExit }) {
 
 // Retain removed keyed items until their own exit completes. Existing panels
 // retain React identity, terminal streams, and keyboard focus through updates.
+// Present items render straight from children; state only tracks the key order
+// with exiting keys interleaved, and changes only when the set of keys does.
+// An exiting Presence renders its own retained children.
 export function PresenceGroup({ children }) {
-  const [entries, setEntries] = useState(() => Children.toArray(children).map(element => ({ element, present: true })));
-  useLayoutEffect(() => {
-    const items = Children.toArray(children), keys = new Set(items.map(item => item.key));
+  const items = Children.toArray(children), keys = items.map(item => item.key), signature = JSON.stringify(keys);
+  const [state, setState] = useState(() => ({ signature, keys, order: keys }));
+  let order = state.order;
+  if (state.signature !== signature) {
+    const present = new Set(keys), old = state.order;
     // Exiting items keep their DOM position: moving them to the end would lift a
     // closing panel above its overlapping neighbours mid-exit.
-    setEntries(old => {
-      const next = items.map(element => ({ element, present: true }));
-      old.forEach((entry, i) => {
-        if (keys.has(entry.element.key)) return;
-        let at = 0;
-        for (let j = i - 1; j >= 0; j--) {
-          const index = next.findIndex(item => item.element.key === old[j].element.key);
-          if (index >= 0) { at = index + 1; break; }
-        }
-        next.splice(at, 0, { ...entry, present: false });
-      });
-      return next;
+    order = [...keys];
+    old.forEach((key, i) => {
+      if (present.has(key)) return;
+      let at = 0;
+      for (let j = i - 1; j >= 0; j--) {
+        const index = order.indexOf(old[j]);
+        if (index >= 0) { at = index + 1; break; }
+      }
+      order.splice(at, 0, key);
     });
-  }, [children]);
-  return <>{entries.map(({ element, present }) => <Presence key={element.key} show={present} onExit={() => setEntries(old => old.filter(entry => entry.element.key !== element.key || entry.present))}>{element}</Presence>)}</>;
+    setState({ signature, keys, order });
+  }
+  const byKey = new Map(items.map(item => [item.key, item]));
+  return <>{order.map(key => <Presence key={key} show={byKey.has(key)} onExit={() => setState(old => old.keys.includes(key) ? old : { ...old, order: old.order.filter(k => k !== key) })}>{byKey.get(key)}</Presence>)}</>;
 }

@@ -22,7 +22,7 @@ import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { changesLayout, changesSession } from '../hooks/changes-canvas.mjs';
 import '../changes-canvas.css';
 import { useSessionAlerts } from '../hooks/useSessionAlerts';
-import TitiMascot from './GengarMascot.jsx';
+import TitiMascot from './TitiMascot.jsx';
 import { CommentLayer } from './References';
 import { INLINE_LIMIT, readTransfer, toBase64, visibleComments } from '../hooks/references.mjs';
 import { fitCapture } from '../hooks/pageCapture';
@@ -269,6 +269,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const { camera, cameraRef, updateCamera, navigate: navigateCamera, flushCamera: settleCamera } = useCanvasCamera(initialCamera(workspace.camera), commitCamera, paintCamera);
   const navigate = useCallback(next => { stopInertia(); navigateCamera(next); }, [stopInertia, navigateCamera]);
   const flushCamera = useCallback(() => { stopInertia(); settleCamera(); }, [stopInertia, settleCamera]);
+  // Runs every render: card class changes (e.g. changesActive leaving overview) aren't in any dep list and would leave stale scales.
   useLayoutEffect(() => { paintCamera(cameraRef.current, true); });
   useEffect(() => registerBeforeFlush?.(flushCamera), [registerBeforeFlush, flushCamera]);
   useEffect(() => { wheelGesture.current.reset(); }, [focused]);
@@ -319,7 +320,9 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const changesIdentity = JSON.stringify(nodes.filter(n => n.type === 'terminal').map(n => [n.id, changesSession(n)]));
   const currentChanges = changes?.scope === changesScope && changesNode && changes.session === changesSession(changesNode) ? changes : null;
   changesRef.current = currentChanges;
-  const changesPlacement = currentChanges ? changesLayout(changesNode, preview[changesNode.id], safeArea(), size)?.placement || null : null;
+  // Measured once per render; the rail and inspector live outside this tree.
+  const area = safeArea();
+  const changesPlacement = currentChanges ? changesLayout(changesNode, preview[changesNode.id], area, size)?.placement || null : null;
   const changesLive = useRef(null);
   changesLive.current = { scope: changesScope, identity: changesIdentity, nodes, size, focused, selected, onFocus, onSelect };
   const saveChanges = useCallback(next => { changesRef.current = next; setChanges(next); }, []);
@@ -827,7 +830,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     }
     const key = JSON.stringify(next);
     if (key !== offscreenKey.current) { offscreenKey.current = key; setOffscreen(next); }
-  });
+  }, [focused, blocking, preview, camera, size, minimap, navigationMenu, area.left, area.right, area.top, area.bottom, cameraRef]);
   return <ChangesCanvasContext.Provider value={changesContext}><section ref={root} tabIndex={0} data-keyboard-mode={keyboardMode} data-alive={alive ? undefined : 'off'} data-gesture={Object.keys(preview).length ? gesture.current?.kind : undefined} onFocusCapture={e => { if (e.target === root.current) onKeyboardMode?.('navigation'); else if (e.target.closest('.canvas-node') && editable(e.target)) onKeyboardMode?.('interaction', e.target.closest('.canvas-node').dataset.nodeId); }} className={`canvas ${focused ? 'focus-mode' : ''} ${panning ? 'is-panning' : ''} ${tool === 'hand' || spaceHeld ? 'hand-tool' : ''} ${tool === 'comment' ? 'comment-tool' : ''}`} aria-label="Lienzo espacial del proyecto" onPointerMove={e => { pointer.current = { x: e.clientX, y: e.clientY }; move(e); }} onDragOver={e => { if (droppable(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const next = landing(e); setDropMark(old => old && old.x === next.x && old.y === next.y ? old : next); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDropMark(null); }} onDrop={e => { setDropMark(null); drop(e); }}onMouseDown={blockMiddle} onMouseUp={blockMiddle} onAuxClick={blockMiddle} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onPointerDownCapture={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; if (tool === 'comment' && e.button === 0 && !inputBlocked && !e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor,.node-header,.zone-label,.browser-toolbar')) { placeComment(e); return; } if (!e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor') && (e.button === 1 || tool === 'hand' || space.current)) begin(e, 'pan'); }} onPointerDown={e => { if (e.target === e.currentTarget || e.target.closest('.canvas-world') === e.target || (e.target.closest('.canvas-empty') && !e.target.closest('button'))) begin(e, 'select'); }} onContextMenu={e => { if (!e.target.closest('.canvas-node,.changes-canvas-world,.changes-canvas-expanded')) { e.preventDefault(); onMenu(null, e.clientX, e.clientY); } }}>
     {nodes.filter(node => node.type === 'terminal' && node.data?.chat?.provider && node.data?.watchAlerts && connected).map(node => <ChatAlertWatcher key={`${node.id}:${node.data.chat.provider}`} node={node} workspaceId={workspace.id} api={api} connected={connected} notify={alertNotify} />)}
     <Presence>{focusedNode && <div className="focus-return"><button onClick={() => onFocus(null)}><ArrowLeft size={14} /> Volver al mapa</button><span>{focusedNode.title}</span><kbd>{formatBinding(bindings?.['leave-panel'])}</kbd></div>}</Presence>
@@ -866,7 +869,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
       {snapView && <span className="canvas-measure" aria-hidden="true" style={{ left: snapView.x, top: snapView.y }}>{snapView.text}</span>}
       <CommentLayer comments={comments} draft={draft} open={openComment} active={tool === 'comment'} geometryOf={geometryOf} nodeOf={id => nodes.find(n => n.id === id)} pathOf={node => node.data?.file && dataDir ? `${dataDir}/references/${workspace.id}/${node.data.file}` : null} api={api} workspaceId={workspace.id} notify={notify} onOpen={openThread} onDraft={writeDraft} seek={seek} />
     </div>
-    <div ref={setExpandedHost} className="changes-canvas-expanded" hidden={!currentChanges?.expanded} style={{ left: safeArea().left + 12, right: safeArea().right + 12, top: safeArea().top, bottom: safeArea().bottom }} />
+    <div ref={setExpandedHost} className="changes-canvas-expanded" hidden={!currentChanges?.expanded} style={{ left: area.left + 12, right: area.right + 12, top: area.top, bottom: area.bottom }} />
     {importing > 0 && <div className="reference-importing" role="status"><LoaderCircle size={14} className="spinning" />Añadiendo {importing === 1 ? 'referencia' : `${importing} referencias`}…</div>}
     {tool === 'comment' && <div className="comment-hint" role="status"><MessageCircle size={14} />Haz clic donde quieras comentar<kbd>Esc</kbd></div>}
     {marquee && <div className="canvas-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />}

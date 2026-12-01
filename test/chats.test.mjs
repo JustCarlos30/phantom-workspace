@@ -6,6 +6,8 @@ import path from 'node:path';
 import { createHost } from '../host/server.mjs';
 import { Chats, applyClaudeEvent, applyOpenCodeEvent, applyCodexEvent, openCodeConfigWithPhantom, openCodeModels, providerArgs, toolDetail, toolDiff, toolOutput, validateChat } from '../host/chats.mjs';
 import { mergeChat } from '../src/hooks/chatState.js';
+import { createEventHub } from '../src/hooks/eventHub.js';
+import { applyDelta, encodeDelta } from '../shared/chat-delta.mjs';
 import { handleIntegration } from '../integrations/index.mjs';
 import { createAgentTraceStore } from '../host/agent-traces.mjs';
 import { adaptTraceEvent, adaptTurnTrace, createTraceState, traceRootId } from '../host/agent-trace-adapters.mjs';
@@ -903,4 +905,101 @@ test('OpenCode catalog reads the variants each model accepts from verbose output
     { id: 'acme/broken', group: 'acme' },
   ]);
   assert.deepEqual(openCodeModels('a/one\nb/two\n'), [{ id: 'a/one', group: 'a' }, { id: 'b/two', group: 'b' }]);
+});
+
+const hubFeed = () => {
+  let feed; const received = [];
+  const hub = createEventHub(listener => { feed = listener; return () => {}; });
+  hub.subscribe(event => received.push(event));
+  return { feed: event => feed(event), received };
+};
+
+test('chat delta: encode/apply round trip appends text, replaces a changed tool and adds a new part', () => {
+  const before = { id: 'r', role: 'assistant', status: 'streaming', parts: [{ type: 'text', text: 'Hola' }, { type: 'tool', id: 't1', status: 'running' }, { type: 'thinking', text: 'pienso' }] };
+  const after = { id: 'r', role: 'assistant', status: 'streaming', model: 'm', parts: [{ type: 'text', text: 'Hola mundo' }, { type: 'tool', id: 't1', status: 'done', output: 'ok' }, { type: 'thinking', text: 'pienso' }, { type: 'text', text: 'nuevo' }] };
+  const delta = encodeDelta(structuredClone(before), after, 3, 4);
+  assert.deepEqual(delta.parts, [{ i: 0, append: ' mundo' }, { i: 1, part: after.parts[1] }, { i: 3, part: after.parts[3] }]);
+  assert.deepEqual([delta.id, delta.from, delta.rev, delta.length, delta.fields.model, 'parts' in delta.fields], ['r', 3, 4, 4, 'm', false]);
+  const rebuilt = applyDelta(before, delta);
+  assert.deepEqual(rebuilt, after);
+  assert.equal(rebuilt.parts[2], before.parts[2], 'unchanged parts keep their identity');
+  // A rewritten text (not a prefix) travels whole; a shorter message drops the tail.
+  const rewritten = encodeDelta(after, { ...after, parts: [{ type: 'text', text: 'Otra cosa' }] }, 4, 5);
+  assert.deepEqual(rewritten.parts, [{ i: 0, part: { type: 'text', text: 'Otra cosa' } }]);
+  assert.deepEqual(applyDelta(after, rewritten).parts, [{ type: 'text', text: 'Otra cosa' }]);
+  assert.equal(applyDelta({ ...after, id: 'otro' }, delta), null);
+  assert.equal(applyDelta({ id: 'r', parts: [] }, delta), null, 'an append without its base part does not fit');
+});
+
+test('chat delta: the hub drops a delta whose revision does not follow its base, and releases bases', () => {
+  const { feed, received } = hubFeed(), ref = { type: 'chat.update', workspaceId: 'w', nodeId: 'n', provider: 'claude', meta: {} };
+  const v1 = { id: 'r', status: 'streaming', parts: [{ type: 'text', text: 'a' }] };
+  const v2 = { ...v1, parts: [{ type: 'text', text: 'ab' }] }, v3 = { ...v1, parts: [{ type: 'text', text: 'abc' }] };
+  feed({ ...ref, running: true, revision: 1, messages: [v1] });
+  feed({ ...ref, running: true, messages: [], delta: encodeDelta(v2, v3, 2, 3) });
+  assert.equal(received.length, 1, 'gap: the delta is dropped in silence');
+  feed({ ...ref, running: true, messages: [], delta: encodeDelta(v1, v2, 1, 2) });
+  assert.equal(received.at(-1).messages[0].parts[0].text, 'ab');
+  feed({ ...ref, running: true, messages: [], delta: encodeDelta(v1, v2, 1, 2) });
+  assert.equal(received.length, 2, 'a repeated revision does not fit either');
+  feed({ ...ref, running: false, revision: 4, messages: [{ ...v3, status: 'done' }] });
+  feed({ ...ref, running: true, messages: [], delta: encodeDelta(v3, v3, 4, 5) });
+  assert.equal(received.length, 3, 'bases are released when the turn stops running');
+  feed({ ...ref, running: true, revision: 6, messages: [v1] });
+  feed({ ...ref, running: false, reset: true, messages: [] });
+  feed({ ...ref, running: true, messages: [], delta: encodeDelta(v1, v2, 6, 7) });
+  assert.equal(received.length, 5, 'reset releases the bases too');
+});
+
+test('chat delta: the hub rebuilds the current shape and subscribers receive full messages', () => {
+  const { feed, received } = hubFeed(), ref = { type: 'chat.update', workspaceId: 'w', nodeId: 'n', provider: 'claude', meta: { model: 'x' } };
+  const tool = { type: 'tool', id: 't', status: 'running' }, v1 = { id: 'r', status: 'streaming', parts: [tool, { type: 'text', text: 'uno' }] };
+  const v2 = { ...v1, parts: [tool, { type: 'text', text: 'uno dos' }] };
+  feed({ ...ref, running: true, revision: 1, messages: [{ id: 'u', role: 'user', parts: [] }, v1] });
+  feed({ ...ref, running: true, sessionId: 's', messages: [], delta: encodeDelta(v1, v2, 1, 2) });
+  const event = received.at(-1);
+  assert.equal('delta' in event, false);
+  assert.deepEqual(event, { ...ref, running: true, sessionId: 's', messages: [v2] });
+  assert.equal(event.messages[0].parts[0], received[0].messages[1].parts[0], 'the unchanged tool keeps its identity');
+  const chat = mergeChat({ provider: 'claude', running: true, messages: [{ id: 'u' }, v1] }, event);
+  assert.deepEqual(chat.messages.at(-1), v2);
+});
+
+test('chat delta: a streaming turn emits deltas much smaller than the message and the hub rebuilds it', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-chat-delta-')), events = [];
+  const claude = fixture(root, 'claude', `const line=o=>JSON.stringify(o)+"\\n",out=o=>process.stdout.write(line(o));
+    const s=event=>out({type:'stream_event',event});
+    process.stdin.on('data',()=>{}).on('end',()=>{
+      process.stdout.write([{type:'system',subtype:'init',session_id:'sid-d'},{type:'stream_event',event:{type:'message_start',message:{id:'m1'}}},
+        {type:'stream_event',event:{type:'content_block_start',content_block:{type:'text',text:''}}},
+        {type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta',text:'x'.repeat(40000)}}}].map(line).join(''));
+      let n=0;const tick=setInterval(()=>{s({type:'content_block_delta',delta:{type:'text_delta',text:'trozo'+n}});
+        if(++n===8){clearInterval(tick);out({type:'result',subtype:'success',is_error:false,result:'ok',session_id:'sid-d',duration_ms:1,usage:{output_tokens:1}});}},70);
+    });`);
+  const host = await createHost({ dataDir: path.join(root, 'state'), handleIntegration: () => ({ handled: false }) });
+  t.after(async () => { await host.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  const emit = host.chats.emit; host.chats.emit = event => { events.push(event); emit(event); };
+  await host.invoke('settings.update', { patch: { claudePath: claude } });
+  const w = await host.invoke('workspace.open', { path: root });
+  const node = await host.invoke('node.create', { workspaceId: w.id, type: 'terminal', data: { chat: { provider: 'claude' } } });
+  const ref = { workspaceId: w.id, nodeId: node.id };
+  await host.invoke('chat.send', { ...ref, text: 'hola' });
+  await until(async () => !(await host.invoke('chat.get', ref)).running);
+  const final = (await host.invoke('chat.get', ref)).messages.at(-1), text = final.parts[0].text, size = JSON.stringify(final).length;
+  assert.equal(text, 'x'.repeat(40000) + Array.from({ length: 8 }, (_, i) => `trozo${i}`).join(''));
+  const deltas = events.filter(e => e.type === 'chat.update' && e.delta);
+  assert.ok(deltas.length >= 2, `deltas emitted: ${deltas.length}`);
+  for (const e of deltas) {
+    assert.deepEqual(e.messages, []);
+    assert.ok(JSON.stringify(e.delta).length * 50 < size, 'each delta is far smaller than the message');
+    assert.ok(e.delta.parts.every(p => typeof p.append === 'string'));
+  }
+  assert.equal(events.filter(e => e.type === 'chat.update' && e.running === false && e.messages.length).at(-1).messages[0].status, 'done', 'the end still sends the whole message');
+  const { feed, received } = hubFeed();
+  for (const event of events) feed(event);
+  const rebuilt = received.filter(e => e.type === 'chat.update' && e.running && e.messages.length === 1 && e.messages[0].id === final.id);
+  assert.ok(received.every(e => !('delta' in e)));
+  assert.ok(rebuilt.length >= deltas.length);
+  for (const e of rebuilt) assert.ok(text.startsWith(e.messages[0].parts[0]?.text ?? ''));
+  assert.ok(rebuilt.at(-1).messages[0].parts[0].text.length > 40000 + 'trozo0'.length);
 });

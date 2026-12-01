@@ -192,7 +192,8 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   assert.match(sidebar, /\.rail-session-meta\s*\{[^}]*color: var\(--ink-3\)/);
   assert.match(sidebar, /\.rail-session-row:is\(\[data-state="working"\], \[data-state="attention"\]\) :is\(\.rail-panel-label, \.rail-agent-mark\) \{ color: var\(--ink\)/);
   assert.match(sidebar, /\.rail-panels \.rail-panel-row\s*\{[^}]*min-height: 36px/);
-  assert.match(sidebar, /\.rail-session-row\[data-state="attention"\] \{ min-height: 56px/);
+  // The attention row stays on one line: no taller box and no visible reason line.
+  assert.doesNotMatch(sidebar + source, /\.rail-session-row\[data-state="attention"\] \{ min-height:|rail-session-reason/);
   assert.doesNotMatch(sidebar + source, /rail-session-(?:dot|status|word|time|plan|progress)|data-density/);
   for (const [, selector, body] of sidebar.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/rail-(?:session|panel|resource|agent|group|more)/.test(selector)) continue;
@@ -203,8 +204,8 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   assert.match(sidebar, /\.project-rail \.rail-project-needs-dot \{ width: 6px; height: 6px; border-radius: var\(--r-pill\)/);
   assert.match(source, /row\.needsYou \? <span className="rail-session-flag" aria-hidden="true" \/> : meta &&/);
   assert.equal(source.match(/rail-session-flag/g).length, 1);
-  // The reason appears only when the session needs you.
-  assert.match(source, /\{row\.needsYou && <span className="rail-session-reason" aria-hidden="true">\{row\.statusLabel\}<\/span>\}/);
+  // The reason appears only when the session needs you, in the row's tooltip.
+  assert.match(source, /\$\{row\.needsYou \? `\$\{row\.statusLabel\} · ` : ''\}Ver en el mapa/);
   assert.doesNotMatch(sidebar, /box-shadow: 0 0 0 2px var\(--(?:attention|working)\)/);
   assert.match(sidebar, /@media \(pointer: coarse\)[\s\S]*--target: 44px/);
   assert.match(source, /aria-current=\{active \? 'true' : undefined\}/);
@@ -212,7 +213,7 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   assert.match(source, /aria-describedby=\{`rail-meta-\$\{row.id\}`\}/);
   assert.match(source, /<span id=\{`rail-meta-\$\{row.id\}`\} className="rail-sr">\{\[row\.providerLabel, row\.statusLabel, row\.plan\?\.label, row\.time\]\.filter\(Boolean\)\.join\(' · '\)\}<\/span>/);
   assert.match(sidebar, /\.rail-sr\s*\{[^}]*position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\)/);
-  assert.match(source, /title=\{`\$\{row\.fullTitle\} · Ver en el mapa`\}/);
+  assert.match(source, /title=\{`\$\{row\.fullTitle\} · \$\{row\.needsYou \? `\$\{row\.statusLabel\} · ` : ''\}Ver en el mapa`\}/);
 });
 
 test('rail foot: 32px provider rows, 3px tracks, a 36px system row and a flat side panel', () => {
@@ -272,7 +273,7 @@ test('E3 controls share flat levels, a single segmented recipe and tonal row fee
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const shell = sheets.find(sheet => sheet.name === 'src/shell.css').css;
   const sidebar = sheets.find(sheet => sheet.name === 'src/sidebar.css').css;
-  for (const [name, value] of Object.entries({ on: '#ededed', 'on-hover': '#ffffff', 'on-press': '#d4d4d4', hairline: 'color-mix(in srgb, #fff 8%, transparent)', 'control-size': '36px', 'control-fill': '#ffffff14', 'control-hover': '#ffffff1f', 'control-press': '#ffffff0a', 'seg-height': '32px', 'seg-pad': '2px', 'seg-gap': '2px', 'row-hover': '#ffffff0a', 'row-press': '#00000040', 'row-air': '2px', 'row-selected-hover': 'color-mix(in srgb, var(--row-selected), #fff 4%)', 'row-selected-press': 'color-mix(in srgb, var(--row-selected), #000 25%)', 'dur-fast': '120ms', 'dock-h': '40px', 'dock-clearance': '24px', 'focus-width': '2px', 'focus-offset': '2px', divider: '#ffffff12' }))
+  for (const [name, value] of Object.entries({ on: '#ededed', 'on-hover': '#ffffff', 'on-press': '#d4d4d4', hairline: 'color-mix(in srgb, #fff 8%, transparent)', 'control-size': '36px', 'control-fill': '#ffffff14', 'control-hover': '#ffffff1f', 'control-press': '#ffffff0a', 'seg-height': '32px', 'seg-pad': '2px', 'seg-gap': '2px', 'row-hover': '#ffffff0a', 'row-press': '#00000040', 'row-air': '2px', 'row-selected-hover': 'color-mix(in srgb, var(--row-selected), #fff 4%)', 'row-selected-press': 'color-mix(in srgb, var(--row-selected), #000 25%)', 'dur-fast': '120ms', 'dock-h': '40px', 'dock-clearance': '36px', 'focus-width': '2px', 'focus-offset': '2px', divider: '#ffffff12' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
   // Barras del lienzo (2026-11-30): the 64px pill and its tokens are retired.
   for (const name of ['dock-control-size', 'dock-pad', 'dock-gap']) assert.deepEqual(rootDeclarations(canvas, `--${name}`), [], `--${name} is retired`);
@@ -645,10 +646,11 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   // y «lista» destella una vez 0,9 s. Aro enmascarado de --trace-width en pantalla y capa propia.
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
   assert.deepEqual([...rootDeclarations(canvas, '--trace-duration'), ...rootDeclarations(canvas, '--working-head')], []);
-  assert.match(trace, /\[data-state="pulse-working"\]\s*\{[^}]*conic-gradient\(from var\(--trace-angle\)[^}]*var\(--ink\)[^}]*animation: trace-orbit 3200ms steps\(\d+\) infinite/);
-  assert.doesNotMatch(trace.match(/\[data-state="pulse-working"\]\s*\{([^}]*)\}/)[1], /--working|--success/, 'lo que está en curso se marca en tinta');
+  assert.match(trace, /\[data-state="pulse-working"\]::before\s*\{[^}]*conic-gradient\(from 0deg[^}]*var\(--ink\)[^}]*animation: trace-orbit 3200ms steps\(\d+\) infinite/);
+  assert.doesNotMatch(trace.match(/\[data-state="pulse-working"\]::before\s*\{([^}]*)\}/)[1], /--working|--success/, 'lo que está en curso se marca en tinta');
   assert.match(trace, /\[data-state="pulse-success"\]\s*\{[^}]*animation: trace-flash 900ms var\(--ds-ease\) 1;/);
-  assert.match(trace, /@keyframes trace-orbit \{ to \{ --trace-angle: 360deg; \} \}/);
+  assert.match(trace, /@keyframes trace-orbit \{ to \{ rotate: 360deg; \} \}/);
+  assert.doesNotMatch(trace, /@property|--trace-angle/, 'el giro es solo-compositor: rotate, no una propiedad registrada');
   assert.match(trace, /will-change: transform/);
   assert.match(trace, /contain: strict/);
   assert.match(trace, /mask: linear-gradient\(#000 0 0\) content-box exclude, linear-gradient\(#000 0 0\)/);
@@ -679,9 +681,9 @@ test('Sistema v3 · vida: un gesto por estado con sus duraciones, y el fondo viv
   const journey = sheets.find(sheet => sheet.name === 'src/terminal-journey.css').css;
   const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
   // Trabajando: la palabra brilla 2,2 s, el paso en curso 2,8 s, el cursor parpadea 1,1 s y la marca de la fase late.
-  assert.match(motion, /\[data-panel-state="working"\] > \.node-header > \.panel-state > \.panel-state-word\s*\{[^}]*background-clip: text;[^}]*animation: life-shine 2200ms linear infinite/);
-  assert.match(journey, /\.tj-step\[data-s="running"\] > b\s*\{[^}]*animation: tj-shine 2800ms linear infinite/);
-  assert.match(chat, /animation: pc-shine 2\.8s linear infinite/);
+  assert.match(motion, /\[data-panel-state="working"\] > \.node-header > \.panel-state > \.panel-state-word\s*\{[^}]*background-clip: text;[^}]*animation: life-shine 2200ms steps\(44\) infinite/);
+  assert.match(journey, /\.tj-step\[data-s="running"\] > b\s*\{[^}]*animation: tj-shine 2800ms steps\(56\) infinite/);
+  assert.match(chat, /animation: pc-shine 2\.8s steps\(56\) infinite/);
   assert.match(journey, /\.pt-card-caret \{ animation: tj-caret 1100ms step-end infinite; \}/);
   assert.match(journey, /\.tj-ticks > i\[data-s="running"\] \{[^}]*animation: tj-pulse/);
   // Te necesita: el aro respira y el punto emite un anillo, los dos a 2,4 s.
@@ -820,10 +822,10 @@ test('E4 settings use flat groups, inset dividers and borderless aligned control
 
 test('E4 identity reuses Titi, preserves legacy preference keys and stops decorative rest', () => {
   const source = file => readFileSync(path.join(root, file), 'utf8');
-  for (const file of ['src/App.jsx', 'src/components/Appearance.jsx', 'src/components/GengarMascot.jsx']) assert.doesNotMatch(source(file), /assets\/gengar|Mostrar Gengar|title="Gengar"/);
-  assert.match(source('src/components/Appearance.jsx'), /label="Mostrar Titi" checked=\{appearance.gengar\}/);
-  assert.match(source('src/components/Appearance.jsx'), /update\(\{ gengarIntensity: Number\(e.target.value\) \}\)/);
-  assert.match(source('src/App.jsx'), /identity=\{appearance.gengar && view.nodes.some\(node => !node.data\?\.hidden\)\}/);
+  for (const file of ['src/App.jsx', 'src/components/Appearance.jsx', 'src/components/TitiMascot.jsx']) assert.doesNotMatch(source(file), /assets\/gengar|Mostrar Gengar|title="Gengar"/);
+  assert.match(source('src/components/Appearance.jsx'), /label="Mostrar Titi" checked=\{appearance.titi\}/);
+  assert.match(source('src/components/Appearance.jsx'), /update\(\{ titiIntensity: Number\(e.target.value\) \}\)/);
+  assert.match(source('src/App.jsx'), /identity=\{appearance.titi && view.nodes.some\(node => !node.data\?\.hidden\)\}/);
   assert.doesNotMatch(source('src/App.jsx'), /<PhantomFace|--gengar-art/);
   assert.doesNotMatch(source('src/components/PhantomChat.jsx'), /PhantomGlyph|PhantomFace/);
   assert.match(source('src/components/Glyphs.jsx'), /still data-operation-glyph="titi"/);

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Mic } from 'lucide-react';
 import { VoiceDictation } from './VoiceDictation';
 import { VOICE_SURFACES } from './VoiceActivity';
@@ -107,7 +107,9 @@ export function VoiceProvider({ workspaceId, api, connected, children }) {
     return () => window.removeEventListener('keydown', shortcut, true);
   }, [openDictation]);
   useEffect(() => { if (!connected) { cancelVoiceRecording(); setTarget(null); } }, [connected]);
-  return <VoiceContext.Provider value={{ open: !!target, openDictation, registerTerminal }}>
+  const open = !!target;
+  const value = useMemo(() => ({ open, openDictation, registerTerminal }), [open, openDictation, registerTerminal]);
+  return <VoiceContext.Provider value={value}>
     {children}
     {target && target.workspaceId === workspaceId && <VoiceDictation key={workspaceId} target={target} api={api} connected={connected} onClose={() => setTarget(null)} />}
   </VoiceContext.Provider>;

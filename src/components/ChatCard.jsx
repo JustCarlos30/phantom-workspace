@@ -290,7 +290,7 @@ export function useCompaction({ chat, connected, capabilities, compact, continue
   };
   const status = [
     chat?.operation && `${chat.operation === 'compact' ? 'Compactando con la API nativa…' : 'Comprobando capacidades instaladas…'} Puedes detener la operación.`,
-    latest && (latest.status === 'done' ? 'Compactación nativa verificada. La medición se actualizará con la próxima petición; no se calcula ahorro.' : latest.status === 'running' ? 'Compactación en curso.' : `Compactación sin verificar (${latest.status}): ${latest.error || ''}`),
+    latest && (latest.status === 'done' ? Number.isFinite(latest.preTokens) && Number.isFinite(latest.postTokens) ? `Compactación nativa verificada: el CLI informó de ${formatTokens(latest.preTokens)} a ${formatTokens(latest.postTokens)} tokens. La medición se actualizará con la próxima petición.` : 'Compactación nativa verificada. La medición se actualizará con la próxima petición; no se calcula ahorro.' : latest.status === 'running' ? 'Compactación en curso.' : `Compactación sin verificar (${latest.status}): ${latest.error || ''}`),
     continuation && (continuation.status === 'done' ? 'Sesión nueva de Codex confirmada; resumen e historial preservados.' : `Continuidad de Codex: ${continuation.status}${continuation.error ? ` · ${continuation.error}` : ''}`),
   ].filter(Boolean).join(' · ');
   const target = workspace?.nodes?.find(node => node.id === destination?.nodeId && node.type === 'terminal');

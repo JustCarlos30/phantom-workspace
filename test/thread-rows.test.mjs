@@ -102,7 +102,7 @@ test('only the live mark and the verb shine loop, and reduced motion stops both'
   assert.match(chat, /@keyframes pc-live \{ 0%, 100% \{ opacity: 1; \} 50% \{ opacity: \.3; \} \}/);
   assert.match(chat, /animation: pc-live 1\.6s ease-in-out infinite/);
   // Sistema v3 · vida: el paso en curso brilla de lado a lado cada 2,8 s, con desfase por panel y por paso.
-  assert.match(chat, /animation: pc-shine 2\.8s linear infinite/);
+  assert.match(chat, /animation: pc-shine 2\.8s steps\(56\) infinite/);
   assert.match(chat, /\.pc-tool\.is-running:nth-child\(2n\)[^{]*\{ animation-delay: calc\(var\(--life-lag, 0ms\) - 1500ms\); \}/);
   assert.match(chat, /background-clip: text/);
   const reduced = [...chat.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/g)].map(match => match[1]).join('\n');

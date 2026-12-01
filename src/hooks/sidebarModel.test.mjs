@@ -23,6 +23,17 @@ test('empty and default titles use the agent label', () => {
   }
 });
 
+test('default titles fall back to the bound card title before the provider', () => {
+  const node = terminal('a', 'claude', 'Terminal', { agent: { cardTitle: 'Arreglar el sidebar' } });
+  assert.equal(sessionTitle(node), 'Arreglar el sidebar');
+  assert.equal(sessionTitle({ ...node, title: '' }), 'Arreglar el sidebar');
+});
+
+test('an own title wins over the card title and blank card titles are ignored', () => {
+  assert.equal(sessionTitle(terminal('a', 'claude', 'Mi sesión', { agent: { cardTitle: 'Otra' } })), 'Mi sesión');
+  assert.equal(sessionTitle(terminal('a', 'codex', 'Terminal', { agent: { cardTitle: '  ' } })), 'Codex');
+});
+
 test('short titles remain intact, including balanced parentheses', () => {
   assert.equal(sessionTitle({ title: 'Revisar sidebar' }), 'Revisar sidebar');
   assert.equal(sessionTitle({ title: 'Revisar (sidebar)' }), 'Revisar (sidebar)');

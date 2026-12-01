@@ -516,7 +516,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     dirtyTimer??=setImmediate(()=>{dirtyTimer=undefined;const ids=[...dirtyWorkspaces],global=dirtyGlobal;dirtyWorkspaces.clear();dirtyGlobal=false;for(const workspaceId of ids)broadcast({type:'state.changed',workspaceId});if(global)broadcast({type:'state.changed'});syncActivity();try{reconcileDelivery();}catch{}});
   };
   const persist=workspaceId=>{store.persist();markChanged(workspaceId);};
-  const mutate=(workspaceId,fn)=>{ const value=store.transaction(fn); merges?.polling.invalidate(); markChanged(workspaceId); return value; };
+  const mutate=(workspaceId,fn)=>{ const value=store.transaction(fn); markChanged(workspaceId); return value; };
   let integration=handleIntegration,integrationLoad,shutdownIntegration=shutdownIntegrations;
   const inFlightIntegrations=new Set(), terminalTransfers=new Map(), nativeStarts=new Map();
   const routeIntegration=async(method,payload,envCwd,uncached=false)=>{
@@ -1091,7 +1091,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     }
     if(method.startsWith('merge.')) return merges.handle(method,p);
     if(method.startsWith('branch.')) return branches.handle(method,p);
-    if(method==='repo.file.write') { merges.polling.invalidate(); try { return await repo.handle(method,p); } finally { merges.polling.invalidate(); } }
+    if(method==='repo.file.write') { merges.polling.invalidate(); merges.polling.invalidateDetached(); try { return await repo.handle(method,p); } finally { merges.polling.invalidate(); merges.polling.invalidateDetached(); } }
     if(method.startsWith('repo.')) return repo.handle(method,p);
     if(method==='storage.export') { const data=structuredClone(store.state); // Runtime settings may contain credentials: export only portable presentation settings.
       data.settings=portableSettings(data.settings);

@@ -108,7 +108,7 @@
 .tj-step[data-s="running"] > b {
   background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: tj-shine 2800ms linear infinite; animation-delay: calc(var(--life-lag, 0ms) - 600ms);
+  animation: tj-shine 2800ms steps(56) infinite; animation-delay: calc(var(--life-lag, 0ms) - 600ms);
 }
 @keyframes tj-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .tj-step[data-s="running"] > svg { animation-delay: calc(var(--life-lag, 0ms) - 500ms); }

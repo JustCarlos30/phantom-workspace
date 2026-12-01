@@ -11,11 +11,17 @@ Implementación y pruebas añadidas para revisión normalizada de imagen/video, 
 
 Límites explícitos: FPS declarados/rejilla nominal, compatibilidad del decoder, captura PNG condicionada al origen y tamaño; comparación sin sincronización automática; sin detección semántica, tracking ni modificación de fuente acreditada. Persistir un handoff en cola no acredita que el proveedor haya completado la petición. Solo el usuario decide resolver.
 
+## Titi como identidad — 2026-12-01
+
+Titi (no Gengar) es la identidad de Phantom. En el escritorio: Titi en el dock y en el estado vacío (como mucho un `[data-identity]` por escena), glifo operativo quieto en el resto, **bandeja del sistema** (`desktop/tray.mjs`, con tooltip de sesiones que te necesitan), **icono de las notificaciones del sistema** (`desktop.notify`) y **favicon** (`index.html`). En el móvil (`MobileApp.jsx`) y en la pantalla de recuperación, glifo operativo quieto de Titi. Las preferencias guardan `titi`/`titiIntensity` y migran las claves `gengar`/`gengarIntensity`. Detalle y límites en [docs/titi-verification.md](docs/titi-verification.md).
+
+Pruebas asociadas: `node --test test/titi-system.test.mjs` (notificación, bandeja, favicon y paquete, con dobles de Electron), `node test/titi-visual.mjs` (Storybook estático) y `node test/titi-identity-desktop.mjs` (fixture aislado Vite + Chromium). Esta nota no declara que hayan pasado: lo comunica el controlador. No consta observación de la bandeja ni de las notificaciones en un sistema real ni de Titi en un teléfono.
+
 ## Integración local de todos los worktrees — 2026-11-11
 
 Rama `integrate/all-2026-11-11`. Se preservaron 62 worktrees (incluidos borradores sin commit) en `preserve/2026-11-11/source-*` y un bundle externo. Todas las instantáneas son antecesoras de la rama integrada; `master` conserva `3a8f4f4`. El inventario y las decisiones de precedencia están en [integration-sources.json](docs/integration-sources.json). Las implementaciones anteriores se conservan como historia recuperable; las versiones funcionales actuales se combinan en el árbol final.
 
-Incluye plataforma nativa de plugins/Cards/Skills, centro de mando, identidad/reportes/políticas de agentes, navegador/automatización, actividad, lectura y resumen de conversaciones, controles del lienzo, voz, preparación cancelable de dependencias y Gengar. Las APIs de preferencias comparten estado y conservan configuración e intervalo al actualizarse entre sí.
+Incluye plataforma nativa de plugins/Cards/Skills, centro de mando, identidad/reportes/políticas de agentes, navegador/automatización, actividad, lectura y resumen de conversaciones, controles del lienzo, voz, preparación cancelable de dependencias e identidad (en esa integración, Gengar; hoy Titi, ver la nota siguiente). Las APIs de preferencias comparten estado y conservan configuración e intervalo al actualizarse entre sí.
 
 Validación realizada en el worktree integrado:
 
