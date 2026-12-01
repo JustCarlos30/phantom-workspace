@@ -18,7 +18,6 @@ export const slug = value => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-'
 export const storyId = (family, name) => `${slug(family)}--${name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Za-z])([0-9])/g, '$1-$2').toLowerCase()}`;
 export const catalog = Object.entries(groups).flatMap(([family, rows]) => rows.map(([name, scenario, selector, limitation = '']) => ({ source: `src/components/${name}.jsx`, family, scenario, story: storyId(family, scenario), selector, status: 'renderizado', limitation })));
 export const exclusions = [
-  { source: 'src/components/GengarMascot.jsx', family: 'Identidad', status: 'retirado, pendiente de borrado', limitation: 'Sustituido por TitiMascot.jsx; sin importadores. El padre de la card lo borra y quita esta entrada.' },
   { source: '.storybook/preview.jsx', family: 'Catálogo', status: 'configuración no visual', limitation: 'Carga estilos y decoradores del catálogo; no es un componente de producto.' },
   { source: 'scripts/remotion-template/Root.tsx', family: 'Plantillas', status: 'plantilla externa', limitation: 'Registro Remotion generado para proyectos de video; requiere runtime Remotion ajeno al renderer de Workspace.' },
   { source: 'scripts/remotion-template/Storyboard.tsx', family: 'Plantillas', status: 'plantilla externa', limitation: 'Composición Remotion con frames y assets del proyecto de video generado. No es una superficie de Workspace; VideoReview muestra su selector real.' },
