@@ -95,7 +95,7 @@ test('twenty real terminals retain independent worktrees and stable transport un
   assert.equal(events.some(e=>e.type==='connection'&&e.status==='disconnected'),false);
 });
 
-async function continuationFixture(t) {
+async function continuationFixture(t, continuationOptions) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-continuation-'));
   const { repository } = setupRepository(root, 'ready');
   const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim();
@@ -106,7 +106,7 @@ async function continuationFixture(t) {
   fs.writeFileSync(cli, `#!${process.execPath}\nrequire('node:fs').appendFileSync(${JSON.stringify(launchLog)}, JSON.stringify({cwd:process.cwd(), branch:process.env.PHANTOM_TERMINAL_BRANCH, mode:process.env.PHANTOM_CONTINUATION_MODE, args:process.argv.slice(2)})+'\\n'); setInterval(()=>{},1000);\n`, { mode: 0o700 });
   const dataDir = path.join(root, 'state');
   let catalog = () => ({ available: true, items: [] });
-  const reopen = () => createHost({ dataDir, handleIntegration: method => method === 'phantom.list' ? { handled: true, result: catalog() } : { handled: false } });
+  const reopen = () => createHost({ dataDir, continuationOptions, handleIntegration: method => method === 'phantom.list' ? { handled: true, result: catalog() } : { handled: false } });
   let host = await reopen();
   t.after(async () => { await host.close(); fs.rmSync(root, { recursive: true, force: true }); });
   await host.invoke('settings.update', { patch: { claudePath: cli, shell: '/bin/sh' } });
@@ -158,6 +158,27 @@ test('continuity prepares without spawning and transfers the exact dirty worktre
   assert.deepEqual(launch.args.slice(0, 2), ['--model', 'opus']);
   assert.ok(launch.args.includes('--append-system-prompt-file'));
   assert.ok(launch.args.includes('--settings'));
+});
+
+test('chat.terminal.summarize devuelve el resumen del modelo sin abrir terminal ni mutar el chat; respeta cola y archivado', async t => {
+  const seen = [];
+  const f = await continuationFixture(t, { summarize: async input => { seen.push(input); return { summary: 'Resumen del modelo', model: 'haiku' }; } });
+  const before = await f.rpc('chat.get');
+  assert.deepEqual(await f.rpc('chat.terminal.summarize'), { summary: 'Resumen del modelo', model: 'haiku' });
+  assert.equal(seen.length, 1);
+  assert.deepEqual(seen[0].messages, f.messages);
+  assert.equal(seen[0].cwd, f.session.cwd);
+  assert.equal(f.launches().length, 0);
+  assert.deepEqual(await f.rpc('chat.get'), before);
+  await assert.rejects(f.rpc('chat.terminal.summarize', { summary: 'x' }), /Campo desconocido/);
+  f.thread.queue = [{ id: 'queued', text: 'en espera' }];
+  await assert.rejects(f.rpc('chat.terminal.summarize'), /cola/);
+  f.thread.queue.length = 0;
+  assert.equal(seen.length, 1);
+  await f.stop();
+  await f.rpc('chat.terminal.continue', { summary: 'Continuar' });
+  await assert.rejects(f.rpc('chat.terminal.summarize'), /ya se continuó/);
+  assert.equal(seen.length, 1);
 });
 
 test('continuity rejects conversation activity, paused queues, live writers, and native runs', async t => {
