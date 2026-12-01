@@ -18,24 +18,28 @@ const count = value => value ? value.split('\n').length : 0;
 export const IMMUTABLE_TTL = 10 * 60 * 1000;
 // Only for view reads (status/overview polls); never for mutating or integration paths.
 export const DISPLAY_TTL = 3000;
+export const DETACHED_TTL = 60 * 1000;
 
 export class GitPolling {
-  constructor(execute = git) { this.entries = new Map(); this.active = 0; this.waiters = []; this.execute = execute; }
+  constructor(execute = git) { this.entries = new Map(); this.detached = new Map(); this.active = 0; this.waiters = []; this.execute = execute; }
   invalidate() { this.entries.clear(); }
-  read(key, fn, ttl = 2000) {
-    const previous = this.entries.get(key);
+  // Detached worktree status lives apart: only fresh reads or host git operations on them clear it.
+  invalidateDetached() { this.detached.clear(); }
+  readDetached(key, fn) { return this.read(key, fn, DETACHED_TTL, this.detached); }
+  read(key, fn, ttl = 2000, entries = this.entries) {
+    const previous = entries.get(key);
     if (previous && (previous.pending || previous.until > Date.now())) return previous.promise;
     const entry = { pending: true, until: 0 };
     entry.promise = Promise.resolve().then(fn).then(value => {
       entry.pending = false; entry.until = Date.now() + ttl;
-      if (!ttl && this.entries.get(key) === entry) this.entries.delete(key);
+      if (!ttl && entries.get(key) === entry) entries.delete(key);
       return value;
     }, error => {
-      if (this.entries.get(key) === entry) this.entries.delete(key);
+      if (entries.get(key) === entry) entries.delete(key);
       throw error;
     });
-    this.entries.set(key, entry);
-    for (const [id, item] of this.entries) if (!item.pending && item.until <= Date.now()) this.entries.delete(id);
+    entries.set(key, entry);
+    for (const [id, item] of entries) if (!item.pending && item.until <= Date.now()) entries.delete(id);
     return entry.promise;
   }
   async limit(fn) {

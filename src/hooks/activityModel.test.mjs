@@ -106,6 +106,15 @@ test('Sesiones ocultas son operativas y estados de tareas solo se propagan con v
   assert.equal(unrelated.sessions[0].label, 'En espera');
 });
 
+test('Las filas de sesión omiten contadores de salida para que una carga sin cambios no las renueve', () => {
+  const read = seq => buildActivity({ workspace: { nodes: [{ id: 'n', type: 'terminal', title: 'T', data: { sessionId: 's' } }] }, sessions: [{ id: 's', status: 'running', seq, snapshotSeq: seq - 1, screenStateAt: 5 }] }).sessions;
+  const [before, after] = [read(10), read(11)];
+  assert.equal('seq' in before[0], false);
+  assert.equal('snapshotSeq' in before[0], false);
+  assert.equal(before[0].screenStateAt, 5);
+  assert.deepEqual(after, before);
+});
+
 test('Historial relanzado no navega a una sesión diferente; panel sin descriptor permanece desconocido', () => {
   const model = buildActivity({ workspace: { nodes }, sessions: [{ id: 'old', nodeId: 'n', status: 'exited' }] });
   assert.equal(model.sessions.find(s => s.id === 'old').nodeId, null);

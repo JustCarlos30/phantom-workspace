@@ -1,11 +1,32 @@
+import { applyDelta } from '../../shared/chat-delta.mjs';
+
 // One bridge listener fans events out to any number of renderer subscribers.
 export function createEventHub(register) {
-  const all = new Set(), sessions = new Map();
+  const all = new Set(), sessions = new Map(), bases = new Map();
   let unregister = null;
   const call = (callback, event) => {
     try { callback(event); } catch (e) { console.error(e); }
   };
+  // A streamed chat delta becomes the full message again, against the last
+  // base of that node and message; a gap drops it until the next full update.
+  const chat = event => {
+    const node = bases.get(event.nodeId);
+    if (event.delta) {
+      const base = node?.get(event.delta.id), message = base?.rev === event.delta.from ? applyDelta(base.message, event.delta) : null;
+      if (!message) return null;
+      node.set(message.id, { rev: event.delta.rev, message });
+      const { delta: _delta, ...rest } = event;
+      event = { ...rest, messages: [message] };
+    } else if (Number.isInteger(event.revision) && event.running !== false) {
+      const target = node || new Map();
+      for (const message of event.messages ?? []) if (message?.id) target.set(message.id, { rev: event.revision, message });
+      if (!node && target.size) bases.set(event.nodeId, target);
+    }
+    if (event.running === false || event.reset) bases.delete(event.nodeId);
+    return event;
+  };
   const dispatch = event => {
+    if (event?.type === 'chat.update') event = chat(event);
     if (!event) return;
     for (const callback of [...all]) call(callback, event);
     if (event.type === 'connection') {

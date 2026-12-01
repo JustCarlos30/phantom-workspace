@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
 import { createHost } from '../host/server.mjs';
-import { detectAgent, tailLines, screenSignal, screenReason, nextScreenState, promptSignal } from '../host/terminals.mjs';
+import { detectAgent, tailLines, screenSignal, screenReason, nextScreenState, promptSignal, SNAPSHOT_INTERVAL_MS } from '../host/terminals.mjs';
 
 test('screenSignal recognises agent selectors and questions', () => {
   assert.equal(screenSignal(['Which option?','❯ 1. Alpha','  2. Beta','Enter to select · ↑/↓ to navigate · Esc to cancel']),'awaiting_approval');
@@ -115,6 +115,27 @@ test('terminal.tail reads live PTY text without ANSI and replays closed snapshot
   assert.equal(closed.status, 'exited');
   assert.equal(closed.foreground, null);
   assert.ok(closed.lines.includes('TAIL_GREEN'));
+});
+
+test('continuous output captures at most once per interval and the exit snapshot is current', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-capture-'));
+  const host = await createHost({ dataDir: path.join(root, 'state'), handleIntegration: () => ({ handled: false }) });
+  t.after(async () => { await host.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  const workspace = await host.invoke('workspace.open', { path: root });
+  const { session } = await host.invoke('terminal.create', { workspaceId: workspace.id, shell: '/bin/sh' });
+  const entry = host.terminals.live.get(session.id);
+  const started = Date.now();
+  await host.invoke('terminal.write', { sessionId: session.id, data: "i=0; while [ $i -lt 120 ]; do echo LINE_$i; i=$((i+1)); sleep 0.03; done; echo FINAL_MARK; exit\n" });
+  await until(async () => { const tail = await host.invoke('terminal.tail', { sessionId: session.id, lines: 4 }); return tail.lines.some(l => l.startsWith('LINE_8')) ? tail : null; });
+  const elapsed = Date.now() - started;
+  // One capture per interval (plus the first one and slack for a loaded machine).
+  assert.ok(entry.snapshotCount <= 2 + Math.ceil(elapsed / SNAPSHOT_INTERVAL_MS), `captures: ${entry.snapshotCount} in ${elapsed} ms`);
+  const before = entry.snapshotCount;
+  await until(() => host.terminals.get(session.id).status === 'exited', 15000);
+  const saved = host.terminals.get(session.id);
+  assert.ok(saved.snapshot.includes('FINAL_MARK'));
+  assert.equal(entry.snapshotDirty, false);
+  assert.ok(entry.snapshotCount > before - 1);
 });
 
 test('terminal.trust refuses a session that is not in the trust dialog without touching the config', async t => {

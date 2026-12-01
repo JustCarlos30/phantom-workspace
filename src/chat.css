@@ -107,7 +107,7 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-tool-label { flex-shrink: 0; color: var(--ink); font: var(--t-support); font-weight: 500; white-space: nowrap; }
 /* Only two loops: the live mark and the shine of the verb in progress. */
 .pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: pc-live 1.6s ease-in-out infinite; }
-.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.8s linear infinite; }
+.pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.8s steps(56) infinite; }
 /* Desfase (Sistema v3 · vida): cada panel trae su --life-lag y los pasos de un mismo hilo no brillan a la vez. */
 .pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { animation-delay: calc(var(--life-lag, 0ms) - 600ms); }
 .pc-tool.is-running:nth-child(2n) > .pc-tool-row > .pc-tool-label, .pc-tool.is-running:nth-child(2n) > details > .pc-tool-row > .pc-tool-label { animation-delay: calc(var(--life-lag, 0ms) - 1500ms); }

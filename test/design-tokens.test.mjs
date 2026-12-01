@@ -646,10 +646,11 @@ test('materials retire the old activity glint and keep auxiliary status indicato
   // y «lista» destella una vez 0,9 s. Aro enmascarado de --trace-width en pantalla y capa propia.
   assert.equal(rootDeclarations(canvas, '--trace-width')[0], '1.5px');
   assert.deepEqual([...rootDeclarations(canvas, '--trace-duration'), ...rootDeclarations(canvas, '--working-head')], []);
-  assert.match(trace, /\[data-state="pulse-working"\]\s*\{[^}]*conic-gradient\(from var\(--trace-angle\)[^}]*var\(--ink\)[^}]*animation: trace-orbit 3200ms steps\(\d+\) infinite/);
-  assert.doesNotMatch(trace.match(/\[data-state="pulse-working"\]\s*\{([^}]*)\}/)[1], /--working|--success/, 'lo que está en curso se marca en tinta');
+  assert.match(trace, /\[data-state="pulse-working"\]::before\s*\{[^}]*conic-gradient\(from 0deg[^}]*var\(--ink\)[^}]*animation: trace-orbit 3200ms steps\(\d+\) infinite/);
+  assert.doesNotMatch(trace.match(/\[data-state="pulse-working"\]::before\s*\{([^}]*)\}/)[1], /--working|--success/, 'lo que está en curso se marca en tinta');
   assert.match(trace, /\[data-state="pulse-success"\]\s*\{[^}]*animation: trace-flash 900ms var\(--ds-ease\) 1;/);
-  assert.match(trace, /@keyframes trace-orbit \{ to \{ --trace-angle: 360deg; \} \}/);
+  assert.match(trace, /@keyframes trace-orbit \{ to \{ rotate: 360deg; \} \}/);
+  assert.doesNotMatch(trace, /@property|--trace-angle/, 'el giro es solo-compositor: rotate, no una propiedad registrada');
   assert.match(trace, /will-change: transform/);
   assert.match(trace, /contain: strict/);
   assert.match(trace, /mask: linear-gradient\(#000 0 0\) content-box exclude, linear-gradient\(#000 0 0\)/);
@@ -680,9 +681,9 @@ test('Sistema v3 · vida: un gesto por estado con sus duraciones, y el fondo viv
   const journey = sheets.find(sheet => sheet.name === 'src/terminal-journey.css').css;
   const chat = sheets.find(sheet => sheet.name === 'src/chat.css').css;
   // Trabajando: la palabra brilla 2,2 s, el paso en curso 2,8 s, el cursor parpadea 1,1 s y la marca de la fase late.
-  assert.match(motion, /\[data-panel-state="working"\] > \.node-header > \.panel-state > \.panel-state-word\s*\{[^}]*background-clip: text;[^}]*animation: life-shine 2200ms linear infinite/);
-  assert.match(journey, /\.tj-step\[data-s="running"\] > b\s*\{[^}]*animation: tj-shine 2800ms linear infinite/);
-  assert.match(chat, /animation: pc-shine 2\.8s linear infinite/);
+  assert.match(motion, /\[data-panel-state="working"\] > \.node-header > \.panel-state > \.panel-state-word\s*\{[^}]*background-clip: text;[^}]*animation: life-shine 2200ms steps\(44\) infinite/);
+  assert.match(journey, /\.tj-step\[data-s="running"\] > b\s*\{[^}]*animation: tj-shine 2800ms steps\(56\) infinite/);
+  assert.match(chat, /animation: pc-shine 2\.8s steps\(56\) infinite/);
   assert.match(journey, /\.pt-card-caret \{ animation: tj-caret 1100ms step-end infinite; \}/);
   assert.match(journey, /\.tj-ticks > i\[data-s="running"\] \{[^}]*animation: tj-pulse/);
   // Te necesita: el aro respira y el punto emite un anillo, los dos a 2,4 s.

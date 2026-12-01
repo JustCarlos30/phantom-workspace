@@ -17,6 +17,7 @@ import { provisionBrowserTerminal, credentialFile } from './agent-browser.mjs';
 import { driveOpenCode, openCodeServerEnv } from './opencode-chat.mjs';
 import { claudeCompactArgs, driveClaudeCompaction, probeClaudeCompaction } from './claude-compact.mjs';
 import { codexModels } from './chat-models.mjs';
+import { encodeDelta } from '../shared/chat-delta.mjs';
 import { adaptTraceEvent, adaptTurnTrace, createTraceState, traceRootId } from './agent-trace-adapters.mjs';
 import { GLOBAL_ACT_TOOL, GLOBAL_MCP_SERVER, GLOBAL_NODE_ID, GLOBAL_WORKSPACE_ID, globalInstructions, globalMcpConfig } from './global-agent.mjs';
 import { actionKey, createApprovals, describeAction, validateAction } from './global-actions.mjs';
@@ -719,7 +720,7 @@ export class Chats {
     const reply = { id: randomUUID(), role: 'assistant', provider, parts: [], status: 'streaming', createdAt: now() };
     thread.messages.push(user, reply);
     if (!thread.continuations?.length && !thread.compactions?.length && thread.messages.length > MAX_MESSAGES) thread.messages.splice(0, thread.messages.length - MAX_MESSAGES);
-    const turn = { message: reply, sessionId: thread.sessionId, streamed: new Set(), freshText: true, cwd, ownBranch: !global && inOwnWorktree(node, cwd), mode: global ? 'ask' : chatMode(node, cwd), autoApprove: !global && ['auto', 'full'].includes(explicitMode(node.data.chat)), global, thread, pending: new Map(), token: provider === 'claude' ? randomUUID() : null, error: '', stderr: '', stopped: false, finished: false, timer: null };
+    const turn = { message: reply, sessionId: thread.sessionId, streamed: new Set(), freshText: true, cwd, ownBranch: !global && inOwnWorktree(node, cwd), mode: global ? 'ask' : chatMode(node, cwd), autoApprove: !global && ['auto', 'full'].includes(explicitMode(node.data.chat)), global, thread, pending: new Map(), token: provider === 'claude' ? randomUUID() : null, error: '', stderr: '', stopped: false, finished: false, timer: null, rev: 0, sent: null, sentAt: 0, full: false };
     const started = Date.now();
     // Trace identity of this turn: the root agent is stable per card and provider; events are scoped by the turn.
     const traceState = createTraceState(), requestedModel = continuation?.model || node.data.chat.models?.[provider];
@@ -734,8 +735,19 @@ export class Chats {
       if (turn.model !== thread.meta?.model) delete value.contextWindow;
       return { ...value, ...(turn.model ? { model: turn.model } : {}), ...(turn.contextSource ? { contextTokens: turn.contextTokens, contextSource: turn.contextSource } : {}), ...(turn.contextWindow > 0 ? { contextWindow: turn.contextWindow } : {}) };
     };
-    const publish = extra => this.emit({ type: 'chat.update', workspaceId: workspace.id, nodeId: node.id, provider, sessionId: thread.sessionId, running: this.turns.has(node.id), meta: meta(), messages: [structuredClone(reply)], ...extra });
-    const schedule = () => { this.dirty = true; turn.timer ??= setTimeout(() => { turn.timer = null; publish(); }, 40); };
+    const update = () => ({ type: 'chat.update', workspaceId: workspace.id, nodeId: node.id, provider, sessionId: thread.sessionId, running: this.turns.has(node.id), meta: meta() });
+    // Every full message rebases the receiver; scheduled updates in between carry only a delta.
+    const publish = extra => {
+      const message = structuredClone(reply); turn.sent = message; turn.sentAt = Date.now(); turn.rev += 1;
+      this.emit({ ...update(), revision: turn.rev, messages: [message], ...extra });
+    };
+    const flush = () => {
+      if (!turn.sent || turn.full || Date.now() - turn.sentAt >= 1000) { turn.full = false; publish(); return; }
+      const message = structuredClone(reply), from = turn.rev; turn.rev += 1;
+      const delta = encodeDelta(turn.sent, message, from, turn.rev); turn.sent = message;
+      this.emit({ ...update(), messages: [], delta });
+    };
+    const schedule = full => { this.dirty = true; if (full) turn.full = true; turn.timer ??= setTimeout(() => { turn.timer = null; flush(); }, 40); };
     turn.schedule = schedule;
     const apply = provider === 'claude' ? applyClaudeEvent : provider === 'codex' ? applyCodexEvent : applyOpenCodeEvent;
     const finish = (code, failure) => {
@@ -903,7 +915,7 @@ export class Chats {
     const decision = permissionDecision({ tool, input, cwd: turn.cwd, mode: turn.mode, ownBranch: turn.ownBranch });
     if (decision.allow || (!decision.danger && turn.thread.grants?.includes(decision.key))) return { behavior: 'allow', updatedInput: input };
     const part = { type: 'permission', id: randomUUID(), tool: tool.slice(0, 120), detail: toolDetail(input, turn.cwd), reason: decision.reason, key: decision.key, status: 'pending', ...(decision.danger ? { danger: true } : {}), ...(typeof toolUseId === 'string' ? { toolUseId: toolUseId.slice(0, 200) } : {}) };
-    turn.message.parts.push(part); turn.schedule();
+    turn.message.parts.push(part); turn.schedule(true);
     return new Promise(resolve => turn.pending.set(part.id, { part, input, resolve }));
   }
   // The global session reads feed and detail freely; act always asks with
@@ -916,7 +928,7 @@ export class Chats {
     try { valid = validateAction(input, this.globalItems()); } catch (error) { return { behavior: 'deny', message: error.message }; }
     const key = actionKey(input);
     const part = { type: 'permission', id: randomUUID(), tool: GLOBAL_ACT_TOOL, detail: describeAction(valid), reason: 'Acción de la sesión global: solo se ejecuta si la apruebas', key, status: 'pending', danger: true, ...(typeof toolUseId === 'string' ? { toolUseId: toolUseId.slice(0, 200) } : {}) };
-    turn.message.parts.push(part); turn.schedule();
+    turn.message.parts.push(part); turn.schedule(true);
     return new Promise(resolve => turn.pending.set(part.id, { part, input, resolve, act: key }));
   }
   // The live global turn that owns this token, or a Forbidden error.
@@ -935,7 +947,7 @@ export class Chats {
     if (turn.denied.has(key)) return { behavior: 'deny', ...(request.child ? {} : { message: 'El usuario rechazó este permiso en Phantom Workspace.' }) };
     if (turn.autoApprove || phantomRequest(request.permission, patterns) || turn.thread.grants?.includes(key)) return { behavior: 'allow' };
     const part = { type: 'permission', id: randomUUID(), tool: String(request.permission).slice(0, 120), detail: patterns.join(', ').slice(0, 240), reason: 'OpenCode solicita tu aprobación', key, status: 'pending', ...(request.tool?.callID ? { toolUseId: request.tool.callID } : {}) };
-    turn.message.parts.push(part); turn.schedule();
+    turn.message.parts.push(part); turn.schedule(true);
     const decision = await new Promise(resolve => turn.pending.set(part.id, { part, input: {}, resolve }));
     if (decision.behavior !== 'allow') {
       turn.denied.add(key);
@@ -945,7 +957,7 @@ export class Chats {
   }
   askQuestion(turn, input, toolUseId) {
     const part = { type: 'question', id: randomUUID(), questions: normalizeQuestions(input.questions), status: 'pending', ...(typeof toolUseId === 'string' ? { toolUseId: toolUseId.slice(0, 200) } : {}) };
-    turn.message.parts.push(part); turn.schedule();
+    turn.message.parts.push(part); turn.schedule(true);
     return new Promise(resolve => turn.pending.set(part.id, { part, input, resolve }));
   }
   // answers: { [question text]: answer } or null to decline answering.
@@ -966,7 +978,7 @@ export class Chats {
       turn.pending.delete(requestId); request.part.status = 'answered'; request.part.answers = clean;
       request.resolve({ behavior: 'allow', updatedInput: { ...request.input, answers: clean } });
     }
-    turn.schedule();
+    turn.schedule(true);
     return { ok: true };
   }
   answerPermission(node, requestId, decision) {
@@ -983,7 +995,7 @@ export class Chats {
       turn.thread.grants = [...new Set([...(turn.thread.grants || []), request.part.key])].slice(-200);
       for (const entry of [...turn.pending.values()]) if (entry.part.key === request.part.key) settle(entry, entry === request ? 'always' : 'allowed');
     } else settle(request, decision === 'allow' ? 'allowed' : 'denied');
-    turn.schedule();
+    turn.schedule(true);
     return { ok: true };
   }
   stop(nodeId) {
