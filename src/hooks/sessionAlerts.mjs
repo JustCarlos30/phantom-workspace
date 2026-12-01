@@ -28,9 +28,10 @@ export function alertNotice(pulse) {
 // notes, one soft note, two low notes.
 export const SIGNATURES = { attention: [[660, 0, .09], [880, .11, .12]], done: [[523, 0, .16]], blocked: [[330, 0, .1], [330, .16, .14]] };
 
-// A waiting notice settles when its session leaves the state that raised it.
-export function noticeSettled(pulse, state) {
-  return !state || state.pulse !== pulse;
+// A waiting notice settles when its session leaves the state that raised it or
+// stops being watched; an unknown state (disconnected, not ready) settles nothing.
+export function noticeSettled(pulse, state, watched = true) {
+  return !watched || (!!state && state.pulse !== pulse);
 }
 
 export function chatAlertPulse(node, chat) {

@@ -835,6 +835,11 @@ test('E4 identity reuses Titi, preserves legacy preference keys and stops decora
   const notch = source('src/components/ActivityNotch.jsx');
   assert.match(notch, /<span ref=\{face\} className="dock-titi" data-hidden=\{concentration \|\| undefined\}>/);
   assert.match(notch, /<TitiGhost state=\{moment \|\| voice\.state\}[^>]*size=\{36\}[^>]*data-identity="dock"/);
+  // At rest the dock falls silent only with the tray closed and Titi on screen; then Titi opens the tray.
+  assert.match(notch, /const quiet = !!voice\?\.silent && !stale && !open && !concentration;/);
+  assert.match(notch, /<button ref=\{attach\} type="button" className="dock-titi" aria-label="Todo en orden\. Abrir la bandeja" aria-expanded=\{!!control\.open\} aria-controls="activity-tray" onClick=\{\(\) => control\.onToggle\('needs'\)\}>/);
+  assert.match(notch, /control=\{quiet \? \{ open, onToggle, buttonRef \} : null\}/);
+  assert.match(source('src/shell.css'), /button\.dock-titi:focus-visible \{ box-shadow: 0 0 0 1px var\(--ds-edge-focus\), var\(--ds-focus-ring\); \}/);
   assert.doesNotMatch(notch, /PhantomFace/);
   for (const name of ['identity-size', 'identity-inset']) assert.deepEqual(rootDeclarations(canvas, `--${name}`), [], `--${name} is retired`);
 });

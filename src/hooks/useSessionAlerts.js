@@ -60,9 +60,12 @@ export function useSessionAlerts(nodes, activity, connected, notify, chat = null
       const identity = isChat ? `${node.data.chat.provider}:${chat.sessionId || ''}` : node.data?.sessionId;
       const ready = isChat ? !!chat : !!session && !!identity && session.id === identity;
       const pulse = isChat ? chatAlertPulse(node, chat) : pulseState(node, session);
-      const result = sessionAlert(previous.current.get(node.id), { enabled: !!node.data?.watchAlerts, connected, identity, ready, pulse });
+      const watched = !!node.data?.watchAlerts;
+      const result = sessionAlert(previous.current.get(node.id), { enabled: watched, connected, identity, ready, pulse });
       if (result.state) next.set(node.id, result.state);
-      if (waiting.current.has(node.id) && !result.alert && noticeSettled(waiting.current.get(node.id), result.state)) {
+      // While a waiting session's state is unknown, it keeps its notice and baseline.
+      else if (watched && waiting.current.has(node.id) && previous.current.has(node.id)) next.set(node.id, previous.current.get(node.id));
+      if (waiting.current.has(node.id) && !result.alert && noticeSettled(waiting.current.get(node.id), result.state, watched)) {
         waiting.current.delete(node.id);
         notifyRef.current?.(null, 'settle', { nodeId: node.id });
       }

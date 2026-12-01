@@ -368,7 +368,7 @@ export function ComposerControls({ selectors, leading, meter, voice, children })
   return <>
     {voice.status !== 'idle' && voice.notice && <p className="voice-notice">{voice.notice}</p>}
     <div className="pc-controls">
-      <div className="pc-selectors" role="group" aria-label="Configuración de la conversación">{selectors}</div>
+      {selectors && <div className="pc-selectors" role="group" aria-label="Configuración de la conversación">{selectors}</div>}
       {meter}
       <div className="pc-composer-send">
         {leading}
@@ -491,7 +491,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   useEffect(() => { onPulse?.(node.id, pulse, panelState, JSON.parse(summaryKey)); }, [onPulse, node.id, pulse, panelState, summaryKey]);
   useEffect(() => () => onPulse?.(node.id, ''), [onPulse, node.id]);
   // Follow the reply while the reader is at the end; never yank them back up.
-  useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, overview, focused, pendingAsks.length]);
+  useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, overview, lod, focused, pendingAsks.length]);
   useEffect(() => { pinned.current = true; }, [provider]);
   useEffect(() => { if (focused) input.current?.focus({ preventScroll: true }); }, [focused, provider]);
   const preview = dictationPreview(voice, draft);

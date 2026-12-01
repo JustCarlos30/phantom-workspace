@@ -276,7 +276,7 @@ test('other projects show the sessions their saved nodes declare', () => {
   const [, group] = groupProjectRows([other, { id: 'p2', name: 'Dos', nodes: [] }], { id: 'p2' }, { nodes: [], sessions: { x: { needsYou: true } } });
   assert.equal(group.project, other);
   assert.equal(group.active, false);
-  assert.deepEqual(group.rows.map(r => [r.id, r.title, r.needsYou, r.tone]), [['x', 'x', false, 'unknown']], 'Saved terminals only, never live state of the open project');
+  assert.deepEqual(group.rows.map(r => [r.id, r.title, r.needsYou, r.tone]), [['x', 'x', false, 'working']], 'Saved terminals only, never live state of the open project');
 });
 
 test('project grouping counts the sessions that need you per project', () => {
@@ -284,6 +284,9 @@ test('project grouping counts the sessions that need you per project', () => {
   const [open, rest] = groupProjectRows([other], { id: 'p2', name: 'Dos' }, { nodes: [terminal('l1'), terminal('l2')], sessions: { l1: { needsYou: true }, l2: { tone: 'working' } } });
   assert.equal(open.needs, 1);
   assert.equal(rest.needs, 2, 'Declared sessions that need you; alerts are not sessions');
+  assert.equal(rest.rows.filter(row => row.needsYou).length, rest.needs, 'Header and rows agree');
+  assert.deepEqual(rest.rows.map(row => [row.id, row.tone, row.statusLabel]), [['a', 'attention', 'Te necesita'], ['b', 'attention', 'Te necesita'], ['c', 'working', 'Trabajando']]);
+  assert.equal(groupProjectRows([{ id: 'p', nodes: [declared('a', 'done'), declared('z')] }], { id: 'q' })[1].rows.every(row => row.statusLabel === 'En reposo' && !row.needsYou), true);
   assert.equal(groupProjectRows([{ id: 'p', nodes: [declared('a', 'done')] }])[0].needs, 0);
 });
 

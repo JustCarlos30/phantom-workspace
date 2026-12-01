@@ -137,6 +137,12 @@
   transform: translateY(4px); opacity: 0;
   transition: transform var(--ds-dur-2) var(--ds-ease) 140ms, opacity var(--ds-dur-2) var(--ds-ease) 140ms;
 }
+/* At rest Titi is the control that opens the tray: no box, the system's soft focus. */
+.app-shell .activity-dock button.dock-titi {
+  margin: 0; padding: 0; appearance: none; background: none; box-shadow: none; color: inherit; font: inherit;
+  border-radius: var(--r-ctl); cursor: pointer; pointer-events: auto; outline: none;
+}
+.app-shell .activity-dock button.dock-titi:focus-visible { box-shadow: 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 @media (prefers-reduced-motion: reduce) { .app-shell .activity-dock .dock-titi { transition: none; } }
 
 /* ---------- Density (useFitDensity): the bars never scroll, they shed text ----------

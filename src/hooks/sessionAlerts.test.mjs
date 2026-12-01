@@ -89,7 +89,14 @@ test('a waiting notice settles when its session changes state or stops being wat
   const alerted = step(step(null).state, { pulse: 'pulse-attention' });
   assert.equal(noticeSettled(alerted.alert, alerted.state), false);
   assert.equal(noticeSettled(alerted.alert, step(alerted.state).state), true);
-  assert.equal(noticeSettled(alerted.alert, step(alerted.state, { enabled: false }).state), true);
+  assert.equal(noticeSettled(alerted.alert, step(alerted.state, { enabled: false }).state, false), true);
+});
+
+test('a waiting notice survives an unknown state: disconnection or a session not ready yet', () => {
+  const alerted = step(step(null).state, { pulse: 'pulse-attention' });
+  for (const patch of [{ connected: false }, { ready: false }, { identity: null }])
+    assert.equal(noticeSettled(alerted.alert, step(alerted.state, patch).state), false);
+  assert.equal(noticeSettled(alerted.alert, step(alerted.state, { pulse: 'pulse-attention' }).state), false);
 });
 
 test('chat reconnection and provider replacement start from the newly loaded snapshot', () => {

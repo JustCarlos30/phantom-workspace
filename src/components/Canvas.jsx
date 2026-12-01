@@ -246,6 +246,8 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
         put(el, 'world', '--lod-k', k);
         // A card that left the overview keeps no scale of its own.
         for (const card of el.querySelectorAll('.canvas-node:not(.overview)')) { card.style.removeProperty('--map-label-scale'); card.style.removeProperty('--overview-scale'); }
+        // The world's k rules every panel once settled, including one that gains data-lod later.
+        for (const card of el.querySelectorAll('.canvas-node')) card.style.removeProperty('--lod-k');
       }
       last.world = el;
     }
