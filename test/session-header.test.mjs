@@ -6,6 +6,8 @@ const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'
 const canvasCss = read('src/canvas-ui.css');
 const chatCss = read('src/chat.css');
 const terminalCss = read('src/terminal.css');
+const shellCss = read('src/shell.css');
+const modes = read('src/components/chat/ChatPermissions.jsx');
 const node = read('src/components/canvas/CanvasNode.jsx');
 const notch = read('src/components/ActivityNotch.jsx');
 const canvas = read('src/components/Canvas.jsx');
@@ -13,10 +15,12 @@ const chatCard = read('src/components/ChatCard.jsx');
 const panel = read('src/components/TerminalPanel.jsx');
 const card = read('src/components/TerminalCard.jsx');
 
-test('una sola altura de 48 px para el header de terminal', () => {
-  const rules = [...canvasCss.matchAll(/([^{}]*data-type="terminal"[^{}]*>\s*\.node-header)\s*\{([^}]*)\}/g)];
-  assert.equal(rules.length, 1);
-  assert.match(rules[0][2], /height: 48px; min-height: 48px/);
+test('una sola altura de 40 px para la cabecera de todos los paneles', () => {
+  const rule = canvasCss.match(/\n\.canvas-node > \.node-header \{([^}]*)\}/)?.[1];
+  assert.ok(rule, 'regla común de la cabecera');
+  assert.match(rule, /height: 40px; min-height: 40px; padding: 0 8px 0 12px; gap: 8px;/);
+  assert.equal([...canvasCss.matchAll(/data-type="terminal"[^{}]*>\s*\.node-header\s*\{/g)].length, 0, 'las sesiones no tienen altura propia');
+  assert.doesNotMatch(canvasCss, /\.node-header[^{}]*\{[^}]*height: 48px/);
   assert.equal([...canvasCss.matchAll(/(?:^|\n)\.node-header \{[^}]*\bheight:/g)].length, 0, 'la regla base no repite altura');
 });
 
@@ -25,25 +29,65 @@ test('chat.css ya no sube el header a 56 px con :has()', () => {
   assert.doesNotMatch(chatCss, /\.node-header\s*\{[^}]*panel-header-session/);
 });
 
-test('los icon-button del header de terminal no se encogen', () => {
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.icon-button \{ flex: none; \}/);
+test('las acciones flotan al final de la fila y solo se ven con hover o foco', () => {
+  const actions = node.match(/<span className="node-actions">([\s\S]*?)<\/span>\n/)?.[1];
+  assert.ok(actions, 'las acciones van juntas en .node-actions');
+  for (const label of ['Vigilar sesión', "'Volver al mapa' : 'Enfocar panel'", 'Opciones del panel', 'Cerrar terminal']) assert.ok(actions.includes(label), label);
+  const rule = canvasCss.match(/\.canvas-node > \.node-header > \.node-actions \{([^}]*)\}/)?.[1];
+  assert.ok(rule);
+  assert.match(rule, /position: absolute; top: 0; right: 8px; bottom: 0;/);
+  assert.match(rule, /opacity: 0;/);
+  assert.match(canvasCss, /\.canvas-node > \.node-header:has\(> \.pc-modes\) > \.node-actions \{ right: calc\(28px \* 2 \+ 22px\); \}/);
+  assert.match(canvasCss, /\.canvas-node:is\(:hover, :focus-within, \.focused\) > \.node-header > \.node-actions \{ opacity: 1; \}/);
+  assert.match(canvasCss, /@media \(hover: none\) \{ \.canvas-node > \.node-header > \.node-actions \{ opacity: 1; \} \}/);
+  assert.match(canvasCss, /\.node-actions > \.icon-button \{ flex: none; \}/);
+  assert.match(shellCss, /\.app-shell \.canvas-node > \.node-header \.icon-button \{ width: 28px; height: 28px; border-radius: var\(--r-ctl\); background: none; color: var\(--muted\); \}/);
 });
 
-test('el estado cede su texto por wrap + altura fija + overflow, sin umbral de 300 px', () => {
-  assert.doesNotMatch(canvasCss, /@container terminal-header \(max-width: 300px\)/);
-  const state = canvasCss.match(/data-type="terminal"\] > \.node-header > \.panel-state \{([^}]*)\}/);
-  assert.ok(state, 'regla de .panel-state en terminal');
-  assert.match(state[1], /flex-wrap: wrap/);
-  assert.match(state[1], /height: 16px/);
-  assert.match(state[1], /overflow: hidden/);
-  assert.match(state[1], /flex: 0 1 max-content/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.node-title \{ flex: 0 100000 auto; min-width: 96px; \}/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > button\.icon-button:first-of-type \{ margin-left: auto; \}/);
+test('punto y palabra nunca se cortan; el motivo cede bajo 520 px', () => {
+  const state = canvasCss.match(/\.canvas-node > \.node-header > \.panel-state \{([^}]*)\}/)?.[1];
+  assert.ok(state, 'regla de .panel-state');
+  assert.match(state, /flex: none;/);
+  assert.match(state, /color: var\(--ink\); font: var\(--t-support\); white-space: nowrap;/);
+  assert.doesNotMatch(canvasCss, /panel-state \{[^}]*(?:flex-wrap: wrap|row-gap)/);
   assert.match(canvasCss, /\.panel-state > \.panel-state-word \{ white-space: nowrap; \}/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.panel-now \{ flex: 1 1 0; min-width: 0; \}/);
-  assert.match(state[1], /row-gap: 16px/);
-  assert.match(canvasCss, /data-type="terminal"\] > \.node-header > \.panel-state > \.panel-state-mark \{ margin: 5px 0; \}/);
+  assert.match(canvasCss, /\.canvas-node > \.node-header > \.node-title \{ display: flex; flex: 0 1 auto; align-items: center; min-width: 48px; \}/);
+  assert.match(canvasCss, /\.node-title > \.title-button \{ min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/);
+  assert.match(canvasCss, /\.canvas-node > header\.node-header \{ position: relative; container: node-header \/ inline-size; \}/);
+  assert.match(canvasCss, /@container node-header \(max-width: 520px\) \{ \.canvas-node > \.node-header > \.panel-now \{ display: none; \} \}/);
+  assert.doesNotMatch(canvasCss, /terminal-header/);
   assert.match(notch, /<span className="panel-state-word">\{summary\.label\}<\/span>/);
+});
+
+test('el color vive solo en el punto de 6 px', () => {
+  const mark = canvasCss.match(/\.canvas-node > \.node-header > \.panel-state > \.panel-state-mark \{([^}]*)\}/)?.[1];
+  assert.ok(mark);
+  assert.match(mark, /width: 6px; height: 6px; border-radius: 50%; background: currentColor; color: var\(--ink-3\);/);
+  for (const [tone, token] of [['working', 'working'], ['success', 'success'], ['attention', 'attention'], ['error', 'danger']])
+    assert.match(canvasCss, new RegExp(`\\.panel-state\\[data-tone="${tone}"\\] > \\.panel-state-mark \\{ color: var\\(--${token}\\); \\}`), tone);
+  assert.doesNotMatch(canvasCss, /\.panel-state\[data-tone="[a-z]+"\] \{ color:/, 'la palabra no toma color');
+  assert.match(canvasCss, /\.panel-state:is\(\[data-offline\], \[data-state="finished"\]\) > \.panel-state-mark \{ background: transparent; box-shadow: inset 0 0 0 1\.5px var\(--ink-3\); \}/);
+  assert.match(notch, /data-offline=\{summary\.offline \|\| undefined\}/);
+  assert.match(node, /offline: sessionState\(\{ connected: false \}\)/);
+  assert.match(node, /connected === false\) : null;/);
+});
+
+test('cabecera: glifo de 16 px en --muted, título en --t-headline y rótulo hairline', () => {
+  assert.match(canvasCss, /\.node-glyph \{ display: grid; place-items: center; flex-shrink: 0; width: calc\(16px \* var\(--map-label-scale, 1\)\); height: calc\(16px \* var\(--map-label-scale, 1\)\); color: var\(--muted\); \}/);
+  assert.doesNotMatch(canvasCss, /\.canvas-node\.selected \.node-glyph/);
+  assert.match(shellCss, /\.node-header \.title-button \{ font: var\(--t-headline\);/);
+  assert.match(canvasCss, /\.node-role \{[^}]*border-radius: var\(--r-mark\); background: none; box-shadow: inset 0 0 0 1px var\(--hairline\); color: var\(--muted\); font: var\(--t-micro\);/);
+  assert.match(node, /<Icon size=\{16\} \/>/);
+});
+
+test('el interruptor Chat · Terminal cierra la cabecera de toda sesión', () => {
+  assert.match(node, /import \{ ModeSwitch \} from '\.\.\/chat\/ChatPermissions';/);
+  assert.match(node, /<\/span>\n\s*\{node\.type === 'terminal' && !small && <ModeSwitch node=\{node\} workspace=\{workspace\} api=\{api\} notify=\{notify\} disabled=\{!!provider && state === 'working'\} \/>\}\n\s*<\/header>/);
+  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented \{ --seg-height: 28px; --seg-pad: 2px; --seg-gap: 2px; flex: none; margin-left: auto; \}/);
+  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented > button \{ width: 28px; min-width: 28px; padding: 0; \}/);
+  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented > button > span \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);/);
+  assert.match(modes, /aria-label="Interfaz de la sesión"/);
+  assert.match(modes, /<MessageSquare size=\{14\} aria-hidden="true" \/> : <SquareTerminal size=\{14\} aria-hidden="true" \/>/);
 });
 
 test('CanvasNode y TerminalActivityStatus usan session-state', () => {
@@ -104,9 +148,9 @@ test('sin data-tone="review" en terminal.css ni en journeyVisible', () => {
   assert.doesNotMatch(visible, /review/);
 });
 
-test('la marca solo respira en working y nunca con prefers-reduced-motion', () => {
-  assert.match(canvasCss, /\.panel-state\[data-tone="working"\] > \.panel-state-mark \{ animation: panel-state-breathe 1\.6s/);
-  assert.match(canvasCss, /@keyframes panel-state-breathe \{ from \{ opacity: 1; \} to \{ opacity: \.3; \} \}/);
+test('el punto solo late en working (2 s de opacidad) y nunca con prefers-reduced-motion', () => {
+  assert.match(canvasCss, /\.panel-state\[data-tone="working"\] > \.panel-state-mark \{ animation: panel-state-breathe 2s ease-in-out infinite; \}/);
+  assert.match(canvasCss, /@keyframes panel-state-breathe \{ 0%, 100% \{ opacity: 1; \} 50% \{ opacity: \.35; \} \}/);
   assert.match(canvasCss, /@media \(prefers-reduced-motion: reduce\) \{ [^{]*\.panel-state-mark \{ animation: none; \} \}/);
 });
 
@@ -134,10 +178,11 @@ test('CanvasNode pasa onSummary y solo pinta acción en working/attention', () =
   assert.match(card, /useEffect\(\(\) => \{ onSummary\?\.\(/);
 });
 
-test('el título del header de terminal conserva 96 px y la acción cede antes', () => {
-  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.node-title \{ flex: 0 100000 auto; min-width: 96px; \}/);
-  assert.match(canvasCss, /\[data-type="terminal"\] > \.node-header > \.panel-now \{ flex: 1 1 0; min-width: 0; \}/);
-  assert.match(canvasCss, /@container terminal-header \([^)]*\) \{ [^{]*\.panel-age \{ display: none; \} \}/);
+test('el motivo trunca detrás de la palabra y el tiempo cierra el texto', () => {
+  assert.match(canvasCss, /\.canvas-node > \.node-header > \.panel-now \{ flex: 1 1 0; min-width: 0; overflow: hidden;/);
+  assert.match(canvasCss, /\.canvas-node > \.node-header > \.panel-age \{ flex: none; margin-left: auto;/);
+  assert.match(canvasCss, /\.panel-now \+ \.panel-age \{ margin-left: 0; \}/);
+  assert.match(canvasCss, /:is\(\.panel-now, \.panel-age\) ~ \.pc-modes \{ margin-left: 0; \}/);
 });
 
 test('Terminó sin verificación es tinta', () => {

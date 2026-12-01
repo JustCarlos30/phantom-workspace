@@ -234,6 +234,20 @@ Mandato de Carlos del 2026-11-30: integrar en la app lo que el v3 tiene en Story
 - **Bordes por hoja** (`drawnEdges`): `activity.css` 2 → 1 (el notch deja `border: 1px solid var(--hairline)`); `canvas-ui.css` 7, `shell.css` 0, `studio.css` 5, `styles.css` 24, `references.css` 8, `settings.css` 2, `phantom-chat.css` 0, `hubs.css` 0 y `identity.css` 0 sin cambio.
 - **No es de esta entrega.** Titi «a la derecha de la barra» y el dock callado en reposo.
 
+### Sistema v3 en producción · sesión (2026-11-30)
+
+Mandato de Carlos del 2026-11-30, entrega 1 de 4 de la sesión: cabecera, franja de plan y forma del estado. Especificación: la tarjeta `SessionV3` de `src/stories/v3-session.jsx` (variante B, «Color: solo el punto», «Trabajando: lima») y los bloques «Cabecera», «Plan», «Bandas y avisos» y `@container ses (max-width: 520px)` de `design-system/v3/session.css`, escritos con tokens de producción. Hilo, compositor, pie de la terminal y niveles de zoom son las tres entregas siguientes.
+
+- **Cabecera única de 40 px** (`.canvas-node > .node-header` en `src/canvas-ui.css`; una sola altura para todos los paneles, ya no 48 px en las sesiones). Una fila, relleno izquierdo 12 px, `gap` 8 px: glifo de 16 px en `--muted` (proveedor o tipo de panel; ya no se tiñe al seleccionar) · título en `--t-headline` que trunca con puntos suspensivos (mínimo 48 px) · rótulo «Orquestador» (`.node-role`: caja hairline con `box-shadow` inset, radio `--r-mark`, `--t-micro`, `--muted`) · chip de misión · estado · motivo · tiempo · interruptor. El título conserva la escala de etiqueta del mapa (`--map-label-scale`).
+- **Estado = punto + palabra** (`.panel-state`, `.panel-state-mark`, `.panel-state-word`). La palabra va en `--ink` con `--t-support`; el color vive solo en el punto de 6 px redondo: lima con latido de opacidad de 2 s si trabaja (`panel-state-breathe`, quieto con movimiento reducido), ámbar si te necesita, rojo si está bloqueada o falló, verde solo con tono `success`, `--ink-3` en reposo; hueco (anillo inset de 1,5 px en `--ink-3`) sin conexión (`data-offline`, palabra «Sin conexión» de `sessionState({ connected: false })`) o finalizada (`data-state="finished"`). El motivo (`.panel-now`) va detrás en `--muted` y trunca; el tiempo (`.panel-age`) en `--ink-3` con cifras tabulares. Con menos de 520 px de cabecera (`@container node-header`) el motivo se oculta; punto y palabra nunca se cortan. El vocabulario y las reglas de tono de `session-state.mjs` no cambian.
+- **Acciones** (`.node-actions`: avisos, enfocar o volver, opciones, cerrar): botones fantasma de 28 px con icono de 16 (`--muted`, hover `--surface-3`, cerrar en rojo al pasar) que flotan sobre el final de la fila, antes del interruptor, sobre `--surface`. En reposo no ocupan sitio (`position: absolute`, opacidad 0); aparecen con hover o foco dentro del panel y siempre con `hover: none` o el panel enfocado. En la vista general solo queda «Vigilar sesión», como antes; en el detalle intermedio se ocultan.
+- **Interruptor Chat · Terminal** en la cabecera de toda sesión: es `ModeSwitch` (`.pc-modes`, `radiogroup` «Interfaz de la sesión») con la lógica de siempre, montado en `CanvasNode.jsx`; deshabilitado mientras el chat trabaja. Dos casillas de 28 × 24 con icono de 14 (la palabra queda para el lector de pantalla); pista `--surface-2` de radio `--r-ctl`, marcada `--surface-3` de radio `--r-mark`. Deja de ocupar fila propia en la tarjeta de terminal y de vivir en el estado vacío del chat.
+- **Franja de plan** (punto 5; la implementa la tarea «franja»): sitio fijo bajo la cabecera, 32 px, hairline arriba, `--t-support`. Rótulo («Plan», «Encargo» o «Cola») en `--ink-3` `--t-micro`; fase actual «Fase N de M · nombre» en `--ink`, truncada, con su nota detrás en `--ink-3`; sin fase activa dice «Plan completo» o «Sin empezar». Una marca de 14 × 4 px por fase (`.tj-ticks > i[data-s]`): hecha `--muted`, en curso tinta, bloqueada ámbar, fallida roja, pendiente `--surface-3`; con doce fases se reparten el mismo ancho y la franja no crece. Recuento «hechas/total» en mono tabular. Nada se despliega: cada marca dice su fase, estado, encargo y nota al pasar el cursor. Mismo componente para plan, encargo de Phantom y cola del orquestador.
+- **Bandas y avisos** (punto 6; «franja»): una línea de 32 px, mismo alto que la franja de plan, hairline arriba. Icono de 14 en `--ink-3` (rojo en `error`, ámbar en `attention`), entrada en `--ink` peso 500 y el resto en `--muted`, truncado; como mucho una acción fantasma de 28 px. Casos: sin conexión («Host desconectado.» y Reintentar), espera de cuota («Espera cuota. Se reanuda sola a las …», tinta: no te necesita), historial continuado en otra terminal, instalación fallida con Reintentar y sesión perdida.
+- **Se conserva** arrastrar desde la cabecera, doble clic para enfocar, renombrar en línea con su error, chip de misión, vigilar sesión, menú, cerrar (`[data-panel-close]`), glifo «Responde …», `data-panel-state`, clases `pulse-*` y el resumen que ChatCard y TerminalCard suben por `onPulse`/`onSummary`.
+- **Bordes por hoja** (`drawnEdges`): `canvas-ui.css` 7 → 6 y `styles.css` 24 → 23 (la cabecera deja `border-bottom: 1px solid transparent`); `shell.css`, `identity.css`, `panels.css` y `canvas-attention.css` sin bordes. Ninguna declaración `border` nueva.
+- **Retirado.** La marca cuadrada y la palabra teñida, el ajuste de 96 px del título y el truco de salto de línea del estado, el contenedor `terminal-header`, la placa de color del glifo seleccionado (`identity.css`, `panels.css`) y el acento del glifo seleccionado.
+
 ### Atención y escala (2026-11-27)
 
 Aprobado por Carlos el 2026-11-27. Cada evento se señala una vez por canal y la interfaz aguanta sus límites (25 proyectos, 25+ sesiones, 90+ pendientes, 30 tareas). Material opaco, sin blur ni `backdrop-filter`.
@@ -523,7 +537,9 @@ Especificación aprobada el 2026-11-27; implementación por fases 2 a 5. Entrega
 
 `src/hooks/session-state.mjs` es la única fuente de vocabulario de estado para header, recorrido, hilo, rail y hub.
 
-| Tono | Significado | Color |
+Desde «Sistema v3 en producción · sesión (2026-11-30)» el color de la tabla vive solo en el punto de estado; la palabra es tinta.
+
+| Tono | Significado | Color del punto |
 | --- | --- | --- |
 | working | Trabajo en curso | lima |
 | attention | Solo cuando necesita al usuario | ámbar |
@@ -557,7 +573,9 @@ Precedencia de `sessionState` (la primera que aplica gana):
 
 ### Header de una banda
 
-Alto 48 px: motor que responde, título, rol, marca de 6 px y palabra de estado en su tono, acción actual y tiempo, controles. El recorrido (segunda línea, 32 px) aparece solo con run o plan: fases con un único juego de iconos; la fase actual lleva su dato (ronda, checks pasados, hijos hechos/total); Integración es siempre la última fase; a la derecha el presupuesto consumido, en ámbar desde 75 %. Modelo, permisos, rama y contexto siguen en el compositor.
+**Actualizado por «Sistema v3 en producción · sesión (2026-11-30)»:** la cabecera mide 40 px en todos los paneles, el estado es punto de 6 px redondo (único portador del color) + palabra en tinta, el motivo cede bajo 520 px, las acciones flotan con hover o foco y el interruptor Chat · Terminal cierra la fila. Lo que sigue es el histórico de las fases 3a–3c; donde contradiga, manda la sección nueva.
+
+Alto 48 px (histórico): motor que responde, título, rol, marca de 6 px y palabra de estado en su tono, acción actual y tiempo, controles. El recorrido (segunda línea, 32 px) aparece solo con run o plan: fases con un único juego de iconos; la fase actual lleva su dato (ronda, checks pasados, hijos hechos/total); Integración es siempre la última fase; a la derecha el presupuesto consumido, en ámbar desde 75 %. Modelo, permisos, rama y contexto siguen en el compositor.
 
 Entregado (fase 3a): una sola función construye la franja para plan y run; cada fase lleva estado y, si es la actual, su dato (repair «ronda N», hijos «hechos de total»; checks y juez sin dato porque el run no lo trae). Integración se añade al final solo cuando llega su estado (en cola, integrando, hecha, conflicto, rechazada); desde la fase 4b la envían ChatCard, TerminalCard y TerminalPanel. Bajo 480 px de contenedor las fases hechas muestran solo su marca. Pendiente: el presupuesto, porque el dato de consumo no llega al renderer (fase 4).
 
@@ -585,7 +603,7 @@ Entregado (fase 4b): `useSessionSignals` escucha `quota.queue` una sola vez para
 
 ### Movimiento
 
-En bucle solo la marca viva (opacidad 1 → .3, 1,6 s) y el brillo del verbo en curso (2,4 s lineal). Entrada de fila 200 ms y 4 px. Nada más se anima. Con prefers-reduced-motion no hay bucle ni entrada.
+En bucle solo la marca viva (punto de la cabecera: opacidad 1 → .35 → 1, 2 s, desde 2026-11-30) y el brillo del verbo en curso (2,4 s lineal). Entrada de fila 200 ms y 4 px. Nada más se anima. Con prefers-reduced-motion no hay bucle ni entrada.
 
 ## Panel de Phantom
 

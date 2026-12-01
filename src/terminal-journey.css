@@ -1,55 +1,43 @@
-/* Recorrido de la terminal: franja de fases, actividad y delegaciones. Solo tokens del sistema; sin bordes de caja. */
-.tj { position: relative; container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; color: var(--muted); font: var(--t-support); }
-.tj-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); min-width: 0; min-height: 24px; }
-.tj-status { flex-shrink: 0; max-width: 100%; color: var(--muted); font-weight: 500; }
-.tj[data-tone="working"] .tj-status { color: var(--working); }
-.tj[data-tone="attention"] .tj-status { color: var(--attention); }
-.tj[data-tone="success"] .tj-status { color: var(--success); }
-.tj[data-tone="error"] .tj-status { color: var(--danger); }
-.tj-now { display: flex; flex: 1 1 0; justify-content: flex-end; gap: 4px; min-width: 0; margin: 0; }
-.tj-now-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tj-now-detail { color: var(--ink-3); font-family: var(--mono); }
-.tj-age { flex-shrink: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tj-warning, .tj-blocker-summary { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
-.tj-warning { color: var(--attention); }
-
-.tj-strip { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.tj-phase { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.tj-phase + .tj-phase::before { content: ""; flex-shrink: 0; width: 12px; height: 1px; margin: 0 2px 0 6px; background: var(--hairline); }
-.tj-phase[data-status="done"] + .tj-phase::before { background: var(--ink-3); }
-.tj-mark { display: grid; flex-shrink: 0; place-items: center; width: 16px; height: 16px; color: var(--ink-3); transition: color var(--dur-fast) linear; }
-/* La marca lleva su propio data-status: la comparten la franja y el plan completo (PlanPhases). */
-.tj-mark[data-status="done"], .tj-mark[data-status="stopped"] { color: var(--muted); }
-.tj-mark[data-status="current"] { color: var(--ink); }
-.tj[data-tone="working"] .tj-mark[data-status="current"] { color: var(--working); }
-.tj[data-tone="success"] .tj-mark[data-status="current"] { color: var(--success); }
-/* Atención es tinta o marca compacta, nunca una superficie teñida: solo el icono toma el tono. */
-.tj[data-tone="attention"] .tj-mark[data-status="current"], .tj-mark[data-status="blocked"] { color: var(--attention); }
-.tj[data-tone="error"] .tj-mark:is([data-status="current"], [data-status="blocked"]) { color: var(--danger); }
-.plan-phase-head > .tj-mark { width: 14px; height: 14px; }
-.tj-phase-label { min-width: 0; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
-.tj-phase[data-status="done"] .tj-phase-label { color: var(--muted); }
-.tj-phase[data-status="current"] .tj-phase-label, .tj-phase[data-status="blocked"] .tj-phase-label { color: var(--ink); font-weight: 500; }
-.tj-phase-detail { color: var(--ink-3); font-weight: 400; }
+/* Franja de plan y bandas de aviso (Sistema v3 · sesión): 32 px, hairline arriba pintada como fondo de 1 px, una sola línea.
+   Color solo en la marca de lo que espera (ámbar) o falló (rojo); lo que está en curso va en tinta y late. Sin bordes. */
+.tj, .tj-band { box-sizing: border-box; display: flex; flex: none; align-items: center; gap: var(--s-2); min-width: 0; height: 32px; background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; color: var(--muted); font: var(--t-support); white-space: nowrap; }
+.tj { padding: 0 var(--s-3); }
+.tj-label { flex: none; color: var(--ink-3); font: var(--t-micro); }
+.tj-current { overflow: hidden; flex: 1 1 0; min-width: 0; color: var(--ink); text-overflow: ellipsis; }
+.tj-note { color: var(--ink-3); font: inherit; }
+.tj-count { flex: none; color: var(--ink-3); font: var(--t-code); font-variant-numeric: tabular-nums; }
+/* Una marca por fase de 14 × 4; con muchas fases se reparten el ancho (hasta el 40 %) y la franja no crece. */
+.tj-ticks { display: flex; flex: 0 1 auto; gap: 3px; min-width: 0; max-width: 40%; }
+.tj-ticks > i { flex: 0 1 auto; width: 14px; min-width: 2px; height: 4px; border-radius: var(--r-mark); background: var(--surface-3); }
+.tj-ticks > i:is([data-s="done"], [data-s="stopped"]) { background: var(--muted); }
+.tj-ticks > i[data-s="running"] { background: var(--ink); animation: tj-pulse 1.6s ease-in-out infinite; }
+.tj-ticks > i[data-s="blocked"] { background: var(--attention); }
+.tj-ticks > i[data-s="failed"] { background: var(--danger); }
+@keyframes tj-pulse { 50% { opacity: .35; } }
 .tj-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.tj-more > summary, .tj-delegates > summary { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; min-height: 24px; border-radius: var(--r-ctl); color: var(--ink-3); cursor: pointer; list-style: none; }
-.tj-more > summary::-webkit-details-marker, .tj-delegates > summary::-webkit-details-marker { display: none; }
-.tj-more > summary:hover, .tj-delegates > summary:hover { color: var(--muted); }
-.tj-more > summary:focus-visible, .tj-delegates > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tj-more > summary > svg, .tj-caret { flex-shrink: 0; transition: transform var(--dur-fast) linear; }
-.tj-more[open] > summary > svg, .tj-delegates[open] .tj-caret { transform: rotate(90deg); }
-/* Detalles: botón al extremo derecho de la línea; el cuerpo arranca en el mismo borde izquierdo que el estado. */
-.tj-toggle { display: inline-flex; flex-shrink: 0; margin-left: auto; align-items: center; gap: 2px; min-height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-3); font: inherit; cursor: pointer; }
-.tj-toggle:hover { color: var(--muted); }
-.tj-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tj-toggle > svg { flex-shrink: 0; transition: transform var(--dur-fast) linear; }
-.tj-toggle[aria-expanded="true"] > svg { transform: rotate(90deg); }
-.tj-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-1) var(--s-3); min-width: 0; margin: 0; padding: var(--s-1) 0 0; text-align: left; }
-.tj-fact { display: contents; }
-.tj-facts dt { color: var(--ink-3); }
-.tj-facts dd { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.tj-code { margin: 0; color: var(--muted); font: var(--t-code); overflow-wrap: anywhere; user-select: text; }
+/* Banda: icono de 14, texto que trunca y una acción fantasma de 28 px. */
+.tj-band { padding: 0 var(--s-2) 0 var(--s-3); }
+.tj-band > svg { flex: none; color: var(--ink-3); }
+.tj-band[data-tone="error"] > svg { color: var(--danger); }
+.tj-band[data-tone="attention"] > svg { color: var(--attention); }
+.tj-band > span { overflow: hidden; flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+.tj-band > span > b { color: var(--ink); font-weight: 500; }
+.tj-band > progress { flex: none; width: 48px; height: 4px; accent-color: var(--ink-3); }
+.tj-band-action { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; }
+.tj-band-action:hover:not(:disabled) { background: var(--surface-3); }
+.tj-band-action:active:not(:disabled) { background: var(--surface-2); }
+.tj-band-action[aria-expanded="true"] { background: var(--surface-3); }
+.tj-band-action:disabled { opacity: .45; cursor: not-allowed; }
+.tj-band-action:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
+.tj-band-log { flex: none; max-height: 140px; margin: 0; overflow: auto; padding: var(--s-2) var(--s-3); background: var(--well-terminal); color: var(--muted); font: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+.tj-delegates > summary { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; min-height: 24px; border-radius: var(--r-ctl); color: var(--ink-3); cursor: pointer; list-style: none; }
+.tj-delegates > summary::-webkit-details-marker { display: none; }
+.tj-delegates > summary:hover { color: var(--muted); }
+.tj-delegates > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tj-caret { flex-shrink: 0; transition: transform var(--dur-fast) linear; }
+.tj-delegates[open] .tj-caret { transform: rotate(90deg); }
 
 .tj-delegates { min-width: 0; color: var(--muted); font: var(--t-support); }
 .tj-delegates > summary > svg:first-child { color: var(--ink-3); }
@@ -70,18 +58,10 @@
 .tj-delegate-state { color: var(--ink-3); white-space: nowrap; }
 .tj-delegate-activity { grid-column: 2 / -1; min-width: 0; overflow: hidden; color: var(--ink-3); font-family: var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 
-@container (max-width: 479px) {
-  .tj-toggle { margin-left: auto; }
-  .tj-now { order: 1; flex: 1 0 100%; justify-content: flex-start; }
-  .tj-phase[data-status="done"] .tj-phase-label { display: none; }
-}
-@container (max-width: 319px) {
-  .tj-phase:not([aria-current]) .tj-phase-label { display: none; }
-  .tj-phase-detail { display: none; }
-}
 @media (pointer: coarse) {
-  .tj-toggle, .tj-more > summary, .tj-delegates > summary { min-height: 44px; }
+  .tj-delegates > summary { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tj-mark, .tj-toggle > svg, .tj-more > summary > svg, .tj-caret { transition: none; }
+  .tj-caret { transition: none; }
+  .tj-ticks > i[data-s="running"] { animation: none; }
 }

@@ -7,14 +7,14 @@ import { collapseRows, countTitle, formatCount, groupByReason } from '../hooks/a
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { TONES } from '../hooks/session-state.mjs';
 
-// Con `summary` (vocabulario de session-state) pinta palabra + acción + tiempo; sin él conserva la salida anterior.
+// Con `summary` (vocabulario de session-state) pinta punto + palabra, motivo y tiempo; sin él conserva la salida anterior.
 export function TerminalActivityStatus({ session, compact = false, panelState, summary }) {
   if (summary) return <>
-    <span className="panel-state" data-state={panelState} data-tone={TONES.includes(summary.tone) ? summary.tone : 'idle'} title={summary.label}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{summary.label}</span></span>
+    <span className="panel-state" data-state={panelState} data-tone={TONES.includes(summary.tone) ? summary.tone : 'idle'} data-offline={summary.offline || undefined} title={summary.label}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{summary.label}</span></span>
     {summary.now && <span className="panel-now" title={summary.nowDetail || summary.now}>{summary.now}</span>}
     {summary.age && <span className="panel-age">{summary.age}</span>}
   </>;
-  if (panelState) return <span className="panel-state" data-state={panelState}>{({ attention: 'Te necesita', working: 'Trabajando', finished: 'Terminó', error: 'Error', rest: 'En reposo' })[panelState]}</span>;
+  if (panelState) return <span className="panel-state" data-state={panelState} data-tone={({ attention: 'attention', working: 'working', error: 'error' })[panelState] || 'idle'}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{({ attention: 'Te necesita', working: 'Trabajando', finished: 'Terminó', error: 'Error', rest: 'En reposo' })[panelState]}</span></span>;
   const label = session?.label || 'Sin datos';
   return <span className={`terminal-activity-status ${session?.tone || 'unknown'} ${compact ? 'compact' : ''}`} title={label}><i />{label}</span>;
 }

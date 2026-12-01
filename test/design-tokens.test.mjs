@@ -784,7 +784,7 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
       if (!aliases.has(name) && usesAttention(value)) { aliases.add(name); changed = true; }
     }
   } while (changed);
-  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.rail-usage-(?:track|bar)\[data-tone="warn"\] > i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i)$/;
+  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.rail-usage-(?:track|bar)\[data-tone="warn"\] > i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i|\.tj-ticks > i\[data-s="blocked"\])$/;
   const bad = [];
   for (const { name, css } of sheets) for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const declaration of body.split(';')) {

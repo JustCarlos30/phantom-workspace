@@ -44,7 +44,10 @@
   box-shadow: var(--shadow-chrome), 0 0 0 1px var(--hairline);
   animation: ds-select-in var(--ds-dur-2) var(--ds-ease);
 }
-.ds-select-menu[data-placement="top"] { top: auto; bottom: calc(100% + var(--ds-space-1)); animation-name: ds-select-in-up; }
+.ds-select-menu[data-placement="top"] { animation-name: ds-select-in-up; }
+.ds-select-menu[data-placement="top"]:not([popover]) { top: auto; bottom: calc(100% + var(--ds-space-1)); }
+/* Capa superior: Select.jsx fija left, top y tamaños; aquí se anulan los estilos del popover del navegador. */
+.ds-select-menu[popover] { position: fixed; inset: auto; margin: 0; border: 0; height: auto; overflow: visible; }
 @keyframes ds-select-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes ds-select-in-up { from { opacity: 0; transform: translateY(4px); } }
 

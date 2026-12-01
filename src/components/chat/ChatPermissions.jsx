@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, MessageCircleQuestion, MessageSquarePlus, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react';
+import { ChevronRight, MessageCircleQuestion, MessageSquare, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react';
 import { ProviderGlyph } from '../Glyphs';
 import { executionPolicy } from '../../../shared/execution-policy.mjs';
 
@@ -191,6 +191,6 @@ export function ModeSwitch({ node, workspace, api, notify, disabled = false }) {
   };
   const activeMode = modes.find(mode => mode.id === active) || modes[0];
   return <div className="pc-modes control-segmented" data-active={activeMode.key} role="radiogroup" aria-label="Interfaz de la sesión" aria-busy={pending !== undefined} onKeyDown={navigate} onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-    {modes.map(mode => <button key={mode.key} type="button" role="radio" aria-label={mode.label} tabIndex={active === mode.id ? 0 : -1} aria-checked={active === mode.id} title={mode.hint} disabled={mode.id === undefined || (disabled || pending !== undefined) && active !== mode.id} onClick={() => choose(mode.id)}>{mode.key === 'chat' ? <MessageSquarePlus size={16} aria-hidden="true" /> : <SquareTerminal size={16} aria-hidden="true" />}<span>{mode.label}</span></button>)}
+    {modes.map(mode => <button key={mode.key} type="button" role="radio" aria-label={mode.label} tabIndex={active === mode.id ? 0 : -1} aria-checked={active === mode.id} title={mode.hint} disabled={mode.id === undefined || (disabled || pending !== undefined) && active !== mode.id} onClick={() => choose(mode.id)}>{mode.key === 'chat' ? <MessageSquare size={14} aria-hidden="true" /> : <SquareTerminal size={14} aria-hidden="true" />}<span>{mode.label}</span></button>)}
   </div>;
 }

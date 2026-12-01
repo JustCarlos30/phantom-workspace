@@ -409,35 +409,47 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-node[data-panel-state="attention"]::after { background: var(--attention-ring); }
 .canvas-node.map-flash::after { animation: map-flash var(--map-flash-duration) var(--ease-settle); }
 @keyframes map-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-.canvas-node > .node-header > .panel-state { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: var(--t-support); white-space: nowrap; }
-.canvas-node > .node-header > .panel-state[data-tone="working"] { color: var(--working); }
-.canvas-node > .node-header > .panel-state[data-tone="success"] { color: var(--success); }
-.canvas-node > .node-header > .panel-state[data-tone="attention"] { color: var(--attention); }
-.canvas-node > .node-header > .panel-state[data-tone="error"] { color: var(--danger); }
-.canvas-node > .node-header > .panel-state > .panel-state-mark { flex: none; width: 6px; height: 6px; background: currentColor; }
-.canvas-node > .node-header > .panel-state[data-tone="working"] > .panel-state-mark { animation: panel-state-breathe 1.6s ease-in-out infinite alternate; }
-@keyframes panel-state-breathe { from { opacity: 1; } to { opacity: .3; } }
+/* ---------- Cabecera de panel (Sistema v3 · sesión, 2026-11-30) ----------
+   Una fila de 40 px para todos los paneles: glifo · título · rótulo · estado · motivo · tiempo,
+   las acciones flotan al final con hover o foco y, en las sesiones, el interruptor Chat · Terminal cierra la fila. */
+.canvas-node > header.node-header { position: relative; container: node-header / inline-size; }
+.canvas-node > .node-header > .node-title { display: flex; flex: 0 1 auto; align-items: center; min-width: 48px; }
+.canvas-node > .node-header > .node-title > .title-button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Estado: punto de 6 px + palabra. La palabra es tinta; el color vive solo en el punto. */
+.canvas-node > .node-header > .panel-state { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font: var(--t-support); white-space: nowrap; }
+.canvas-node > .node-header > .panel-state > .panel-state-mark { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; color: var(--ink-3); }
+.canvas-node > .node-header > .panel-state[data-tone="working"] > .panel-state-mark { color: var(--working); }
+.canvas-node > .node-header > .panel-state[data-tone="success"] > .panel-state-mark { color: var(--success); }
+.canvas-node > .node-header > .panel-state[data-tone="attention"] > .panel-state-mark { color: var(--attention); }
+.canvas-node > .node-header > .panel-state[data-tone="error"] > .panel-state-mark { color: var(--danger); }
+/* Sin conexión o finalizada: punto hueco, sin color. */
+.canvas-node > .node-header > .panel-state:is([data-offline], [data-state="finished"]) > .panel-state-mark { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.canvas-node > .node-header > .panel-state[data-tone="working"] > .panel-state-mark { animation: panel-state-breathe 2s ease-in-out infinite; }
+@keyframes panel-state-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .canvas-node > .node-header > .panel-state > .panel-state-mark { animation: none; } }
-.canvas-node > .node-header > .panel-now { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); font: var(--t-support); white-space: nowrap; text-overflow: ellipsis; }
-.canvas-node > .node-header > .panel-age { flex: none; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.canvas-node > .node-header > .panel-state > .panel-state-word { white-space: nowrap; }
+.canvas-node > .node-header > .panel-now { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--muted); font: var(--t-support); white-space: nowrap; text-overflow: ellipsis; }
+.canvas-node > .node-header > .panel-age { flex: none; margin-left: auto; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.canvas-node > .node-header > .panel-now + .panel-age { margin-left: 0; }
 .canvas-node:is(.overview, .compact) > .node-header > :is(.panel-now, .panel-age) { display: none; }
-/* Orden de cesión: 1º la acción (base 0, solo usa lo que sobra), 2º el título hasta 96 px (peso 100000), 3º el texto del estado (la palabra salta a una línea recortada); los controles nunca se recortan. */
-.canvas-node[data-type="terminal"] > header.node-header { container: terminal-header / inline-size; }
-.canvas-node[data-type="terminal"] > .node-header > .panel-now { flex: 1 1 0; min-width: 0; }
-.canvas-node[data-type="terminal"] > .node-header > .node-title { flex: 0 100000 auto; min-width: 96px; }
-@container terminal-header (max-width: 340px) { .canvas-node[data-type="terminal"] > .node-header > .panel-age { display: none; } }
-.canvas-node[data-type="terminal"] > .node-header > .icon-button { flex: none; }
-.canvas-node[data-type="terminal"] > .node-header > button.icon-button:first-of-type { margin-left: auto; }
-.canvas-node[data-type="terminal"] > .node-header > .panel-state { flex: 0 1 max-content; min-width: 6px; flex-wrap: wrap; align-content: flex-start; row-gap: 16px; height: 16px; overflow: hidden; }
-.canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-mark { margin: 5px 0; }
-.canvas-node[data-type="terminal"] > .node-header > .panel-state > .panel-state-word { white-space: nowrap; }
-.canvas-node[data-type="terminal"]:not(.overview) > .node-header { height: 48px; min-height: 48px; }
+/* Con menos de 520 px de tarjeta el motivo cede; punto y palabra nunca se cortan. */
+@container node-header (max-width: 520px) { .canvas-node > .node-header > .panel-now { display: none; } }
+/* Acciones: botones fantasma de 28 px que flotan sobre el final de la fila, antes del interruptor.
+   En reposo no ocupan sitio; aparecen con hover o foco dentro del panel. */
+.canvas-node > .node-header > .node-actions { position: absolute; top: 0; right: 8px; bottom: 0; display: flex; align-items: center; gap: 2px; padding-left: 12px; background: var(--surface); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.canvas-node > .node-header:has(> .pc-modes) > .node-actions { right: calc(28px * 2 + 22px); }
+.canvas-node:is(:hover, :focus-within, .focused) > .node-header > .node-actions { opacity: 1; }
+@media (hover: none) { .canvas-node > .node-header > .node-actions { opacity: 1; } }
+.canvas-node > .node-header > .node-actions > .icon-button { flex: none; }
+/* Interruptor Chat · Terminal: dos casillas de 28 × 24 con icono; la palabra queda para el lector de pantalla. */
+.app-shell .canvas-node > .node-header > .pc-modes.control-segmented { --seg-height: 28px; --seg-pad: 2px; --seg-gap: 2px; flex: none; margin-left: auto; }
+.canvas-node > .node-header > :is(.panel-now, .panel-age) ~ .pc-modes { margin-left: 0; }
+.app-shell .canvas-node > .node-header > .pc-modes.control-segmented > button { width: 28px; min-width: 28px; padding: 0; }
+.app-shell .canvas-node > .node-header > .pc-modes.control-segmented > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.canvas-node > .node-header > .pc-modes > button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 .canvas-node.is-dragging { box-shadow: var(--shadow-float); border-color: var(--hairline); z-index: 6; }
 .canvas-node.focused { border-radius: var(--r-obj); outline: 0; box-shadow: var(--shadow-float); }
-.node-header { padding: 0 8px 0 16px; gap: 8px; background: transparent; border-bottom: 1px solid transparent; }
-.node-header .title-button { font-weight: 600; letter-spacing: -.01em; }
-.node-header .icon-button { border-radius: var(--r-ctl); opacity: .7; transition: opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
-.canvas-node:hover .node-header .icon-button, .canvas-node.selected .node-header .icon-button, .node-header .icon-button:focus-visible { opacity: 1; }
+.node-header { background: transparent; }
 .node-body { background: transparent; }
 .resize-handle { width: 22px; height: 22px; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .canvas-node:hover .resize-handle, .canvas-node.selected .resize-handle, .resize-handle:focus-visible { opacity: .85; }
@@ -652,12 +664,10 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .canvas-node:hover:not(.focused):not(.selected) { border-color: color-mix(in srgb, #fff 22%, transparent); }
 .canvas-node.selected:not(.focused):not(.is-dragging) { box-shadow: var(--shadow-float); }
 .canvas-node.focused { border-color: var(--hairline); outline: 0; }
-.canvas-node > .node-header { height: 44px; min-height: 44px; padding: 0 8px 0 12px; gap: 10px; background: transparent; border-bottom-color: transparent; border-radius: calc(var(--r-obj) - 1px) calc(var(--r-obj) - 1px) 0 0; }
-.node-header .title-button { font-size: calc(13px * var(--map-label-scale, 1)); font-weight: 600; letter-spacing: -.01em; }
-.node-glyph { display: grid; place-items: center; flex-shrink: 0; width: calc(24px * var(--map-label-scale, 1)); height: calc(24px * var(--map-label-scale, 1)); color: var(--muted); }
-.node-glyph > svg { width: calc(14px * var(--map-label-scale, 1)); height: calc(14px * var(--map-label-scale, 1)); }
-.canvas-node.selected .node-glyph { color: var(--accent); }
-.node-header .icon-button { border-radius: var(--r-ctl); }
+.canvas-node > .node-header { height: 40px; min-height: 40px; padding: 0 8px 0 12px; gap: 8px; background: transparent; border-bottom-color: transparent; border-radius: calc(var(--r-obj) - 1px) calc(var(--r-obj) - 1px) 0 0; }
+.node-header .title-button { font-size: calc(13px * var(--map-label-scale, 1)); font-weight: 600; }
+.node-glyph { display: grid; place-items: center; flex-shrink: 0; width: calc(16px * var(--map-label-scale, 1)); height: calc(16px * var(--map-label-scale, 1)); color: var(--muted); }
+.node-glyph > svg { width: 100%; height: 100%; }
 .mission-chip { border-radius: var(--r-pill); padding: 3px 8px; font-size: 11px; background: var(--fill-2); color: var(--muted); }
 .note-editor { padding: 16px 18px; line-height: 1.65; }
 .inline-name-input, .node-title input, .project-name-editor .inline-name-input { border-radius: var(--r-ctl); background: var(--fill); border-color: var(--accent); }
@@ -1037,10 +1047,8 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2px; }
 
 /* The orchestrator's card names its role beside the title. */
-.node-role { flex-shrink: 0; margin-left: 6px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent); font: var(--t-micro); letter-spacing: .02em; white-space: nowrap; }
+.node-role { flex-shrink: 0; margin-left: 8px; padding: 0 6px; border-radius: var(--r-mark); background: none; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); font: var(--t-micro); white-space: nowrap; }
 .canvas-node[data-role="orchestrator"]:not(.selected) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.canvas-node[data-role="orchestrator"] .node-title { display: flex; align-items: center; }
-.canvas-node[data-role="orchestrator"] .title-button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-transparency: reduce) {
   .canvas-region::before { display: none; }
@@ -1186,7 +1194,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
 .canvas .canvas-node > .node-header,
 .canvas .canvas-node > .node-body { background: transparent; }
 .app-shell .canvas-node > .node-header .session-watch[aria-pressed="true"] { display: inline-flex; opacity: 1; color: var(--attention); background: var(--fill-2); }
-.canvas-node.overview > .node-header > .session-watch { display: inline-flex; }
+/* En la vista general las acciones no flotan: solo queda «Vigilar sesión», como antes. */
+.canvas-node.overview > .node-header > .node-actions { position: static; padding: 0; background: none; opacity: 1; }
+.canvas-node.overview > .node-header > .node-actions > .icon-button:not(.session-watch) { display: none; }
 .app-shell .spinning { animation: none; }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

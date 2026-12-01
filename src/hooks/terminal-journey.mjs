@@ -11,8 +11,10 @@
 //   activity:       null | { label, detail, source: 'request'|'tool'|'run'|'step', status, at, age, warning },
 //                   //   label: propósito cotidiano; detail: texto técnico original (comando, ruta);
 //                   //   status: 'running'|'done'|'error'|'stopped'|''; at: ms o null; age: '12 s' o ''
-//   phases:         [{ key, label, kind, status, detail, current, taskId }],
+//   phases:         [{ key, label, kind, status, detail, note, current, taskId }],
 //                   //   status: 'done'|'current'|'blocked'|'pending'|'stopped'|'unknown'; vacío si no hay plan ni run
+//                   //   note: lo que la franja dice tras la fase (nota del plan, dato del run o título del bloqueo)
+//   track:          'Plan' | 'Cola' | 'Encargo' | '',  // rótulo de la franja: plan del nodo (Cola en el orquestador) o run
 //   delegates:      { total, running, items: [{ key, id, source: 'subagent'|'child'|'task', type, label, status, statusLabel, activity }] },
 //                   //   status: 'running'|'done'|'error'|'stopped'|'blocked'|'pending'|'unknown'
 //   blocker:        null | { kind: 'decision'|'human'|'recovery'|'wait'|'unknown', title, summary, remedy, commands, retryAt, autonomy },
@@ -107,10 +109,11 @@ function planPhases(plan, view) {
   return phases.map((phase, index) => {
     const status = PLAN_STATUS[phase.status] || 'unknown';
     const live = index === focus && view && !view.terminal && phase.taskId && phase.taskId === view.taskId;
+    const running = live ? sessionState({ run: { phase: view.phase } }).label : '';
     return {
       key: String(phase.key ?? index), label: clean(phase.title, 80) || `Fase ${index + 1}`, kind: kindOf(phase), status,
-      detail: live ? sessionState({ run: { phase: view.phase } }).label : status === 'blocked' && phase.note ? clean(phase.note) : PLAN_STATUS[phase.status] ? phaseState(phase) : '',
-      current: index === focus, taskId: phase.taskId ? String(phase.taskId) : '',
+      detail: running || (status === 'blocked' && phase.note ? clean(phase.note) : PLAN_STATUS[phase.status] ? phaseState(phase) : ''),
+      note: running || clean(phase.note), current: index === focus, taskId: phase.taskId ? String(phase.taskId) : '',
     };
   });
 }
@@ -120,7 +123,7 @@ function planPhases(plan, view) {
 // Desarrollo hecho, Checks hecho si round > 0 o si el log del run lo menciona, Reparación con sus rondas si round > 0 y, al final,
 // Bloqueado/Terminado/Cancelado. Juez y demás fases sin dato no se inventan como hechas.
 function runPhases(run, view, integrated = false) {
-  const item = (key, label, kind, status, detail = '') => ({ key, label, kind, status, detail, current: status === 'current' || status === 'blocked', taskId: '' });
+  const item = (key, label, kind, status, detail = '', note = detail) => ({ key, label, kind, status, detail, note, current: status === 'current' || status === 'blocked', taskId: '' });
   const out = [], round = Math.max(0, Number(run.round) || 0), phase = view.phase;
   const rounds = `${Math.max(1, round)} ${Math.max(1, round) === 1 ? 'ronda' : 'rondas'}`;
   if (!view.terminal) {
@@ -139,7 +142,7 @@ function runPhases(run, view, integrated = false) {
   if (round > 0) out.push(item('repair', 'Reparación', 'repair', 'done', rounds));
   if (view.children.total > 0) out.push(item('children', 'Hijos', 'children', 'pending', `${view.children.done} de ${view.children.total}`));
   if (phase === 'completed') out.push(item('completed', 'Terminado', 'end', 'done', integrated ? '' : 'Sin datos de integración'));
-  else if (phase === 'blocked') out.push(item('blocked', 'Bloqueado', 'end', 'blocked'));
+  else if (phase === 'blocked') out.push(item('blocked', 'Bloqueado', 'end', 'blocked', '', clean(view.blocker?.title)));
   else out.push(item('cancelled', 'Cancelado', 'end', 'stopped'));
   return out;
 }
@@ -152,7 +155,7 @@ function phasesOf({ plan, run, view, integration }) {
   const phases = planPhases(plan, view) || (run && view ? runPhases(run, view, !!status) : []);
   if (status) {
     const [phaseStatus, detail] = INTEGRATION[status] || ['unknown', ''];
-    phases.push({ key: 'integration', label: 'Integración', kind: 'integration', status: phaseStatus, detail, current: phaseStatus === 'current' || phaseStatus === 'blocked', taskId: '' });
+    phases.push({ key: 'integration', label: 'Integración', kind: 'integration', status: phaseStatus, detail, note: detail, current: phaseStatus === 'current' || phaseStatus === 'blocked', taskId: '' });
   }
   return phases;
 }
@@ -209,11 +212,12 @@ export function terminalJourney({ node, screenState, connected = true, messages 
   const activity = activityOf({ requests, tools, run, agent, now });
   if (activity && view?.warning) activity.warning = view.warning;
   const phases = phasesOf({ plan: data.plan, run, view, integration });
+  const track = list(data.plan?.phases).length ? (data.role === 'orchestrator' ? 'Cola' : 'Plan') : phases.length ? 'Encargo' : '';
   const stamps = [when(run?.lastEventAt), when(agent.updatedAt), activity?.at ?? null, ...list(messages).map(message => when(message?.createdAt))].filter(value => value != null);
   return {
     tone: state.tone, statusLabel: detail ? `${state.label} · ${detail}` : state.label, needsAttention: state.needsYou, state, detail,
     activity: activity || (view?.warning ? { label: view.warning, detail: '', source: 'run', status: '', at: null, age: '', warning: view.warning } : null),
-    phases, delegates, blocker,
+    phases, track, delegates, blocker,
     lastEventAt: stamps.length ? new Date(Math.max(...stamps)).toISOString() : null,
   };
 }

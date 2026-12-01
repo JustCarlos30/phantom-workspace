@@ -191,7 +191,7 @@ try {
   assert.equal(await page.locator('#gengar-intensity').inputValue(), '31');
   await art.click();
   assert.equal(await page.locator('[data-identity]').count(), 0);
-  assert.equal(await page.locator('.notch-state-fallback').isVisible(), true);
+  assert.equal(await page.locator('.activity-notch .notch-dot').isVisible(), true);
   assert.equal(await page.locator('#gengar-intensity').isDisabled(), true);
   await art.click();
   assert.equal(await page.locator('[data-identity]').count(), 1);
