@@ -2,6 +2,10 @@
 
 App de escritorio local para organizar **terminales, navegador, sesiones, tareas y contexto por proyecto**. Versión 0.1 para Linux x64.
 
+## Titi
+
+Titi, el fantasma de Phantom, es la identidad de la app (Gengar está retirado). En el escritorio aparece en el dock y en el estado vacío (como mucho uno por escena; se controla con **Apariencia → Mostrar Titi**) y como glifo quieto en el resto de la interfaz. También es la cara de la **bandeja del sistema** (clic abre la ventana; el menú ofrece «Abrir Phantom Workspace» y «Salir»; el tooltip indica cuántas sesiones te necesitan), del **icono de las notificaciones del sistema** y del **favicon**. El cliente móvil y la pantalla «No se pudo mostrar el espacio» usan su glifo quieto. Si el sistema no admite bandeja, la app arranca igual sin ella. Detalle y límites: [docs/titi-verification.md](docs/titi-verification.md).
+
 ## Catálogo oficial de componentes
 
 ```sh

@@ -15,7 +15,7 @@ Los enlaces presuponen el servidor de desarrollo local en el puerto 6006. Compos
 | Identidad | AgentIdentity.jsx | [Agente](http://127.0.0.1:6006/?path=/story/identidad--agente) |
 | Identidad | Glyphs.jsx | [Marcas](http://127.0.0.1:6006/?path=/story/identidad--marcas) |
 | Identidad | ShellIcons.jsx | [Iconos](http://127.0.0.1:6006/?path=/story/identidad--iconos) |
-| Identidad | GengarMascot.jsx | [Mascota](http://127.0.0.1:6006/?path=/story/identidad--mascota) |
+| Identidad | TitiMascot.jsx | [Mascota](http://127.0.0.1:6006/?path=/story/identidad--mascota) |
 | Identidad | TitiGhost.jsx | [Titi](http://127.0.0.1:6006/?path=/story/identidad--titi) |
 | Navegación | Canvas.jsx | [Lienzo](http://127.0.0.1:6006/?path=/story/navegación--lienzo) |
 | Navegación | Minimap.jsx | [Minimapa](http://127.0.0.1:6006/?path=/story/navegación--minimapa) |
@@ -93,7 +93,7 @@ Los enlaces presuponen el servidor de desarrollo local en el puerto 6006. Compos
 - **ToolPanels**: Trabajo, Borradores, Misiones, Procesos, Servicios, Docker, Secuencias, Navegador automático y Código. Primitivas duplicadas comparables en Controles.
 - **ActivityNotch**: resumen, bandeja y estados de terminal. **Presence** es infraestructura de transición, no una tarjeta visual. **VoiceProvider** es contexto montado con su launcher.
 - **Iconos**: Glyphs y ShellIcons renderizan marcas y variantes; helpers de elección y registries no son superficies. `PanelIcons.js` y los hooks JS están en el mapa completo como soporte, fuera del recuento de fuentes JSX.
-- **Titi**: `GengarMascot.jsx` conserva su nombre de archivo histórico, pero monta el rig actual con `.titi-mascot[data-identity="hero"]`. La story Mascota mantiene su cobertura visible; TitiGhost tiene además su composición de moods.
+- **Titi**: `TitiMascot.jsx` monta el rig actual con `.titi-mascot[data-identity="hero"]`. La story Mascota mantiene su cobertura visible; TitiGhost tiene además su composición de moods.
 - **App.jsx / WorkspaceUI / WorkspaceErrorBoundary**: integración de entrada/persistencia excluida. WorkspaceUI y el boundary no se exportan; las composiciones directas de Canvas/Inspector/dock no se contabilizan como render de App.
 - **main.jsx**: bootstrap con createRoot, no importable como muestra sin arrancar la app. **.storybook/preview.jsx**: configuración, sin componente visual propio.
 - **scripts/remotion-template/{Root,Storyboard}.tsx**: plantillas para otro runtime; exclusiones explícitas y símbolos AST disponibles.

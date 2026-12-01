@@ -39,7 +39,7 @@ const chatOf = nodeId => ({ provider: 'claude', permissionMode: 'ask', models: {
 const cola = { auto: false, stats: { queued: 0, returned: 0, oldestWaitMs: null, mergedToday: 0, filesToday: 0, mergedTotal: 0, medianWaitMs: null, medianChecksMs: null, autoMerged: 0 }, available: true, enabled: false, plan: '', planUpdatedAt: null, guard: { installed: false }, orchestrator: null, active: [], queue: [], history: [], observedAt: 0, base: { branch: 'main', oid: 'abc', uncommitted: 0 }, checks: { command: '', configured: false } };
 
 let root;
-window.mountObservability = ({ surface = 'both', width = 900 } = {}) => {
+window.mountObservability = ({ surface = 'both', width = 900, orchestrator = false } = {}) => {
   root?.unmount();
   window.fixture = { calls: [], unknown: [], requests: [], panels: [] };
   const nodes = ['node-x', 'node-y'].map((id, index) => ({ ...chatNode, id, title: `Conversación ${id.slice(-1).toUpperCase()}`, y: index * 440, data: { chat: chatOf(id), agent: { status: 'idle' } } }));
@@ -49,6 +49,7 @@ window.mountObservability = ({ surface = 'both', width = 900 } = {}) => {
     const api = React.useCallback(async (method, payload) => {
       window.fixture.calls.push({ method, payload });
       if (method.startsWith('agent.traces.') || method.startsWith('supervisor.')) return window.hostCall(method, payload);
+      if (method === 'chat.send') return { ok: true };
       if (method === 'chat.get') return chatOf(payload.nodeId);
       if (method === 'chat.models') return { items: [{ id: 'claude-sonnet-5-5', group: 'Modelos sintéticos' }] };
       if (method === 'state.get') return { settings: {} };
@@ -76,7 +77,7 @@ window.mountObservability = ({ surface = 'both', width = 900 } = {}) => {
           </div>)}
         </AgentOpenContext.Provider>
       </div>}
-      {surface !== 'canvas' && <PhantomChat workspace={workspace} api={api} notify={() => {}} connected tab={tab} onTab={setTab} status={{ tone: 'working', orchestrator: null }} onOpenPanel={(type, data) => window.fixture.panels.push({ type, data })} agentRequest={request} onAgentRequestConsumed={consumeAgentRequest} onOpenOrchestrator={() => { window.fixture.hubOpened = (window.fixture.hubOpened || 0) + 1; }} onTask={() => {}} />}
+      {surface !== 'canvas' && <PhantomChat workspace={workspace} api={api} notify={() => {}} connected tab={tab} onTab={setTab} status={{ tone: 'working', orchestrator: orchestrator ? { id: 'node-orch', title: 'Orquestador', chat: true, agent: 'idle' } : null }} onOpenPanel={(type, data) => window.fixture.panels.push({ type, data })} agentRequest={request} onAgentRequestConsumed={consumeAgentRequest} onOpenOrchestrator={() => { window.fixture.hubOpened = (window.fixture.hubOpened || 0) + 1; }} onTask={() => {}} />}
     </div>;
   }
   const container = document.getElementById('fixture');

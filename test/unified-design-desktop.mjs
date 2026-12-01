@@ -190,11 +190,11 @@ try {
   const concentration = appearance.getByRole('switch', { name: 'Concentración', exact: true });
   assert.equal(await pulse.getAttribute('aria-checked'), 'false');
   assert.equal(await appearance.getByRole('button', { name: 'Acento Azul', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#gengar-intensity').inputValue(), '31');
+  assert.equal(await page.locator('#titi-intensity').inputValue(), '31');
   await art.click();
   assert.equal(await page.locator('[data-identity]').count(), 0);
   assert.equal(await page.locator('.activity-notch .notch-dot').isVisible(), true);
-  assert.equal(await page.locator('#gengar-intensity').isDisabled(), true);
+  assert.equal(await page.locator('#titi-intensity').isDisabled(), true);
   await art.click();
   assert.equal(await page.locator('[data-identity]').count(), 1);
   const mascot = page.locator('[data-identity="dock"]');
@@ -203,7 +203,7 @@ try {
   assert.equal(await page.locator('img[src*="gengar"]').count(), 0);
   assert.equal(await page.locator('.canvas-region').evaluate(el => getComputedStyle(el, '::after').backgroundImage), 'none');
   await range('#background-intensity', 0);
-  await range('#gengar-intensity', 70);
+  await range('#titi-intensity', 70);
   assert.equal(await mascot.evaluate(el => getComputedStyle(el).opacity), '0.7', 'identity independent of zero ambient intensity');
   await pulse.click();
   assert.equal(await page.locator('.canvas-region').evaluate(el => getComputedStyle(el, '::before').animationName), 'none', 'reduced-motion suppresses pulse');
@@ -219,7 +219,7 @@ try {
   const key = `phantom:studio:${workspace.id}`;
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
   assert.equal(saved.v, 4); assert.equal(saved.accent, 'blue'); assert.equal(saved.grid, false);
-  assert.equal(saved.pulse, true); assert.equal(saved.concentration, true); assert.equal(saved.gengarIntensity, 70);
+  assert.equal(saved.pulse, true); assert.equal(saved.concentration, true); assert.equal(saved.titiIntensity, 70);
   await page.reload(); await openAppearance();
   assert.equal(await concentration.getAttribute('aria-checked'), 'true'); assert.equal(await art.getAttribute('aria-checked'), 'true');
   const folderB = path.join(temp, 'Proyecto B'); await mkdir(folderB);
@@ -238,7 +238,7 @@ try {
   await appearance.getByRole('button', { name: 'Restablecer', exact: true }).click();
   assert.equal(await concentration.getAttribute('aria-checked'), 'false'); assert.equal(await pulse.getAttribute('aria-checked'), 'false');
   assert.equal(await art.getAttribute('aria-checked'), 'false'); assert.equal(await page.locator('[data-identity]').count(), 0);
-  assert.equal(await page.locator('#gengar-intensity').inputValue(), '55');
+  assert.equal(await page.locator('#titi-intensity').inputValue(), '55');
   // A real failed write must keep the UI and persisted preferences intact.
   const beforeFailure = await page.evaluate(key => localStorage.getItem(key), key);
   await page.evaluate(() => {

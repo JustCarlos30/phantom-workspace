@@ -141,6 +141,8 @@ button.pd-deleg-item:focus-visible { outline: 2px solid var(--focus-ink); outlin
 .pd-sup-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .pd-sup-proposals, .pd-sup-feed ol, .pd-agent-children, .pd-agent-history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pd-sup-proposals li { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.pd-sup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin-top: 4px; }
+.pd-sup-actions .inc-button { max-width: 100%; white-space: normal; text-align: left; }
 .pd-sup-feed { font-size: 11px; color: var(--muted); }
 .pd-sup-feed summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; }
 .pd-sup-feed li { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }

@@ -289,7 +289,9 @@ test('supervisor off, on, summary, proposal and provider errors are shown honest
   assert.match(proposal, /Desbloquear al agente/);
   assert.match(proposal, /Evidencia:/);
   assert.doesNotMatch(proposal, /Cita inventada/);
-  assert.equal(await proposals.getByRole('button').count(), 0, 'a proposal executes nothing from the UI');
+  assert.equal(await page.evaluate(() => window.fixture.calls.filter(call => call.method === 'chat.send').length), 0, 'nothing is sent without a click');
+  await proposals.getByRole('button', { name: 'Ir a la sesión' }).click();
+  assert.deepEqual(await page.evaluate(() => window.fixture.panels.at(-1)), { type: 'terminal', data: { focusNodeId: 'node-x' } });
   // A failing provider keeps the last good summary and shows the error.
   mode = 'error';
   await section.getByRole('button', { name: 'Actualizar resumen' }).click();
@@ -397,6 +399,33 @@ test('an active supervisor with a long summary and proposal keeps the narrow doc
   await measure(page, 'dock', 320, 'supervisor activo con resumen largo');
   await close(page);
   results.push('Supervisor activo con resumen y propuesta largos a 320 px sin overflow horizontal (resumidor falso).');
+});
+
+test('a proposal is sent to the orchestrator only on click, and opens the cited task', async t => {
+  const world = createWorld(t, { summarize: async () => ({ summary: 'Un encargo falló.', proposals: [{ kind: 'unblock', title: 'Resolver el encargo fallido', reason: 'Falló sin reintento.', evidenceIds: ['ev-card'] }] }) });
+  world.supervisor.ingest({ workspaceId: WS, kind: 'card', entityId: T1, taskId: T1, status: 'failed', eventId: 'ev-card' });
+  const page = await render(world, { surface: 'dock', width: 320, orchestrator: true });
+  const section = page.getByRole('region', { name: 'Supervisor' });
+  await section.getByRole('switch').click();
+  await section.getByText('Aún sin resumen.').waitFor();
+  await section.getByRole('button', { name: 'Actualizar resumen' }).click();
+  const proposals = section.getByRole('list', { name: 'Propuestas del supervisor' });
+  await proposals.waitFor();
+  const sends = () => page.evaluate(() => window.fixture.calls.filter(call => call.method === 'chat.send'));
+  assert.equal((await sends()).length, 0, 'nothing is sent without a click');
+  assert.doesNotMatch(await proposals.innerText(), /card · card/);
+  await measure(page, 'dock', 320, 'propuesta con acciones');
+  await proposals.getByRole('button', { name: 'Pedir al orquestador que lo resuelva' }).click();
+  await proposals.getByRole('status').getByText('Enviado al orquestador').waitFor();
+  const calls = await sends();
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].payload.text, /Resolver el encargo fallido/);
+  assert.ok(calls[0].payload.text.includes(T1));
+  await proposals.getByRole('button', { name: 'Abrir encargo' }).click();
+  assert.deepEqual(await page.evaluate(() => window.fixture.panels.at(-1)), { type: 'phantom-cards', data: { pluginId: 'phantom', panelId: 'cards', cardId: T1 } });
+  await measure(page, 'dock', 320, 'propuesta enviada');
+  await close(page);
+  results.push('Propuesta del supervisor: un único chat.send por clic con título y encargo, «Enviado al orquestador» y «Abrir encargo» a 320 px sin overflow (fixture).');
 });
 
 async function until(check, ms = 5000) {

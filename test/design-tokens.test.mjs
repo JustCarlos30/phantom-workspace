@@ -822,10 +822,10 @@ test('E4 settings use flat groups, inset dividers and borderless aligned control
 
 test('E4 identity reuses Titi, preserves legacy preference keys and stops decorative rest', () => {
   const source = file => readFileSync(path.join(root, file), 'utf8');
-  for (const file of ['src/App.jsx', 'src/components/Appearance.jsx', 'src/components/GengarMascot.jsx']) assert.doesNotMatch(source(file), /assets\/gengar|Mostrar Gengar|title="Gengar"/);
-  assert.match(source('src/components/Appearance.jsx'), /label="Mostrar Titi" checked=\{appearance.gengar\}/);
-  assert.match(source('src/components/Appearance.jsx'), /update\(\{ gengarIntensity: Number\(e.target.value\) \}\)/);
-  assert.match(source('src/App.jsx'), /identity=\{appearance.gengar && view.nodes.some\(node => !node.data\?\.hidden\)\}/);
+  for (const file of ['src/App.jsx', 'src/components/Appearance.jsx', 'src/components/TitiMascot.jsx']) assert.doesNotMatch(source(file), /assets\/gengar|Mostrar Gengar|title="Gengar"/);
+  assert.match(source('src/components/Appearance.jsx'), /label="Mostrar Titi" checked=\{appearance.titi\}/);
+  assert.match(source('src/components/Appearance.jsx'), /update\(\{ titiIntensity: Number\(e.target.value\) \}\)/);
+  assert.match(source('src/App.jsx'), /identity=\{appearance.titi && view.nodes.some\(node => !node.data\?\.hidden\)\}/);
   assert.doesNotMatch(source('src/App.jsx'), /<PhantomFace|--gengar-art/);
   assert.doesNotMatch(source('src/components/PhantomChat.jsx'), /PhantomGlyph|PhantomFace/);
   assert.match(source('src/components/Glyphs.jsx'), /still data-operation-glyph="titi"/);

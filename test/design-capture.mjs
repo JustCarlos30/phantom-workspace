@@ -760,7 +760,7 @@ try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1520, 980)); await delay(400);
     await page.getByRole('switch', { name: 'Mostrar Titi', exact: true }).click();
     assert.equal(await page.locator('[data-identity]').count(), 0);
-    assert.equal(await page.locator('#gengar-intensity').isDisabled(), true);
+    assert.equal(await page.locator('#titi-intensity').isDisabled(), true);
     await page.getByRole('switch', { name: 'Mostrar Titi', exact: true }).click();
     assert.equal(await page.locator('[data-identity]').count(), 1);
     await page.locator('.st-back').click();
