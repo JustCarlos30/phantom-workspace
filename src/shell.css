@@ -178,9 +178,9 @@
   .app-shell :is(.activity-dock, .canvas-navigation) button:hover > .bar-tip { display: inline-flex; animation: bar-tip-in var(--ds-dur-1) var(--ds-ease) 400ms backwards; }
 }
 .app-shell :is(.activity-dock, .canvas-navigation) button[aria-expanded="true"] > .bar-tip { display: none; }
-@keyframes bar-tip-in { from { opacity: 0; translate: 0 4px; } }
+@keyframes bar-tip-in { from { opacity: 0; } }
 /* «Más» abre hacia arriba: entra 4 px desde abajo. */
-@keyframes dock-more-in { from { opacity: 0; translate: 0 4px; } }
+@keyframes dock-more-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .app-shell .dock-more-menu.dock-more-menu { animation: dock-more-in var(--ds-dur-2) var(--ds-ease) backwards; }
 }

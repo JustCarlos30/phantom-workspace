@@ -201,7 +201,7 @@ test('el punto solo late en working (2 s de opacidad) y nunca con prefers-reduce
 const journeySrc = read('src/components/TerminalJourney.jsx');
 
 test('TerminalCard no renderiza AgentState ni pt-state en la identidad', () => {
-  const identity = card.match(/<div className="pt-card-identity">[\s\S]*?\n    <\/div>/)?.[0];
+  const identity = card.slice(card.indexOf('  if (overview) {'));
   assert.ok(identity);
   assert.doesNotMatch(identity, /<AgentState|pt-state/);
 });
