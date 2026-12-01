@@ -15,6 +15,7 @@ import { assertClaudeModel, assertClientAllowed, assertClientModel, CLAUDE_MODEL
 import { claudeRoutingArgs, resolveRouting, roleOfChat } from '../shared/routing.mjs';
 import { provisionBrowserTerminal, credentialFile } from './agent-browser.mjs';
 import { driveOpenCode, openCodeServerEnv } from './opencode-chat.mjs';
+import { claudeCompactArgs, driveClaudeCompaction, probeClaudeCompaction } from './claude-compact.mjs';
 import { codexModels } from './chat-models.mjs';
 import { adaptTraceEvent, adaptTurnTrace, createTraceState, traceRootId } from './agent-trace-adapters.mjs';
 import { GLOBAL_ACT_TOOL, GLOBAL_MCP_SERVER, GLOBAL_NODE_ID, GLOBAL_WORKSPACE_ID, globalInstructions, globalMcpConfig } from './global-agent.mjs';
@@ -574,13 +575,14 @@ export class Chats {
     assert(!this.running(node.id), 'La sesión está ocupada');
     const provider = node.data.chat?.provider, policy = this.policy();
     assertClientAllowed(provider, policy);
-    assert(['opencode', 'codex'].includes(provider), 'Compactación explícita no disponible para este proveedor; el historial se conserva');
+    assert(['opencode', 'codex', 'claude'].includes(provider), 'Compactación explícita no disponible para este proveedor; el historial se conserva');
     const thread = this.thread(node.id, provider);
     assert(!thread.queue?.length, 'Vacía o resuelve la cola antes de compactar');
-    assert(kind === 'capabilities' || provider === 'opencode', 'Codex no tiene compactación verificada en este transporte; usa la continuación explícita con resumen');
-    const model = node.data.chat.models?.[provider] || thread.meta?.model;
-    if (model) assertClientModel(provider, model, policy, 'compactación');
-    if (kind === 'compact') { assert(thread.sessionId, 'No hay sesión para compactar'); assert(model, 'Elige un modelo explícito antes de compactar'); }
+    assert(kind === 'capabilities' || provider !== 'codex', 'Codex no tiene compactación verificada en este transporte; usa la continuación explícita con resumen');
+    let model = node.data.chat.models?.[provider] || thread.meta?.model;
+    if (provider === 'claude') { if (model) model = cliModel(model, 'compactación'); }
+    else if (model) assertClientModel(provider, model, policy, 'compactación');
+    if (kind === 'compact') { assert(thread.sessionId, 'No hay sesión para compactar'); assert(model || provider === 'claude', 'Elige un modelo explícito antes de compactar'); }
     assert(this.turns.size + this.operations.size < MAX_TURNS, 'Demasiados agentes activos');
     let cwd = node.data.cwd; try { assert(cwd && fs.statSync(cwd).isDirectory()); } catch { cwd = workspace.canonicalPath; }
     const operation = { kind, controller: new AbortController() };
@@ -593,7 +595,13 @@ export class Chats {
       const definition = CHAT_PROVIDERS[provider], bin = this.store.state.settings[definition.setting] || definition.bin;
       let result;
       if (provider === 'codex') result = await probeCodexCompaction(bin, cwd, operation.controller.signal);
-      else {
+      else if (provider === 'claude' && kind === 'capabilities') result = await probeClaudeCompaction(bin, cwd, operation.controller.signal);
+      else if (provider === 'claude') {
+        const child = spawn(bin, claudeCompactArgs({ sessionId: thread.sessionId, model }), { cwd, env: { ...process.env, PWD: cwd }, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+        lowerPriority(child.pid);
+        operation.child = child;
+        result = await driveClaudeCompaction(child, { signal: operation.controller.signal });
+      } else {
         const env = openCodeServerEnv({ ...process.env, PWD: cwd });
         const child = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', '0'], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
         lowerPriority(child.pid);
@@ -607,6 +615,7 @@ export class Chats {
         Object.assign(record, result, { status: 'done', finishedAt: new Date().toISOString() });
         // A summarizer's input is not the size of the next request.
         delete thread.meta?.contextTokens; delete thread.meta?.contextSource; delete thread.meta?.contextWindow;
+        if (provider === 'claude' && result.sessionId && result.sessionId !== thread.sessionId) thread.sessionId = result.sessionId;
       }
       return result;
     } catch (error) {

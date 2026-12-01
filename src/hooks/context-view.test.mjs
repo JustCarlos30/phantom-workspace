@@ -13,7 +13,8 @@ test('Compactación solo se ofrece en sesiones soportadas, conectadas y sin cola
   assert.equal(compactionBlocked({ ...chat, provider: 'codex' }), '');
   assert.match(compactionBlocked(chat, false), /Conecta/);
   assert.match(compactionBlocked(null), /Conecta/);
-  for (const provider of [null, 'claude', 'unknown']) assert.match(compactionBlocked({ ...chat, provider }), /no integrada/);
+  assert.equal(compactionBlocked({ ...chat, provider: 'claude' }), '');
+  for (const provider of [null, 'unknown']) assert.match(compactionBlocked({ ...chat, provider }), /no ofrece compactación/);
   assert.match(compactionBlocked({ ...chat, running: true }), /operación/);
   assert.match(compactionBlocked({ ...chat, queue: [{ id: 'q' }] }), /cola/);
   assert.match(compactionBlocked({ ...chat, sessionId: null }), /inicia/);
