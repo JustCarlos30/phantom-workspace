@@ -380,7 +380,7 @@ try {
     }
     await closeInspector(); await palette('E2E Local Web'); await nativePage(`${url}?ui-navigation=1`, 'REAL_NATIVE_BROWSER_SENTINEL');
     await poll(async () => (await nativeViews()).some(v => v.visible && !v.loading && v.url === `${url}?ui-navigation=1`), 'visible settled native viewport');
-    await poll(async () => await page.locator('.toast-stack .toast').count() === 0, 'transient toasts dismissed', 9000);
+    await poll(async () => await page.locator('.toast-stack .app-notice').count() === 0, 'transient toasts dismissed', 9000);
     const capture = await invoke('browser.capture', { id: browserId }); const bytes = Buffer.from(capture.dataUrl.split(',')[1], 'base64'); assert(bytes.length > 3000, 'native page capture unexpectedly empty');
     await fs.writeFile(path.join(evidence, 'browser-native.png'), bytes); result.screenshots.push({ path: path.join(evidence, 'browser-native.png'), surface: 'settled real native local page', bytes: bytes.length });
     await map();
@@ -556,7 +556,7 @@ async function runRecapture() {
     await settle('one unfocus/refocus plus one panel resize, settled');
     await focus().locator('.xterm-helper-textarea').focus(); await window.keyboard.type("printf 'RC01_FINAL_%s\\n' 'CURSOR'"); await window.keyboard.press('Enter');
     await wait(async () => (await api('terminal.attach', { sessionId: sid })).data.includes('RC01_FINAL_CURSOR'), 'final cursor marker');
-    await wait(async () => await window.locator('.toast-stack .toast').count() === 0, 'toasts dismissed', 9000);
+    await wait(async () => await window.locator('.toast-stack .app-notice').count() === 0, 'toasts dismissed', 9000);
     const final = await settle('final output, focused viewport settled');
     const finalBytes = await window.screenshot(); report.finalPixels = await pixels(finalBytes, final);
     const lowerPass = await check('lower region has continuous expected background and rendered output after cycle/resize', async () => {
@@ -573,7 +573,7 @@ async function runRecapture() {
       await window.getByRole('button', { name: 'Herramientas del proyecto', exact: true }).click(); await window.getByLabel('Herramienta contextual').selectOption('tasks'); const inspector = window.locator('.inspector-host');
       await inspector.getByLabel('Título', { exact: true }).fill('SYNTHETIC RC01 task'); await inspector.getByLabel('Descripción / checklist').fill('Targeted optional evidence recovery only'); await inspector.getByRole('button', { name: 'Crear tarea local', exact: true }).click();
       const row = inspector.locator('article.tw-item').filter({ has: window.locator('strong', { hasText: /^SYNTHETIC RC01 task$/ }) }); await row.getByLabel('Estado local').waitFor();
-      await wait(async () => await window.locator('.toast-stack .toast').count() === 0, 'task toast dismissed', 9000);
+      await wait(async () => await window.locator('.toast-stack .app-notice').count() === 0, 'task toast dismissed', 9000);
       const p = path.join(evidence, 'tools.png'); await window.screenshot({ path: p }); report.screenshots.push({ path: p, purpose: 'optional tools capture completed with scoped locator' }); return { task: (await ws()).tasks.find(t => t.title === 'SYNTHETIC RC01 task') };
     });
     await check('no renderer errors in targeted recovery', async () => { assert.deepEqual(report.pageErrors, []); assert.deepEqual(report.console, []); });

@@ -12,6 +12,8 @@ Esta sección describe el contrato de integración con el trabajo paralelo de na
 | Cambiar proyecto | Ctrl+Shift+P |
 | Buscar paneles | Ctrl+Shift+F |
 | Elegir vecino | Flechas, con el foco en el lienzo y modo navegación |
+| Mover la selección (y lo que contienen sus zonas) | Alt+Flechas, 8 px; Alt+Shift+Flechas, 24 px |
+| Cancelar el gesto en curso (mover, cambiar tamaño, marco o paneo) | Escape |
 | Siguiente / anterior sesión | Ctrl+PageDown / Ctrl+PageUp |
 | Entrar al panel seleccionado | Enter |
 | Salir al mapa desde el contenido, incluido xterm | Ctrl+Shift+Escape |
@@ -21,6 +23,8 @@ Esta sección describe el contrato de integración con el trabajo paralelo de na
 | Crear terminal / navegador / nota / zona | Ctrl+Shift+T / B / N / Z |
 
 La selección de un vecino o sesión mantiene el foco DOM en el canvas y encuadra el panel mediante la cámara segura existente. Las flechas no cambian de panel dentro de un editor, un control o xterm. Entrar es explícito: monta/enfoca xterm, o enfoca el campo del panel. Salir conserva seleccionado el panel de trabajo y devuelve el foco al lienzo. El modo se expone mediante `data-keyboard-mode="navigation"|"interaction"`; el E2E observa este atributo en `.app-shell` y el foco DOM.
+
+Alt+Flechas es un gesto local de Canvas, no un comando de `workspace-commands.mjs`: no se reasigna y no choca con las flechas de navegación, que solo coinciden sin modificadores. Mueve 8 px (el paso del imán) o 24 px con Shift, en el mapa y fuera de un editor, control o xterm. Escape durante un arrastre devuelve paneles, selección y cámara a como estaban al empezar; sin gesto en curso conserva su comportamiento.
 
 La selección, el panel enfocado y el último enfoque se conservan por proyecto durante la vida de la ventana. Los vecinos y el ciclo de sesiones excluyen zonas, vistas ocultas y espacios inactivos. Volver al último enfoque puede revelar su espacio. El encuadre general solo utiliza el espacio actual. Los commits pendientes de cámara llevan el ID de espacio de su Canvas, para que un desmontaje no guarde la cámara anterior en el espacio recién abierto.
 

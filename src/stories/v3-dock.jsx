@@ -46,7 +46,8 @@ function activityOf(s) {
     connected: s.state !== 'offline',
     sources: s.state === 'loading' ? {} : s.stale ? { ...fresh, sessions: { error: 'SYNTHETIC' } } : fresh,
     needs: Array.from({ length: s.count || 0 }, (_, i) => ({ ...need, key: `need-${i}`, headline: s.lead?.what, title: s.lead?.where, at: now - 4 * 60000 })),
-    current: Array.from({ length: s.working || 0 }, (_, i) => ({ id: `w-${i}`, tone: 'working' })),
+    // `step`: the step in progress the model publishes; with Titi the dock says it («Leyendo …»).
+    current: Array.from({ length: s.working || 0 }, (_, i) => ({ id: `w-${i}`, key: `session:w-${i}`, tone: 'working', step: i ? '' : 'Read design-system/v3/dock.css' })),
   };
 }
 

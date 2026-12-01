@@ -476,8 +476,46 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-node.focused { border-radius: var(--r-obj); outline: 0; box-shadow: var(--shadow-float); }
 .node-header { background: transparent; }
 .node-body { background: transparent; }
-.resize-handle { width: 22px; height: 22px; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
-.canvas-node:hover .resize-handle, .canvas-node.selected .resize-handle, .resize-handle:focus-visible { opacity: .85; }
+/* Sistema v3 · lienzo, gestos: ocho asas de 8 px de pantalla a cualquier zoom (--overview-scale = 1 / zoom).
+   Las cuatro esquinas se ven con un único panel o zona seleccionado; los bordes solo cambian el cursor.
+   .resize-handle es la esquina inferior derecha y conserva el teclado. */
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is(.canvas-handle, .resize-handle) {
+  --handle: calc(8px * var(--overview-scale, 1));
+  position: absolute; z-index: 4; width: var(--handle); height: var(--handle); padding: 0;
+  pointer-events: auto; touch-action: none; background: none; filter: none; opacity: 1;
+}
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > .canvas-handle:is([data-handle="n"], [data-handle="s"]) { left: 0; right: 0; width: auto; cursor: ns-resize; }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > .canvas-handle:is([data-handle="e"], [data-handle="w"]) { top: 0; bottom: 0; height: auto; cursor: ew-resize; }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > [data-handle="n"] { top: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > [data-handle="s"] { bottom: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > [data-handle="w"] { left: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > [data-handle="e"] { right: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="nw"], [data-handle="ne"], [data-handle="sw"], [data-handle="se"]) {
+  z-index: 5; font-size: var(--handle); border-radius: .25em;
+  background: var(--bg); box-shadow: 0 0 0 calc(1.5px * var(--overview-scale, 1)) var(--focus-ink);
+  opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
+}
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="nw"], [data-handle="ne"]) { top: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="sw"], [data-handle="se"]) { bottom: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="nw"], [data-handle="sw"]) { left: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="ne"], [data-handle="se"]) { right: calc(var(--handle) / -2); }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="nw"], [data-handle="se"]) { cursor: nwse-resize; }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="ne"], [data-handle="sw"]) { cursor: nesw-resize; }
+.canvas:not([data-gesture]) .canvas-world :is(.canvas-node, .canvas-zone).is-single > :is([data-handle="nw"], [data-handle="ne"], [data-handle="sw"], [data-handle="se"]) { opacity: 1; }
+.canvas .canvas-world :is(.canvas-node, .canvas-zone) > .resize-handle:focus-visible { opacity: 1; outline: 0; box-shadow: 0 0 0 calc(1.5px * var(--overview-scale, 1)) var(--focus-ink), var(--ds-focus-ring); }
+/* Medida mientras se redimensiona y posición mientras se mueve, a tamaño de pantalla bajo el panel. */
+.canvas-measure {
+  position: absolute; z-index: 40; margin-top: calc(8px * var(--overview-scale, 1)); padding: 0 8px;
+  border-radius: var(--r-mark); background: var(--on); color: var(--on-ink);
+  font: var(--t-code); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+  transform: translateX(-50%) scale(var(--overview-scale, 1)); transform-origin: 50% 0;
+}
+/* Guías de alineación: una línea de 1 px de pantalla en la tinta de foco mientras dura el gesto. */
+.canvas-guide { position: absolute; z-index: 40; background: var(--focus-ink); pointer-events: none; }
+.canvas-guide[data-axis="x"] { width: calc(1px * var(--overview-scale, 1)); }
+.canvas-guide[data-axis="y"] { height: calc(1px * var(--overview-scale, 1)); }
+.canvas-popover .canvas-popover-state { color: var(--muted); font: var(--t-micro); font-variant-numeric: tabular-nums; }
+.canvas-popover .canvas-magnet[aria-pressed="true"] .canvas-popover-state { color: var(--ink); }
 .note-editor { background: transparent; padding: 16px 18px; line-height: 1.65; font-size: 13px; }
 .canvas-node.overview { border-radius: var(--r-obj); }
 
@@ -616,8 +654,6 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .zone-title:hover { color: var(--ink); }
 .zone-count { color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
 .zone-label .inline-name-input { height: 22px; width: 160px; font-size: 12px; }
-.canvas-zone .zone-resize { pointer-events: auto; opacity: 0; }
-.canvas-zone.selected .zone-resize { opacity: .85; }
 .minimap-node.type-zone { fill: transparent; stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-dasharray: 3 2; }
 
 /* ---------- Spaces: pages of a project in the rail ---------- */

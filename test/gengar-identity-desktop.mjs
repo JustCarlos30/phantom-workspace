@@ -26,7 +26,7 @@ const root = createRoot(document.getElementById('root'));
 window.renderFixture = ({ screen = 'welcome', state = 'calm', gengar = true, intensity = .55, concentration = false } = {}) => {
   const now = Date.now();
   const sources = Object.fromEntries(['tasks', 'sessions', 'merges'].map(key => [key, { at: state === 'loading' ? 0 : now - (state === 'stale' ? 60000 : 0), error: state === 'error' && key === 'tasks' ? 'Synthetic read failure' : null }]));
-  const activity = { connected: state !== 'offline', now, sources, needs: state === 'grin' ? [{ id: 'approval' }] : [], inProgress: state === 'working' ? [{ tone: 'working' }] : [], activeSessions: [], integrations: { active: [] }, unread: 0 };
+  const activity = { connected: state !== 'offline', now, sources, needs: state === 'grin' ? [{ id: 'approval' }] : [], inProgress: state === 'working' ? [{ tone: 'working' }] : [], current: state === 'working' ? [{ key: 'session:w', target: 'terminal', tone: 'working', step: 'Read design-system/v3/dock.css' }] : [], activeSessions: [], integrations: { active: [] }, unread: 0 };
   const welcome = screen === 'welcome';
   const action = label => React.createElement('button', { className: 'button primary', onClick: () => { window.fixtureAction = label; } }, label);
   root.render(React.createElement('div', { className: 'app-shell ' + (gengar ? 'studio-character ' : '') + (concentration ? 'studio-concentration' : ''), style: { '--identity-opacity': intensity } },
@@ -124,19 +124,34 @@ try {
     await page.getByRole('button', { name: screen === 'welcome' ? 'Abrir carpeta' : 'Crear terminal', exact: true }).click();
     assert.equal(await page.evaluate(() => window.fixtureAction), screen === 'welcome' ? 'Abrir carpeta' : 'Crear terminal');
   }
-  for (const [state, mood] of [['offline', 'asleep'], ['loading', 'unsure'], ['stale', 'unsure'], ['error', 'unsure'], ['grin', 'grin'], ['working', 'working'], ['calm', 'calm']]) {
-     await render({ screen: 'populated', state });
-    assert.equal(await page.locator('.activity-notch .phantom-face').getAttribute('data-mood'), mood);
-    const face = await page.locator('.activity-notch .phantom-face').evaluate(el => ({ tag: el.tagName, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, src: el.src, opacity: getComputedStyle(el).opacity, filter: getComputedStyle(el).filter, animation: getComputedStyle(el).animationName }));
-     // Barras del lienzo: with Titi on, the face takes the 6px dot's place at icon size.
-     assert.equal(face.tag, 'CANVAS'); assert.equal(face.width, 16); assert.equal(face.height, 16);
-     assert.equal(face.animation, 'none'); assert.equal(face.filter, 'none');
-     await assertSprite('stopped', 16);
-     assert.equal(await page.locator('.activity-notch .notch-dot').count(), 0, 'The face replaces the dot');
-    const label = await page.locator('.activity-notch').getAttribute('aria-label');
-    assert.ok(label.toLowerCase().includes((await page.locator('.activity-notch strong').textContent()).toLowerCase()));
+  // Titi, la voz de Phantom: Titi lives outside the bar (36px rig, 44px box with
+  // 1u of air), to its right on the same baseline; it does what the agent does.
+  // The dock is silent at rest; while an agent works it says the verb and target;
+  // who needs you is the amber dot and the count. undefined = no status control.
+  for (const [state, titi, word] of [['offline', 'idle', 'Sin conexión'], ['loading', 'esperando', 'Cargando…'], ['stale', 'esperando', 'Todo en orden'], ['error', 'esperando', 'Todo en orden'], ['grin', 'esperando', null], ['working', 'leyendo', 'Leyendo'], ['calm', 'esperando', undefined]]) {
+    await render({ screen: 'populated', state });
+    const face = page.locator('.activity-dock .dock-titi > canvas.phantom-face[data-identity="dock"]');
+    assert.equal(await face.getAttribute('data-state'), titi);
+    assert.equal(await page.locator('.activity-notch canvas').count(), 0, 'Titi no longer sits inside the status control');
+    const place = await page.evaluate(() => { const dock = document.querySelector('.activity-dock').getBoundingClientRect(), box = document.querySelector('.dock-titi').getBoundingClientRect(); return { dockRight: dock.right, dockBottom: dock.bottom, left: box.left, bottom: box.bottom, width: box.width, height: box.height }; });
+    assert.ok(place.left >= place.dockRight, `Titi to the right of the bar (${place.left} vs ${place.dockRight})`);
+    assert.ok(Math.abs(place.bottom - (place.dockBottom - 2)) < 1 && place.width === 36 && place.height === 36, 'Same baseline, 36px');
+    assert.equal(await face.evaluate(el => getComputedStyle(el).animationName), 'none'); assert.equal(await face.evaluate(el => getComputedStyle(el).filter), 'none');
+    await assertSprite('stopped', 44);
+    if (word === undefined) assert.equal(await page.locator('.activity-notch').count(), 0, 'At rest the dock says nothing');
+    else if (word === null) {
+      assert.equal(await page.locator('.activity-notch strong').count(), 0);
+      assert.equal(await page.locator('.activity-notch > .notch-dot.notch-need').isVisible(), true);
+      assert.equal(await page.locator('.activity-notch > .notch-count').textContent(), '1');
+      assert.match(await page.locator('.activity-notch').getAttribute('aria-label'), /^Te necesitan, 1 pendiente/);
+    } else {
+      assert.equal(await page.locator('.activity-notch strong').textContent(), word);
+      assert.ok((await page.locator('.activity-notch').getAttribute('aria-label')).toLowerCase().includes(word.toLowerCase()));
+      if (state === 'working') assert.equal(await page.locator('.activity-notch .notch-lead').textContent(), 'design-system/v3/dock.css');
+    }
     await capture(`face-${state}`);
   }
+  await render({ screen: 'populated', state: 'grin' });
   await page.locator('.activity-notch').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => window.fixtureAction), 'needs');
@@ -155,27 +170,32 @@ try {
   await capture('concentration');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
    await render({ screen: 'populated', state: 'working' });
-   await assertSprite('running', 28);
+   await assertSprite('running', 44);
    await render({ screen: 'populated', state: 'calm' });
-   await assertSprite('stopped', 28);
+   await assertSprite('stopped', 44);
    const rest = await sprite.evaluate(el => el.toDataURL());
    await page.waitForTimeout(500);
    assert.equal(await sprite.evaluate(el => el.toDataURL()), rest, 'rest has no decorative loop');
+   // Someone needs you but nobody works: Titi keeps resting; the glance needs a panel on screen.
    await render({ screen: 'populated', state: 'grin' });
-   await assertSprite('running', 28);
+   await assertSprite('stopped', 44);
+   // Concentración: Titi hides behind the dock instead of dimming to 12 %.
    await render({ screen: 'populated', state: 'working', concentration: true });
-   await assertSprite('stopped', 28);
+   await assertSprite('stopped', 44);
+   assert.equal(await page.locator('.dock-titi').getAttribute('data-hidden'), 'true');
+   assert.equal(await sprite.evaluate(el => getComputedStyle(el).opacity), '0.55');
    await render({ screen: 'populated', state: 'working' });
-   await assertSprite('running', 28);
+   await assertSprite('running', 44);
+   assert.equal(await page.locator('.dock-titi').getAttribute('data-hidden'), null);
   // Visibility lifecycle without moving focus to a real user's window.
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
-   await assertSprite('stopped', 28);
+   await assertSprite('stopped', 44);
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
-   await assertSprite('running', 28);
+   await assertSprite('running', 44);
    await sprite.evaluate(el => { el.style.transform = 'translateX(3000px)'; });
-   await assertSprite('stopped', 28);
+   await assertSprite('stopped', 44);
    await sprite.evaluate(el => { el.style.transform = ''; });
-   await assertSprite('running', 28);
+   await assertSprite('running', 44);
   await page.setViewportSize({ width: 1100, height: 699 });
   await render({ screen: 'empty' });
    await assertSprite('stopped', 66);

@@ -115,6 +115,29 @@
 @keyframes notch-beat { 50% { opacity: .4; } }
 .app-shell.studio-concentration .activity-dock .notch-dot { animation: none; }
 
+/* ---------- Titi, la voz de Phantom (2026-12-01; design-system/v3/titi.css) ----------
+   With «Mostrar Titi» the dock is silent at rest: no status control and no
+   leading separator. While an agent works the control says its verb and the
+   target in mono; who needs you is the amber dot and the count after a hairline.
+   Titi sits outside the bar, to its right on the same baseline, without
+   moving the dock off centre; in Concentración it hides behind the dock. */
+.app-shell .activity-dock .activity-strip[data-silent] { display: contents; }
+.app-shell .activity-dock .activity-strip[data-silent] + .dock-main > i:first-child { display: none; }
+.app-shell .activity-dock .activity-notch[data-voice] .notch-lead { font: var(--t-code); }
+.app-shell .activity-dock .activity-notch > .notch-need:not(:first-child) { margin-left: 4px; }
+.app-shell .activity-dock .activity-notch > .notch-need + .notch-count { margin-left: -4px; }
+.app-shell .activity-dock .dock-titi {
+  position: absolute; left: calc(100% + 8px); bottom: 2px; display: grid; place-items: center;
+  width: 36px; height: 36px; pointer-events: none;
+}
+/* Hiding fades after «esconde» starts; coming back is immediate so «sale» is seen
+   (and the sprite's visibility check sees it at once). */
+.app-shell .activity-dock .dock-titi[data-hidden] {
+  transform: translateY(4px); opacity: 0;
+  transition: transform var(--ds-dur-2) var(--ds-ease) 140ms, opacity var(--ds-dur-2) var(--ds-ease) 140ms;
+}
+@media (prefers-reduced-motion: reduce) { .app-shell .activity-dock .dock-titi { transition: none; } }
+
 /* ---------- Density (useFitDensity): the bars never scroll, they shed text ----------
    compact: no reason, hubs icon-only, no zoom steps.
    tight: also no status word and no shortcut; navigation drops the hand, help and separators. */

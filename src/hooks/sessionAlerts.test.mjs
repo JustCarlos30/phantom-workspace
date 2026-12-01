@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionAlert, chatAlertPulse } from './sessionAlerts.mjs';
+import { sessionAlert, chatAlertPulse, alertNotice, noticeSettled, SIGNATURES } from './sessionAlerts.mjs';
 import { pulseState } from './terminalBorderState.mjs';
 
 const input = { enabled: true, connected: true, identity: 's1', ready: true, pulse: 'pulse-working' };
@@ -67,6 +67,29 @@ test('chat snapshots detect waiting and completed turns even when viewed', () =>
     assert.equal(result.alert, expected);
     state = result.state;
   }
+});
+
+test('notice text: state dot, word · reason, and which notices wait for you', () => {
+  assert.deepEqual(alertNotice('pulse-attention'), { state: 'attention', word: 'Te necesita', reason: 'espera tu respuesta', sticky: true });
+  assert.deepEqual(alertNotice('pulse-turn'), { state: 'attention', word: 'Te necesita', reason: 'espera tu turno', sticky: true });
+  assert.deepEqual(alertNotice('pulse-error'), { state: 'blocked', word: 'Falló', reason: 'terminó con error', sticky: true });
+  assert.deepEqual(alertNotice('pulse-success'), { state: 'done', word: 'Terminó', reason: 'terminó sin errores', sticky: false });
+  assert.equal(alertNotice('pulse-working'), null);
+  assert.equal(alertNotice(''), null);
+});
+
+test('one sound signature per state: two rising notes, one soft note, two low notes', () => {
+  const [first, second] = SIGNATURES.attention;
+  assert.equal(SIGNATURES.attention.length, 2); assert.ok(second[0] > first[0] && second[1] > first[1]);
+  assert.equal(SIGNATURES.done.length, 1);
+  assert.equal(SIGNATURES.blocked.length, 2); assert.ok(SIGNATURES.blocked.every(([frequency]) => frequency < SIGNATURES.done[0][0]));
+});
+
+test('a waiting notice settles when its session changes state or stops being watched', () => {
+  const alerted = step(step(null).state, { pulse: 'pulse-attention' });
+  assert.equal(noticeSettled(alerted.alert, alerted.state), false);
+  assert.equal(noticeSettled(alerted.alert, step(alerted.state).state), true);
+  assert.equal(noticeSettled(alerted.alert, step(alerted.state, { enabled: false }).state), true);
 });
 
 test('chat reconnection and provider replacement start from the newly loaded snapshot', () => {

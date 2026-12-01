@@ -26,6 +26,7 @@ import { CommentLayer } from './References';
 import { INLINE_LIMIT, readTransfer, toBase64, visibleComments } from '../hooks/references.mjs';
 import { fitCapture } from '../hooks/pageCapture';
 import { gridFade, gridStep } from '../hooks/canvasGrid.js';
+import { HANDLES, SNAP, moveBy, resizeBy } from '../hooks/canvas-snap.mjs';
 import '../references.css';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -55,6 +56,8 @@ const inside = (n, z) => n.x >= z.x && n.y >= z.y && n.x + n.width <= z.x + z.wi
 // A brand-new workspace starts at the host origin, which now sits under the floating rail.
 const initialCamera = camera => !camera || (camera.x === 0 && camera.y === 0 && camera.zoom === 1) ? defaultCamera : camera;
 const readMinimap = () => { try { return localStorage.getItem('phantom.minimap') !== 'off'; } catch { return true; } };
+const readMagnet = () => { try { return localStorage.getItem('phantom.magnet') !== 'off'; } catch { return true; } };
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 // The dot grid lives in world space: it pans and scales with the camera and
 // doubles its spacing when dots would get too dense, like Figma or Miro.
 // The only elements that read --map-label-scale and --overview-scale.
@@ -65,8 +68,6 @@ function gridStyle(camera) {
   return { '--grid-size': `${step}px`, '--grid-x': `${camera.x}px`, '--grid-y': `${camera.y}px`, '--grid-major': `${step * 4}px`, '--grid-fade-minor': String(fade.minor), '--grid-fade-major': String(fade.major) };
 }
 const sameIds = (a, b) => a.length === b.length && a.every((id, index) => id === b[index]);
-// A reference hugs its media: header and caption around the picture's own ratio.
-const REFERENCE_CHROME = 70;
 const NO_COMMENTS = [];
 const rememberFocus = element => ({ element, label: element?.getAttribute('aria-label'), path: element?.getAttribute('data-path') });
 function returnFocus(saved, host, fallback) {
@@ -155,6 +156,12 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const inertia = useRef(null);
   const [minimap, setMinimap] = useState(readMinimap);
   const toggleMinimap = () => setMinimap(on => { try { localStorage.setItem('phantom.minimap', on ? 'off' : 'on'); } catch { /* per-viewer preference only */ } return !on; });
+  // Imán: rejilla de 8 px y guías al mover o redimensionar. Alt lo suelta durante el gesto.
+  const [magnet, setMagnet] = useState(readMagnet);
+  const toggleMagnet = () => setMagnet(on => { try { localStorage.setItem('phantom.magnet', on ? 'off' : 'on'); } catch { /* per-viewer preference only */ } return !on; });
+  // Guías y etiqueta de medida del gesto en curso, en coordenadas del mundo.
+  const [snapView, setSnapView] = useState(null);
+  const cancelRef = useRef(null);
   const stopInertia = useCallback(() => { cancelAnimationFrame(inertia.current); inertia.current = null; }, []);
   useEffect(() => {
     window.addEventListener('blur', stopInertia);
@@ -477,6 +484,8 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   useEffect(() => {
     const key = e => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.getModifierState?.('AltGraph') || inputBlocked || !root.current?.contains(e.target)) return;
+      // Esc durante un gesto lo deshace: paneles, selección y cámara como al empezar.
+      if (e.key === 'Escape' && cancelRef.current?.()) { e.preventDefault(); return; }
       if (editable(e.target)) return;
       if (e.key === 'Escape' && (navigationBlocked || obscured)) return;
       if (e.key === 'Escape' && navigationMenu) { e.preventDefault(); setNavigationMenu(null); return; }
@@ -485,6 +494,13 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
       if (e.key === 'Escape') { e.preventDefault(); setNavigationMenu(null); if (focused) onFocus(null); else onSelect([]); return; }
       const next = toolForKey(e, { tool, focused: !!focused });
       if (next) { setTool(next); if (e.key.toLowerCase() !== 'h') return; }
+      // Las flechas solas eligen vecino (modo navegación); Alt + flechas mueve la selección 8 px, con Mayús 24 px.
+      if (ARROWS[e.key] && e.altKey && !e.ctrlKey && !e.metaKey && !focused && selected.length && !gesture.current) {
+        e.preventDefault();
+        const [ax, ay] = ARROWS[e.key], distance = e.shiftKey ? GRID : SNAP, carried = moving(selected);
+        for (const n of nodes) if (carried.has(n.id)) onChange(n.id, { x: n.x + ax * distance, y: n.y + ay * distance });
+        return;
+      }
       if (focused || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space') { e.preventDefault(); space.current = true; setSpaceHeld(true); }
       if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(cameraRef.current.zoom * 1.2); }
@@ -498,14 +514,14 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     const release = e => { if (!e || e.type === 'blur' || e.code === 'Space') { space.current = false; setSpaceHeld(false); } if (e?.type === 'blur') finishRef.current?.(); };
     window.addEventListener('keydown', key); window.addEventListener('keyup', release); window.addEventListener('blur', release);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('keyup', release); window.removeEventListener('blur', release); };
-  }, [focused, selected, nodes, onFocus, onSelect, inputBlocked, navigationBlocked, obscured, onMenu, size, zoomAt, navigationMenu, draft, openComment, tool]);
+  }, [focused, selected, nodes, onFocus, onSelect, onChange, inputBlocked, navigationBlocked, obscured, onMenu, size, zoomAt, navigationMenu, draft, openComment, tool]);
   // Moving a zone carries every panel that lies fully inside it.
   const moving = ids => {
     const set = new Set(ids);
     for (const z of nodes) if (set.has(z.id) && z.type === 'zone') for (const n of nodes) if (n.id !== z.id && inside(n, z)) set.add(n.id);
     return set;
   };
-  const begin = (e, kind, node) => {
+  const begin = (e, kind, node, handle = 'se') => {
     if (e.button !== 0 && e.button !== 1) return;
     if (inputBlocked || focused || e.target.closest('.agent-editor')) return;
     wheelGesture.current.reset();
@@ -516,14 +532,11 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     else if (kind !== 'pan' && !e.shiftKey) onSelect([]);
     root.current.focus({ preventScroll: true });
     setNavigationMenu(null);
-    gesture.current = { kind, startX: e.clientX, startY: e.clientY, camera: { ...cameraRef.current }, originals: nodes.filter(n => moving(ids).has(n.id)).map(n => ({ ...n })), node, selection: e.shiftKey ? selected : [], pointerId: e.pointerId, last: null, samples: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+    const carried = moving(ids);
+    // Lo que no se mueve atrae: paneles quietos, no zonas.
+    const others = kind === 'move' || kind === 'resize' ? nodes.filter(n => n.type !== 'zone' && (kind === 'resize' ? n.id !== node.id : !carried.has(n.id))) : [];
+    gesture.current = { kind, handle, startX: e.clientX, startY: e.clientY, camera: { ...cameraRef.current }, originals: nodes.filter(n => carried.has(n.id)).map(n => ({ ...n })), others, node, selection: e.shiftKey ? selected : [], before: selected, target: e.currentTarget, pointerId: e.pointerId, last: null, samples: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
     if (kind === 'pan') setPanning(true);
-  };
-  // Images and videos keep their ratio while resizing (Shift frees it), like a design tool.
-  const resized = (node, width, height, free) => {
-    const media = node.type === 'reference' && node.data?.aspect && node.data.kind !== 'link' && !free;
-    const w = Math.round(Math.max(node.type === 'terminal' ? 400 : node.type === 'zone' ? 240 : node.type === 'reference' ? 180 : 320, width));
-    return { width: w, height: media ? Math.round(REFERENCE_CHROME + w / node.data.aspect) : Math.round(Math.max(node.type === 'zone' ? 160 : node.type === 'reference' ? 150 : 240, height)) };
   };
   const worldPoint = (clientX, clientY) => { const r = stage.current.getBoundingClientRect(), c = cameraRef.current; return { x: (clientX - r.left - c.x) / c.zoom, y: (clientY - r.top - c.y) / c.zoom }; };
   // A paste or drop becomes panels: files and image URLs as references, links
@@ -621,8 +634,25 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
       const next = [...new Set([...g.selection, ...nodes.filter(n => n.type === 'zone' ? n.x * c.zoom + c.x >= box.x && (n.x + n.width) * c.zoom + c.x <= box.x + box.width && n.y * c.zoom + c.y >= box.y && (n.y + n.height) * c.zoom + c.y <= box.y + box.height : n.x * c.zoom + c.x < box.x + box.width && (n.x + n.width) * c.zoom + c.x > box.x && n.y * c.zoom + c.y < box.y + box.height && (n.y + n.height) * c.zoom + c.y > box.y).map(n => n.id)])];
       if (!sameIds(next, live.current.selected)) onSelect(next);
     } else {
-      previewRef.current = g.kind === 'move' ? Object.fromEntries(g.originals.map(n => [n.id, { x: Math.round(n.x + dx / g.camera.zoom), y: Math.round(n.y + dy / g.camera.zoom) }])) : { [g.node.id]: resized(g.node, g.node.width + dx / g.camera.zoom, g.node.height + dy / g.camera.zoom, g.last.shiftKey) };
+      // Un clic en la cabecera no es un arrastre: el imán solo actúa pasados 3 px.
+      if (!g.started && Math.hypot(dx, dy) < 3) return;
+      g.started = true;
+      const zoom = g.camera.zoom, snapping = magnet && !g.last.altKey;
+      let label;
+      if (g.kind === 'move') {
+        const lead = g.originals.find(n => n.id === g.node?.id) || g.originals[0];
+        const found = moveBy({ items: g.originals, others: g.others, lead, dx: dx / zoom, dy: dy / zoom, zoom, snapping });
+        previewRef.current = Object.fromEntries(g.originals.map(n => [n.id, { x: Math.round(n.x + found.dx), y: Math.round(n.y + found.dy) }]));
+        const at = previewRef.current[lead.id];
+        label = { x: at.x + lead.width / 2, y: at.y + lead.height, text: `x ${at.x} · y ${at.y}`, guides: found.guides };
+      } else {
+        // Images and videos keep their ratio while resizing (Shift frees it), like a design tool.
+        const box = resizeBy({ node: g.node, handle: g.handle, dx: dx / zoom, dy: dy / zoom, zoom, snapping, others: g.others, free: g.last.shiftKey });
+        previewRef.current = { [g.node.id]: { x: box.x, y: box.y, width: box.width, height: box.height } };
+        label = { x: box.x + box.width / 2, y: box.y + box.height, text: `${box.width} × ${box.height}`, guides: box.guides };
+      }
       setPreview(previewRef.current);
+      setSnapView(label);
     }
   };
   // Release with momentum: keep gliding with the last pointer velocity and decay smoothly.
@@ -654,18 +684,31 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
       while (g.samples.length > 2 && now - g.samples[0].t > 90) g.samples.shift();
       return;
     }
-    g.last = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey };
+    g.last = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey };
     if (gestureFrame.current === null) gestureFrame.current = requestAnimationFrame(step);
   };
   const finish = e => {
     if (!gesture.current) return;
     if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); step(); }
     const released = gesture.current;
-    Object.entries(previewRef.current).forEach(([id, patch]) => onChange(id, patch)); previewRef.current = {}; setPreview({}); gesture.current = null; setPanning(false); setMarquee(null); flushCamera();
+    Object.entries(previewRef.current).forEach(([id, patch]) => onChange(id, patch)); previewRef.current = {}; setPreview({}); setSnapView(null); gesture.current = null; setPanning(false); setMarquee(null); flushCamera();
     if (released.kind === 'pan' && e?.type === 'pointerup') glide(released);
     if (e?.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   finishRef.current = finish;
+  // Esc: descarta la vista previa sin guardar y devuelve selección y cámara a como estaban al empezar.
+  const cancel = () => {
+    const g = gesture.current; if (!g) return false;
+    cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null;
+    gesture.current = null; previewRef.current = {}; setPreview({}); setSnapView(null); setPanning(false); setMarquee(null);
+    stopInertia();
+    const c = cameraRef.current;
+    if (c.x !== g.camera.x || c.y !== g.camera.y || c.zoom !== g.camera.zoom) { updateCamera(g.camera); flushCamera(); }
+    if (!sameIds(g.before, live.current.selected)) onSelect(g.before);
+    if (g.target?.hasPointerCapture?.(g.pointerId)) g.target.releasePointerCapture(g.pointerId);
+    return true;
+  };
+  cancelRef.current = cancel;
   useEffect(() => () => { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }, []);
   // Stable callbacks for memoized nodes; they always call the latest closure.
   // Selecting a card happens in the capture phase, so content that stops
@@ -755,19 +798,22 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
         if (node.type === 'zone') {
           if (focused) return null;
           const g = { ...node, ...preview[node.id] }, color = ZONE_COLORS.includes(node.data?.color) ? node.data.color : 'iris';
-          return <section key={node.id} className={`canvas-zone zone-${color} ${selected.includes(node.id) ? 'selected' : ''} ${preview[node.id] ? 'is-dragging' : ''}`} aria-label={`Zona: ${node.title}`} style={{ left: g.x, top: g.y, width: g.width, height: g.height, '--map-label-scale': Math.min(3, Math.max(1, 1 / camera.zoom)) }} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); onMenu(node.id, e.clientX, e.clientY); }}>
+          return <section key={node.id} className={`canvas-zone zone-${color} ${selected.includes(node.id) ? 'selected' : ''} ${selected.length === 1 && selected[0] === node.id ? 'is-single' : ''} ${preview[node.id] ? 'is-dragging' : ''}`} aria-label={`Zona: ${node.title}`} style={{ left: g.x, top: g.y, width: g.width, height: g.height, '--map-label-scale': Math.min(3, Math.max(1, 1 / camera.zoom)) }} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); onMenu(node.id, e.clientX, e.clientY); }}>
             <header className="zone-label" onPointerDown={e => { if (!e.target.closest('button,input')) begin(e, 'move', node); }} onDoubleClick={e => { if (!e.target.closest('button,input')) frameNode(node.id); }}>
               <button className="zone-swatch" aria-label={`Color de la zona: ${color}. Cambiar`} title="Cambiar color" onClick={() => onChange(node.id, { data: { ...node.data, color: ZONE_COLORS[(ZONE_COLORS.indexOf(color) + 1) % ZONE_COLORS.length] } })} />
               {rename.editing?.id === node.id ? <input ref={rename.inputRef} className="inline-name-input" aria-label="Nombre de la zona" value={rename.editing.value} readOnly={rename.editing.saving} onChange={e => rename.change(e.target.value)} onPointerDown={e => e.stopPropagation()} onBlur={() => rename.commit(false)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); rename.commit(true); } if (e.key === 'Escape') { e.preventDefault(); rename.cancel(); } }} /> : <button ref={element => { if (element) titleButtons.current.set(node.id, element); else titleButtons.current.delete(node.id); }} className="zone-title" title="Renombrar zona" onClick={() => rename.start(node.id, node.title, () => titleButtons.current.get(node.id))}>{node.title}</button>}
               <span className="zone-count">{nodes.filter(n => n.id !== node.id && n.type !== 'zone' && inside(n, g)).length}</span>
             </header>
-            <button className="resize-handle zone-resize" aria-label="Cambiar tamaño de la zona" title="Arrastra para cambiar tamaño" onPointerDown={e => begin(e, 'resize', node)} />
+            {HANDLES.filter(handle => handle !== 'se').map(handle => <span key={handle} className="canvas-handle" data-handle={handle} aria-hidden="true" onPointerDown={e => begin(e, 'resize', node, handle)} />)}
+            <button className="resize-handle zone-resize" data-handle="se" aria-label="Cambiar tamaño de la zona" title="Arrastra para cambiar tamaño" onPointerDown={e => begin(e, 'resize', node, 'se')} />
           </section>;
         }
         const editing = rename.editing?.id === node.id ? rename.editing : null;
         const sharedWorkspace = node.type === 'terminal' || node.type === 'browser' || node.type === 'note' || node.type === 'reference' ? panelWorkspace : workspace;
-        return <CanvasNode key={node.id} node={node} preview={preview[node.id]} changesActive={currentChanges?.id === node.id} focusSize={isFocused ? size : null} anyFocused={!!focused} selected={selected.includes(node.id)} flash={flash?.id === node.id ? flash : null} onFlashEnd={setFlash} small={tier > 0} compact={tier > 1} magnified={tier < 0} missionTitle={node.groupId ? workspace.missions?.find(m => m.id === node.groupId)?.title : undefined} activity={node.type === 'terminal' ? terminalActivity[node.id] : undefined} chatPulse={chatPulses[node.id]} editing={editing} anyEditing={!!rename.editing} workspace={sharedWorkspace} handlers={handlers} api={api} refresh={refresh} flush={flush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onRelaunch={onRelaunch} connected={connected} active={!inputBlocked && (isFocused || (!focused && selected.length === 1 && selected[0] === node.id))} keyboardMode={keyboardMode} inputBlocked={inputBlocked} obscured={obscured} comments={node.type === 'reference' ? commentsByNode.get(node.id) || NO_COMMENTS : undefined} commenting={node.type === 'browser' && isFocused && (tool === 'comment' || draft?.nodeId === node.id || (!!openComment && commentsByNode.get(node.id)?.some(c => c.id === openComment)))} commentCount={node.type === 'browser' ? (commentsByNode.get(node.id) || NO_COMMENTS).filter(c => !c.resolved).length : undefined} />;
+        return <CanvasNode key={node.id} node={node} preview={preview[node.id]} changesActive={currentChanges?.id === node.id} focusSize={isFocused ? size : null} anyFocused={!!focused} selected={selected.includes(node.id)} single={selected.length === 1 && selected[0] === node.id} flash={flash?.id === node.id ? flash : null} onFlashEnd={setFlash} small={tier > 0} compact={tier > 1} magnified={tier < 0} missionTitle={node.groupId ? workspace.missions?.find(m => m.id === node.groupId)?.title : undefined} activity={node.type === 'terminal' ? terminalActivity[node.id] : undefined} chatPulse={chatPulses[node.id]} editing={editing} anyEditing={!!rename.editing} workspace={sharedWorkspace} handlers={handlers} api={api} refresh={refresh} flush={flush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onRelaunch={onRelaunch} connected={connected} active={!inputBlocked && (isFocused || (!focused && selected.length === 1 && selected[0] === node.id))} keyboardMode={keyboardMode} inputBlocked={inputBlocked} obscured={obscured} comments={node.type === 'reference' ? commentsByNode.get(node.id) || NO_COMMENTS : undefined} commenting={node.type === 'browser' && isFocused && (tool === 'comment' || draft?.nodeId === node.id || (!!openComment && commentsByNode.get(node.id)?.some(c => c.id === openComment)))} commentCount={node.type === 'browser' ? (commentsByNode.get(node.id) || NO_COMMENTS).filter(c => !c.resolved).length : undefined} />;
       })}</PresenceGroup></ReviewContext.Provider>
+      {snapView?.guides.map(guide => <span key={guide.axis} className="canvas-guide" data-axis={guide.axis} aria-hidden="true" style={guide.axis === 'x' ? { left: guide.at, top: guide.from, height: guide.to - guide.from } : { top: guide.at, left: guide.from, width: guide.to - guide.from }} />)}
+      {snapView && <span className="canvas-measure" aria-hidden="true" style={{ left: snapView.x, top: snapView.y }}>{snapView.text}</span>}
       <CommentLayer comments={comments} draft={draft} open={openComment} active={tool === 'comment'} geometryOf={geometryOf} nodeOf={id => nodes.find(n => n.id === id)} pathOf={node => node.data?.file && dataDir ? `${dataDir}/references/${workspace.id}/${node.data.file}` : null} api={api} workspaceId={workspace.id} notify={notify} onOpen={openThread} onDraft={writeDraft} seek={seek} />
     </div>
     <div ref={setExpandedHost} className="changes-canvas-expanded" hidden={!currentChanges?.expanded} style={{ left: safeArea().left + 12, right: safeArea().right + 12, top: safeArea().top, bottom: safeArea().bottom }} />
@@ -792,7 +838,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     </div>
     {navigationMenu && <div className="canvas-popover" id={navigationMenu === 'zoom' ? 'canvas-zoom-options' : 'canvas-gesture-help'} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setNavigationMenu(null); root.current.querySelector(`[aria-controls="${e.currentTarget.id}"]`)?.focus(); } }}>
       <div className="canvas-popover-heading"><strong>{navigationMenu === 'zoom' ? 'Vista del canvas' : 'Muévete por tu espacio'}</strong><button aria-label="Cerrar controles del canvas" onClick={() => setNavigationMenu(null)}><X size={14} /></button></div>
-      {navigationMenu === 'zoom' ? <><button onClick={() => { fit(); setNavigationMenu(null); }}>Ajustar todos los paneles<kbd>{formatBinding(bindings?.['fit-all'])}</kbd></button><button disabled={!selected.length} onClick={() => { fit(true); setNavigationMenu(null); }}>Acercar a la selección<kbd>2</kbd></button><div className="canvas-zoom-presets">{[.25, .5, 1, 1.5].map(zoom => <button key={zoom} onClick={() => { zoomAt(zoom); setNavigationMenu(null); }}>{zoom * 100}%</button>)}</div></> : <dl><div><dt>Mover mapa</dt><dd><kbd>Espacio</kbd> + arrastrar</dd></div><div><dt>Desplazar</dt><dd>Trackpad / rueda central</dd></div><div><dt>Zoom al cursor</dt><dd><kbd>{MOD}</kbd> + rueda / pellizco</dd></div><div><dt>Seleccionar varios</dt><dd>Arrastrar en el fondo</dd></div><div><dt>Sumar selección</dt><dd><kbd>Shift</kbd> + arrastrar</dd></div><div><dt>Zoom real / ajustar</dt><dd><kbd>1</kbd> / <kbd>{formatBinding(bindings?.['fit-all'])}</kbd></dd></div><div><dt>Pegar imagen, video o enlace</dt><dd><kbd>{MOD}</kbd> + <kbd>V</kbd> / soltar</dd></div><div><dt>Comentar</dt><dd><kbd>C</kbd> + clic</dd></div></dl>}
+      {navigationMenu === 'zoom' ? <><button onClick={() => { fit(); setNavigationMenu(null); }}>Ajustar todos los paneles<kbd>{formatBinding(bindings?.['fit-all'])}</kbd></button><button disabled={!selected.length} onClick={() => { fit(true); setNavigationMenu(null); }}>Acercar a la selección<kbd>2</kbd></button><button className="canvas-magnet" aria-pressed={magnet} title="Rejilla de 8 px y guías de alineación al mover o cambiar tamaño. Alt lo suelta mientras arrastras." onClick={toggleMagnet}>Imán<span className="canvas-popover-state" aria-hidden="true">{magnet ? '8 px' : 'Desactivado'}</span></button><div className="canvas-zoom-presets">{[.25, .5, 1, 1.5].map(zoom => <button key={zoom} onClick={() => { zoomAt(zoom); setNavigationMenu(null); }}>{zoom * 100}%</button>)}</div></> : <dl><div><dt>Mover mapa</dt><dd><kbd>Espacio</kbd> + arrastrar</dd></div><div><dt>Desplazar</dt><dd>Trackpad / rueda central</dd></div><div><dt>Zoom al cursor</dt><dd><kbd>{MOD}</kbd> + rueda / pellizco</dd></div><div><dt>Seleccionar varios</dt><dd>Arrastrar en el fondo</dd></div><div><dt>Sumar selección</dt><dd><kbd>Shift</kbd> + arrastrar</dd></div><div><dt>Cambiar tamaño</dt><dd>Arrastrar un borde o esquina</dd></div><div><dt>Mover sin imán</dt><dd><kbd>Alt</kbd> + arrastrar</dd></div><div><dt>Mover la selección</dt><dd><kbd>Alt</kbd> + flechas · <kbd>Shift</kbd> 24 px</dd></div><div><dt>Cancelar el gesto</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Zoom real / ajustar</dt><dd><kbd>1</kbd> / <kbd>{formatBinding(bindings?.['fit-all'])}</kbd></dd></div><div><dt>Pegar imagen, video o enlace</dt><dd><kbd>{MOD}</kbd> + <kbd>V</kbd> / soltar</dd></div><div><dt>Comentar</dt><dd><kbd>C</kbd> + clic</dd></div></dl>}
       {navigationMenu === 'help' && <>
         <div className="canvas-keyboard-help">
           <strong>Teclado</strong>

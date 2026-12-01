@@ -279,11 +279,13 @@ export function buildActivity({ workspace, sessions = [], tasks = [], git = null
 
   // «En curso»: who is working right now, once each and never someone who is
   // already waiting on you above.
+  // `step`: the step in progress the agent reported on its panel (node.data.agent.step).
   const busy = new Set(claimed), current = [];
+  const stepOf = id => text(nodes.find(n => n.id === id)?.data?.agent?.step);
   const add = row => { if (row.nodeId && busy.has(row.nodeId)) return; current.push(row); if (row.nodeId) busy.add(row.nodeId); };
-  for (const t of inProgress) add({ key: `task:${t.id}`, target: 'tasks', cardId: t.id, nodeId: t.sessions[0]?.nodeId || null, headline: t.title, state: t.label, context: t.sessions[0]?.title || 'Tarea', tone: t.tone, at: t.at });
-  for (const item of integrations.active.filter(item => item.status === 'merging' || item.status === 'working')) add({ key: `merge:${item.id || item.nodeId}`, target: 'integration', nodeId: item.nodeId || null, cardId: cardIdOf(item), headline: text(item.title) || 'Una rama', state: item.status === 'merging' ? 'Integrando' : 'Trabajando', context: text(item.step), tone: 'working', at: timeOf(item) });
-  for (const s of activeSessions) add({ key: `session:${s.id}`, target: 'terminal', nodeId: s.nodeId, cardId: s.cardId || '', headline: s.title, state: s.label, context: '', tone: 'working', at: 0 });
+  for (const t of inProgress) add({ key: `task:${t.id}`, target: 'tasks', cardId: t.id, nodeId: t.sessions[0]?.nodeId || null, headline: t.title, state: t.label, context: t.sessions[0]?.title || 'Tarea', step: stepOf(t.sessions[0]?.nodeId), tone: t.tone, at: t.at });
+  for (const item of integrations.active.filter(item => item.status === 'merging' || item.status === 'working')) add({ key: `merge:${item.id || item.nodeId}`, target: 'integration', nodeId: item.nodeId || null, cardId: cardIdOf(item), headline: text(item.title) || 'Una rama', state: item.status === 'merging' ? 'Integrando' : 'Trabajando', context: text(item.step), step: text(item.step), tone: 'working', at: timeOf(item) });
+  for (const s of activeSessions) add({ key: `session:${s.id}`, target: 'terminal', nodeId: s.nodeId, cardId: s.cardId || '', headline: s.title, state: s.label, context: '', step: stepOf(s.nodeId), tone: 'working', at: 0 });
   for (const item of integrations.ready) add({ key: `merge:${item.id || item.nodeId}`, target: 'integration', nodeId: item.nodeId || null, cardId: cardIdOf(item), headline: text(item.title) || 'Una rama', state: 'En cola', context: '', tone: 'waiting', at: timeOf(item) });
 
   // «Hoy»: what closed today and what was only worth telling you.
