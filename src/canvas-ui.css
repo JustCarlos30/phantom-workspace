@@ -196,6 +196,8 @@
   --ds-edge-hover: color-mix(in srgb, #fff 16%, transparent);
   --ds-edge-focus: color-mix(in srgb, var(--accent) 55%, transparent);
   --ds-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  /* Lienzo: tinta del aro de selección y del marco (dirección A, tokens.css). */
+  --focus-ink: color-mix(in srgb, #fff 60%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; }
@@ -379,15 +381,33 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 @property --grid-major { syntax: '<length>'; inherits: false; initial-value: 96px; }
 @property --grid-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --grid-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+/* Sistema v3 · lienzo: rejilla «escala». Un punto fino por paso y uno mayor
+   cada cuatro, que cae sobre un punto fino (por eso se desplaza paso y medio).
+   --grid-fade-* (0–1) la retiran al alejar; --grid-boost la sube un paso
+   mientras se mueve o redimensiona un panel. Todo sin heredar. */
+@property --grid-fade-minor { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --grid-fade-major { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --grid-boost { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --grid-dot { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --grid-dot-major { syntax: '<color>'; inherits: false; initial-value: transparent; }
 .canvas {
+  --grid-dot: color-mix(in srgb, var(--ink) calc((18% + 16% * var(--grid-boost)) * var(--grid-fade-minor)), transparent);
+  --grid-dot-major: color-mix(in srgb, var(--ink) calc((34% + 16% * var(--grid-boost)) * var(--grid-fade-major)), transparent);
+  z-index: 1;
   background-color: transparent;
-  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
-  background-size: var(--grid-size, 24px) var(--grid-size, 24px);
-  background-position: var(--grid-x, 0) var(--grid-y, 0);
+  background-image: radial-gradient(circle, var(--grid-dot-major) 1.25px, transparent 1.75px), radial-gradient(circle, var(--grid-dot) 1px, transparent 1.5px);
+  background-size: var(--grid-major, 96px) var(--grid-major, 96px), var(--grid-size, 24px) var(--grid-size, 24px);
+  background-position: calc(var(--grid-x, 0px) - var(--grid-size, 24px) * 1.5) calc(var(--grid-y, 0px) - var(--grid-size, 24px) * 1.5), var(--grid-x, 0) var(--grid-y, 0);
+  background-repeat: repeat;
+  transition: --grid-boost var(--ds-dur-2) var(--ds-ease);
 }
+.canvas:is([data-gesture="move"], [data-gesture="resize"]) { --grid-boost: 1; }
 .studio-no-grid .canvas, .canvas.focus-mode { background-image: none; }
+/* The ASCII appearance keeps its own single image (studio.css) over the whole canvas. */
+.app-shell.studio-ascii .canvas { background-size: 100% 100%; background-position: 0 0; background-repeat: no-repeat; }
 .canvas:focus-visible { outline: 0 !important; }
-.canvas-marquee { border-radius: var(--r-mark); border-width: 1.5px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* Marco de selección: relleno al 6 % y borde en la tinta de foco, sin sombra. */
+.canvas-marquee { border-radius: var(--r-mark); border-width: 1px; border-color: var(--focus-ink); background: color-mix(in srgb, var(--focus-ink) 6%, transparent); box-shadow: none; }
 
 /* ---------- Panels: soft, rounded, lift on drag ---------- */
 .canvas-node {
@@ -396,7 +416,12 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
   transition: box-shadow var(--dur) var(--ease-out), border-color var(--dur-fast) var(--ease-out), outline-color var(--dur-fast) var(--ease-out);
 }
 .canvas-node:hover:not(.focused) { border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
-.canvas-node.selected { --object-ring: linear-gradient(var(--selected-edge-top), var(--selected-edge-bottom)); }
+/* Sistema v3 · lienzo: un aro plano de 1 px en pantalla a cualquier zoom
+   (--overview-scale = 1 / zoom): 8 % en reposo, 16 % con el puntero y 1,5 px
+   en tinta de foco al seleccionar o arrastrar. «Te necesita» sigue tiñéndolo. */
+.canvas .canvas-node { --object-ring: linear-gradient(var(--hairline), var(--hairline)); --object-ring-width: calc(1px * var(--overview-scale, 1)); }
+.canvas .canvas-node:hover:not(.focused) { --object-ring: linear-gradient(var(--ds-edge-hover), var(--ds-edge-hover)); }
+.canvas .canvas-node:is(.selected, .is-dragging):not(.focused) { --object-ring: linear-gradient(var(--focus-ink), var(--focus-ink)); --object-ring-width: calc(1.5px * var(--overview-scale, 1)); }
 .canvas-node[data-panel-state="attention"]::before { background: var(--attention-ring); }
 .canvas-node::after {
   content: ""; position: absolute; inset: 0; z-index: 3;
@@ -561,30 +586,35 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
    vector strokes drawn in CSS pixels at the device pixel ratio. */
 .pixel-field { --attention: transparent; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-/* ---------- Zones: named areas on the canvas ---------- */
+/* ---------- Zones: named areas on the canvas ----------
+   Sistema v3 · lienzo: suelo con un tinte del 4 % (8 % al arrastrar), el mismo
+   aro que un panel (1 px al 8 %; seleccionada, 1,5 px en tinta de foco) y una
+   etiqueta de texto. El color de la zona vive solo en el punto. */
 .canvas-zone {
   --zone: var(--muted);
   position: absolute; pointer-events: none; border-radius: var(--r-obj);
-  background: color-mix(in srgb, var(--zone) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--zone) 26%, transparent);
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border: 1px solid transparent;
+  box-shadow: 0 0 0 calc(1px * var(--overview-scale, 1)) var(--hairline);
+  transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .zone-mint, .zone-amber, .zone-rose, .zone-slate { --zone: var(--muted); }
-.canvas-zone.selected { border-color: var(--zone); outline: 2px solid color-mix(in srgb, var(--zone) 60%, transparent); outline-offset: 3px; }
-.canvas-zone.is-dragging { background: color-mix(in srgb, var(--zone) 10%, transparent); }
+.canvas-zone.selected { box-shadow: 0 0 0 calc(1.5px * var(--overview-scale, 1)) var(--focus-ink); }
+.canvas-zone.is-dragging { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .zone-label {
-  position: absolute; left: 0; bottom: calc(100% + var(--s-2)); display: flex; align-items: center; gap: var(--s-2);
-  height: 28px; padding: 0 var(--s-2) 0 var(--s-2); border-radius: var(--r-ctl); pointer-events: auto; cursor: grab; white-space: nowrap; user-select: none;
-  background: color-mix(in srgb, var(--zone) 14%, var(--bg)); color: color-mix(in srgb, var(--zone) 70%, var(--ink));
-  font-size: 12px; font-weight: 600; letter-spacing: -.01em;
+  position: absolute; left: 0; bottom: 100%; display: flex; align-items: center; gap: var(--ds-space-2);
+  height: 28px; padding: 0 var(--ds-space-2); border-radius: var(--r-ctl); pointer-events: auto; cursor: grab; white-space: nowrap; user-select: none;
+  background: none; color: var(--muted); font: var(--t-control);
   transform: scale(var(--map-label-scale, 1)); transform-origin: bottom left;
 }
+.zone-label:hover, .canvas-zone.selected > .zone-label { color: var(--ink); }
 .zone-label:active { cursor: grabbing; }
-.zone-swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--zone); flex-shrink: 0; }
+.zone-swatch { position: relative; width: 6px; height: 6px; padding: 0; border-radius: var(--r-pill); background: var(--zone); flex-shrink: 0; }
+.zone-swatch::after { content: ""; position: absolute; inset: -7px; }
 .zone-swatch:hover { box-shadow: var(--shadow-rest); scale: 1.2; }
 .zone-title { color: inherit; font: inherit; padding: 0; }
 .zone-title:hover { color: var(--ink); }
-.zone-count { font-size: 11px; font-weight: 500; opacity: .7; font-variant-numeric: tabular-nums; }
+.zone-count { color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
 .zone-label .inline-name-input { height: 22px; width: 160px; font-size: 12px; }
 .canvas-zone .zone-resize { pointer-events: auto; opacity: 0; }
 .canvas-zone.selected .zone-resize { opacity: .85; }
@@ -662,7 +692,6 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .canvas-node { border-radius: var(--r-obj); border-color: var(--hairline); }
 .canvas-node:not(.focused):not(.is-dragging) { border-top-color: var(--hairline); box-shadow: var(--shadow-rest); }
 .canvas-node:hover:not(.focused):not(.selected) { border-color: color-mix(in srgb, #fff 22%, transparent); }
-.canvas-node.selected:not(.focused):not(.is-dragging) { box-shadow: var(--shadow-float); }
 .canvas-node.focused { border-color: var(--hairline); outline: 0; }
 .canvas-node > .node-header { height: 40px; min-height: 40px; padding: 0 8px 0 12px; gap: 8px; background: transparent; border-bottom-color: transparent; border-radius: calc(var(--r-obj) - 1px) calc(var(--r-obj) - 1px) 0 0; }
 .node-header .title-button { font-size: calc(13px * var(--map-label-scale, 1)); font-weight: 600; }
@@ -672,7 +701,6 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .note-editor { padding: 16px 18px; line-height: 1.65; }
 .inline-name-input, .node-title input, .project-name-editor .inline-name-input { border-radius: var(--r-ctl); background: var(--fill); border-color: var(--accent); }
 .canvas-zone { border-radius: var(--r-isle); }
-.zone-label { border-radius: var(--r-pill); padding: 0 12px 0 10px; }
 
 /* ---------- Minimap and selection actions ---------- */
 .canvas-minimap { border-radius: var(--r-obj); }
@@ -940,18 +968,7 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
    · Focus mode — the panel alone (unchanged: atmosphere at 12 %).
    ===================================================================== */
 
-/* Background: a vignette keeps the eye on the working area. It lives on the
-   canvas, above the atmosphere and the grid, so art and dots fade at the edges. */
-.canvas {
-  z-index: 1;
-  background-image:
-    radial-gradient(ellipse 72% 78% at 54% 46%, transparent 40%, #00000059 78%, #0000008c 100%),
-    radial-gradient(var(--dot) 1px, transparent 1.2px);
-  background-size: 100% 100%, var(--grid-size, 24px) var(--grid-size, 24px);
-  background-position: 0 0, var(--grid-x, 0) var(--grid-y, 0);
-  background-repeat: no-repeat, repeat;
-}
-.studio-no-grid .canvas { background-image: radial-gradient(ellipse 72% 78% at 54% 46%, transparent 40%, #00000059 78%, #0000008c 100%); }
+/* Background: flat, no vignette. The grid lives in «Canvas: world-space dot grid». */
 .app-shell.studio-concentration .canvas { background-image: none; }
 .canvas.focus-mode { background-image: none; }
 
@@ -970,8 +987,11 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 .canvas-node:not(.focused):not(.is-dragging):not(:is(.pulse-attention, .pulse-turn)) {
   box-shadow: var(--shadow-rest);
 }
-.canvas-node.selected:not(.focused):not(.is-dragging):not(:is(.pulse-attention, .pulse-turn)) {
-  box-shadow: var(--shadow-float);
+/* Seleccionado no flota: la única sombra del lienzo es la del panel que se arrastra.
+   El foco de teclado suma a la selección un halo suave de 4 px en pantalla. */
+.canvas[data-keyboard-mode]:focus-visible .canvas-node.selected:not(.focused):not(.is-dragging),
+.canvas .canvas-node.selected:not(.focused):not(.is-dragging):has(:focus-visible) {
+  box-shadow: 0 0 0 calc(4px * var(--overview-scale, 1)) color-mix(in srgb, var(--focus-ink) 24%, transparent);
 }
 
 /* Selection never changes the luminance or saturation of neighbouring text. */
@@ -980,10 +1000,10 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
   -webkit-backdrop-filter:none; backdrop-filter:none;
   box-shadow: var(--shadow-workplane-rest);
 }
-.canvas .canvas-node[data-type="terminal"]:is(.selected, .focused, .is-dragging) {
+.canvas .canvas-node[data-type="terminal"]:is(.focused, .is-dragging) {
   box-shadow: var(--shadow-workplane-lift);
 }
-.canvas-zone { transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), opacity var(--dur) var(--ease-out); }
+.canvas-zone { transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), opacity var(--dur) var(--ease-out); }
 .canvas:not(.focus-mode):has(.canvas-node.selected) .canvas-zone:not(.selected) { opacity: .7; }
 
 @media (prefers-reduced-motion: reduce) {

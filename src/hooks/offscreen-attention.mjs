@@ -13,8 +13,10 @@ export function panelState(node, activity, chatPulse) {
 
 export const isBlocking = (node, activity, chatPulse) => !!node && node.type !== 'zone' && attentionLevel(panelState(node, activity, chatPulse)) === LEVELS.BLOCKING;
 
-export function offscreenLabel(edge, count) {
-  const n = Math.max(1, Math.floor(Number(count) || 0));
+// With the nearest session's title: «Pagos te necesita a la izquierda», «Pagos y 2 más te necesitan arriba».
+export function offscreenLabel(edge, count, title) {
+  const n = Math.max(1, Math.floor(Number(count) || 0)), name = typeof title === 'string' ? title.trim() : '';
+  if (name) return `${name}${n > 1 ? ` y ${n - 1} más te necesitan` : ' te necesita'} ${WHERE[edge] || ''}`.trim();
   return `${n} ${n === 1 ? 'sesión te necesita' : 'sesiones te necesitan'} ${WHERE[edge] || ''}`.trim();
 }
 

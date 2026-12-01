@@ -136,7 +136,7 @@ function AgentMessage({ message, label, provider, model, onAnswer, onReply, api,
     {runIds.length > 0 && <div className="pc-phantom-final" role="group" aria-label="Estado actual en Phantom">{runIds.map(id => <PhantomRunCard key={id} id={id} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onTone={reportRun} integration={integration} />)}</div>}
     {streaming && !waiting && <p className="pc-working" role="status"><i className="pc-working-mark" aria-hidden="true" />{message.parts.length ? sessionState({ delegating: Boolean(delegated) && !busyTool, running: true }).label : 'Pensando'}<span className="pc-working-time pc-num">{formatElapsed(elapsed)}</span>{delegated && <span className="pc-working-agents"> · {delegated}</span>}</p>}
     {message.status === 'stopped' && <p className="pc-note"><Square size={14} aria-hidden="true" /><span><strong>Respuesta detenida</strong> Lo que llegó antes de detenerla se conserva.</span></p>}
-    {message.error && <p className="pc-note is-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span><strong>El turno falló</strong> {message.error}</span></p>}
+    {message.error && <div className="pc-tool is-error pc-turn-error" role="alert"><p className="pc-tool-row"><span className="pc-tool-mark" aria-hidden="true"><AlertCircle size={14} /></span><strong className="pc-tool-label">El turno falló</strong><span className="pc-turn-error-text">{message.error}</span></p></div>}
     {(stamp || text) && <footer className="pc-turn-foot">{!streaming && text && <CopyButton text={text} label="Copiar respuesta" />}<time className="pc-num" dateTime={message.createdAt}>{stamp}</time></footer>}
   </article>;
 }
@@ -520,7 +520,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     </div>}
     <div ref={thread} className="pc-thread" role="log" aria-label={`Conversación con ${label}`} aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
-        {!messages.length && connected && !chat && <p role="status">Cargando la conversación…</p>}
+        {!messages.length && connected && !chat && <><div className="pc-skeleton" aria-hidden="true"><i /><i /><i /></div><p className="pc-loading" role="status">Cargando la conversación…</p></>}
         {!messages.length && connected && chat && <div className="pc-session-new">
           <AgentChoices node={node} workspace={workspace} api={api} notify={notify} disabled={running} />
           {context}

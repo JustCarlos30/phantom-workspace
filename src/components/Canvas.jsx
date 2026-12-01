@@ -25,7 +25,7 @@ import TitiMascot from './GengarMascot.jsx';
 import { CommentLayer } from './References';
 import { INLINE_LIMIT, readTransfer, toBase64, visibleComments } from '../hooks/references.mjs';
 import { fitCapture } from '../hooks/pageCapture';
-import { gridStep } from '../hooks/canvasGrid.js';
+import { gridFade, gridStep } from '../hooks/canvasGrid.js';
 import '../references.css';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -61,8 +61,8 @@ const readMinimap = () => { try { return localStorage.getItem('phantom.minimap')
 const LABEL_SCALED = '.node-header, .zone-label';
 const OVERVIEW_SCALED = '.comment-anchor, .canvas-node.overview';
 function gridStyle(camera) {
-  const step = gridStep(GRID, camera.zoom);
-  return { '--grid-size': `${step}px`, '--grid-x': `${camera.x}px`, '--grid-y': `${camera.y}px`, '--grid-major': `${step * 4}px` };
+  const step = gridStep(GRID, camera.zoom), fade = gridFade(camera.zoom);
+  return { '--grid-size': `${step}px`, '--grid-x': `${camera.x}px`, '--grid-y': `${camera.y}px`, '--grid-major': `${step * 4}px`, '--grid-fade-minor': String(fade.minor), '--grid-fade-major': String(fade.major) };
 }
 const sameIds = (a, b) => a.length === b.length && a.every((id, index) => id === b[index]);
 // A reference hugs its media: header and caption around the picture's own ratio.
@@ -78,10 +78,11 @@ function returnFocus(saved, host, fallback) {
 const MID_LOD_ZOOM = .7;
 const EDGE_ARROWS = { top: ArrowUp, right: ArrowRight, bottom: ArrowDown, left: ArrowLeft };
 // Control-layer marks for blocking sessions outside the viewport, one per edge.
-function OffscreenMarks({ marks, onJump }) {
+// Arrow and the nearest session's title, truncated; «+N» for the rest on that edge.
+function OffscreenMarks({ marks, nodes, onJump }) {
   return marks.map(mark => {
-    const Arrow = EDGE_ARROWS[mark.edge], label = offscreenLabel(mark.edge, mark.count);
-    return <button key={mark.edge} type="button" className="canvas-offscreen-mark" data-edge={mark.edge} style={{ left: mark.x, top: mark.y }} aria-label={label} title={label} onClick={() => onJump(mark.nearestId)}><Arrow size={14} aria-hidden="true" /><span aria-hidden="true">{formatCount(mark.count)}</span></button>;
+    const Arrow = EDGE_ARROWS[mark.edge], title = nodes.find(n => n.id === mark.nearestId)?.title || '', label = offscreenLabel(mark.edge, mark.count, title);
+    return <button key={mark.edge} type="button" className="canvas-offscreen-mark" data-edge={mark.edge} style={{ left: mark.x, top: mark.y }} aria-label={label} title={label} onClick={() => onJump(mark.nearestId)}><Arrow size={16} aria-hidden="true" /><span className="offscreen-title" aria-hidden="true">{title || formatCount(mark.count)}</span>{title && mark.count > 1 && <span className="offscreen-more" aria-hidden="true">+{formatCount(mark.count - 1)}</span>}</button>;
   });
 }
 
@@ -735,7 +736,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     const key = JSON.stringify(next);
     if (key !== offscreenKey.current) { offscreenKey.current = key; setOffscreen(next); }
   });
-  return <ChangesCanvasContext.Provider value={changesContext}><section ref={root} tabIndex={0} data-keyboard-mode={keyboardMode} onFocusCapture={e => { if (e.target === root.current) onKeyboardMode?.('navigation'); else if (e.target.closest('.canvas-node') && editable(e.target)) onKeyboardMode?.('interaction', e.target.closest('.canvas-node').dataset.nodeId); }} className={`canvas ${focused ? 'focus-mode' : ''} ${panning ? 'is-panning' : ''} ${tool === 'hand' || spaceHeld ? 'hand-tool' : ''} ${tool === 'comment' ? 'comment-tool' : ''}`} aria-label="Lienzo espacial del proyecto" onPointerMove={e => { pointer.current = { x: e.clientX, y: e.clientY }; move(e); }} onDragOver={e => { if (droppable(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={drop} onMouseDown={blockMiddle} onMouseUp={blockMiddle} onAuxClick={blockMiddle} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onPointerDownCapture={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; if (tool === 'comment' && e.button === 0 && !inputBlocked && !e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor,.node-header,.zone-label,.browser-toolbar')) { placeComment(e); return; } if (!e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor') && (e.button === 1 || tool === 'hand' || space.current)) begin(e, 'pan'); }} onPointerDown={e => { if (e.target === e.currentTarget || e.target.closest('.canvas-world') === e.target || (e.target.closest('.canvas-empty') && !e.target.closest('button'))) begin(e, 'select'); }} onContextMenu={e => { if (!e.target.closest('.canvas-node,.changes-canvas-world,.changes-canvas-expanded')) { e.preventDefault(); onMenu(null, e.clientX, e.clientY); } }}>
+  return <ChangesCanvasContext.Provider value={changesContext}><section ref={root} tabIndex={0} data-keyboard-mode={keyboardMode} data-gesture={Object.keys(preview).length ? gesture.current?.kind : undefined} onFocusCapture={e => { if (e.target === root.current) onKeyboardMode?.('navigation'); else if (e.target.closest('.canvas-node') && editable(e.target)) onKeyboardMode?.('interaction', e.target.closest('.canvas-node').dataset.nodeId); }} className={`canvas ${focused ? 'focus-mode' : ''} ${panning ? 'is-panning' : ''} ${tool === 'hand' || spaceHeld ? 'hand-tool' : ''} ${tool === 'comment' ? 'comment-tool' : ''}`} aria-label="Lienzo espacial del proyecto" onPointerMove={e => { pointer.current = { x: e.clientX, y: e.clientY }; move(e); }} onDragOver={e => { if (droppable(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }} onDrop={drop} onMouseDown={blockMiddle} onMouseUp={blockMiddle} onAuxClick={blockMiddle} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onPointerDownCapture={e => { if (e.target.closest('.changes-canvas-world,.changes-canvas-expanded')) return; if (tool === 'comment' && e.button === 0 && !inputBlocked && !e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor,.node-header,.zone-label,.browser-toolbar')) { placeComment(e); return; } if (!e.target.closest('.canvas-navigation,.canvas-popover,.focus-return,.canvas-minimap,.canvas-offscreen-mark,.comment-anchor') && (e.button === 1 || tool === 'hand' || space.current)) begin(e, 'pan'); }} onPointerDown={e => { if (e.target === e.currentTarget || e.target.closest('.canvas-world') === e.target || (e.target.closest('.canvas-empty') && !e.target.closest('button'))) begin(e, 'select'); }} onContextMenu={e => { if (!e.target.closest('.canvas-node,.changes-canvas-world,.changes-canvas-expanded')) { e.preventDefault(); onMenu(null, e.clientX, e.clientY); } }}>
     {nodes.filter(node => node.type === 'terminal' && node.data?.chat?.provider && node.data?.watchAlerts && connected).map(node => <ChatAlertWatcher key={`${node.id}:${node.data.chat.provider}`} node={node} workspaceId={workspace.id} api={api} connected={connected} notify={notify} />)}
     <Presence>{focusedNode && <div className="focus-return"><button onClick={() => onFocus(null)}><ArrowLeft size={14} /> Volver al mapa</button><span>{focusedNode.title}</span><kbd>{formatBinding(bindings?.['leave-panel'])}</kbd></div>}</Presence>
     <div ref={stage} className="canvas-stage" onPointerDown={e => { if (e.target === e.currentTarget && tool === 'select' && !space.current && e.button === 0) begin(e, 'select'); }} onFocusCapture={e => {
@@ -773,7 +774,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     {importing > 0 && <div className="reference-importing" role="status"><LoaderCircle size={14} className="spinning" />Añadiendo {importing === 1 ? 'referencia' : `${importing} referencias`}…</div>}
     {tool === 'comment' && <div className="comment-hint" role="status"><MessageCircle size={14} />Haz clic donde quieras comentar<kbd>Esc</kbd></div>}
     {marquee && <div className="canvas-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />}
-    {!focused && <OffscreenMarks marks={offscreen} onJump={frameNode} />}
+    {!focused && <OffscreenMarks marks={offscreen} nodes={nodes} onJump={frameNode} />}
     </div>
     <div className="canvas-view-controls">
     {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} attention={blockingIds} onUpdate={next => { stopInertia(); updateCamera(next); }} />}

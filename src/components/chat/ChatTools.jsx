@@ -29,7 +29,7 @@ export const ToolRow = React.memo(function ToolRow({ part }) {
   const slash = typeof objectText === 'string' && (kind === 'read' || kind === 'edit') ? objectText.lastIndexOf('/') : -1;
   const path = slash > 0 ? [objectText.slice(0, slash + 1), objectText.slice(slash + 1)] : null;
   const summary = <>
-    <span className="pc-tool-mark" aria-hidden="true">{phantom ? <PhantomGlyph size={16} /> : <Icon size={16} />}</span>
+    <span className="pc-tool-mark" aria-hidden="true">{phantom ? <PhantomGlyph size={14} /> : <Icon size={14} />}</span>
     <span className="pc-tool-label" title={part.name}>{phantom ? PHANTOM_CALL_LABEL[call] : stepVerb(kind, part.status)}</span>
     {!phantom && kind === 'other' && <span className="pc-tool-name">{part.name}</span>}
     {objectText && <span className={`pc-tool-detail${codeDetail || phantom ? ' is-code' : ''}`} title={objectText}>{path ? <><span className="pc-path-dir">{path[0]}</span><span className="pc-path-base">{path[1]}</span></> : objectText}</span>}
@@ -45,7 +45,7 @@ export const ToolRow = React.memo(function ToolRow({ part }) {
   </div></details></li>;
 });
 
-// A nested step (inside a sub-agent or an assignment): the same row, 28 px, hanging from the parent's guide.
+// A nested step (inside a sub-agent or an assignment): the same 24 px row, hanging 22 px from the parent's guide.
 function NestedStep({ icon: Icon, verb, name, detail, status, ...rest }) {
   return <li className={`pc-tool is-${status}`} {...rest}><div className="pc-tool-row is-nested">
     <span className="pc-tool-mark" aria-hidden="true"><Icon size={14} /></span>
@@ -180,7 +180,7 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, inte
     : view.tone === 'error' || (state.blocker && state.blocker.cause !== 'other' && !state.question) ? 'error'
     : view.tone === 'attention' || state.blocker ? 'pending' : 'done';
   const parts = view.tone === 'done' && !state.blocker ? closure({ execution: true, acceptance: true, integration: integration?.status || 'not_recorded' }) : null;
-  return <><Delegate view={view} glyph={<PhantomGlyph size={16} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open} rowStatus={rowStatus}
+  return <><Delegate view={view} glyph={<PhantomGlyph size={14} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open} rowStatus={rowStatus}
     meta={checked && <span className={`pc-phantom-summary pc-num${verified ? ' is-verified' : ''}`}>{checked}</span>}
     onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}
     sections={sections}
@@ -189,10 +189,10 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, inte
       state.blocker && <button key="resolve" type="button" className="pc-phantom-open" onClick={() => open_({ resolve: true })}>Resolver bloqueo</button>,
       <button key="open" type="button" className="pc-phantom-open" onClick={() => open_({})}>{view.tone === 'done' ? 'Ver resultado' : 'Abrir en Phantom'}</button>,
     ] : []} />
-    {parts && <div className="pc-note pc-closure" role="group" aria-label="Cierre del encargo">{parts.map(part => {
+    {parts && <div className="pc-tool is-done pc-closure" role="group" aria-label="Cierre del encargo"><div className="pc-tool-row is-nested">{parts.map(part => {
       const Icon = CLOSURE_ICONS[part.tone];
       return <span key={part.key} className={`pc-closure-part is-${part.tone}`}><Icon size={14} aria-hidden="true" />{part.label}</span>;
-    })}</div>}
+    })}</div></div>}
   </>;
 }
 const CLOSURE_ICONS = { success: Check, idle: Clock, error: X };
@@ -222,7 +222,7 @@ export const ToolGroup = React.memo(function ToolGroup({ items }) {
   const objects = [...new Set(items.map(part => { const text = typeof part.detail === 'string' ? part.detail.trim() : ''; return ['read', 'edit'].includes(toolKind(part.name)[2]) ? text.split('/').at(-1) : text; }).filter(Boolean))].slice(0, 3);
   return <details className={`pc-steps${live ? ' is-live' : ''}${failed ? ' is-error' : ''}`} open={open} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}>
     <summary className="pc-tool-row">
-      <span className="pc-tool-mark" aria-hidden="true"><ListChecks size={16} /></span>
+      <span className="pc-tool-mark" aria-hidden="true"><FileText size={14} /></span>
       <span className="pc-steps-text">{segments.map(([n, noun], i) => <React.Fragment key={i}>{i > 0 && <span className="pc-steps-sep" aria-hidden="true"> · </span>}{n !== null && <b>{n}</b>}{n !== null && ' '}{noun}</React.Fragment>)}{objects.length > 0 && <span className="pc-steps-objects"><span className="pc-steps-sep" aria-hidden="true"> · </span>{objects.join(', ')}</span>}</span>
       {failed && <span className="pc-tool-state is-error">con fallos</span>}
       <Caret />
@@ -256,7 +256,7 @@ export const SubagentCard = React.memo(function SubagentCard({ part, onOpenAgent
     has('output') && ['Resultado', <div className="pc-subagent-output">{open && <ToolOutput part={part} kind="agent" />}</div>],
     ['Detalle técnico', <Facts rows={[['ID', part.id == null ? 'No disponible' : <code>{String(part.id).slice(0, 13)}</code>, part.id == null ? undefined : String(part.id)], ['Modelo', model || 'No disponible']]} />],
   ].filter(Boolean);
-  return <Delegate view={view} glyph={<Cpu size={16} />} verb={stepVerb('agent', part.status)}
+  return <Delegate view={view} glyph={<Cpu size={14} />} verb={stepVerb('agent', part.status)}
     object={agent.type ? <span className="pc-tool-detail is-code pc-delegate-type">{agent.type}</span> : null}
     meta={view.tone === 'attention' ? <span className="pc-tool-state is-pending">{view.stateLabel}</span> : <StepWord status={part.status} />}
     ariaLabel={`Subagente${agent.type ? ` ${agent.type}` : ''}: ${part.detail || part.name}`}
@@ -282,7 +282,7 @@ export function QuestionCard({ part, onReply, counter }) {
   };
   const send = event => { event.preventDefault(); if (complete && !busy) submit(Object.fromEntries(part.questions.map((q, i) => [q.question, value(i)]))); };
   if (!pending) return <div className={`pc-tool is-done pc-question is-${part.status}`}><div className="pc-tool-row pc-question-record">
-    <span className="pc-tool-mark" aria-hidden="true"><MessageCircleQuestion size={16} /></span>
+    <span className="pc-tool-mark" aria-hidden="true"><MessageCircleQuestion size={14} /></span>
     <span className="pc-tool-label">Preguntó</span>
     {part.status === 'answered'
       ? part.questions.map(q => <p key={q.question}><span>{q.header || q.question}</span><strong>{part.answers?.[q.question]}</strong></p>)

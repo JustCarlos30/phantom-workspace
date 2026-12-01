@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, ChevronRight, Cpu, Hourglass, WifiOff } from 'lucide-react';
 import '../terminal-journey.css';
 
@@ -44,21 +44,38 @@ export function SessionBand({ tone = 'info', lead, text, label, children }) {
   </div>;
 }
 
-// Delegaciones de la terminal para el pie: una línea resumen que se despliega en la lista.
+// Preparación de dependencias en una banda: avance o fallo, su salida desplegable y «Reintentar» sin abrir la terminal.
+export function SetupBand({ setup, running, onRetry }) {
+  const [log, setLog] = useState(false);
+  const active = !!setup && ['queued', 'checking', 'installing'].includes(setup.status);
+  const failed = !!setup && ['failed', 'cancelled'].includes(setup.status);
+  if (!active && !failed) return null;
+  const output = setup.error || setup.output || '';
+  return <>
+    <SessionBand tone={failed ? 'error' : 'info'} label="Preparación de dependencias"
+      lead={active ? (setup.status === 'installing' ? 'Instalando dependencias…' : 'Preparando dependencias…') : setup.status === 'cancelled' ? 'Preparación cancelada.' : 'No se pudieron instalar las dependencias.'}
+      text="La terminal y el agente ya están disponibles. Los comandos del proyecto pueden requerir que termine la instalación.">
+      {active && <progress aria-label="Instalación en curso" />}
+      {output && <button type="button" className="tj-band-action" aria-expanded={log} onClick={() => setLog(value => !value)}>{failed ? 'Ver error y salida' : 'Ver avance'}</button>}
+      {failed && running && <button type="button" className="tj-band-action" aria-label="Reintentar instalación" onClick={onRetry}>Reintentar</button>}
+    </SessionBand>
+    {log && output && <pre className="tj-band-log">{output}</pre>}
+  </>;
+}
+
+// Delegaciones: la fila de paso del hilo (icono, verbo, objeto, dato); lo que hace ahora cuelga anidado de su fila.
+const STEP_OF = { working: 'running', error: 'failed', attention: 'blocked' };
 export function TerminalDelegates({ view }) {
   const delegates = view?.delegates;
   if (!delegates || !delegates.total) return null;
-  const { total, running, items } = delegates;
-  const summary = `${total === 1 ? '1 delegación' : `${total} delegaciones`}${running ? ` · ${running} en curso` : ''}`;
-  return <details className="tj-delegates" data-running={running > 0 ? 'true' : undefined}>
-    <summary><Cpu size={14} strokeWidth={1.75} aria-hidden="true" /><span className="tj-delegates-summary">{summary}</span><ChevronRight className="tj-caret" size={14} aria-hidden="true" /></summary>
-    <ul className="tj-delegate-list" aria-label="Delegaciones">
-      {items.map(item => <li key={item.key} className="tj-delegate" data-status={item.status} data-tone={item.tone}>
-        <i className="tj-delegate-dot" aria-hidden="true" />
-        <span className="tj-delegate-main"><strong title={item.label}>{item.label}</strong><em>{item.type || SOURCE_LABEL[item.source]}</em></span>
-        <span className="tj-delegate-state">{item.statusLabel}</span>
-        {item.activity && <small className="tj-delegate-activity" title={item.activity}>{item.activity}</small>}
-      </li>)}
-    </ul>
-  </details>;
+  return <div className="tj-steps" role="list" aria-label="Delegaciones">
+    {delegates.items.map(item => { const s = STEP_OF[item.tone] || 'done'; return <React.Fragment key={item.key}>
+      <div className="tj-step" role="listitem" data-s={s} data-status={item.status}>
+        <Cpu size={14} strokeWidth={1.75} aria-hidden="true" /><b>{s === 'running' ? 'Delegando a' : 'Delegó a'}</b>
+        <code>{item.type || SOURCE_LABEL[item.source]}</code><span title={item.label}>{item.label}</span>
+        <small>{item.statusLabel}</small>
+      </div>
+      {item.activity && <div className="tj-step is-child" role="listitem" data-s={s}><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /><span title={item.activity}>{item.activity}</span></div>}
+    </React.Fragment>; })}
+  </div>;
 }

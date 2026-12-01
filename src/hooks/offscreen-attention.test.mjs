@@ -85,6 +85,10 @@ test('labels name the count and the direction; the badge caps at 99+', () => {
   assert.equal(offscreenLabel('top', 3), '3 sesiones te necesitan arriba');
   assert.equal(offscreenLabel('right', 2), '2 sesiones te necesitan a la derecha');
   assert.equal(offscreenLabel('bottom', 5), '5 sesiones te necesitan abajo');
+  // With the nearest session's title, as the mark shows it.
+  assert.equal(offscreenLabel('left', 1, 'Pagos'), 'Pagos te necesita a la izquierda');
+  assert.equal(offscreenLabel('top', 3, 'Pagos'), 'Pagos y 2 más te necesitan arriba');
+  assert.equal(offscreenLabel('right', 2, '  '), '2 sesiones te necesitan a la derecha');
   const many = Array.from({ length: 120 }, (_, i) => node(`n${i}`, -400 - i * 10, 300));
   const [mark] = offscreenTargets(many, view, still);
   assert.equal(mark.count, 120);

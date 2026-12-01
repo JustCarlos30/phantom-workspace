@@ -155,8 +155,13 @@ const materials = async () => {
     const objectMaterial = el => {
       const s = getComputedStyle(el), ring = getComputedStyle(el, '::before');
       const probe = document.createElement('div'); el.append(probe);
+      // Sistema v3 · lienzo: no shadow at rest or selected; only the dragged (or focused) panel floats,
+      // and keyboard focus adds a soft halo ring to the selection.
+      const raised = el.matches('.selected, .is-dragging') && !el.matches('.focused');
+      const scale = Number(s.getPropertyValue(el.matches('.overview') ? '--ov' : '--overview-scale')) || 1;
+      const halo = el.matches('.selected:not(.focused):not(.is-dragging)') && (el.matches(':has(:focus-visible)') || !!el.closest('.canvas[data-keyboard-mode]:focus-visible'));
       probe.style.backgroundImage = 'var(--object-fill)';
-      probe.style.boxShadow = 'var(--shadow-chrome)';
+      probe.style.boxShadow = el.matches('.focused, .is-dragging') ? 'var(--shadow-chrome)' : halo ? `0 0 0 calc(4px * ${scale}) color-mix(in srgb, var(--focus-ink) 24%, transparent)` : 'none';
       const expected = getComputedStyle(probe);
       if (alpha(s.backgroundColor) !== 255) bad.push(`translucent object ${el.className}`);
       if (!s.backgroundImage.startsWith('linear-gradient(') || s.backgroundImage !== expected.backgroundImage) bad.push(`incorrect vertical material ${el.className}`);
@@ -164,9 +169,9 @@ const materials = async () => {
       if (s.backdropFilter !== 'none') bad.push(`blurred object ${el.className}`);
       if (['Top', 'Right', 'Bottom', 'Left'].some(side => s[`border${side}Width`] !== '0px')) bad.push(`second object edge ${el.className}`);
       if (el.matches('.canvas-node') && s.outlineWidth !== '0px') bad.push('selection has a second contour');
-      probe.style.backgroundImage = el.matches('.canvas-node.selected')
-        ? 'linear-gradient(var(--selected-edge-top), var(--selected-edge-bottom))'
-        : 'linear-gradient(var(--object-edge-top), var(--object-edge-bottom))';
+      probe.style.backgroundImage = raised
+        ? 'linear-gradient(var(--focus-ink), var(--focus-ink))'
+        : el.matches(':hover') ? 'linear-gradient(var(--ds-edge-hover), var(--ds-edge-hover))' : 'linear-gradient(var(--hairline), var(--hairline))';
       probe.style.mask = 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)';
       probe.style.maskComposite = 'exclude';
       if (ring.backgroundImage !== getComputedStyle(probe).backgroundImage) bad.push(`incorrect ring gradient ${el.className}`);
@@ -177,7 +182,7 @@ const materials = async () => {
         || maskProperties.some(property => ring[property] !== expected[property])
         || ring.borderRadius !== s.borderRadius
         || ['top', 'right', 'bottom', 'left'].some(side => ring[side] !== '0px')
-        || ['Top', 'Right', 'Bottom', 'Left'].some(side => !(Math.abs(parseFloat(ring[`padding${side}`]) - (el.matches('.overview') ? Number(s.getPropertyValue('--ov')) : 1)) <= .01))) bad.push(`invalid masked ring ${el.className} ${JSON.stringify(mask)}`);
+        || ['Top', 'Right', 'Bottom', 'Left'].some(side => !(Math.abs(parseFloat(ring[`padding${side}`]) - (raised ? 1.5 : 1) * scale) <= .01))) bad.push(`invalid masked ring ${el.className} ${JSON.stringify(mask)}`);
       probe.remove();
     };
     for (const panel of document.querySelectorAll('.canvas-node[data-type="terminal"]')) {

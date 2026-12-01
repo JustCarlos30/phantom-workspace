@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, GitBranch, Folder, RotateCcw } from 'lucide-react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, GitBranch, Folder, Mic, RotateCcw } from 'lucide-react';
 import { ProviderTile, providerKey } from './Glyphs';
 import { AGENT_LABELS } from './AgentIdentity';
 import { useTerminalTail } from '../hooks/useTerminalTail';
@@ -7,13 +7,17 @@ import { useSessionSignals } from '../hooks/useSessionSignals';
 import { useNow } from '../hooks/terminalPulse.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
+import { subscribeSession } from '../hooks/useWorkspace';
 import { CopyButton } from './CopyButton';
 import EmptyState from './EmptyState.jsx';
 import PlanPhases from './PlanPhases';
-import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
+import TerminalJourney, { SessionBand, SetupBand, TerminalDelegates } from './TerminalJourney.jsx';
 import TouchedFiles from './TouchedFiles.jsx';
+import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
+import { useVoiceWorkspace } from './VoiceProvider';
 
 const LINE_HEIGHT = 22;
+const DONE = ['done', 'completed', 'finished'];
 
 // Who drives this terminal, and how we know: a live foreground process the
 // host recognised wins over a declared OpenCode link; otherwise it is a shell.
@@ -46,7 +50,7 @@ export function effectiveStatus(agent, screenState) {
 }
 
 export function AgentState({ agent, status = agent?.status || 'idle', reason = null }) {
-  if (['done', 'completed', 'finished'].includes(status) || (agent?.run?.phase === 'completed' && !['approval', 'turn', 'working', 'blocked', 'failed', 'error'].includes(status))) {
+  if (DONE.includes(status) || (agent?.run?.phase === 'completed' && !['approval', 'turn', 'working', 'blocked', 'failed', 'error'].includes(status))) {
     return <span className="pt-state is-done"><i aria-hidden="true" />Terminó</span>;
   }
   const label = status === 'approval' && reason === 'trust' ? 'Pide confiar en la carpeta' : SCREEN_LABELS[status] || AGENT_LABELS[status] || AGENT_LABELS.idle;
@@ -86,8 +90,24 @@ export function useJourneySummary(journey, onSummary) {
 // La franja de plan solo aparece con fases (plan del nodo o encargo); la actividad sube a la cabecera.
 export const journeyVisible = view => !!view && view.phases.length > 0;
 
-// El detalle del bloqueo (con sus acciones) y el registro viven aquí; la fase y el avance los dice la franja (TerminalJourney).
-export function RunProgress({ run, workspaceId, api, notify }) {
+// Preparación de dependencias de la sesión: la última que anuncia el host (evento terminal.setup) o la que lista al montar.
+function useSessionSetup({ sessionId, workspaceId, api, enabled }) {
+  const [setup, setSetup] = useState(null);
+  useEffect(() => {
+    setSetup(null);
+    if (!sessionId || !enabled) return;
+    let live = true;
+    const accept = incoming => { if (live && incoming) setSetup(previous => !previous || incoming.updatedAt >= previous.updatedAt ? incoming : previous); };
+    const off = subscribeSession(sessionId, event => { if (event.type === 'terminal.setup' && event.sessionId === sessionId) accept(event.setup); });
+    Promise.resolve().then(() => api('terminal.list', { workspaceId })).then(list => accept(Array.isArray(list) ? list.find(session => session.id === sessionId)?.setup : null)).catch(() => {});
+    return () => { live = false; off(); };
+  }, [sessionId, workspaceId, api, enabled]);
+  return [setup, setSetup];
+}
+
+// Bloqueo de Phantom (título, resumen, remedio, comandos y su acción) y el registro desplegable: bloque de lo que la sesión te pide.
+// La fase y el avance los dice la franja (TerminalJourney).
+export function RunProgress({ run, workspaceId, api, notify, onOpen }) {
   const view = runProgressView(run, Date.now());
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -121,9 +141,12 @@ export function RunProgress({ run, workspaceId, api, notify }) {
       {blocker.remedy && <p className="pt-run-remedy">{blocker.remedy}</p>}
       {blocker.retryAt && <p className="pt-run-remedy">Reintento: {blocker.retryAt}</p>}
       {blocker.commands.map(command => <div key={command} className="pt-run-command"><code>{command}</code><CopyButton value={command} label="Copiar comando" /></div>)}
-      {blocker.action && (confirming
+      {blocker.action && confirming
         ? <div className="pt-run-confirm"><span>¿Ampliar el presupuesto ×1,5?</span><button type="button" className="pt-card-action is-primary" disabled={busy} onClick={amend}>{busy ? 'Ampliando…' : 'Confirmar'}</button><button type="button" className="pt-card-action" disabled={busy} onClick={() => { setConfirming(false); setError(''); }}>Cancelar</button></div>
-        : <button type="button" className="pt-card-action" onClick={() => setConfirming(true)}>{blocker.action.label}</button>)}
+        : (blocker.action || onOpen) && <div className="pt-need-actions">
+          {blocker.action && <button type="button" className="pt-card-action is-primary" onClick={() => setConfirming(true)}>{blocker.action.label}</button>}
+          {onOpen && <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>}
+        </div>}
       {error && <p className="pt-run-error" role="alert">{error}</p>}
     </div>}
     {view.lines.length > 0 && <>
@@ -132,6 +155,18 @@ export function RunProgress({ run, workspaceId, api, notify }) {
     </>}
   </section>;
 }
+
+// Lo que la sesión te pide, contestado desde la tarjeta: título, la línea que lo prueba, detalle y sus acciones.
+function Need({ title, line, detail, children }) {
+  return <section className="pt-need" role="group" aria-label={title}>
+    <strong>{title}</strong>
+    {line && <code className="pt-need-line" title={line}>{line}</code>}
+    {detail && <p>{detail}</p>}
+    <div className="pt-need-actions">{children}</div>
+  </section>;
+}
+
+const lastLine = (lines, test) => [...(lines || [])].reverse().find(line => line.trim() && test(line))?.trim() || '';
 
 export default function TerminalCard({ node, workspace, api, notify, overview = false, connected = true, enabled = true, reviewOnly = false, onOpen, onRelaunch, onSummary }) {
   const card = useRef(null);
@@ -159,25 +194,46 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   const alternate = tail?.screen === 'alternate';
   const currentLine = tail?.lines?.findLastIndex(line => line.trim()) ?? -1;
   const ended = !preparing && (status === 'lost' || status === 'exited');
-  const emptyText = preparing ? 'Preparando una copia del proyecto para esta sesión…'
-    : !sessionId ? node.data?.launchError || 'Sin sesión activa. Inicia una nueva para continuar.'
-    : error ? `No se pudo leer la salida: ${error}`
-    : !tail ? 'Leyendo la salida…' : 'Sin salida todavía.';
+  const working = state === 'working' && status === 'running';
+  const emptyText = error ? `No se pudo leer la salida: ${error}` : !tail ? 'Leyendo la salida…' : 'Sin salida todavía.';
   const trustAsked = state === 'approval' && tail?.screenReason === 'trust' && status === 'running';
+  // Lo que la pantalla pregunta (permiso o tu turno) se contesta abriendo; terminó pide revisar.
+  const asked = !trustAsked && status === 'running' && ['awaiting_approval', 'awaiting_input'].includes(tail?.screenState);
+  const done = !trustAsked && !asked && !['approval', 'turn', 'working', 'blocked', 'failed', 'error'].includes(state) && (DONE.includes(agent.status) || agent.run?.phase === 'completed');
   const [trusting, setTrusting] = useState(false);
   const project = workspace?.name || 'este proyecto';
+  const [setup, setSetup] = useSessionSetup({ sessionId, workspaceId: workspace?.id, api, enabled: !overview && enabled });
+  const changes = useContext(ChangesCanvasContext);
+  const voice = useVoiceWorkspace();
+  const live = useRef({}); live.current = { connected, status };
+  // Dictar desde la tarjeta escribe en la misma sesión que la terminal abierta.
+  const destination = useMemo(() => sessionId ? { kind: 'terminal', label: `${node.title || 'Terminal'} · ${sessionId}`, sessionId,
+    valid: () => !!card.current?.isConnected && !card.current.closest('[inert]') && live.current.connected && live.current.status === 'running',
+    insert: async text => {
+      if (!(live.current.connected && live.current.status === 'running')) throw new Error('La sesión de destino no admite escritura. Reconecta esa terminal y vuelve a dictar.');
+      await api('terminal.write', { sessionId, data: text });
+    } } : null, [sessionId, node.title, api]);
+  const registerTerminal = voice?.registerTerminal;
+  useEffect(() => { if (registerTerminal && destination && !overview) return registerTerminal(card.current, destination); }, [registerTerminal, destination, overview]);
   async function trust() {
     setTrusting(true);
     try { await api('terminal.trust', { sessionId }); notify?.('Proyecto confiado'); }
     catch (err) { notify?.(err?.message || String(err)); }
     finally { setTrusting(false); }
   }
+  // «Revisar cambios» abre el panel de TouchedFiles: por el lienzo si existe; si no, con su propio botón del pie.
+  const review = () => changes ? changes.open(node.id) : card.current?.querySelector('.pt-card-footer .tf-badge')?.click();
+  const retrySetup = () => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session?.setup || null)).catch(err => notify?.(err?.message || String(err), 'error'));
   const glimpse = overview ? (tail?.lines || []).filter(line => line.trim()).slice(-3).join('\n') : null;
+  // El estado vive en la cabecera; solo lo que no es obvio (sin conexión, sin sesión) baja a una banda.
+  const band = overview || preparing ? null
+    : status === 'disconnected' ? { lead: 'Sin conexión con el host.', text: 'Lo visible se conserva hasta recuperar la conexión.' }
+    : status === 'lost' ? { lead: 'Sin sesión activa.', text: node.data?.launchError || (tail?.lines?.length ? 'Se conserva la última captura.' : 'Inicia una nueva para continuar.') }
+    : null;
   return <div ref={card} className={`pt-card ${overview ? 'is-overview' : ''}`} style={reviewOnly ? { display: 'none' } : undefined} data-agent={state || 'idle'} data-session={status} onDoubleClick={e => { if (!e.target.closest('button')) onOpen(); }}>
-    {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
-      {showJourney && <TerminalJourney view={journey} hideStatus />}
-      {showRun && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
-    </div>}
+    {!overview && <SetupBand setup={setup} running={status === 'running'} onRetry={retrySetup} />}
+    {band && <SessionBand tone="offline" lead={band.lead} text={band.text} label="Estado de la sesión" />}
+    {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={journey} hideStatus /></div>}
     <div className="pt-card-identity">
       {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
       {overview && <span className="pt-card-session"><i className={`status-dot ${status}`} aria-hidden="true" />{sessionLabel(status, preparing)}</span>}
@@ -186,16 +242,30 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
     </div>
     {overview && !agent.step && <p className="pt-card-glimpse" aria-hidden="true">{glimpse || (ended || preparing ? '' : '…')}</p>}
     {!overview && <div className={`pt-card-screen ${alternate ? 'is-alternate' : ''}`} role="log" aria-label={`Últimas líneas de ${node.title}`} aria-live="off" style={alternate ? { '--rows': tail.lines.length || 1, '--cols': tail.cols || 80 } : undefined}>
-      {tail?.lines?.length ? <pre>{alternate ? tail.lines.join('\n') : tail.lines.map((line, index) => <React.Fragment key={index}><span className={`pt-card-line${index === currentLine ? ' is-current' : ''}`}>{line}</span>{index < tail.lines.length - 1 ? '\n' : null}</React.Fragment>)}</pre> : preparing || !sessionId || error || !tail ? <p className="pt-card-status" role="status">{emptyText}</p> : <EmptyState className="pt-card-empty" description={emptyText} />}
+      {preparing ? <><div className="pt-card-skel" aria-hidden="true"><i style={{ width: '46%' }} /><i style={{ width: '72%' }} /><i style={{ width: '31%' }} /></div><p className="pt-card-status" role="status">Preparando una copia del proyecto para esta sesión…</p></>
+        : tail?.lines?.length ? <pre>{alternate ? tail.lines.join('\n') : tail.lines.map((line, index) => <React.Fragment key={index}><span className={`pt-card-line${index === currentLine ? ' is-current' : ''}`}>{line}{index === currentLine && working && <i className="pt-card-caret" aria-hidden="true" />}</span>{index < tail.lines.length - 1 ? '\n' : null}</React.Fragment>)}</pre>
+        : !sessionId ? null
+        : error || !tail ? <p className="pt-card-status" role="status">{emptyText}</p> : <EmptyState className="pt-card-empty" description={emptyText} />}
     </div>}
     {!overview && journey.delegates.total > 0 && <div className="pt-delegates"><TerminalDelegates view={journey} /></div>}
+    {!overview && trustAsked && <Need title={`Claude Code pide confiar en ${project}`} line={lastLine(tail?.lines, line => /trust/i.test(line))} detail="Se marca el proyecto como confiable en la configuración de Claude.">
+      <button type="button" className="pt-card-action is-primary" disabled={trusting} onClick={trust} title={`Confiar en ${project} para Claude Code`} aria-label={`Confiar en el proyecto ${project}`}>Confiar en este proyecto</button>
+      <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>
+    </Need>}
+    {!overview && asked && <Need title={tail.screenState === 'awaiting_approval' ? 'Pide permiso en la terminal' : 'Espera tu respuesta en la terminal'} line={lastLine(tail.lines, line => /\?\s*$/.test(line))}>
+      <button type="button" className="pt-card-action is-primary" onClick={onOpen}>Abrir para responder</button>
+    </Need>}
+    {!overview && done && <Need title="Terminó" detail={agent.step && agent.step !== 'Terminó' ? `${agent.step} · Falta tu revisión.` : 'Falta tu revisión.'}>
+      <button type="button" className="pt-card-action is-primary" onClick={review}>Revisar cambios</button>
+      <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>
+    </Need>}
+    {showRun && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} onOpen={trustAsked || asked || done ? null : onOpen} />}
     {!overview && <footer className="pt-card-footer">
       <span className="pt-card-location" title={cwd}>{branch ? <GitBranch size={14} aria-hidden="true" /> : <Folder size={14} aria-hidden="true" />}<span>{where}</span></span>
-      <span className="pt-card-session" title={sessionLabel(status, preparing)}><i className={`status-dot ${status}`} aria-hidden="true" /><span className="pt-card-session-label">{sessionLabel(status, preparing)}</span></span>
       <TouchedFiles node={node} workspace={workspace} api={api} enabled={connected && enabled && visible} />
-      {trustAsked && <button type="button" className="pt-card-action" disabled={trusting} onClick={trust} title={`Confiar en ${project} para Claude Code`} aria-label={`Confiar en el proyecto ${project}`}>Confiar en este proyecto</button>}
-      {ended && <button type="button" className="pt-card-action" onClick={() => onRelaunch(node)}><RotateCcw size={14} aria-hidden="true" />Nueva sesión</button>}
-      <button type="button" className="pt-card-action is-primary" onClick={onOpen} title="Abrir terminal · doble clic"><span className="pt-card-open-label">Abrir</span><ArrowUpRight size={14} aria-hidden="true" /></button>
+      {voice && !ended && !preparing && <button type="button" className="pt-card-icon" aria-label="Dictar en esta sesión" title="Dictar en esta sesión" disabled={!connected || status !== 'running'} onClick={() => voice.openDictation(destination)}><Mic size={16} aria-hidden="true" /></button>}
+      {ended ? <button type="button" className="pt-card-action" onClick={() => onRelaunch(node)}><RotateCcw size={14} aria-hidden="true" />Nueva sesión</button>
+        : !preparing && <><kbd className="pt-card-kbd" title="Intro abre la terminal seleccionada">Intro</kbd><button type="button" className="pt-card-action" onClick={onOpen} title="Abrir terminal · doble clic"><span className="pt-card-open-label">Abrir</span><ArrowUpRight size={14} aria-hidden="true" /></button></>}
     </footer>}
   </div>;
 }

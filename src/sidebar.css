@@ -62,8 +62,9 @@
    text never leaves the square. */
 .project-initials {
   display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; overflow: hidden; border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--project-accent, var(--surface-3)) 22%, var(--surface-3)); color: var(--ink); font: 600 10px/1 var(--sans); letter-spacing: .02em; white-space: nowrap;
+  background: var(--project-accent, var(--surface-3)); color: #0a0a0a; font: 600 10px/1 var(--sans); letter-spacing: .02em; white-space: nowrap;
 }
+.project-initials:not([style]) { color: var(--ink); }
 .project-initials[data-size="sm"] { width: 20px; height: 20px; margin-inline: 2px; border-radius: calc(var(--r-ctl) - 1px); font: 600 11px/1 var(--sans); letter-spacing: 0; }
 .project-switcher-label { min-width: 0; flex: 1 1 auto; }
 .space-switcher-trigger .project-switcher-label { flex: 0 1 auto; }

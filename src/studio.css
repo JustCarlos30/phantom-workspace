@@ -40,10 +40,10 @@
   --warning-soft: var(--fill-2);
   --rail: var(--surface);
   --terminal-ink: #ededed;
-  --primary-ink: #141414;
+  --primary-ink: #0a0a0a; /* Señal: tinta oscura sobre el acento sólido */
   --error-bg: color-mix(in srgb, var(--danger) 15%, var(--surface));
 }
-::selection { background: var(--accent-soft); color: var(--ink); }
+::selection { background: var(--accent); color: var(--primary-ink); }
 ::placeholder { color: var(--muted); }
 * { scrollbar-color: #62615e transparent; }
 ::-webkit-scrollbar-thumb { background-color: #62615e; }

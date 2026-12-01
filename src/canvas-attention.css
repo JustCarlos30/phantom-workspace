@@ -1,19 +1,24 @@
 /* Fase 5 · Lienzo a escala. Solo tokens; sin bordes ni colores literales. */
 
-/* Marca fuera de pantalla: capa de control opaca; el ámbar solo tiñe flecha y contador. */
-.canvas-offscreen-mark {
+/* Marca fuera de pantalla (Sistema v3 · lienzo): flecha ámbar y el título de la
+   sesión, que trunca; con varias hacia el mismo borde, el de la más cercana y «+N». */
+.canvas .canvas-offscreen-mark {
   position: absolute; z-index: 11; translate: -50% -50%;
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-width: 28px; height: 28px; padding: 0 8px;
-  border: 0; border-radius: var(--r-pill);
-  background: var(--object-fill) var(--surface); box-shadow: var(--shadow-chrome);
-  color: var(--attention); font: var(--t-micro); font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; gap: 8px; max-width: 220px;
+  height: 28px; padding: 0 10px 0 8px;
+  border: 0; border-radius: var(--r-ctl);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--ink); font: var(--t-micro); font-variant-numeric: tabular-nums; white-space: nowrap;
   cursor: pointer; pointer-events: auto;
 }
-.canvas-offscreen-mark[data-edge="right"] { flex-direction: row-reverse; }
-.canvas-offscreen-mark > svg { flex-shrink: 0; }
-.canvas-offscreen-mark:hover { background: var(--surface-2); }
-.canvas-offscreen-mark:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+/* El punto calculado es el centro de una marca de 28 px: en los lados la marca crece hacia dentro. */
+.canvas .canvas-offscreen-mark[data-edge="left"] { translate: -14px -50%; }
+.canvas .canvas-offscreen-mark[data-edge="right"] { flex-direction: row-reverse; padding: 0 8px 0 10px; translate: calc(14px - 100%) -50%; }
+.canvas-offscreen-mark > svg { flex: none; color: var(--attention); }
+.canvas-offscreen-mark > .offscreen-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.canvas-offscreen-mark > .offscreen-more { flex: none; color: var(--muted); }
+.canvas .canvas-offscreen-mark:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--ds-edge-hover); }
+.canvas .canvas-offscreen-mark:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 
 /* Minimapa: lo bloqueante se dibuja en ámbar como marca compacta. */
 .canvas .canvas-minimap .minimap-node.is-attention { color: var(--attention); fill: currentColor; stroke: none; }

@@ -150,19 +150,19 @@
 .rp-ln:nth-child(2) { left: 46px; border-right: 1px solid var(--hairline); }
 .rp-mark { text-align: center; user-select: none; color: var(--muted); }
 .rp-code { white-space: pre; padding-right: 24px; tab-size: 4; }
-.rp-diff-row.is-add { background: color-mix(in srgb, var(--rp-add) 11%, transparent); }
-.rp-diff-row.is-add .rp-ln { background: color-mix(in srgb, var(--rp-add) 11%, var(--surface)); }
+.rp-diff-row.is-add { background: color-mix(in srgb, var(--rp-add) 9%, var(--well)); }
+.rp-diff-row.is-add .rp-ln { background: color-mix(in srgb, var(--rp-add) 9%, var(--well)); }
 .rp-diff-row.is-add .rp-mark { color: var(--rp-add); }
-.rp-diff-row.is-del { background: color-mix(in srgb, var(--rp-del) 11%, transparent); }
-.rp-diff-row.is-del .rp-ln { background: color-mix(in srgb, var(--rp-del) 11%, var(--surface)); }
+.rp-diff-row.is-del { background: color-mix(in srgb, var(--rp-del) 9%, var(--well)); }
+.rp-diff-row.is-del .rp-ln { background: color-mix(in srgb, var(--rp-del) 9%, var(--well)); }
 .rp-diff-row.is-del .rp-mark { color: var(--rp-del); }
-.rp-diff-row.is-hunk { margin-top: 6px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--muted); }
+.rp-diff-row.is-hunk { margin-top: 6px; background: var(--surface-2); color: var(--muted); }
 .rp-diff-row.is-hunk:first-child { margin-top: 0; }
 .rp-diff-row.is-note { color: var(--muted); font-style: italic; }
 
-.rp-preview { --code-bg: #1e1e1e; --code-fg: #d4d4d4; --code-muted: #a0a0a0; --code-border: #454545; --code-keyword: #c586c0; --code-string: #ce9178; --code-comment: #8cb878; --code-number: #b5cea8; --code-tag: #81baff; --code-selection: #264f78; }
-.rp-preview[data-theme="light"] { --code-bg: #fff; --code-fg: #202020; --code-muted: #595959; --code-border: #c7c7c7; --code-keyword: #793380; --code-string: #a31515; --code-comment: #326b28; --code-number: #275f27; --code-tag: #004f9e; --code-selection: #add6ff; }
-.rp-preview[data-theme="contrast"] { --code-bg: #000; --code-fg: #fff; --code-muted: #ddd; --code-border: #fff; --code-keyword: #ff9dff; --code-string: #ffbd91; --code-comment: #9fe59f; --code-number: #b5f6b5; --code-tag: #80d4ff; --code-selection: #174d82; }
+.rp-preview { --code-bg: #1e1e1e; --code-fg: #d4d4d4; --code-muted: #a0a0a0; --code-border: #454545; --code-keyword: #5b9cff; --code-string: #65ba83; --code-comment: #909090; --code-number: #f3a45b; --code-tag: #d4d4d4; --code-selection: #264f78; }
+.rp-preview[data-theme="light"] { --code-bg: #fff; --code-fg: #202020; --code-muted: #595959; --code-border: #c7c7c7; --code-keyword: #0b57c4; --code-string: #1b6e3f; --code-comment: #595959; --code-number: #9a4f00; --code-tag: #202020; --code-selection: #add6ff; }
+.rp-preview[data-theme="contrast"] { --code-bg: #000; --code-fg: #fff; --code-muted: #ddd; --code-border: #fff; --code-keyword: #80b4ff; --code-string: #8fdcab; --code-comment: #bdbdbd; --code-number: #ffc78f; --code-tag: #fff; --code-selection: #174d82; }
 .rp-theme-label { display: flex; align-items: center; gap: 4px; flex: none; font-size: 11px; }
 .rp-theme-label select { max-width: 110px; color: var(--code-fg); background: color-mix(in srgb, var(--code-fg) 10%, var(--code-bg)); border: 0; border-radius: var(--r-ctl); font: inherit; padding: 3px 6px; }
 .rp-preview .rp-file-bar { height: auto; min-height: 36px; flex-wrap: wrap; padding: 4px 8px; gap: 4px; }
@@ -201,9 +201,9 @@
 .rp-filerow:hover { background: var(--row-hover); }
 .rp-filerow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rp-status { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: var(--r-mark); font: 700 10px var(--rp-mono); flex: none; }
-.rp-status.is-modified { color: var(--c-sky, #7cc4ff); background: color-mix(in srgb, var(--c-sky, #7cc4ff) 15%, transparent); }
-.rp-status.is-added { color: var(--rp-add); background: color-mix(in srgb, var(--rp-add) 15%, transparent); }
-.rp-status.is-removed { color: var(--rp-del); background: color-mix(in srgb, var(--rp-del) 15%, transparent); }
+.rp-status.is-modified { color: var(--muted); }
+.rp-status.is-added { color: var(--rp-add); }
+.rp-status.is-removed { color: var(--rp-del); }
 .rp-status.is-conflict { color: var(--bg); background: var(--rp-del); }
 .rp-filename { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-filedir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-size: 11px; color: var(--muted); }

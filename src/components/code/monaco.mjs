@@ -30,9 +30,9 @@ if (!monaco.languages.getLanguages().some(language => language.id === 'json')) {
 
 // Mismos colores que declara .rp-preview en src/repository.css (--code-*).
 const PALETTES = {
-  dark: { base: 'vs-dark', bg: '#1e1e1e', fg: '#d4d4d4', muted: '#a0a0a0', border: '#454545', keyword: '#c586c0', string: '#ce9178', comment: '#8cb878', number: '#b5cea8', tag: '#81baff', selection: '#264f78' },
-  light: { base: 'vs', bg: '#ffffff', fg: '#202020', muted: '#595959', border: '#c7c7c7', keyword: '#793380', string: '#a31515', comment: '#326b28', number: '#275f27', tag: '#004f9e', selection: '#add6ff' },
-  contrast: { base: 'hc-black', bg: '#000000', fg: '#ffffff', muted: '#dddddd', border: '#ffffff', keyword: '#ff9dff', string: '#ffbd91', comment: '#9fe59f', number: '#b5f6b5', tag: '#80d4ff', selection: '#174d82' },
+  dark: { base: 'vs-dark', bg: '#1e1e1e', fg: '#d4d4d4', muted: '#a0a0a0', border: '#454545', keyword: '#5b9cff', string: '#65ba83', comment: '#909090', number: '#f3a45b', tag: '#d4d4d4', selection: '#264f78' },
+  light: { base: 'vs', bg: '#ffffff', fg: '#202020', muted: '#595959', border: '#c7c7c7', keyword: '#0b57c4', string: '#1b6e3f', comment: '#595959', number: '#9a4f00', tag: '#202020', selection: '#add6ff' },
+  contrast: { base: 'hc-black', bg: '#000000', fg: '#ffffff', muted: '#dddddd', border: '#ffffff', keyword: '#80b4ff', string: '#8fdcab', comment: '#bdbdbd', number: '#ffc78f', tag: '#ffffff', selection: '#174d82' },
 };
 const themeName = theme => `phantom-${PALETTES[theme] ? theme : 'dark'}`;
 for (const [name, p] of Object.entries(PALETTES)) {
@@ -50,7 +50,7 @@ for (const [name, p] of Object.entries(PALETTES)) {
       { token: 'tag', foreground: hex(p.tag) },
       { token: 'metatag', foreground: hex(p.tag) },
       { token: 'type', foreground: hex(p.tag) },
-      { token: 'attribute.name', foreground: hex(p.number) },
+      { token: 'attribute.name', foreground: hex(p.fg) },
       { token: 'attribute.value', foreground: hex(p.string) },
       { token: 'delimiter', foreground: hex(p.fg) },
     ],

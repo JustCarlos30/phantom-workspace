@@ -59,13 +59,22 @@
 
 /* ---------- Thread ---------- */
 .pc-thread { flex: 1; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; user-select: text; cursor: auto; background: var(--terminal-bg); font: var(--t-body); }
+/* What does not fit fades out at the top instead of being cut. */
+.pc-thread { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--ds-space-4)); mask-image: linear-gradient(to bottom, transparent, #000 var(--ds-space-4)); }
+/* Loading the conversation: a skeleton in the shape of the thread, three 8 px bars. */
+.pc-skeleton { display: grid; gap: var(--ds-space-2); }
+.pc-skeleton > i { height: 8px; border-radius: var(--r-mark); background: var(--surface-2); }
+.pc-skeleton > i:nth-child(1) { width: 38%; margin-left: auto; }
+.pc-skeleton > i:nth-child(2) { width: 82%; }
+.pc-skeleton > i:nth-child(3) { width: 64%; }
+.pc-loading { margin: 0; color: var(--muted); font: var(--t-support); text-align: center; }
 .pc, .pc-thread, .pc-composer { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .pc-thread ::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); color: var(--ink); }
 .pc-column { display: flex; flex-direction: column; gap: var(--group-gap); min-height: 100%; max-width: var(--composer-max); margin: 0 auto; padding: 16px 12px 20px; }
 .pc-thread .pc-message { flex: none; min-width: 0; color: var(--ink); overflow-wrap: anywhere; transition: opacity var(--dur-enter) var(--ease-settle), transform var(--dur-enter) var(--ease-settle); }
 @starting-style { .pc-thread .pc-message { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .pc-thread .pc-message { transition: none; } }
-.pc-message.is-user { align-self: stretch; max-width: none; margin: 0 16px var(--quote-gap); padding-left: var(--quote-inset); border-left: var(--quote-width) solid var(--on); border-radius: 0; background: none; font: var(--t-control); }
+.pc-message.is-user { align-self: flex-end; max-width: 80%; margin: 0 0 var(--quote-gap); padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--r-group); background: var(--surface-2); color: var(--muted); font: var(--t-body); }
 .pc-message.is-user .md { gap: 6px; }
 .pc-message.is-user .md p { max-width: none; font: inherit; }
 .pc-message.is-user .md-table { background: color-mix(in srgb, var(--ink) 3%, var(--terminal-bg)); }
@@ -79,15 +88,14 @@
 .pc-turn-foot time { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pc-message:hover .md-copy, .md-copy:focus-visible, .md-copy.is-copied { opacity: 1; }
 
-/* Actions: every tool call of a turn is one quiet sentence (dot, verb, target). Tool activity stays on the conversation plane; only results need a surface. */
+/* Actions: every tool call of a turn is one quiet sentence (icon, verb, object). Tool activity stays on the conversation plane; only results need a surface. */
 .pc-tools { position: relative; margin: 0; padding: 0; list-style: none; }
-.pc-tools::before { content: ''; position: absolute; left: 32px; top: 10px; bottom: 18px; width: var(--divider-width); background: var(--divider); }
-/* One row for every step of the thread (tool, sub-agent, Phantom assignment, nested step): 32 px (28 nested),
-   a 20 px mark, the verb, the object, meta on the right and a caret that is always visible on what opens. */
+/* One row for every step of the thread (tool, sub-agent, Phantom assignment, nested step, closure, turn error): 24 px,
+   a 14 px icon, the verb, the object, meta on the right and a caret that is always visible on what opens. */
 .pc-tool { position: relative; border-radius: var(--r-ctl); transition: opacity var(--dur-enter) var(--ease-settle), transform var(--dur-enter) var(--ease-settle); }
 @starting-style { .pc-tool { opacity: 0; transform: translateY(4px); } }
-.pc-tool-row { display: flex; align-items: center; gap: var(--row-gap); min-height: 32px; min-width: 0; padding: var(--s-1) var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); list-style: none; }
-.pc-tool-row.is-nested { min-height: 28px; padding-block: var(--s-1); }
+.pc-tool-row { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 24px; min-width: 0; margin: 0; padding: 2px var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); list-style: none; }
+.pc-tool-row.is-nested { min-height: 24px; padding-inline: var(--ds-space-2); }
 .pc-tool-row::-webkit-details-marker { display: none; }
 summary.pc-tool-row { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 summary.pc-tool-row:hover { background: var(--row-hover); }
@@ -96,15 +104,14 @@ summary.pc-tool-row:focus-visible { outline: 2px solid var(--accent); outline-of
 .pc-tool-caret { width: 14px; height: 14px; flex-shrink: 0; margin-left: auto; opacity: .7; transition: transform var(--dur-fast) var(--ease-out); }
 .pc-tool-row > :is(.pc-tool-diff, .pc-tool-state, .pc-delegate-time, .pc-phantom-summary) ~ .pc-tool-caret { margin-left: 0; }
 details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
-/* The mark is the state: ink when done, lime while it runs, amber while it
-   waits on you, red when it failed. One column of glyphs down the whole turn. */
-.pc-tool-mark { position: relative; display: grid; place-items: center; width: 20px; height: 20px; margin-inline: 6px; flex-shrink: 0; background: var(--well); color: var(--ink-3); }
-.pc-tool.is-running .pc-tool-mark { color: var(--working); }
+/* The icon is the state: ink-3 when done, ink and beating while it runs, amber while it
+   waits on you, red when it failed. The sentence never changes colour. */
+.pc-tool-mark { position: relative; display: grid; place-items: center; width: 14px; height: 14px; flex-shrink: 0; color: var(--ink-3); }
+.pc-tool-mark > svg { width: 14px; height: 14px; }
+.pc-tool.is-running .pc-tool-mark { color: var(--ink); }
 .pc-tool:is(.is-pending, .is-waiting) .pc-tool-mark { color: var(--attention); }
 .pc-tool.is-error .pc-tool-mark { color: var(--danger); }
-.pc-tool.is-done .pc-tool-mark { color: var(--muted); }
-.pc-tool-label { flex-shrink: 0; color: color-mix(in srgb, var(--ink) 78%, var(--muted)); font: 500 13px/20px var(--sans); white-space: nowrap; }
-.pc-tool.is-pending > .pc-tool-row > .pc-tool-label { color: var(--attention); }
+.pc-tool-label { flex-shrink: 0; color: var(--ink); font: var(--t-support); font-weight: 500; white-space: nowrap; }
 /* Only two loops: the live mark and the shine of the verb in progress. */
 .pc-tool.is-running > .pc-tool-row > .pc-tool-mark, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-mark, .pc-working-mark { animation: pc-live 1.6s ease-in-out infinite; }
 .pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pc-shine 2.4s linear infinite; }
@@ -116,11 +123,10 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
   .pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { animation: none; background: none; color: var(--ink); }
 }
 /* The object of a step is a quiet code chip; a path keeps its folder muted and its file name in ink. */
-.pc-tool-row > .pc-tool-detail { flex: 0 1 auto; padding: 2px 6px; border-radius: var(--r-mark); background: var(--fill); color: var(--ink); }
+.pc-tool-row > .pc-tool-detail { flex: 0 1 auto; padding: 0 6px; border-radius: var(--r-mark); background: var(--surface-2); color: var(--ink); }
 .pc-tool-row > .pc-tool-detail.is-code { font: var(--t-code); }
 .pc-path-dir { color: var(--muted); }
 .pc-path-base { color: var(--ink); }
-.pc-tool:is(.is-done, .is-completed, .is-stopped) .pc-tool-label { color: var(--muted); }
 .pc-tool-row > .pc-tool-name { flex-shrink: 1; min-width: 0; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--mono); font-weight: 400; }
 /* Only writes (edit, write, patch) lift their target to full ink: they are the steps that change the tree. */
 .pc-tool-row > .pc-tool-diff, .pc-tool-row > .pc-tool-state { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -130,19 +136,18 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-tool-detail.is-code, .pc-tool-context .is-code { font-family: var(--mono); font-weight: 400; }
 .pc-tool-name { flex-shrink: 0; color: var(--muted); font-weight: 500; }
 .pc-tool-detail { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
-.pc-tool-diff { display: inline-flex; gap: var(--s-2); flex-shrink: 0; font: var(--t-code); font-variant-numeric: tabular-nums; }
+.pc-tool-diff { display: inline-flex; gap: var(--s-2); flex-shrink: 0; font: var(--t-micro); font-variant-numeric: tabular-nums; }
 .pc-tool-diff b { color: var(--pc-add); font-weight: 500; }
 .pc-tool-diff i { color: var(--danger); font-style: normal; }
 .pc-tool-state { display: inline-flex; align-items: center; gap: var(--s-1); flex-shrink: 0; color: var(--ink-3); }
 
 .pc-tool-state.is-error { color: var(--danger); }
-.pc-tool-state.is-running { color: var(--working); }
+.pc-tool-state.is-running { color: var(--ink); }
 .pc-tool-state:is(.is-pending, .is-waiting) { color: var(--attention); }
-.pc-tool.is-error .pc-tool-name { color: var(--danger); }
-/* Output hangs from the row's text column (row inset + glyph column + gap), not from loose offsets. */
-.pc-tool-output { min-width: 0; margin: 0 var(--row-px) var(--s-3) var(--divider-inset); }
-/* A long run of actions folds into one sentence of what was done. */
-.pc-steps.is-live > summary > .pc-tool-mark { color: var(--working); }
+/* Output hangs from the row's text column (row inset + 14 px icon + 8 px gap), not from loose offsets. */
+.pc-tool-output { min-width: 0; margin: 0 var(--row-px) var(--s-3) calc(var(--row-px) + 22px); }
+/* Four or more steps in a row fold into one line per kind; it opens as before. */
+.pc-steps.is-live > summary > .pc-tool-mark { color: var(--ink); }
 .pc-steps.is-error > summary > .pc-tool-mark { color: var(--danger); }
 .pc-steps-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pc-steps-text b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -219,9 +224,10 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
    step, a real blocker and its actions hang below from a 1 px guide. Tone is the mark and the verb, never a surface. */
 .pc-subagent { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 0; padding: 0; background: none; font: var(--t-support); overflow: hidden; }
 .pc-subagent > * { min-width: 0; }
-.pc-subagent > :not(.pc-subagent-more) { margin: 0 var(--row-px) var(--s-1) var(--divider-inset); }
-.pc-subagent > :is(.pc-delegate-now, .pc-delegate-attention, .pc-delegate-actions), .pc-delegate-body { padding-left: var(--s-3); background: linear-gradient(var(--divider), var(--divider)) left / var(--divider-width) 100% no-repeat; }
-.pc-subagent > .pc-delegate-now { margin-bottom: 0; padding-left: 0; list-style: none; }
+/* What is nested hangs 22 px from its row's icon, along one hairline guide. */
+.pc-subagent > :not(.pc-subagent-more) { margin: 0 var(--row-px) var(--s-1) calc(var(--row-px) + 22px); }
+.pc-subagent > :is(.pc-delegate-attention, .pc-delegate-actions), .pc-delegate-body { padding-left: var(--s-3); background: linear-gradient(var(--divider), var(--divider)) left / var(--divider-width) 100% no-repeat; }
+.pc-subagent > .pc-delegate-now { margin-bottom: 0; padding-left: 0; border-left: var(--divider-width) solid var(--divider); list-style: none; }
 .pc-subagent .pc-delegate-type { flex: 0 1 auto; }
 .pc-delegate-title { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
 .pc-delegate-state { flex-shrink: 0; font: var(--t-micro); white-space: nowrap; }
@@ -230,7 +236,7 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-delegate-attention > strong { color: var(--attention); font-weight: 600; }
 .pc-subagent.is-error .pc-delegate-attention > strong { color: var(--danger); }
 .pc-delegate-actions { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); }
-.pc-delegate-body { display: grid; gap: var(--s-3); min-width: 0; margin: 0 var(--row-px) var(--s-2) var(--divider-inset); padding-top: var(--s-2); }
+.pc-delegate-body { display: grid; gap: var(--s-3); min-width: 0; margin: 0 var(--row-px) var(--s-2) calc(var(--row-px) + 22px); padding-top: var(--s-2); }
 .pc-delegate-meta { margin: 0; color: var(--ink-3); }
 .pc-delegate-section { display: grid; gap: var(--s-1); min-width: 0; }
 .pc-delegate-heading { margin: 0; color: var(--ink-3); font: var(--t-micro); }
@@ -247,9 +253,8 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
 .pc-phantom-attempts .pc-subagent-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pc-phantom-attempts .pc-subagent-more > summary > svg { transition: transform var(--dur-fast) var(--ease-out); }
 .pc-phantom-attempts .pc-subagent-more[open] > summary > svg { transform: rotate(90deg); }
-/* Nested steps: the same row at 28 px, hanging from a 1 px guide. */
+/* Nested steps: the same 24 px row, hanging from a 1 px guide. */
 .pc-subagent-steps { display: grid; gap: 0; max-height: 220px; margin: 0; padding: 0; border-left: var(--divider-width) solid var(--divider); overflow-y: auto; list-style: none; }
-.pc-subagent-steps .pc-tool-row, .pc-delegate-now .pc-tool-row { padding-inline: var(--s-1); }
 .pc-subagent-hidden { padding-left: var(--s-3); color: var(--muted); font-style: italic; }
 .pc-subagent-prompt { margin: 0; padding: 0; background: none; color: var(--ink); font: var(--t-code); white-space: pre-wrap; word-break: break-word; }
 .pc-subagent-output { min-width: 0; }
@@ -278,10 +283,10 @@ pre.pc-phantom-reason { font: var(--t-code); }
 /* Checks are said as text in the row's meta; green only when every check passed (verified success). */
 .pc-phantom-run .pc-phantom-summary { flex-shrink: 0; color: var(--ink-3); font: var(--t-micro); white-space: nowrap; }
 .pc-phantom-run .pc-phantom-summary.is-verified { color: var(--success); }
-/* The assignment row's mark and verb take the state's tone; completed stays in ink. */
-.pc-phantom-run.is-error > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--danger); }
-.pc-phantom-run.is-pending > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--attention); }
-.pc-phantom-run.is-done > details > .pc-tool-row > :is(.pc-tool-mark, .pc-tool-label) { color: var(--ink); }
+/* The assignment row's icon takes the state's tone; the verb stays in ink; completed stays in ink. */
+.pc-phantom-run.is-error > details > .pc-tool-row > .pc-tool-mark { color: var(--danger); }
+.pc-phantom-run.is-pending > details > .pc-tool-row > .pc-tool-mark { color: var(--attention); }
+.pc-phantom-run.is-done > details > .pc-tool-row > .pc-tool-mark { color: var(--ink); }
 .pc-phantom-run .pc-phantom-open:focus-visible, .pc-subagent .pc-phantom-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pc-working-agents { color: var(--ink); }
 
@@ -297,16 +302,23 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-note strong { color: var(--ink); font-weight: 500; }
 .pc-note > svg { flex-shrink: 0; width: 14px; height: 14px; margin-top: 1px; color: var(--muted); }
 .pc-note.is-error > svg { color: var(--danger); }
-/* Notas de sistema de cuota y cierre: tinta; solo la marca del cierre cambia de color. */
+/* Notas de sistema de cuota: tinta. */
 .pc-quota-note > time { flex-shrink: 0; margin-left: auto; color: var(--ink-3); }
-.pc-closure { flex-wrap: wrap; gap: var(--s-2) var(--s-3); color: var(--ink); white-space: normal; }
+/* The assignment's closure is a row hanging from the assignment, not a card: only each part's icon takes colour. */
+.pc-closure { margin: 0 var(--row-px) 0 calc(var(--row-px) + 22px); background: linear-gradient(var(--divider), var(--divider)) left / var(--divider-width) 100% no-repeat; }
+.pc-closure > .pc-tool-row { flex-wrap: wrap; gap: 0 var(--ds-space-3); color: var(--ink); }
 .pc-closure-part { display: inline-flex; align-items: center; gap: var(--s-1); }
+/* The turn error is a row of the thread: red icon, the sentence in ink and what the provider said. */
+.pc-turn-error > .pc-tool-row { align-items: flex-start; }
+.pc-turn-error > .pc-tool-row > .pc-tool-mark { margin-top: 3px; }
+.pc-turn-error > .pc-tool-row > .pc-tool-label { margin-top: 2px; }
+.pc-turn-error-text { flex: 1; min-width: 0; margin-top: 2px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pc-closure-part > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--ink-3); }
 .pc-closure-part.is-success > svg { color: var(--success); }
 .pc-closure-part.is-error > svg { color: var(--danger); }
 /* The live line: one at the end of a streaming turn, a 6 px square mark, the word and the elapsed time. */
 .pc-working { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--row-px) var(--s-3); min-height: 32px; color: var(--muted); font: var(--t-support); }
-.pc-working-mark { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; margin-inline: 13px 7px; background: var(--working); }
+.pc-working-mark { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; margin-inline: 4px; background: var(--working); }
 .pc-working-time { color: var(--ink-3); }
 
 /* Empty: the facts of the session about to start, not a greeting. */
@@ -587,20 +599,24 @@ button.pc-context:focus-visible { outline: 2px solid var(--focus, var(--ink)); o
 .md-copy.is-copied { color: var(--ink); }
 .md-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* The decision block: permission and question share it, fixed in the dock over the composer.
-   Amber label with its icon, «1 de N», the question, the reason, the object in mono and pill actions. */
-.pc-decision { display: grid; gap: var(--s-2); min-width: 0; margin: 0; padding: var(--s-3) var(--row-px); border: 0; border-radius: var(--r-obj); background: var(--fill); }
+/* What the session asks of you (permission, question): one block anchored over the composer, under a hairline.
+   Amber label with its icon and «1 de N», the title in --t-headline, the command in a one-line well, the detail
+   in --t-support and 28 px actions: the primary filled, the rest secondary. */
+.pc-decision { display: grid; gap: var(--ds-space-2); min-width: 0; margin: 0; padding: var(--ds-space-3) 0; border: 0; border-radius: 0; background: linear-gradient(var(--hairline), var(--hairline)) top / 100% 1px no-repeat; }
 .pc-decision-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .pc-decision-label { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; color: var(--attention); font: var(--t-micro); }
 .pc-decision-label > svg { flex-shrink: 0; }
-.pc-decision-count { margin-left: auto; color: var(--ink-3); font: var(--t-support); white-space: nowrap; }
-.pc-decision-question { margin: 0; color: var(--ink); font: var(--t-control); overflow-wrap: anywhere; }
+.pc-decision-count { margin-left: auto; color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc-decision-question { margin: 0; color: var(--ink); font: var(--t-headline); overflow-wrap: anywhere; }
 .pc-decision-reason { margin: 0; color: var(--muted); font: var(--t-support); overflow-wrap: anywhere; }
-.pc-decision-object { max-height: 120px; margin: 0; padding: var(--s-2) var(--s-3); overflow: auto; border-radius: var(--r-row); background: var(--well-terminal); color: var(--terminal-ink); font: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere; }
-.pc-decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
-.pc-decision-actions button { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 32px; padding: 0 var(--s-4); border: 0; border-radius: var(--r-pill); background: var(--control-fill); color: var(--ink); font: var(--t-support); font-weight: 500; text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
-.pc-decision-actions button:hover:not(:disabled) { background: var(--control-hover); }
-.pc-decision-actions button:disabled { opacity: .5; cursor: default; }
+.pc-decision-object { margin: 0; padding: var(--ds-space-1) var(--ds-space-2); overflow-x: auto; overflow-y: hidden; border-radius: var(--r-ctl); background: var(--well-terminal); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); font: var(--t-code); white-space: nowrap; }
+.pc-decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.pc-decision-actions button { display: inline-flex; align-items: center; gap: var(--ds-space-2); min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); font: var(--t-control); text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+.pc-decision-actions button:hover:not(:disabled) { background: var(--surface-3); }
+.pc-decision-actions button.is-primary { background: var(--primary); box-shadow: none; color: var(--primary-ink); }
+.pc-decision-actions button.is-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.pc-decision-actions button.is-primary:active:not(:disabled) { background: var(--primary-press); }
+.pc-decision-actions button:disabled { opacity: .45; cursor: not-allowed; }
 /* Narrow docks: a long action label breaks into two lines instead of pushing the block wider. */
 .pc-decision-actions button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .pc-decision-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -649,19 +665,20 @@ button.pc-reasoning:hover:not(:disabled), button.pc-reasoning.is-open { backgrou
 .pc-question { --q-hue: var(--on); }
 .pc-question-group { display: grid; gap: var(--s-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .pc-question-group + .pc-question-group { padding-top: var(--s-3); background: linear-gradient(var(--divider), var(--divider)) top / 100% var(--divider-width) no-repeat; }
-.pc-question-group legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); padding: 0; margin-bottom: var(--s-2); color: var(--ink); font: var(--t-control); text-wrap: pretty; }
+.pc-question-group legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); padding: 0; margin-bottom: var(--s-2); color: var(--ink); font: var(--t-headline); text-wrap: pretty; }
 .pc-question-group legend small { color: var(--muted); font: var(--t-support); }
 .pc-question-chip { padding: 2px 6px; border-radius: var(--r-mark); background: var(--fill-2); color: var(--muted); font: var(--t-micro); }
-.pc-question-options { display: grid; gap: var(--s-1); }
-.pc-option { display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-row); background: none; cursor: pointer; transition: background-color var(--dur-fast) linear; }
-.pc-option:hover { background: var(--fill-2); }
-.pc-option.is-picked { background: var(--fill-2); }
-.pc-option > input { flex-shrink: 0; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--q-hue); cursor: pointer; }
+/* Each option is a 28 px control row: radio, label in ink and its detail muted. */
+.pc-question-options { display: grid; gap: var(--ds-space-1); }
+.pc-option { display: flex; align-items: center; gap: var(--ds-space-2); min-width: 0; min-height: 28px; padding: var(--ds-space-1) var(--ds-space-2); border: 0; border-radius: var(--r-ctl); background: none; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); font: var(--t-support); cursor: pointer; transition: background-color var(--dur-fast) linear; }
+.pc-option:hover { background: var(--surface-2); }
+.pc-option.is-picked { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--ds-edge-hover); }
+.pc-option > input { flex-shrink: 0; width: 12px; height: 12px; margin: 0; accent-color: var(--q-hue); cursor: pointer; }
 .pc-option > input:focus-visible { outline: 2px solid var(--q-hue); outline-offset: 2px; }
-.pc-option-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.pc-option-text strong { color: var(--ink); font: var(--t-control); }
+.pc-option-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-space-2); flex: 1; min-width: 0; }
+.pc-option-text strong { color: var(--ink); font: var(--t-support); }
 .pc-option-text > span { color: var(--muted); font: var(--t-support); text-wrap: pretty; }
-.pc-option-input { width: 100%; min-height: 30px; margin-top: 4px; padding: 5px 9px; border: 0; border-radius: var(--r-ctl); background: var(--control-fill); color: var(--ink); font: var(--t-control); }
+.pc-option-input { flex-basis: 100%; width: 100%; min-height: 28px; margin-top: 4px; padding: 5px 9px; border: 0; border-radius: var(--r-ctl); background: var(--control-fill); color: var(--ink); font: var(--t-control); }
 .pc-option-input::placeholder { color: var(--muted); }
 .pc-option-input:focus-visible { outline: var(--focus-width) solid var(--on); outline-offset: var(--focus-offset); }
 .pc-option:not(.is-picked) .pc-option-input { display: none; }
@@ -690,9 +707,7 @@ button.pc-reasoning:hover:not(:disabled), button.pc-reasoning.is-open { backgrou
 /* Opaque reading/writing wells within the object's material. No blur. */
 .pc-bar { background: transparent; }
 .pc-thread { background: var(--well-terminal); }
-.pc-send:not(:disabled):not(.is-stop), .pc-send:not(:disabled):not(.is-stop):hover,
-.pc-decision-actions button.is-primary,
-.pc-decision-actions button.is-primary:hover:not(:disabled) {
+.pc-send:not(:disabled):not(.is-stop), .pc-send:not(:disabled):not(.is-stop):hover {
   background: var(--primary); color: var(--primary-ink); box-shadow: var(--shadow-key);
 }
 /* In a menu the current value is a lit veil with its check, not a light key:

@@ -36,11 +36,11 @@
 .pt-state:is(.is-done, .is-completed, .is-finished) { color: var(--pt-done); }
 .pt-state:is(.is-approval, .is-turn) { color: var(--attention); }
 .pt-state.is-idle { background: none; padding: 0; }
-/* Static state dots keep real status visible without a repaint loop. */
-.pt-focus .status-dot, .pt-card .status-dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--muted); flex-shrink: 0; }
-.pt-focus .status-dot.running, .pt-card .status-dot.running { background: var(--muted); }
-.pt-focus .status-dot.connecting, .pt-card .status-dot.connecting { background: var(--ink-3); }
-.pt-focus .status-dot.disconnected, .pt-card .status-dot.disconnected { background: var(--danger); }
+/* Static state dots (overview tile only) keep real status visible without a repaint loop. */
+.pt-card .status-dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--muted); flex-shrink: 0; }
+.pt-card .status-dot.running { background: var(--muted); }
+.pt-card .status-dot.connecting { background: var(--ink-3); }
+.pt-card .status-dot.disconnected { background: var(--danger); }
 
 /* Header joins the identity block for terminal nodes. */
 .canvas-node:has(> .node-body > .pt-card) > .node-header,
@@ -53,37 +53,42 @@
 .pt-card-identity > .pt-state { margin-left: auto; }
 .pt-card-step { flex-basis: 100%; margin: 0; font: var(--t-support); color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
 .pt-card-identity:empty { display: none; }
-/* Franja de plan (TerminalJourney) bajo la cabecera y, debajo, el bloqueo y el registro del encargo (RunProgress). Igual en Chat, tarjeta y terminal abierta. */
+/* Franja de plan (TerminalJourney) bajo la cabecera. En la terminal abierta el bloqueo y el registro del encargo (RunProgress) la siguen. */
 .pt-journey { display: flex; flex: 0 0 auto; flex-direction: column; min-width: 0; max-height: 40vh; overflow: auto; }
-.pt-card-identity > .pt-journey { flex-basis: 100%; }
 .pt-journey:empty { display: none; }
-.pt-journey > .pt-run { flex-basis: auto; margin: 0 var(--s-3) var(--s-2); }
 .pt-journey + .pt-card-identity { padding-top: var(--s-2); }
-.pt-delegates { flex-shrink: 0; min-width: 0; padding: var(--s-1) var(--s-4) var(--s-2); }
-.pt-focus > .pt-delegates { max-height: 30vh; overflow: auto; padding: var(--s-2) var(--s-4); }
+/* Delegados: filas de paso de 24 px bajo el pozo, con hairline arriba. */
+.pt-delegates { flex: none; min-width: 0; max-height: 120px; overflow: auto; padding: var(--s-1) var(--s-3); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; }
+.pt-focus > .pt-delegates { max-height: 30vh; }
 /* Canvas compacto: el recorrido en reposo o trabajando se retira; lo que espera a la persona se queda visible. */
 .canvas-node.compact .pt-journey:is([data-tone="idle"], [data-tone="working"]) > .tj { display: none; }
-/* ---------- Progreso de run Phantom (node.data.agent.run) ---------- */
-.pt-run { --run-tone: var(--ink-3); flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2) var(--s-4); border-radius: var(--r-row); background: var(--surface-2); font-size: 12px; color: var(--muted); }
+
+/* ---------- Lo que la sesión te pide (confiar, pregunta en pantalla, terminó) y el bloqueo de Phantom (RunProgress) ----------
+   Un bloque sobre el pie: título en --t-headline, la línea que lo prueba en un pozo de una línea, detalle en --t-support y dos botones de 28 px.
+   Hairline arriba como fondo de 1 px; el color vive solo en la marca del registro. */
+.pt-need, .pt-run { --run-tone: var(--ink-3); display: flex; flex: none; flex-direction: column; align-items: stretch; gap: var(--s-2); min-width: 0; padding: var(--s-3); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; color: var(--muted); font: var(--t-support); }
+.pt-need > strong, .pt-run-blocker > strong { color: var(--ink); font: var(--t-headline); overflow-wrap: anywhere; }
+.pt-need > p, .pt-run-blocker p { margin: 0; overflow-wrap: anywhere; }
+.pt-need-line { overflow: hidden; padding: var(--s-1) var(--s-2); border-radius: var(--r-ctl); background: var(--well-terminal); color: var(--muted); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+.pt-need-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* Lo que pide y el bloqueo forman un bloque: el registro sigue sin segunda hairline. */
+.pt-need + .pt-run { padding-top: 0; background: none; }
 .pt-run[data-tone="working"] { --run-tone: var(--working); }
 .pt-run[data-tone="attention"] { --run-tone: var(--attention); }
 .pt-run[data-tone="error"] { --run-tone: var(--danger); }
 /* El estado del bloque es una marca compacta en su tinta (terminado sin verificar = tinta), nunca un fondo teñido. */
 .pt-run-toggle::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: var(--s-2); border-radius: var(--r-pill); vertical-align: middle; color: var(--run-tone); background: currentColor; }
-.pt-run-blocker { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
-.pt-run-blocker > strong { color: var(--danger); }
-.pt-run-blocker p { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
-.pt-run-blocker .pt-run-remedy { color: var(--muted); }
+.pt-run-blocker { display: flex; flex-direction: column; gap: var(--s-2); }
 .pt-run-blocker .pt-run-error { color: var(--danger); }
-.pt-run-command { display: flex; align-items: center; gap: var(--s-2); max-width: 100%; padding: var(--s-1) var(--s-3); border-radius: var(--r-row); background: var(--terminal-bg); color: var(--terminal-ink); }
-.pt-run-command code { font: var(--t-terminal-preview); color: var(--terminal-ink); overflow-wrap: anywhere; }
+.pt-run-command { display: flex; align-items: center; gap: var(--s-2); max-width: 100%; padding: var(--s-1) var(--s-2); border-radius: var(--r-ctl); background: var(--well-terminal); }
+.pt-run-command code { flex: 1; min-width: 0; color: var(--muted); font: var(--t-code); overflow-wrap: anywhere; }
 .pt-run-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); color: var(--ink); }
 .pt-run-toggle { align-self: flex-start; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .pt-run-toggle:hover { color: var(--ink); }
 .pt-run-toggle:focus-visible, .pt-run-log:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.pt-run-log { margin: 0; max-height: 132px; overflow: auto; padding: var(--s-1) var(--s-3); border-radius: var(--r-row); background: var(--terminal-bg); color: var(--terminal-ink); font: var(--t-terminal-preview); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.pt-run-log { margin: 0; max-height: 132px; overflow: auto; padding: var(--s-1) var(--s-2); border-radius: var(--r-ctl); background: var(--well-terminal); color: var(--muted); font: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .pt-run.is-flash { animation: pt-run-flash 1.4s var(--ease-out, ease-out); }
-@keyframes pt-run-flash { 0% { background: color-mix(in srgb, var(--success) 35%, var(--surface-2)); } 100% { background: var(--surface-2); } }
+@keyframes pt-run-flash { 0% { background-color: color-mix(in srgb, var(--success) 20%, transparent); } 100% { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .pt-run.is-flash { animation: none; } }
 /* ---------- Agent plan (node.data.plan) in one line, for the overview ---------- */
 .plan-phases-compact { display: flex; align-items: baseline; gap: 8px; flex-basis: 100%; min-width: 0; font-size: 12px; color: var(--muted); }
@@ -91,35 +96,45 @@
 .plan-phases-progress { flex-shrink: 0; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .plan-phases[data-tone="working"] .plan-phases-label { color: var(--working); }
 .plan-phases[data-tone="blocked"] .plan-phases-label { color: var(--attention); }
-.pt-card-screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: var(--s-3) var(--s-4); background: var(--terminal-bg); border-top: 1px solid transparent; overflow: hidden; }
-.pt-card-screen pre { margin: 0; font: var(--t-terminal-preview); color: var(--terminal-ink); white-space: pre; overflow: hidden; text-overflow: clip; user-select: text; }
-.pt-card-screen:not(.is-alternate) pre { margin-left: -8px; padding-left: 8px; }
-.pt-card-line { position: relative; opacity: .68; }
-.pt-card-line.is-current { color: var(--terminal-ink); opacity: 1; }
-.pt-card-line.is-current::before { content: ''; position: absolute; left: -8px; top: 1px; width: 2px; height: 14px; border-radius: var(--r-mark); background: var(--accent); pointer-events: none; }
-.pt-card[data-agent="working"] > .pt-card-screen { border-top-color: color-mix(in srgb, var(--working) 45%, transparent); background-image: linear-gradient(to bottom, color-mix(in srgb, var(--working) 7%, transparent), transparent 28px); }
-.pt-card[data-agent="working"] .pt-card-line.is-current::before { background: var(--working); }
-.pt-card:is([data-agent="approval"], [data-agent="turn"]) .pt-card-line.is-current::before { background: var(--attention); }
+/* Cuerpo: un pozo con las últimas líneas en --muted y la actual en --ink, alineadas abajo. */
+.pt-card-screen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--s-2); padding: var(--s-3); border-top: 1px solid transparent; overflow: hidden; }
+.pt-card-screen pre { margin: 0; font: var(--t-code); color: var(--muted); white-space: pre; overflow: hidden; text-overflow: clip; user-select: text; }
+.pt-card-line.is-current { color: var(--ink); }
+/* Cursor de bloque: solo mientras la sesión trabaja; su parpadeo vive en terminal-journey.css. */
+.pt-card-caret { display: inline-block; width: 6px; height: 1em; margin-left: 4px; background: var(--ink); vertical-align: text-bottom; }
+/* Sin sesión o finalizada: la última captura se conserva atenuada. */
+.pt-card:is([data-session="lost"], [data-session="exited"]) .pt-card-screen pre { opacity: .55; }
 .pt-card-screen.is-alternate { justify-content: flex-start; container-type: size; -webkit-mask-image: none; mask-image: none; }
-.pt-card-screen.is-alternate pre { font-size: clamp(5px, min(calc((100cqh - 2px) / var(--rows) / 1.4), calc(100cqw / var(--cols) / .6)), 12px); line-height: 1.4; }
-.pt-card-status { margin: auto 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.pt-card-footer { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: 0 var(--s-2) 0 var(--s-4); color: var(--muted); font-size: 12px; flex-shrink: 0; }
+.pt-card-screen.is-alternate pre { color: var(--ink); font-size: clamp(5px, min(calc((100cqh - 2px) / var(--rows) / 1.4), calc(100cqw / var(--cols) / .6)), 12px); line-height: 1.4; }
+.pt-card-skel { display: grid; gap: var(--s-2); }
+.pt-card-skel > i { height: 8px; border-radius: var(--r-mark); background: var(--surface-2); }
+.pt-card-status { margin: auto 0; color: var(--muted); font: var(--t-support); text-align: center; }
+/* Pie de 40 px: dónde · archivos tocados · dictar · Intro · Abrir (o Nueva sesión). El estado vive en la cabecera. */
+.pt-card-footer { display: flex; flex: none; align-items: center; gap: var(--s-2); min-width: 0; height: 40px; padding: 0 var(--s-2) 0 var(--s-3); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; color: var(--muted); font: var(--t-support); }
 .pt-card-session { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .pt-card-location { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pt-card-location > svg { flex-shrink: 0; }
 .pt-card-location > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pt-card-action { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 var(--s-3); border-radius: var(--r-ctl); color: var(--ink); font-size: 12px; font-weight: 500; white-space: nowrap; flex-shrink: 0; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .pt-card-footer > .tf { display: inline-flex; flex-shrink: 0; }
-.pt-card-footer { min-width: 0; }
+.pt-card-kbd { flex: none; padding: 0 5px; border-radius: var(--r-mark); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-3); font: var(--t-micro); }
+/* Botones de 28 px (receta de producción): secundario por defecto, primario con .is-primary; fantasma cuadrado para iconos. */
+.pt-card-action, .pt-card-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-ctl); color: var(--ink); font: var(--t-control); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.pt-card-action { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+.pt-card-action:hover:not(:disabled) { background: var(--surface-3); }
+.pt-card-action.is-primary { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+.pt-card-action.is-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.pt-card-action.is-primary:active:not(:disabled) { background: var(--primary-press); }
+.pt-card-icon { width: 28px; padding: 0; background: transparent; color: var(--muted); }
+.pt-card-icon:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.pt-card-icon:active:not(:disabled) { background: var(--surface-2); }
+.pt-card-action:disabled, .pt-card-icon:disabled { opacity: .45; cursor: not-allowed; }
+.pt-card-action:focus-visible, .pt-card-icon:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 @container (max-width: 400px) { .pt-card-location { display: none; } .pt-card-footer { justify-content: flex-end; } }
-@container (max-width: 340px) { .pt-card-session-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@container (max-width: 340px) { .pt-card-kbd { display: none; } }
 @container (max-width: 310px) {
-  .pt-card-footer { gap: 8px; }
   .pt-card-footer .tf-badge > svg { display: none; }
   .pt-card-open-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-.pt-card-action:hover { background: var(--fill-3); }
-.pt-card-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Far zoom: see "Semantic zoom" below. */
 .pt-card.is-overview { justify-content: flex-start; }
 .pt-card.is-overview .pt-card-identity > .pt-state { margin-left: 0; }
@@ -128,24 +143,23 @@
 
 /* ---------- Focused terminal ---------- */
 .terminal-panel.pt-focus { background: var(--terminal-bg); padding: 0; color: var(--ink); container-type: inline-size; }
-.pt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-4); background: var(--surface); flex-shrink: 0; }
-.pt-bar-identity { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); flex: 1; min-width: 0; font-size: 12px; }
-.pt-context { display: flex; flex: 1; align-items: center; gap: var(--s-3); min-width: 0; color: var(--muted); font-size: 12px; }
-.pt-context .pt-chip { display: inline-flex; flex: 1; min-width: 0; max-width: none; padding: 0; background: transparent; }
-.pt-context .pt-session { display: inline-flex; padding: 0; color: var(--ink); }
-.pt-bar-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.pt-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 260px; padding: 0 10px; border-radius: var(--r-pill); background: var(--fill); color: var(--muted); font-size: 12px; }
+/* Barra de 40 px sobre el motor: dónde · tamaño («96 × 24» en mono) · dictar · tamaño del texto · terminar proceso, todo fantasma de 28 px. */
+.pt-bar { display: flex; flex: none; align-items: center; gap: var(--s-2); min-width: 0; height: 40px; padding: 0 var(--s-2) 0 var(--s-3); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; }
+.pt-bar-identity { display: flex; flex: 1; align-items: center; gap: var(--s-2); min-width: 0; font: var(--t-support); }
+.pt-context { display: flex; flex: 1; align-items: center; gap: var(--s-2); min-width: 0; color: var(--muted); font: var(--t-support); }
+.pt-chip { display: inline-flex; flex: 1; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }
 .pt-chip > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pt-chip > svg { flex-shrink: 0; }
-.pt-session { display: inline-flex; align-items: center; gap: 7px; padding: 0 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.pt-type { display: flex; align-items: center; height: 30px; border-radius: var(--r-ctl); background: var(--fill); }
-.pt-type button { display: grid; place-items: center; height: 30px; min-width: 30px; border-radius: var(--r-ctl); color: var(--muted); transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-.pt-type button:hover:not(:disabled) { color: var(--ink); background: var(--fill-2); }
-.pt-type button:disabled { opacity: .4; cursor: not-allowed; }
-.pt-type .pt-type-reset { min-width: 30px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); }
-.pt-stop { display: grid; place-items: center; width: 30px; height: 30px; margin-left: 6px; border-radius: var(--r-ctl); color: var(--muted); transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-.pt-stop:hover { background: var(--error-bg); color: var(--danger); }
-.pt-bar :is(button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pt-bar-tools { display: flex; flex: none; align-items: center; gap: 2px; }
+.pt-size { margin-right: var(--s-1); color: var(--muted); font: var(--t-code); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pt-type { display: flex; align-items: center; gap: 2px; }
+.pt-bar-tools button { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.pt-bar-tools button:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.pt-bar-tools button:active:not(:disabled) { background: var(--surface-2); }
+.pt-bar-tools button:disabled { opacity: .45; cursor: not-allowed; }
+.pt-bar-tools button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
+.pt-type .pt-type-reset { color: var(--ink); font: var(--t-code); font-variant-numeric: tabular-nums; }
+.pt-bar-tools .pt-stop:hover:not(:disabled) { background: var(--error-bg); color: var(--danger); }
 /* Card link row sits inside the same header block; state and step already live in the bar. */
 .pt-focus .agent-identity { background: var(--surface); }
 .pt-focus .agent-identity-bar { min-height: 30px; padding: 0 var(--s-4) var(--s-2); }
@@ -166,6 +180,7 @@
 .terminal-history-end:hover { background: var(--surface-3); }
 .terminal-history-end:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @container (max-width: 480px) { .pt-bar .pt-provider { display: none; } }
+@container (max-width: 400px) { .pt-size { display: none; } }
 
 /* ---------- Semantic zoom: overview tiles (zoom < 45%) ----------
    Below the overview tier the card stops being a shrunken window and becomes a
@@ -197,13 +212,9 @@
 .canvas-node.compact .pt-card-identity .pt-state { font-size: 1em; }
 
 /* Headers expose the object's material; output stays opaque. */
-.pt-card, .terminal-panel.pt-focus, .pt-bar, .pt-context,
+.pt-card, .terminal-panel.pt-focus, .pt-context,
 .pt-focus .agent-identity, .pt-focus .terminal-message { background: transparent; }
 .pt-card-screen, .pt-focus .terminal-host, .pt-card-glimpse { background: var(--well-terminal); }
 .pt-card-glimpse { opacity: 1; }
 .pt-focus .terminal-host > .xterm, .pt-focus .terminal-host .xterm-viewport { background-color: transparent; }
-.pt-card-action { background: var(--fill); }
-.pt-card-action.is-primary, .pt-card-action.is-primary:hover,
-.pt-focus .terminal-message button:hover:not(:disabled) {
-  background: var(--on); color: var(--on-ink); box-shadow: var(--shadow-key);
-}
+.pt-focus .terminal-message button:hover:not(:disabled) { background: var(--on); color: var(--on-ink); }

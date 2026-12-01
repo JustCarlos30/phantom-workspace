@@ -9,8 +9,8 @@ import { subscribeSession } from '../hooks/useWorkspace';
 import { createTerminalStream } from '../hooks/terminalStream';
 import { writeOwnedTerminalInput } from '../hooks/inputOwnership';
 import AgentIdentity from './AgentIdentity';
-import TerminalJourney, { SessionBand, TerminalDelegates } from './TerminalJourney.jsx';
-import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useJourneySummary, useTerminalJourney } from './TerminalCard';
+import TerminalJourney, { SetupBand, TerminalDelegates } from './TerminalJourney.jsx';
+import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, useJourneySummary, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { useSessionSignals } from '../hooks/useSessionSignals';
 
@@ -48,6 +48,7 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const [error, setError] = useState('');
   const [setup, setSetup] = useState(null);
   const [readingHistory, setReadingHistory] = useState(false);
+  const [grid, setGrid] = useState(null);
   const sessionId = node.data?.sessionId;
   const { openDictation, registerTerminal } = useVoiceWorkspace();
   const destination = useRef(null);
@@ -85,7 +86,9 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
         setReadingHistory(buffer.type === 'normal' && buffer.viewportY < buffer.baseY);
       }
     };
-    const historySubscriptions = [term.onScroll(syncHistory), term.buffer.onBufferChange(() => { cancelAnchor(); syncHistory(); }), term.onWriteParsed(syncHistory)];
+    setGrid({ cols: term.cols, rows: term.rows });
+    const historySubscriptions = [term.onScroll(syncHistory), term.buffer.onBufferChange(() => { cancelAnchor(); syncHistory(); }), term.onWriteParsed(syncHistory),
+      term.onResize(({ cols, rows }) => { if (!disposed) setGrid({ cols, rows }); })];
     term.attachCustomWheelEventHandler(event => {
       if (wheelBlockedRef.current) return false;
       cancelAnchor();
@@ -192,9 +195,6 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
     // Opening/closing a nonmodal surface must not take focus from its controls.
   }, [focusRequested, active, status, overview, inputBlocked]);
   const preparing = !sessionId && node.data?.launchState === 'creating';
-  const setupActive = setup && ['queued', 'checking', 'installing'].includes(setup.status);
-  const setupFailed = setup && ['failed', 'cancelled'].includes(setup.status);
-  const statusLabel = sessionLabel(status, preparing);
   const changeFontSize = value => onChange(node.id, { data: { ...node.data, fontSize: value } });
   const agent = node.data?.agent || {};
   const { tail } = useTerminalTail({ sessionId, api, lines: 1, enabled: status === 'running', connected });
@@ -203,21 +203,10 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const showJourney = !overview && journeyVisible(journey);
   const showRun = !overview && !!agent.run;
   useJourneySummary(journey, onSummary);
-  const [setupLog, setSetupLog] = useState(false);
-  const setupOutput = setup?.error || setup?.output || '';
   const provider = providerOf(node, tail?.foreground);
   const { branch, where } = locationOf(node, workspace);
   return <div className="terminal-panel pt-focus" data-agent={agent.status || 'idle'}>
-    {(setupActive || setupFailed) && <>
-      <SessionBand tone={setupFailed ? 'error' : 'info'} label="Preparación de dependencias"
-        lead={setupActive ? (setup.status === 'installing' ? 'Instalando dependencias…' : 'Preparando dependencias…') : setup.status === 'cancelled' ? 'Preparación cancelada.' : 'No se pudieron instalar las dependencias.'}
-        text="La terminal y el agente ya están disponibles. Los comandos del proyecto pueden requerir que termine la instalación.">
-        {setupActive && <progress aria-label="Instalación en curso" />}
-        {setupOutput && <button type="button" className="tj-band-action" aria-expanded={setupLog} onClick={() => setSetupLog(value => !value)}>{setupFailed ? 'Ver error y salida' : 'Ver avance'}</button>}
-        {setupFailed && status === 'running' && <button type="button" className="tj-band-action" aria-label="Reintentar instalación" onClick={() => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session.setup)).catch(e => notify(e.message, 'error'))}>Reintentar</button>}
-      </SessionBand>
-      {setupLog && setupOutput && <pre className="tj-band-log">{setupOutput}</pre>}
-    </>}
+    <SetupBand setup={setup} running={status === 'running'} onRetry={() => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session.setup)).catch(e => notify(e.message, 'error'))} />
     {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
       {showJourney && <TerminalJourney view={journey} hideStatus />}
       {showRun && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
@@ -226,18 +215,18 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
       <div className="pt-bar-identity">
         {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
         <div className="pt-context" aria-label="Contexto de la terminal">
-          <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={12} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={12} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
-          {status !== 'running' && <span className="pt-session" role="status"><i className={`status-dot ${status}`} aria-hidden="true" />{statusLabel}</span>}
+          <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
         </div>
       </div>
       <div className="pt-bar-tools">
+        {grid && <span className="pt-size" title="Columnas × filas del proceso">{grid.cols} × {grid.rows}</span>}
         <button type="button" title="Dictar en esta terminal · Ctrl/Cmd + Shift + M" aria-label="Dictar en esta terminal" disabled={!connected || status !== 'running'} onClick={() => openDictation(destination.current)}><Mic size={16} strokeWidth={1.75} /></button>
         <div className="pt-type" role="group" aria-label="Tamaño del texto de la terminal">
           <button type="button" aria-label="Reducir texto de la terminal" title="Reducir texto" disabled={fontSize <= 12} onClick={() => changeFontSize(fontSize - 1)}><Minus size={14} strokeWidth={1.75} /></button>
           <button type="button" className="pt-type-reset" aria-label={`Tamaño del texto: ${fontSize} píxeles. Restablecer a 16`} title="Restablecer a 16 px" onClick={() => changeFontSize(16)}>{fontSize}</button>
           <button type="button" aria-label="Ampliar texto de la terminal" title="Ampliar texto" disabled={fontSize >= 24} onClick={() => changeFontSize(fontSize + 1)}><Plus size={14} strokeWidth={1.75} /></button>
         </div>
-        {status === 'running' && <button type="button" className="pt-stop" title="Terminar proceso" aria-label="Terminar proceso" onClick={() => api('terminal.stop', { sessionId }).catch(e => notify(e.message, 'error'))}><Square size={12} strokeWidth={1.75} /></button>}
+        {status === 'running' && <button type="button" className="pt-stop" title="Terminar proceso" aria-label="Terminar proceso" onClick={() => api('terminal.stop', { sessionId }).catch(e => notify(e.message, 'error'))}><Square size={14} strokeWidth={1.75} /></button>}
       </div>
     </div>
     <AgentIdentity node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />

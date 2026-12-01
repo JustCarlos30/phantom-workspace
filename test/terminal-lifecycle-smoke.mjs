@@ -33,7 +33,8 @@ try {
   await until(() => page.locator('.create-dock').count());
   await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click();
   console.log('Terminal creation requested');
-  await page.locator('.canvas-node .status-dot.running').waitFor();
+  // El estado vive en la cabecera; la tarjeta lo declara en data-session (el pie ya no lleva punto).
+  await page.locator('.canvas-node .pt-card[data-session="running"]').waitFor();
   await until(() => page.evaluate(() => document.activeElement?.classList.contains('xterm-helper-textarea')));
   const session = (await invoke('terminal.list', { workspaceId: w.id }))[0];
   const bounds = () => page.locator('.canvas-node .terminal-host').boundingBox();
