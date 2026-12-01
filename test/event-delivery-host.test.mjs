@@ -365,6 +365,50 @@ test('workspace.events.status incluye delivery filtrado a los workspaces visible
   assert.ok(!JSON.stringify(bySession.delivery).includes(b.node.id));
 });
 
+test('un bloqueo ask_user de un proyecto y un conflicto de integración de otro acaban en global.feed', async (t) => {
+  const f = await fixture(t);
+  const root2 = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-delivery-g-'));
+  t.after(() => fs.rmSync(root2, { recursive: true, force: true }));
+  assert.equal(subscriber(f, 'phantom:global').role, 'global');
+  await f.streaming();
+  // Antes de abrir el segundo proyecto: el harness falso difunde a todos los flujos activos.
+  f.harness.push({ id: 'g1', taskId: P, parentTaskId: null, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
+  await until(async () => (await f.host.invoke('global.feed', {})).items.length === 1);
+  const wb = await f.host.invoke('workspace.open', { path: root2 });
+  await pause(50);
+  const item = { id: 'req-9', branch: 'feature/y' };
+  f.host.merges.transition(wb.id, item, 'queued');
+  f.host.merges.transition(wb.id, item, 'conflict', 'Conflicto en a.txt');
+  const feed = await until(async () => { const r = await f.host.invoke('global.feed', {}); return r.items.length >= 2 && r; });
+  const card = feed.items.find((i) => i.kind === 'card');
+  const merge = feed.items.find((i) => i.kind === 'integration');
+  assert.equal(card.workspaceId, f.workspace.id);
+  assert.equal(card.entityId, P);
+  assert.equal(card.status, 'blocked');
+  assert.equal(card.blocker.autonomy, 'ask_user');
+  assert.equal(merge.workspaceId, wb.id);
+  assert.equal(merge.entityId, 'req-9');
+  assert.equal(merge.status, 'conflict');
+  assert.equal(typeof feed.updatedAt, 'string');
+  assert.equal(f.writes.length, 0, 'el feed no usa PTY');
+
+  f.host.merges.transition(wb.id, item, 'integrated');
+  await until(async () => (await f.host.invoke('global.feed', {})).items.every((i) => i.kind !== 'integration'));
+  assert.deepEqual(await f.host.invoke('global.feed.dismiss', { id: card.id }), { dismissed: true });
+  assert.deepEqual((await f.host.invoke('global.feed', {})).items, []);
+  assert.deepEqual(await f.host.invoke('global.feed.dismiss', { id: card.id }), { dismissed: false });
+});
+
+test('global.feed y global.feed.dismiss se rechazan para una sesión de agente', async (t) => {
+  const f = await fixture(t);
+  const { sessionId } = await session(f);
+  await assert.rejects(f.host.invoke('global.feed', { sessionId }));
+  await assert.rejects(f.host.invoke('global.feed', { principal: { sessionId } }));
+  await assert.rejects(f.host.invoke('global.feed.dismiss', { sessionId, id: 'x' }));
+  await assert.rejects(f.host.invoke('global.feed', { extra: 1 }));
+  assert.deepEqual((await f.host.invoke('global.feed', {})).items, []);
+});
+
 // run-watch + bus: la salud del run se inyecta con handleIntegration('phantom.events'); los intervalos, con deliveryOptions.events/watch.
 const startRun = (f, node, taskId, runId = `run-${taskId}`) => f.host.emit({ type: 'tool.status', workspaceId: f.workspace.id, id: runId, status: 'running', result: { source: 'phantom', action: 'run', id: runId, taskId, origin: { nodeId: node.id, via: 'terminal' }, createdAt: new Date().toISOString() } });
 const running = (f, taskId, id) => f.harness.push({ id, taskId, parentTaskId: null, type: 'task.running', payload: {} });
