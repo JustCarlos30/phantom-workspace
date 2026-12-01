@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildInbox } from './orchestrator-inbox.mjs';
+import { alertRows, buildInbox } from './orchestrator-inbox.mjs';
 
 const POLL_MS = 30000, TIMEOUT_MS = 15000;
 const SOURCES = { sessions: ['terminal.list', {}], tasks: ['phantom.list', { topic: 'tasks' }], merges: ['merge.status', {}], supervisor: ['supervisor.read', {}] };
@@ -66,7 +66,7 @@ export function useOrchestratorInbox({ workspaces, api, connected }) {
   const reload = useCallback(() => runner.current(), []);
   const inbox = useMemo(() => {
     const result = buildInbox({ workspaces, perWorkspace: per, feed: feed.data, connected, now });
-    return { ...result, projects: result.projects.map(project => ({ ...project, supervisor: per[project.workspaceId]?.supervisor ?? null, readErrors: [...Object.values(per[project.workspaceId]?.errors || {}), ...(feed.error ? [feed.error] : [])] })) };
+    return { ...result, projects: result.projects.map(project => ({ ...project, supervisor: per[project.workspaceId]?.supervisor ?? null, alerts: alertRows(project.workspaceId, per[project.workspaceId]?.supervisor, [...project.asks, ...project.selfRepairing]), readErrors: [...Object.values(per[project.workspaceId]?.errors || {}), ...(feed.error ? [feed.error] : [])] })) };
   }, [workspaces, per, feed, connected, now]);
   const status = !connected ? 'offline' : phase.loading ? 'loading' : phase.error ? 'error' : 'ready';
   return { inbox, status, error: phase.error, reload };

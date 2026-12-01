@@ -13,6 +13,8 @@ const hub = props => <OrchestratorHub workspaces={orchestratorHubWorkspaces} sel
 export const OrquestadorGlobal = { render: () => <Frame>{hub()}</Frame> };
 export const OrquestadorGlobalConversacion = { render: () => <Frame>{hub()}</Frame> };
 export const OrquestadorGlobal320= { render: () => <Frame width={320}>{hub()}</Frame> };
+// Alfa carries four supervisor alerts (3 shown + «Ver 1 más»), Beta a summary older than 24 h, and Delta/Épsilon fold into «2 repos en orden».
+export const OrquestadorGlobalAvisosYReposEnOrden = { render: () => <Frame width={900}>{hub()}</Frame> };
 export const OrquestadorGlobalVacio = { render: () => <Frame>{hub({ workspaces: [] })}</Frame> };
 export const OrquestadorGlobalCargando = { render: () => <Frame>{hub()}</Frame>, parameters: { host: { scenario: 'loading' } } };
 export const OrquestadorGlobalError = { render: () => <Frame>{hub()}</Frame>, parameters: { host: { scenario: 'error' } } };

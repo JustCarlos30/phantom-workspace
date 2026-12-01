@@ -73,8 +73,15 @@
 .oh-sup-meta { font: var(--t-support); color: var(--ink-3); overflow-wrap: anywhere; }
 .oh-sup[data-tone="danger"] .oh-sup-state { color: var(--danger); }
 .oh-sup[data-tone="working"] .oh-sup-state { color: var(--working); }
-.oh-sup-alerts { font: var(--t-support); color: var(--muted); overflow-wrap: anywhere; }
-.oh-sup[data-tone="danger"] .oh-sup-alerts { color: var(--danger); }
+/* One line, cut by CSS; the full text stays in the DOM (and in title for alert rows). */
+.oh .oh-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; min-width: 0; }
+.oh-body [hidden] { display: none; }
+.oh-sub-title { font: var(--t-micro); color: var(--ink-3); padding-top: 4px; }
+.oh-sup-fold { display: flex; align-items: center; gap: 4px 8px; min-width: 0; }
+.oh-sup-fold > .oh-sup-summary { flex: 1 1 auto; min-width: 0; }
+.oh-sup-fold > .oh-link { height: 24px; padding: 0 8px; }
+.oh-tag { font: var(--t-micro); color: var(--muted); padding: 0 6px; border-radius: var(--r-pill); background: var(--fill-2); white-space: nowrap; }
+.oh-quiet { padding-left: 22px; }
 
 .oh-icon { flex: none; display: inline-grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; }
 .oh-icon:hover:not(:disabled) { background: var(--control-hover); color: var(--ink); }
@@ -106,6 +113,10 @@
 .oh-thread-toggle { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--target); padding: 0; border: 0; background: transparent; color: var(--muted); font: var(--t-control); text-align: left; cursor: pointer; }
 .oh-thread-toggle:hover { color: var(--ink); }
 .oh-thread-count, .oh-thread-state { font: var(--t-support); color: var(--ink-3); }
+.oh-thread-head { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; min-width: 0; font: var(--t-support); overflow-wrap: anywhere; }
+.oh-thread-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.oh-thread-name { font: var(--t-control); color: var(--ink); min-width: 0; }
+.oh-thread-head-line > .oh-link { margin-left: auto; }
 .oh-thread > .pc-thread { flex: 1 1 auto; min-height: 160px; max-width: none; }
 .oh-thread .pc-column { min-height: 0; padding-inline: 0; }
 /* Decision dock: fixed between the thread and the composer; the thread yields height while it waits. */
