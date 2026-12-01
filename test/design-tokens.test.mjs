@@ -192,7 +192,8 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   assert.match(sidebar, /\.rail-session-meta\s*\{[^}]*color: var\(--ink-3\)/);
   assert.match(sidebar, /\.rail-session-row:is\(\[data-state="working"\], \[data-state="attention"\]\) :is\(\.rail-panel-label, \.rail-agent-mark\) \{ color: var\(--ink\)/);
   assert.match(sidebar, /\.rail-panels \.rail-panel-row\s*\{[^}]*min-height: 36px/);
-  assert.match(sidebar, /\.rail-session-row\[data-state="attention"\] \{ min-height: 56px/);
+  // The attention row stays on one line: no taller box and no visible reason line.
+  assert.doesNotMatch(sidebar + source, /\.rail-session-row\[data-state="attention"\] \{ min-height:|rail-session-reason/);
   assert.doesNotMatch(sidebar + source, /rail-session-(?:dot|status|word|time|plan|progress)|data-density/);
   for (const [, selector, body] of sidebar.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/rail-(?:session|panel|resource|agent|group|more)/.test(selector)) continue;
@@ -203,8 +204,8 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   assert.match(sidebar, /\.project-rail \.rail-project-needs-dot \{ width: 6px; height: 6px; border-radius: var\(--r-pill\)/);
   assert.match(source, /row\.needsYou \? <span className="rail-session-flag" aria-hidden="true" \/> : meta &&/);
   assert.equal(source.match(/rail-session-flag/g).length, 1);
-  // The reason appears only when the session needs you.
-  assert.match(source, /\{row\.needsYou && <span className="rail-session-reason" aria-hidden="true">\{row\.statusLabel\}<\/span>\}/);
+  // The reason appears only when the session needs you, in the row's tooltip.
+  assert.match(source, /\$\{row\.needsYou \? `\$\{row\.statusLabel\} · ` : ''\}Ver en el mapa/);
   assert.doesNotMatch(sidebar, /box-shadow: 0 0 0 2px var\(--(?:attention|working)\)/);
   assert.match(sidebar, /@media \(pointer: coarse\)[\s\S]*--target: 44px/);
   assert.match(source, /aria-current=\{active \? 'true' : undefined\}/);
@@ -212,7 +213,7 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
   assert.match(source, /aria-describedby=\{`rail-meta-\$\{row.id\}`\}/);
   assert.match(source, /<span id=\{`rail-meta-\$\{row.id\}`\} className="rail-sr">\{\[row\.providerLabel, row\.statusLabel, row\.plan\?\.label, row\.time\]\.filter\(Boolean\)\.join\(' · '\)\}<\/span>/);
   assert.match(sidebar, /\.rail-sr\s*\{[^}]*position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\)/);
-  assert.match(source, /title=\{`\$\{row\.fullTitle\} · Ver en el mapa`\}/);
+  assert.match(source, /title=\{`\$\{row\.fullTitle\} · \$\{row\.needsYou \? `\$\{row\.statusLabel\} · ` : ''\}Ver en el mapa`\}/);
 });
 
 test('rail foot: 32px provider rows, 3px tracks, a 36px system row and a flat side panel', () => {
