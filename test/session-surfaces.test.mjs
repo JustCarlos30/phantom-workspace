@@ -38,6 +38,13 @@ test('el hub no usa LoaderCircle para «Trabajando» y usa la línea viva', () =
   assert.match(hub, /<p className="pc-working" role="status"><i className="pc-working-mark" aria-hidden="true" \/>/);
 });
 
+test('la tarjeta del chat no repite «Trabajando» en el hilo y usa los placeholders de la sesión', () => {
+  const card = read('src/components/ChatCard.jsx');
+  assert.doesNotMatch(card, /<p className="pc-working" role="status"><i className="pc-working-mark"/);
+  assert.match(card, /'Lo que envíes queda en espera…' : 'Escribe a la sesión…'/);
+  assert.doesNotMatch(card, /está respondiendo · lo que envíes queda en espera/);
+});
+
 test('.oh-msg es la cita del usuario: sin alinear a la derecha ni aro de error', () => {
   const msg = rule(hubCss, '.oh-msg');
   assert.doesNotMatch(msg, /align-self:\s*flex-end/);

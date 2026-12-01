@@ -501,6 +501,12 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas .canvas-world :is(.canvas-node, .canvas-zone) > :is([data-handle="ne"], [data-handle="sw"]) { cursor: nesw-resize; }
 .canvas:not([data-gesture]) .canvas-world :is(.canvas-node, .canvas-zone).is-single > :is([data-handle="nw"], [data-handle="ne"], [data-handle="sw"], [data-handle="se"]) { opacity: 1; }
 .canvas .canvas-world :is(.canvas-node, .canvas-zone) > .resize-handle:focus-visible { opacity: 1; outline: 0; box-shadow: 0 0 0 calc(1.5px * var(--overview-scale, 1)) var(--focus-ink), var(--ds-focus-ring); }
+/* Marcador de destino al soltar archivos: caja punteada ajustada al imán. */
+.canvas-drop {
+  position: absolute; z-index: 5; border-radius: var(--r-obj); pointer-events: none;
+  background: color-mix(in srgb, var(--focus-ink) 6%, transparent);
+  outline: calc(1px * var(--overview-scale, 1)) dashed var(--focus-ink);
+}
 /* Medida mientras se redimensiona y posición mientras se mueve, a tamaño de pantalla bajo el panel. */
 .canvas-measure {
   position: absolute; z-index: 40; margin-top: calc(8px * var(--overview-scale, 1)); padding: 0 8px;
@@ -533,10 +539,10 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .canvas-minimap svg { display: block; }
 .canvas-minimap.over-view { cursor: grab; }
 .canvas-minimap.dragging { cursor: grabbing; }
-.canvas-minimap.dragging .minimap-view { fill: color-mix(in srgb, var(--accent) 14%, transparent); }
+.canvas-minimap.dragging .minimap-view { fill: color-mix(in srgb, var(--focus-ink) 14%, transparent); }
 .minimap-node { fill: color-mix(in srgb, var(--ink) 22%, transparent); }
-.minimap-node.selected { stroke: var(--accent); stroke-width: 1.5; }
-.minimap-view { fill: color-mix(in srgb, var(--accent) 8%, transparent); stroke: var(--accent); stroke-width: 1.25; }
+.minimap-node.selected { stroke: var(--focus-ink); stroke-width: 1.5; }
+.minimap-view { fill: color-mix(in srgb, var(--focus-ink) 8%, transparent); stroke: var(--focus-ink); stroke-width: 1.25; }
 @media (max-height: 640px), (max-width: 700px) { .canvas-minimap { display: none; } }
 
 /* ---------- Inspector: floating right island ---------- */
@@ -581,7 +587,8 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 
 /* Minimap: neutral blocks, accent only for what is selected or in view. */
 .minimap-node, .minimap-node.type-terminal, .minimap-node.type-browser, .minimap-node.type-note { fill: color-mix(in srgb, var(--ink) 18%, transparent); }
-.minimap-node.selected { fill: color-mix(in srgb, var(--accent) 55%, transparent); stroke: none; }
+.app-shell .canvas-minimap .minimap-node.selected { fill: color-mix(in srgb, var(--focus-ink) 55%, transparent); stroke: none; }
+.app-shell .canvas-minimap .minimap-node.is-failed { fill: var(--danger); stroke: none; }
 
 /* Panel headers share one control size. */
 .node-header .icon-button { width: 28px; height: 28px; }
@@ -965,7 +972,7 @@ kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var
 
 
 /* Minimap: the view rectangle is a tint, not a second frame inside the frame. */
-.minimap-view { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: none; }
+.minimap-view { fill: color-mix(in srgb, var(--focus-ink) 12%, transparent); stroke: var(--focus-ink); stroke-width: 1; }
 
 @media (min-width: 851px) {
   .app-shell.studio-focused .tool-picker { left: 50%; }

@@ -3,7 +3,7 @@ import { ShieldCheck, GitBranch, BadgeCheck, FlaskConical, CircleHelp, Clock, Co
 import './../memory.css';
 import Markdown from './Markdown.jsx';
 import Select from './Select.jsx';
-import { Button, Field, DataView, ErrorNotice, useOperation, useResource } from './PluginPrimitives.jsx';
+import { Button, Field, DataView, ErrorNotice, Skeleton, useOperation, useResource } from './PluginPrimitives.jsx';
 import { kindMeta, scopeLabel, spaceLabel, memoryView, revisionsOf, lineDiff } from '../hooks/memory-view.mjs';
 
 const icons = { ShieldCheck, GitBranch, BadgeCheck, FlaskConical, CircleHelp };
@@ -55,7 +55,7 @@ function MemoryHistory({ resource }) {
   const index = selection === '' ? revisions.length - 1 : revisions.findIndex(r => String(r.revision) === selection);
   const current = revisions[index], previous = revisions[index - 1];
   return <section className="mem-history" aria-label="Historial de revisiones">
-    {resource.loading && <p role="status">Leyendo historial…</p>}
+    {resource.loading && <Skeleton label="Leyendo historial…" rows={2} />}
     <ErrorNotice error={resource.error} retry={resource.reload} />
     {resource.data?.available === false && <p className="mem-warning">{resource.data.reason || 'Historial no disponible.'}</p>}
     {revisions.length > 0 ? <><Field label="Revisión"><Select value={current?.revision ?? ''} onChange={setSelection} options={revisions.map(r => ({ value: r.revision, label: `Revisión ${r.revision} · ${date(r.at)}` }))} /></Field>

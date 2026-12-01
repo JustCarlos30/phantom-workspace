@@ -99,9 +99,9 @@ test('a completed run still yields to approval, input, errors and work in progre
   assert.equal(pulseState(withRun('completed'), { status: 'running', screen: 'working' }), 'pulse-working');
 });
 
-test('a blocked run is attention and a cancelled run is not finished', () => {
-  assert.equal(pulseState(withRun('blocked'), { status: 'running' }), 'pulse-attention');
-  assert.equal(pulseState(withRun('blocked', 'done'), { status: 'running', screen: 'working' }), 'pulse-attention');
+test('a blocked run is red and a cancelled run is not finished', () => {
+  assert.equal(pulseState(withRun('blocked'), { status: 'running' }), 'pulse-error');
+  assert.equal(pulseState(withRun('blocked', 'done'), { status: 'running', screen: 'working' }), 'pulse-error');
   assert.equal(pulseState(withRun('cancelled'), { status: 'running' }), '');
   assert.equal(pulseState(withRun('cancelled', 'done'), { status: 'running' }), '');
 });

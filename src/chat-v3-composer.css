@@ -1,0 +1,20 @@
+/* Sistema v3 · compositor del chat: selector único de modelo + esfuerzo. */
+.pc-me { position: relative; display: inline-flex; }
+.pc-me-trigger { display: inline-flex; align-items: center; gap: var(--ds-space-2); height: 30px; padding: 0 var(--ds-space-3); font: var(--t-support); color: inherit; background: var(--surface-2); border: 0; border-radius: var(--r-ctl); cursor: pointer; }
+.pc-me-trigger:hover { background: var(--row-hover); }
+.pc-me-trigger:disabled { opacity: .5; cursor: default; }
+.pc-me-trigger.is-open { background: var(--surface-3); }
+.pc-me-panel { position: absolute; bottom: calc(100% + var(--ds-space-2)); left: 0; z-index: 20; display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 260px; max-width: min(360px, 90vw); padding: var(--ds-space-2); background-color: var(--menu); background-image: var(--object-fill); border: 0; border-radius: var(--r-obj); box-shadow: var(--shadow-chrome); }
+.pc-me-panel input { height: 32px; padding: 0 var(--ds-space-3); font: var(--t-support); color: inherit; background: var(--surface-2); border: 0; border-radius: var(--r-ctl); }
+.pc-me-models { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
+.pc-me-models button { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 32px; padding: 0 var(--ds-space-2); font: var(--t-support); color: inherit; text-align: left; background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; }
+.pc-me-models button:hover, .pc-me-models button[aria-selected="true"] { background: var(--row-hover); }
+.pc-me-models button svg { margin-left: auto; }
+.pc-me-models small { opacity: .6; }
+.pc-me-models p { margin: var(--ds-space-1) var(--ds-space-2); font: var(--t-support); opacity: .7; }
+.pc-me-effort { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1); padding-top: var(--ds-space-2); }
+.pc-me-effort::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--hairline); }
+.pc-me-effort h4 { flex-basis: 100%; margin: 0; font: var(--t-support); opacity: .7; }
+.pc-me-effort button { height: 28px; padding: 0 var(--ds-space-3); font: var(--t-support); color: inherit; background: var(--surface-2); border: 0; border-radius: var(--r-mark); cursor: pointer; }
+.pc-me-effort button:hover { background: var(--row-hover); }
+.pc-me-effort button.is-on { background: var(--surface-3); }

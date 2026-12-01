@@ -15,7 +15,7 @@ export function TerminalActivityStatus({ session, compact = false, panelState, s
     {summary.now && <span className="panel-now" title={summary.nowDetail || summary.now}>{summary.now}</span>}
     {summary.age && <span className="panel-age">{summary.age}</span>}
   </>;
-  if (panelState) return <span className="panel-state" data-state={panelState} data-tone={({ attention: 'attention', working: 'working', error: 'error' })[panelState] || 'idle'}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{({ attention: 'Te necesita', working: 'Trabajando', finished: 'Terminó', error: 'Error', rest: 'En reposo' })[panelState]}</span></span>;
+  if (panelState) return <span className="panel-state" data-state={panelState} data-tone={({ attention: 'attention', working: 'working', error: 'error' })[panelState] || 'idle'}><i className="panel-state-mark" aria-hidden="true" /><span className="panel-state-word">{({ attention: 'Te necesita', working: 'Trabajando', finished: 'Lista', error: 'Error', rest: 'En espera' })[panelState]}</span></span>;
   const label = session?.label || 'Sin datos';
   return <span className={`terminal-activity-status ${session?.tone || 'unknown'} ${compact ? 'compact' : ''}`} title={label}><i />{label}</span>;
 }

@@ -7,6 +7,7 @@ import { prettyJson, readingKind } from '../hooks/code-preview.mjs';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { Markdown } from './SkillsMarkdown.jsx';
 import Select from './Select.jsx';
+import { Skeleton } from './PluginPrimitives.jsx';
 import '../touched-files.css';
 
 const POLL_MS = 5000;
@@ -225,7 +226,7 @@ function FileReview({ api, workspaceId, tree, file, revision, wide, active, onCo
     </div>
     <div ref={scroll} className="tf-scroll" data-tf-scroll="detail">
       {mode === 'diff' ? <>
-        {state.loading && <p className="tf-note" role="status">{state.text === undefined ? 'Cargando diff…' : 'Actualizando diff…'}</p>}
+        {state.loading && (state.text === undefined ? <Skeleton label="Cargando diff…" rows={2} /> : <p className="tf-note" role="status">Actualizando diff…</p>)}
         {state.error && <p className="tf-note is-error" role="alert">No se pudo leer el diff: {state.error} <button type="button" onClick={() => setRetry(n => n + 1)}>Reintentar</button>{state.text !== undefined && ' · Se muestra la última lectura.'}</p>}
         {!state.loading && !state.error && !hunks.length && <p className="tf-note">{/Binary files|GIT binary patch/.test(state.text) ? 'Archivo binario: no hay diff de texto.' : 'Sin diferencias de texto; puede ser un cambio de nombre, modo o un archivo vacío.'}</p>}
         <div className={`tf-diff${parallel ? ' is-parallel' : ''}${wrap ? ' is-wrap' : ''}`} role="group" aria-label={`Diff de ${file.path}`}>
@@ -243,7 +244,7 @@ function FileReview({ api, workspaceId, tree, file, revision, wide, active, onCo
       </> : <>
         <p className="tf-note">Versión actual en disco · no es la versión base.</p>
         {formatted !== null && <p className="tf-note" role="status">Vista formateada · el JSON se reindentó solo para leerlo; la selección de líneas está desactivada porque los números no coincidirían con el archivo.</p>}
-        {content.loading && <p className="tf-note" role="status">Leyendo archivo…</p>}
+        {content.loading && <Skeleton label="Leyendo archivo…" rows={2} />}
         {content.error && <p className="tf-note is-error" role="alert">No se pudo leer el archivo: {content.error} <button type="button" onClick={() => setReadRetry(n => n + 1)}>Reintentar</button>{content.text !== undefined && ' · Se muestra la última lectura.'}</p>}
         {content.text !== undefined && (mode === 'preview' ? <div className="tf-preview"><Markdown source={content.text} /></div> : <div className={`tf-source${wrap ? ' is-wrap' : ''}`}>{sourceText.split('\n').map((text, index) => {
           const tokens = sourceTokens?.text === sourceText ? sourceTokens.result[index] : undefined;
@@ -436,7 +437,7 @@ export default function TouchedFiles({ node, workspace, api, enabled = true, onC
       </header>
       <div className="tf-summary"><span className="tf-base">{result?.base ? `Contra ${result.base}` : 'Sin rama base'}{result?.truncated ? ' · Lista recortada' : ''}</span><button type="button" onClick={() => setRefresh(n => n + 1)} aria-label="Actualizar lista"><RefreshCw size={14} />Actualizar</button></div>
       {error && <p className="tf-note is-error" role="alert">No se pudieron actualizar los cambios: {error}{result ? ' · Se conserva la última lista.' : ''} <button type="button" onClick={() => setRefresh(n => n + 1)}>Reintentar</button></p>}
-      {!result && !error && <p className="tf-note" role="status">{typeof api !== 'function' ? 'API de cambios no disponible.' : !enabled ? 'Conexión no disponible.' : 'Cargando cambios…'}</p>}
+      {!result && !error && (typeof api === 'function' && enabled ? <Skeleton label="Cargando cambios…" /> : <p className="tf-note" role="status">{typeof api !== 'function' ? 'API de cambios no disponible.' : 'Conexión no disponible.'}</p>)}
       {result && !active && <p className="tf-note" role="status">Actualización suspendida · se conserva la última lectura.</p>}
       <div className="tf-body">
         <div className="tf-browser">

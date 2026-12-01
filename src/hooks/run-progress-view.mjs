@@ -3,14 +3,14 @@ import { childState } from './session-state.mjs';
 
 const TERMINAL = new Set(['completed', 'blocked', 'cancelled']);
 const PHASES = {
-  waiting: ['Esperando eventos', 'idle'],
+  waiting: ['En espera', 'idle'],
   agent: ['Agente trabajando', 'working'],
   checks: ['Ejecutando checks', 'working'],
   repair: ['Reparación', 'attention'],
   judge: ['Juez revisando', 'working'],
   children: ['Hijos', 'working'],
-  completed: ['Terminado', 'review'],
-  blocked: ['Bloqueado', 'error'],
+  completed: ['Lista', 'review'],
+  blocked: ['Bloqueada', 'error'],
   cancelled: ['Cancelado', 'idle'],
 };
 const CATEGORIES = {

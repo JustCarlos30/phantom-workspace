@@ -10,7 +10,7 @@ import { createTerminalStream } from '../hooks/terminalStream';
 import { writeOwnedTerminalInput } from '../hooks/inputOwnership';
 import AgentIdentity from './AgentIdentity';
 import TerminalJourney, { SetupBand, TerminalDelegates } from './TerminalJourney.jsx';
-import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, useJourneySummary, useTerminalJourney } from './TerminalCard';
+import { RunProgress, journeyVisible, locationOf, useJourneySummary, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { useSessionSignals } from '../hooks/useSessionSignals';
 
@@ -203,7 +203,6 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const showJourney = !overview && journeyVisible(journey);
   const showRun = !overview && !!agent.run;
   useJourneySummary(journey, onSummary);
-  const provider = providerOf(node, tail?.foreground);
   const { branch, where } = locationOf(node, workspace);
   return <div className="terminal-panel pt-focus" data-agent={agent.status || 'idle'}>
     <SetupBand setup={setup} running={status === 'running'} onRetry={() => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session.setup)).catch(e => notify(e.message, 'error'))} />
@@ -213,10 +212,10 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
     </div>}
     <div className="pt-bar">
       <div className="pt-bar-identity">
-        {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
         <div className="pt-context" aria-label="Contexto de la terminal">
           <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={14} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
         </div>
+        <AgentIdentity inline node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
       </div>
       <div className="pt-bar-tools">
         {grid && <span className="pt-size" title="Columnas × filas del proceso">{grid.cols} × {grid.rows}</span>}
@@ -229,7 +228,6 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
         {status === 'running' && <button type="button" className="pt-stop" title="Terminar proceso" aria-label="Terminar proceso" onClick={() => api('terminal.stop', { sessionId }).catch(e => notify(e.message, 'error'))}><Square size={14} strokeWidth={1.75} /></button>}
       </div>
     </div>
-    <AgentIdentity node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
     <div ref={host} className="terminal-host" />
     {readingHistory && <button type="button" className="terminal-history-end" onClick={() => { cancelAnchorRef.current?.(); if (terminal.current?.buffer.active.type === 'normal') terminal.current.scrollToBottom(); }}><ArrowDown size={14} strokeWidth={1.75} aria-hidden="true" />Ir al final</button>}
     {(error || !preparing && (status === 'lost' || status === 'exited')) && <div className="terminal-message"><AlertCircle size={14} strokeWidth={1.75} /><span>{error || (status === 'exited' ? 'La sesión ha finalizado. El historial se conserva.' : node.data?.launchError || 'Esta vista no tiene una sesión activa.')}</span>{sessionId && <button disabled={status === 'connecting' || status === 'disconnected'} onClick={() => streamRef.current?.retry()}><RotateCcw size={14} strokeWidth={1.75} /> Reconectar</button>}{status !== 'disconnected' && status !== 'connecting' && <button onClick={() => onRelaunch(node)}>Nueva sesión</button>}</div>}

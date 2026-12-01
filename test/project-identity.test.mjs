@@ -23,8 +23,8 @@ test('project marks are rounded squares with a single stylesheet owner', () => {
   assert.match(mark[0][2], /width: 24px; height: 24px;/);
   assert.match(mark[0][2], /overflow: hidden; border-radius: var\(--r-ctl\)/);
   assert.doesNotMatch(mark[0][2], /border-radius:\s*(?:50%|999px|var\(--r-pill\))/);
-  // Sistema v3 · Señal: the project's colour, solid, with dark ink (no 22% dilution).
-  assert.match(mark[0][2], /background: var\(--project-accent, var\(--surface-3\)\); color: #0a0a0a;/);
+  // Sistema v3: a 22% tint of the project's colour over surface-3, with --ink text (not a solid fill).
+  assert.match(mark[0][2], /background: color-mix\(in srgb, var\(--project-accent, var\(--surface-3\)\) 22%, var\(--surface-3\)\); color: var\(--ink\);/);
   assert.match(mark[0][2], /font: 600 10px\/1 var\(--sans\)/);
   // Lists and the collapsed rail: 20px, radius 5px, one 11px initial.
   const small = rules(sidebar).filter(([, selectors]) => selectors.trim() === '.project-initials[data-size="sm"]');

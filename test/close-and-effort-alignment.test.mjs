@@ -36,3 +36,17 @@ test('effort pill shares the model pill font and height', () => {
   assert.match(rule, /height: 30px/);
   assert.doesNotMatch(rule, /font-size: 11px/);
 });
+
+// Card composer (v3): one model + effort selector with the same type and height;
+// the dock and hub keep their own pickers.
+test('model + effort selector shares the pill font and height', () => {
+  const v3 = readFileSync(new URL('../src/chat-v3-composer.css', import.meta.url), 'utf8');
+  const rule = v3.match(/\n\.pc-me-trigger \{[^}]*\}/)?.[0];
+  assert.ok(rule, '.pc-me-trigger rule exists');
+  assert.match(rule, /font: var\(--t-support\)/);
+  assert.match(rule, /height: 30px/);
+  const pickers = readFileSync(new URL('../src/components/chat/ChatPickers.jsx', import.meta.url), 'utf8');
+  assert.match(pickers, /export function ModelEffortPicker/);
+  assert.match(pickers, /export function ModelPicker/);
+  assert.match(pickers, /export function ReasoningPicker/);
+});

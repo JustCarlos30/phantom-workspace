@@ -141,8 +141,8 @@ function runPhases(run, view, integrated = false) {
   if (round > 0 || list(run.log).some(entry => /check/i.test(String(entry?.text || '')))) out.push(item('checks', 'Checks', 'checks', 'done'));
   if (round > 0) out.push(item('repair', 'Reparación', 'repair', 'done', rounds));
   if (view.children.total > 0) out.push(item('children', 'Hijos', 'children', 'pending', `${view.children.done} de ${view.children.total}`));
-  if (phase === 'completed') out.push(item('completed', 'Terminado', 'end', 'done', integrated ? '' : 'Sin datos de integración'));
-  else if (phase === 'blocked') out.push(item('blocked', 'Bloqueado', 'end', 'blocked', '', clean(view.blocker?.title)));
+  if (phase === 'completed') out.push(item('completed', 'Lista', 'end', 'done', integrated ? '' : 'Sin datos de integración'));
+  else if (phase === 'blocked') out.push(item('blocked', 'Bloqueada', 'end', 'blocked', '', clean(view.blocker?.title)));
   else out.push(item('cancelled', 'Cancelado', 'end', 'stopped'));
   return out;
 }
@@ -222,14 +222,37 @@ export function terminalJourney({ node, screenState, connected = true, messages 
   };
 }
 
+// Lo último dicho por la sesión, sin la línea cruda de la TUI: nada de «✻ Trabajando… (esc to interrupt)», prompts, marcos ni atajos.
+const TUI_NOISE = [/^[✻✶✳✢✽·*●⏺⎿]?\s*[\p{L}]+(…|\.\.\.)(\s|$)/u, /\besc(ape)?\b.{0,4}\b(to )?(interrupt|cancel)\b/i, /\?\s+for shortcuts/i, /^[\s│|╭╮╰╯─━═]*[❯›>]?\s*$/u, /^[\s│|╭╮╰╯─━═]+$/u, /^[\s│|]*[❯›>]\s/u, /\b(shift\+tab|ctrl\+[a-z])\b/i, /\benter to (select|confirm)\b/i];
+export function lastSaid(lines) {
+  for (const raw of [...list(lines)].reverse()) {
+    const line = clean(typeof raw === 'string' ? raw : '', 400).replace(/^[⏺●⎿]\s*/u, '').replace(/^[│|]\s*|\s*[│|]$/gu, '').trim();
+    if (line && !TUI_NOISE.some(pattern => pattern.test(line))) return line;
+  }
+  return '';
+}
+
+// Cifras de los archivos tocados: «Terminó: 2 archivos, +23 −9».
+export function changeTotals(files) {
+  const all = list(files);
+  let added = 0, removed = 0;
+  for (const file of all) { if (Number.isFinite(file?.added)) added += file.added; if (Number.isFinite(file?.removed)) removed += file.removed; }
+  return { count: all.length, added, removed, title: all.length ? `Terminó: ${all.length} ${all.length === 1 ? 'archivo' : 'archivos'}, +${added} −${removed}` : 'Terminó' };
+}
+
 // «Ahora» de una sesión vista de lejos (niveles de zoom): los pasos en curso con la fila de paso y las cifras.
 // Solo lee lo que terminalJourney() ya calculó; un paso en curso existe si la sesión trabaja o te necesita.
 const GLANCE_STEP = { working: 'running', attention: 'blocked', error: 'failed' };
-export function sessionGlance(view) {
+// files (opcional): archivos tocados {path, added, removed}; el paso que nombra uno de ellos lleva su +/−.
+export function sessionGlance(view, files) {
   const items = list(view?.delegates?.items);
   const s = GLANCE_STEP[view?.tone];
   const steps = [];
-  if (s && view.activity?.label) steps.push({ key: 'now', kind: 'tool', verb: view.activity.label, target: view.activity.detail || '', meta: view.activity.age || '', s });
+  if (s && view.activity?.label) {
+    const target = view.activity.detail || '';
+    const file = target && list(files).find(item => item?.path && (item.path === target || item.path.endsWith(`/${target}`) || target.endsWith(`/${item.path}`)));
+    steps.push({ key: 'now', kind: 'tool', verb: view.activity.label, target, meta: view.activity.age || '', s, ...(file && Number.isFinite(file.added) && Number.isFinite(file.removed) ? { added: file.added, removed: file.removed } : {}) });
+  }
   for (const item of items) if (item.status === 'running') steps.push({ key: item.key, kind: 'delegate', verb: 'Delegando a', target: item.type || '', text: item.label || '', meta: item.statusLabel || '', s: 'running' });
   return { steps, subagents: items.filter(item => item.source === 'subagent').length, runs: items.filter(item => item.source !== 'subagent').length };
 }

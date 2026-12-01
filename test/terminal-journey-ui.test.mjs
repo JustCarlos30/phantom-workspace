@@ -162,7 +162,7 @@ test('lo bloqueado es ámbar y lo fallido rojo; cada marca nombra fase · estado
   assert.deepEqual(ended.map(mark => mark.s), ['done', 'done', 'done', 'failed']);
   assert.equal(ended[3].background, await color(failed, '--danger'));
   assert.match(ended[2].title, /^Reparación · Hecha · 2 rondas$/);
-  assert.equal(await failed.locator('.tj-current').textContent(), 'Fase 4 de 4 · Bloqueado · Presupuesto agotado');
+  assert.equal(await failed.locator('.tj-current').textContent(), 'Fase 4 de 4 · Bloqueada · Presupuesto agotado');
   await failed.screenshot({ path: `${artifacts}/bloqueado-880.png` });
   failed.check();
   await failed.close();

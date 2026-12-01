@@ -1,0 +1,10 @@
+/* Sistema v3 · filas del hilo: paso en curso fuera del pliegue, fallo dicho en la fila, opciones de pregunta como filas. */
+.pc-steps + .pc-tools { margin-top: 0; }
+.pc-subagent.is-error > summary .pc-tool-mark, .pc-subagent.is-error .pc-tool-row .pc-tool-mark { color: var(--danger); }
+.pc-delegate-meta > strong { color: var(--danger); font-weight: 600; }
+
+.pc-question .pc-question-options { display: flex; flex-direction: column; gap: 2px; }
+.pc-question .pc-option { height: auto; min-height: 28px; padding: 0 var(--ds-space-2); box-shadow: none; }
+.pc-question .pc-option:hover, .pc-question .pc-option.is-picked { background: var(--surface-2); }
+.pc-question .pc-option > input { width: 14px; height: 14px; }
+.pc-question .pc-option.is-other.is-picked { align-items: flex-start; padding-block: 5px; }

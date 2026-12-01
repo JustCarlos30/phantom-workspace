@@ -416,14 +416,15 @@ test('un permiso pendiente del orquestador se responde desde el hub', async () =
   const page = await render({ width: 900, target: 'Alfa · pagos' });
   const dock = decisions(page);
   await dock.getByRole('group', { name: /write pide permiso/ }).waitFor();
-  assert.match(await thread(page).innerText(), /Quiere usar[\s\S]*write/, 'el hilo deja una fila de atención');
+  assert.doesNotMatch(await thread(page).innerText(), /Quiere usar|Hace una pregunta/, 'el hilo no duplica la decisión que espera en el dock');
+  assert.equal(await thread(page).locator('.pc-pending-row').count(), 0, 'sin fila de atención repetida');
   await dock.getByRole('button', { name: 'Sí, esta vez' }).click();
   await until(async () => (await page.getByRole('button', { name: 'Sí, esta vez' }).count()) === 0);
   await thread(page).getByText('Aprobado').waitFor();
   const answers = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.permission.answer').map(call => call.payload));
   assert.deepEqual(answers, [{ workspaceId: 'hub-alfa', nodeId: 'phantom:hub-alfa', requestId: 'hub-perm', decision: 'allow' }]);
   await close(page);
-  results.push('Permiso pendiente en el dock de decisión con «Sí, esta vez», «Sí, y no volver a preguntar en esta conversación» y «No»; «Sí, esta vez» llama chat.permission.answer al nodo y la fila del hilo pasa a «Aprobado».');
+  results.push('Permiso pendiente en el dock de decisión con «Sí, esta vez», «Sí, y no volver a preguntar en esta conversación» y «No»; «Sí, esta vez» llama chat.permission.answer al nodo y el hilo, que no repetía la decisión pendiente, registra «Aprobado».');
 });
 
 test('cambiar de destino cambia de hilo: cada repo tiene su conversación principal y el borrador sigue', async () => {

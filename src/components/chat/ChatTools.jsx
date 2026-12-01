@@ -63,7 +63,9 @@ const TONE_STATUS = { live: 'running', attention: 'pending', error: 'error', don
 // current step hangs below as a live nested row; a real blocker and its actions stay in view; the rest opens from the row.
 // `sections` are [label, content, count?]; only recorded data gets one. The view decides tone and attention.
 function Delegate({ view, glyph, verb, object, meta, ariaLabel, className = '', open, onToggle, sections, actions = [], fallback, rowStatus }) {
-  const attention = view.attention || fallback || null, buttons = actions.filter(Boolean);
+  const found = view.attention || fallback || null, buttons = actions.filter(Boolean);
+  // A failure is said in the row (red mark + word); only what waits on the user keeps its own line.
+  const failed = view.tone === 'error', attention = failed ? null : found;
   const status = rowStatus || TONE_STATUS[view.tone] || 'done';
   return <section className={`pc-subagent pc-tool is-${status} is-${view.tone} ${className}`.trim()} aria-label={ariaLabel}>
     <details className="pc-subagent-more" open={open} onToggle={onToggle}>
@@ -78,6 +80,7 @@ function Delegate({ view, glyph, verb, object, meta, ariaLabel, className = '', 
       </summary>
       <div className="pc-delegate-body">
         <p className="pc-delegate-meta">{[view.stateLabel, ...view.meta].join(' · ')}</p>
+        {failed && found && <p className="pc-delegate-meta"><strong>{found.label}</strong> {found.meaning}</p>}
         {sections.map(([label, content, count]) => <div key={label} className="pc-delegate-section">
           <h5 className="pc-delegate-heading">{label}{count !== undefined && ` · ${count}`}</h5>
           {content}
@@ -181,7 +184,7 @@ export function PhantomRunCard({ id, api, workspaceId, onOpenPanel, onTone, inte
     : view.tone === 'attention' || state.blocker ? 'pending' : 'done';
   const parts = view.tone === 'done' && !state.blocker ? closure({ execution: true, acceptance: true, integration: integration?.status || 'not_recorded' }) : null;
   return <><Delegate view={view} glyph={<PhantomGlyph size={14} />} verb={verb} ariaLabel={`Encargo Phantom ${id}`} className="pc-phantom-run" open={open} rowStatus={rowStatus}
-    meta={checked && <span className={`pc-phantom-summary pc-num${verified ? ' is-verified' : ''}`}>{checked}</span>}
+    meta={<>{rowStatus === 'error' && <StepWord status="error" />}{checked && <span className={`pc-phantom-summary pc-num${verified ? ' is-verified' : ''}`}>{checked}</span>}</>}
     onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}
     sections={sections}
     fallback={view.tone === 'error' && !attempts && activity.reason ? { label: 'Motivo', meaning: activity.reason } : null}
@@ -215,21 +218,25 @@ export const ToolGroup = React.memo(function ToolGroup({ items }) {
   const [chosen, setChosen] = useState(null);
   const list = <ul className="pc-tools" aria-label="Herramientas usadas">{items.map(part => <ToolRow key={part.id} part={part} />)}</ul>;
   if (items.length < 4) return list;
-  const open = chosen ?? live, kinds = new Map();
-  for (const part of items) { const [, , kind] = toolKind(part.name), key = KIND_PHRASE[kind] ? kind : 'other'; if (!kinds.has(key)) kinds.set(key, []); kinds.get(key).push(part); }
+  // What is done folds; the step in progress stays outside, in view.
+  const done = items.filter(part => part.status !== 'running'), running = items.filter(part => part.status === 'running');
+  if (done.length === 0) return list;
+  const open = chosen ?? false, kinds = new Map();
+  for (const part of done) { const [, , kind] = toolKind(part.name), key = KIND_PHRASE[kind] ? kind : 'other'; if (!kinds.has(key)) kinds.set(key, []); kinds.get(key).push(part); }
   const segments = [...kinds].map(([kind, group]) => KIND_PHRASE[kind](group));
   // Name what was touched, not only how much: up to three distinct objects (file names for paths).
-  const objects = [...new Set(items.map(part => { const text = typeof part.detail === 'string' ? part.detail.trim() : ''; return ['read', 'edit'].includes(toolKind(part.name)[2]) ? text.split('/').at(-1) : text; }).filter(Boolean))].slice(0, 3);
-  return <details className={`pc-steps${live ? ' is-live' : ''}${failed ? ' is-error' : ''}`} open={open} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}>
+  const objects = [...new Set(done.map(part => { const text = typeof part.detail === 'string' ? part.detail.trim() : ''; return ['read', 'edit'].includes(toolKind(part.name)[2]) ? text.split('/').at(-1) : text; }).filter(Boolean))].slice(0, 3);
+  const foldedList = <ul className="pc-tools" aria-label="Herramientas usadas">{done.map(part => <ToolRow key={part.id} part={part} />)}</ul>;
+  return <><details className={`pc-steps${failed ? ' is-error' : ''}`} open={open} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open !== open) setChosen(e.currentTarget.open); }}>
     <summary className="pc-tool-row">
       <span className="pc-tool-mark" aria-hidden="true"><FileText size={14} /></span>
       <span className="pc-steps-text">{segments.map(([n, noun], i) => <React.Fragment key={i}>{i > 0 && <span className="pc-steps-sep" aria-hidden="true"> · </span>}{n !== null && <b>{n}</b>}{n !== null && ' '}{noun}</React.Fragment>)}{objects.length > 0 && <span className="pc-steps-objects"><span className="pc-steps-sep" aria-hidden="true"> · </span>{objects.join(', ')}</span>}</span>
       {failed && <span className="pc-tool-state is-error">con fallos</span>}
       <Caret />
     </summary>
-    {list}
-  </details>;
-}, (previous, next) => previous.items.length === next.items.length && previous.items.every((part, i) => part === next.items[i]));
+    {foldedList}
+  </details>{running.length > 0 && <ul className="pc-tools" aria-label="Paso en curso">{running.map(part => <ToolRow key={part.id} part={part} />)}</ul>}</>;
+},(previous, next) => previous.items.length === next.items.length && previous.items.every((part, i) => part === next.items[i]));
 
 // A delegation: the agent handed work to a sub-agent (Claude's Agent/Task,
 // OpenCode's task, Codex's spawn_agent). Drawn as the tool row (see Delegate) so
@@ -258,7 +265,7 @@ export const SubagentCard = React.memo(function SubagentCard({ part, onOpenAgent
   ].filter(Boolean);
   return <Delegate view={view} glyph={<Cpu size={14} />} verb={stepVerb('agent', part.status)}
     object={agent.type ? <span className="pc-tool-detail is-code pc-delegate-type">{agent.type}</span> : null}
-    meta={view.tone === 'attention' ? <span className="pc-tool-state is-pending">{view.stateLabel}</span> : <StepWord status={part.status} />}
+    meta={view.tone === 'attention' ? <span className="pc-tool-state is-pending">{view.stateLabel}</span> : view.tone === 'error' ? <StepWord status="error" /> : <StepWord status={part.status} />}
     ariaLabel={`Subagente${agent.type ? ` ${agent.type}` : ''}: ${part.detail || part.name}`}
     onToggle={e => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }} sections={sections}
     actions={[onOpenAgent && traceId && <button key="trace" type="button" className="pc-phantom-open" onClick={() => onOpenAgent(traceId)}>Ver detalle e historial</button>]} />;

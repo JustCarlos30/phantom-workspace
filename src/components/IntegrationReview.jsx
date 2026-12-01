@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { activityTitle, cardIdOf, integrationState } from '../hooks/activityModel.mjs';
-import { ErrorNotice, useResource } from './PluginPrimitives';
+import { ErrorNotice, Skeleton, useResource } from './PluginPrimitives';
 import { MergeSteps } from './MergePath.jsx';
 import '../incorporaciones.css';
 
@@ -9,7 +9,7 @@ const shortTime = value => { const date = new Date(value); return Number.isNaN(d
 function SubmittedDiff({ item, workspace, api }) {
   const resource = useResource(api, 'merge.status', { workspaceId: workspace.id, requestId: item.id });
   if (resource.error) return <ErrorNotice error={resource.error} retry={resource.reload} />;
-  if (!resource.data) return <p role="status">Leyendo diferencias…</p>;
+  if (!resource.data) return <Skeleton label="Leyendo diferencias…" />;
   const current = resource.data.queue?.find(row => row.id === item.id);
   if (!current || current.headOid !== item.headOid || current.inspection?.headOid !== item.headOid) return <p>La rama cambió o salió de la cola.</p>;
   const inspection = current.inspection;

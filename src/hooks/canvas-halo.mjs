@@ -22,7 +22,7 @@ export function haloBox(rect, step, reach = HALO_REACH) {
 }
 
 // Qué dice el fondo: seleccionado y arrastrando mandan sobre el estado; en reposo, nada.
-const STATES = { working: 'working', attention: 'attention', finished: 'done' };
+const STATES = { working: 'working', attention: 'attention', finished: 'done', error: 'failed' };
 export function haloKind(state, { selected = false, dragging = false } = {}) {
   if (dragging) return 'dragging';
   if (selected) return 'selected';

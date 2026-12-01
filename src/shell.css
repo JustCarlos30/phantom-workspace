@@ -173,12 +173,17 @@
 }
 .bar-tip > kbd { height: auto; padding: 0; border-radius: 0; background: none; color: var(--muted); font: var(--t-micro); font-family: var(--mono); }
 .bar-tip--end { right: 0; left: auto; transform: none; }
-.app-shell :is(.activity-dock, .canvas-navigation) button:focus-visible > .bar-tip { display: inline-flex; }
+.app-shell :is(.activity-dock, .canvas-navigation) button:focus-visible > .bar-tip { display: inline-flex; animation: bar-tip-in var(--ds-dur-1) var(--ds-ease) backwards; }
 @media (hover: hover) {
   .app-shell :is(.activity-dock, .canvas-navigation) button:hover > .bar-tip { display: inline-flex; animation: bar-tip-in var(--ds-dur-1) var(--ds-ease) 400ms backwards; }
 }
 .app-shell :is(.activity-dock, .canvas-navigation) button[aria-expanded="true"] > .bar-tip { display: none; }
 @keyframes bar-tip-in { from { opacity: 0; } }
+/* «Más» abre hacia arriba: entra 4 px desde abajo. */
+@keyframes dock-more-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell .dock-more-menu.dock-more-menu { animation: dock-more-in var(--ds-dur-2) var(--ds-ease) backwards; }
+}
 
 /* ---------- «Más»: 32px rows; ↑ ↓ walk, Esc closes and returns focus, Tab closes ---------- */
 .app-shell .dock-more-menu { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 2; display: grid; gap: 1px; min-width: 224px; padding: 4px; border-radius: var(--r-obj); pointer-events: auto; }

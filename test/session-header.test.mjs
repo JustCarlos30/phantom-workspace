@@ -201,7 +201,7 @@ test('el punto solo late en working (2 s de opacidad) y nunca con prefers-reduce
 const journeySrc = read('src/components/TerminalJourney.jsx');
 
 test('TerminalCard no renderiza AgentState ni pt-state en la identidad', () => {
-  const identity = card.match(/<div className="pt-card-identity">[\s\S]*?\n    <\/div>/)?.[0];
+  const identity = card.slice(card.indexOf('  if (overview) {'));
   assert.ok(identity);
   assert.doesNotMatch(identity, /<AgentState|pt-state/);
 });
@@ -229,7 +229,7 @@ test('el motivo trunca detrás de la palabra y el tiempo cierra el texto', () =>
   assert.match(canvasCss, /:is\(\.panel-now, \.panel-age\) ~ \.pc-modes \{ margin-left: 0; \}/);
 });
 
-test('Terminó sin verificación es tinta', () => {
+test('Lista: el header de un run completado usa el vocabulario de sessionState', () => {
   assert.match(node, /finished: sessionState\(\{ run: \{ phase: 'completed' \} \}\)/);
   assert.doesNotMatch(canvasCss, /\.panel-state\[data-state="finished"\] \{ color: var\(--success\)/);
 });

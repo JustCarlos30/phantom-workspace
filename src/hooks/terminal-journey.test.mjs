@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionGlance, terminalJourney } from './terminal-journey.mjs';
+import { changeTotals, lastSaid, sessionGlance, terminalJourney } from './terminal-journey.mjs';
 import { TONES, stepVerb } from './session-state.mjs';
 
 const T0 = Date.parse('2026-11-27T12:00:00Z');
@@ -39,7 +39,7 @@ test('bloqueo orchestrator queda en espera en tinta', () => {
 
 test('bloqueo human es error', () => {
   const view = terminalJourney({ node: node({ run: blocked({ category: 'policy', autonomy: 'human' }) }), now: T0 });
-  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['error', 'Bloqueado · Política bloqueante', false]);
+  assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['error', 'Bloqueada · Política bloqueante', false]);
 });
 
 test('cada fase de run da su palabra', () => {
@@ -100,7 +100,7 @@ test('el rótulo de la franja dice de dónde salen las fases y cada fase lleva s
   assert.equal(repair.track, 'Encargo');
   assert.equal(repair.phases.find(p => p.current).note, 'ronda 2');
   const stuck = terminalJourney({ node: node({ run: blocked({ category: 'policy', autonomy: 'human' }) }), now: T0 });
-  assert.deepEqual([stuck.phases.at(-1).label, stuck.phases.at(-1).note], ['Bloqueado', 'Política bloqueante']);
+  assert.deepEqual([stuck.phases.at(-1).label, stuck.phases.at(-1).note], ['Bloqueada', 'Política bloqueante']);
   assert.equal(terminalJourney({ node: node(), now: T0 }).track, '');
 });
 
@@ -123,6 +123,24 @@ test('«Ahora» de lejos: paso en curso solo si trabaja o te necesita, y cifras 
   assert.deepEqual([coordinated.runs, coordinated.subagents], [2, 0]);
   assert.ok(coordinated.steps.some(step => step.verb === 'Delegando a'));
   assert.deepEqual(sessionGlance(undefined), { steps: [], subagents: 0, runs: 0 });
+});
+
+test('lo último dicho descarta la línea cruda de la TUI y conserva lo que dijo la sesión', () => {
+  const lines = ['⏺ Actualicé los tokens de radio.', '', '✻ Trabajando… (12s · esc to interrupt)', '╭────────╮', '│ > │', '? for shortcuts'];
+  assert.equal(lastSaid(lines), 'Actualicé los tokens de radio.');
+  assert.equal(lastSaid(['✻ Trabajando…']), '');
+  assert.equal(lastSaid(undefined), '');
+});
+
+test('«Terminó» cuenta archivos y +/−; el paso que nombra un archivo lleva el suyo', () => {
+  const files = [{ path: 'src/a.css', added: 20, removed: 4 }, { path: 'src/b.mjs', added: 3, removed: 5 }];
+  assert.deepEqual(changeTotals(files), { count: 2, added: 23, removed: 9, title: 'Terminó: 2 archivos, +23 −9' });
+  assert.equal(changeTotals([{ path: 'x', added: 1, removed: 0 }]).title, 'Terminó: 1 archivo, +1 −0');
+  assert.equal(changeTotals([]).title, 'Terminó');
+  const live = terminalJourney({ node: node(), messages: [turn([{ type: 'tool', id: 't', name: 'Edit', detail: 'src/a.css', status: 'running' }])], running: true, now: T0 });
+  const [step] = sessionGlance(live, files).steps;
+  assert.deepEqual([step.added, step.removed], [20, 4]);
+  assert.equal('added' in sessionGlance(live).steps[0], false);
 });
 
 test('delegaciones usan el vocabulario de childState sin perder información', () => {

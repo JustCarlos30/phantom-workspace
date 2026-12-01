@@ -63,7 +63,7 @@
 .pc-loading { margin: 0; color: var(--muted); font: var(--t-support); text-align: center; }
 .pc, .pc-thread, .pc-composer { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .pc-thread ::selection { background: var(--accent); color: var(--primary-ink); }
-.pc-column { display: flex; flex-direction: column; gap: var(--group-gap); min-height: 100%; max-width: var(--composer-max); margin: 0 auto; padding: 16px 12px 20px; }
+.pc-column { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--group-gap); min-height: 100%; max-width: var(--composer-max); margin: 0 auto; padding: 16px 12px 20px; }
 .pc-thread .pc-message { flex: none; min-width: 0; color: var(--ink); overflow-wrap: anywhere; transition: opacity var(--dur-enter) var(--ease-settle), transform var(--dur-enter) var(--ease-settle); }
 @starting-style { .pc-thread .pc-message { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .pc-thread .pc-message { transition: none; } }
@@ -324,6 +324,12 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-session-lead { margin: 0; padding: 0 var(--row-px); color: var(--muted); font: var(--t-support); }
 .pc-session-section { display: flex; flex-direction: column; gap: var(--section-gap); min-width: 0; }
 .pc-session-section h3 { margin: 0; padding: 0 var(--row-px); color: var(--ink-3); font: var(--t-support); }
+/* Just opened: one line, and who answers as a compact row of choices. */
+.pc-session-new .pc-session-section h3, .pc-session-new .pc-provider-text small { display: none; }
+.pc-session-new .pc-providers { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: 0 var(--row-px); }
+.pc-session-new .pc-providers .pc-session-row { width: auto; min-height: 28px; }
+/* State docks over the composer (Bloqueada, Lista): the decision block with its own headline. */
+.pc-state-dock .pc-decision-question { margin: 0; }
 .pc-session-row { display: flex; align-items: center; gap: var(--row-gap); width: 100%; min-width: 0; min-height: var(--session-row-height); height: auto; padding: var(--row-py) var(--row-px); border: 0; border-block: var(--row-air) solid transparent; background: transparent; background-clip: padding-box; border-radius: var(--r-row); color: var(--ink); font: var(--t-control); text-align: left; list-style: none; cursor: pointer; transition: background-color var(--dur-fast) linear; }
 .pc-session-row::-webkit-details-marker { display: none; }
 .pc-session-row:hover:not(:disabled) { background-color: var(--row-hover); }
@@ -446,6 +452,14 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-selectors > .pc-effort > .pc-reasoning .pc-reasoning-value { color: inherit; }
 .pc-selectors > .pc-session-settings > .pc-session-chip { width: 28px; height: 28px; min-height: 28px; padding: 0; justify-content: center; border-radius: var(--r-ctl); }
 .pc-selectors > .pc-session-settings > .pc-session-chip:hover, .pc-selectors > .pc-session-settings[open] > .pc-session-chip { background: var(--surface-2); }
+/* The one «Opus 5.5 · alto» selector: a 28 px rectangle like its neighbours; its panel opens over the field. */
+.pc-selectors > .pc-me { position: static; flex: 0 10 auto; }
+.pc-selectors > .pc-me > .pc-me-trigger { max-width: 100%; height: 28px; padding: 0 var(--ds-space-2); gap: var(--ds-space-1); border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: var(--t-support); white-space: nowrap; }
+.pc-selectors > .pc-me > .pc-me-trigger:hover:not(:disabled), .pc-selectors > .pc-me > .pc-me-trigger.is-open { background: var(--surface-2); color: var(--ink); }
+.pc-selectors > .pc-me > .pc-me-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-selectors > .pc-me > .pc-me-trigger > svg { flex: none; }
+.pc-selectors > .pc-me > .pc-me-panel input { height: 34px; }
+.pc-selectors > .pc-me > .pc-me-panel { left: 0; right: 0; width: auto; max-width: min(360px, 100%); }
 .pc-composer-send { display: flex; flex: none; align-items: center; gap: 2px; min-width: 0; margin-left: auto; }
 .pc-composer-send > button { flex-shrink: 0; }
 /* Context meter: a 28 × 3 px bar and the share; neutral at every level. */
@@ -460,7 +474,7 @@ pre.pc-phantom-reason { font: var(--t-code); }
   .pc-selectors > .pc-permission { flex: none; }
 }
 @media (pointer: coarse) {
-  .pc-selectors > .pc-session-settings > .pc-session-chip, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > .pc-model, .pc-selectors > .pc-effort > .pc-reasoning, .pc-composer-send { min-height: 44px; }
+  .pc-selectors > .pc-session-settings > .pc-session-chip, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > .pc-model, .pc-selectors > .pc-effort > .pc-reasoning, .pc-selectors > .pc-me > .pc-me-trigger, .pc-composer-send { min-height: 44px; }
 }
 /* One line: the model name truncates before anything wraps. */
 .pc-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1; min-width: 0; }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ExternalLink, RefreshCw, X } from 'lucide-react';
 import Select from './Select.jsx';
+import { Skeleton } from './PluginPrimitives.jsx';
 import '../sites.css';
 
 const serviceKey = (project, service) => `${project.workspaceId}:${service.name}`;
@@ -125,7 +126,7 @@ export default function GlobalSites({ api, onClose, onOpenPanel, embedded = fals
       <button className="button" aria-pressed={runningOnly} onClick={() => setRunningOnly(value => !value)}>Solo en marcha</button>
     </div>
     {error && <p className="sites-error" role="alert">No se pudieron completar los cambios o consultar los servicios: {error}</p>}
-    {!projects && !error && <p role="status">Cargando servicios…</p>}
+    {!projects && !error && <Skeleton label="Cargando servicios…" />}
     {projects && !projects.length && <p className="sites-empty">Aún no hay proyectos registrados. Abre una carpeta para comenzar.</p>}
     {projects?.length > 0 && !visible.length && <div className="sites-empty"><p>No hay resultados con estos filtros.</p><button className="button" onClick={clearFilters}>Quitar filtros</button></div>}
     <div className="sites-projects">
