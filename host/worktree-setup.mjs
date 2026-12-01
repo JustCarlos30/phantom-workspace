@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 
 export const SETUP_TIMEOUT_MS = 240000;
 export const SETUP_MARKER = '.phantom-worktree-setup.json';
@@ -66,6 +66,30 @@ function electronRuntime(modules) {
 }
 
 const npmCI = (cwd, signal, env, onProgress) => run(cwd, 'npm', ['ci', '--include=dev', '--no-audit', '--no-fund', '--prefer-offline', '--foreground-scripts'], 'npm ci', signal, env, onProgress);
+
+// Clone node_modules from the main checkout when its npm-owned install provably
+// matches this worktree's inputs. Returns false to fall back to npm ci.
+async function cloneModules(cwd, modules, signal, env, onProgress) {
+  let main;
+  try {
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    main = path.dirname(path.resolve(cwd, common));
+    if (fs.realpathSync(main) === cwd) return false;
+    const source = path.join(main, 'node_modules'), sourceStat = exists(source);
+    if (!sourceStat?.isDirectory() || sourceStat.isSymbolicLink() || !exists(path.join(source, '.package-lock.json'))) return false;
+    for (const name of ['package.json', 'package-lock.json']) if (!fs.readFileSync(path.join(main, name)).equals(fs.readFileSync(path.join(cwd, name)))) return false;
+    try { if (JSON.parse(fs.readFileSync(path.join(source, SETUP_MARKER), 'utf8')).state !== 'ready') return false; } catch (error) { if (error.code !== 'ENOENT') return false; }
+  } catch { return false; }
+  onProgress({ status: 'installing', output: 'Clonando node_modules del checkout principal…' });
+  try { await run(cwd, 'cp', ['-a', '--reflink=auto', `${path.join(main, 'node_modules')}/.`, `${modules}/`], 'La clonación de node_modules', signal, env, onProgress); }
+  catch (error) {
+    cancelled(signal);
+    fs.rmSync(modules, { recursive: true, force: true });
+    fs.mkdirSync(modules, { recursive: true });
+    return false;
+  }
+  return true;
+}
 
 async function prepareElectron(cwd, modules, signal, env, onProgress) {
   const runtime = electronRuntime(modules);
@@ -172,7 +196,8 @@ async function prepare(cwd, signal, env, onProgress) {
   writeMarker({ state: 'incomplete' });
   try {
     onProgress({ status: 'installing', output: '' });
-    await npmCI(cwd, signal, env, onProgress);
+    const cloned = await cloneModules(cwd, modules, signal, env, onProgress);
+    if (!cloned) await npmCI(cwd, signal, env, onProgress);
     cancelled(signal);
     const current = inputs(cwd);
     if (current.skip || fingerprint(current) !== key) throw new Error('package.json o el lock cambió durante npm ci; reintenta con los archivos actuales.');
@@ -181,7 +206,7 @@ async function prepare(cwd, signal, env, onProgress) {
     const installed = inventory(modules);
     if (installed.some(item => item[0] === 'l' && !fs.existsSync(path.join(modules, item.slice(2))))) throw new Error('npm ci dejó enlaces incompletos en node_modules.');
     writeMarker({ state: 'ready', inventory: installed });
-    return { status: 'installed', cwd };
+    return cloned ? { status: 'installed', cwd, via: 'clone' } : { status: 'installed', cwd };
   } catch (error) {
     // npm ci removes the initial marker; restore ownership after failure/abort.
     fs.mkdirSync(modules, { recursive: true });
