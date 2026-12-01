@@ -46,8 +46,8 @@ export function Appearance({ appearance, update, reset, workspace, interfaceScal
       <div className="st-block"><div className="accent-options" role="group" aria-label="Color de acento">{ACCENTS.map(([key, name, color]) => <button type="button" key={key} aria-label={`Acento ${name}`} aria-pressed={appearance.accent === key} style={{ '--swatch': color }} onClick={() => update({ accent: key })}><span>{appearance.accent === key && <Check size={14} />}</span>{name}</button>)}</div></div>
     </Group>
     <Group title="Titi">
-      <Row label="Mostrar Titi"><Switch label="Mostrar Titi" checked={appearance.gengar} onChange={gengar => update({ gengar })} /></Row>
-      <div className="st-row st-slider-row"><label htmlFor="gengar-intensity">Presencia</label><output htmlFor="gengar-intensity">{appearance.gengarIntensity}%</output><div className="st-slider" style={{ '--range-value': `${appearance.gengarIntensity}%` }}><span className="st-slider-fill" /><Sun size={16} aria-hidden="true" /><input id="gengar-intensity" className="st-range" type="range" min="0" max="100" disabled={!appearance.gengar} value={appearance.gengarIntensity} onChange={e => update({ gengarIntensity: Number(e.target.value) })} /></div></div>
+      <Row label="Mostrar Titi"><Switch label="Mostrar Titi" checked={appearance.titi} onChange={titi => update({ titi })} /></Row>
+      <div className="st-row st-slider-row"><label htmlFor="titi-intensity">Presencia</label><output htmlFor="titi-intensity">{appearance.titiIntensity}%</output><div className="st-slider" style={{ '--range-value': `${appearance.titiIntensity}%` }}><span className="st-slider-fill" /><Sun size={16} aria-hidden="true" /><input id="titi-intensity" className="st-range" type="range" min="0" max="100" disabled={!appearance.titi} value={appearance.titiIntensity} onChange={e => update({ titiIntensity: Number(e.target.value) })} /></div></div>
     </Group>
     <Group title="Lienzo">
       <Row label="Pulso ambiental" hint="Animación lenta del fondo"><Switch label="Pulso ambiental" checked={appearance.pulse} onChange={pulse => update({ pulse })} /></Row>
