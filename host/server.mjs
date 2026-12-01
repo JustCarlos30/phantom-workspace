@@ -40,6 +40,8 @@ import { createTaskRegistry } from './task-registry.mjs';
 import { createTaskActivityClient } from './task-activity-client.mjs';
 import { createEventDelivery } from './event-delivery.mjs';
 import { createGlobalFeed } from './global-feed.mjs';
+import { GLOBAL_NODE_ID, GLOBAL_WORKSPACE_ID, globalWorkspace, feedMessage } from './global-agent.mjs';
+import { actionKey, executeAction, validateAction } from './global-actions.mjs';
 import { renderNotice, priorRepairsFor } from './event-notice.mjs';
 import { createTaskProjection } from '../shared/task-activity.mjs';
 import { classifyBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
@@ -361,9 +363,28 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     return null;
   };
   // Feed global: lo que solo resuelve el operador, de todos los proyectos. Sin agente ni modelo; el bus también lo cierra.
-  const GLOBAL_SUB='phantom:global';
+  const GLOBAL_SUB=GLOBAL_NODE_ID;
   const globalFeed=createGlobalFeed({file:path.join(dataDir,'global-feed.json')});
-  hostEvents.subscribe({},ev=>{if(!closingPromise&&globalFeed.observe(ev))broadcast({type:'global.feed.changed'});});
+  // Sesión global: workspace sintético (nunca en el store) con un directorio neutro propio, sin checkout.
+  const globalDir=path.join(dataDir,'global-session');fs.mkdirSync(globalDir,{recursive:true,mode:0o700});fs.chmodSync(globalDir,0o700);
+  const globalW=globalWorkspace(globalDir);
+  // Feed -> agente global: solo lo nuevo, con el chat libre, agrupado y como mucho un aviso automático por minuto.
+  // Lo abierto al arrancar ya se anunció (o se ve en el feed): solo se envía lo que llega después; con el agente apagado, nada.
+  const GLOBAL_AUTO_MS=60_000,globalAnnounced=new Set(globalFeed.list().items.map(i=>i.id));let globalLastAuto=-Infinity,globalTimer;
+  const pumpGlobal=()=>{
+    if(closingPromise||!chats)return;
+    const fresh=globalFeed.list().items.filter(i=>!globalAnnounced.has(i.id));if(!fresh.length)return;
+    const node=chats.mainNode(globalW);if(!node.data.chat?.provider){for(const i of fresh)globalAnnounced.add(i.id);return;}
+    const later=ms=>{clearTimeout(globalTimer);globalTimer=setTimeout(pumpGlobal,ms);globalTimer.unref?.();};
+    if(chats.running(node.id)||chats.turns.size+chats.operations.size>=16||chats.get(node).queue.length){later(2000);return;}
+    const wait=globalLastAuto+GLOBAL_AUTO_MS-Date.now();if(wait>0){later(wait);return;}
+    const names=new Map(store.state.workspaces.map(w=>[w.id,w.name]));
+    try{chats.send(globalW,node,feedMessage(fresh,names));}catch{return;}
+    globalLastAuto=Date.now();for(const i of fresh)globalAnnounced.add(i.id);
+    while(globalAnnounced.size>2000)globalAnnounced.delete(globalAnnounced.values().next().value);
+  };
+  const feedChanged=()=>{broadcast({type:'global.feed.changed'});try{pumpGlobal();}catch{}};
+  hostEvents.subscribe({},ev=>{if(!closingPromise&&globalFeed.observe(ev))feedChanged();});
   const deliveryReady=sub=>{
     if(closingPromise)return false;
     if(sub.role==='global')return true;
@@ -382,7 +403,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     ready:async sub=>{try{return deliveryReady(sub);}catch{return false;}},
     deliver:async({sub,events,message})=>{
       if(closingPromise)return {retry:true,reason:'El host se cierra'};
-      if(sub.role==='global'){if(globalFeed.add(events))broadcast({type:'global.feed.changed'});return {delivered:true};}
+      if(sub.role==='global'){if(globalFeed.add(events))feedChanged();return {delivered:true};}
       let node;try{node=wakeNode(deliveryTarget(sub));}catch{}
       if(!node)return {gone:true};
       let channel=null;try{channel=deliveryChannel(sub,node);}catch{}
@@ -747,7 +768,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if('sessionId' in p||'principal' in p)throw forbidden();
       if(method==='global.feed'){assert(keys.length===0,'global.feed no admite parámetros');return globalFeed.list();}
       assert(keys.length===1&&typeof p.id==='string'&&p.id.length>0&&p.id.length<=400,'Parámetros no válidos');
-      const dismissed=globalFeed.dismiss(p.id);if(dismissed)broadcast({type:'global.feed.changed'});
+      const dismissed=globalFeed.dismiss(p.id);if(dismissed)feedChanged();
       return {dismissed};
     }
     if(method===EVENTS_METHOD) return hostEvents.query(p,{session:id=>terminals.sessions.find(s=>s.id===id),workspaces:()=>store.state.workspaces});
@@ -991,6 +1012,50 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       return relay.run({workspaceId:p.workspaceId,nodeIds:p.nodeIds,to:p.to});
     }
     if(method==='chat.permission.request') return chats.requestPermission(p);
+    // Agente de la sesión global: solo con el token de un turno global vivo; el ítem sale del feed, nunca de la entrada.
+    if(method==='global.agent.feed'||method==='global.agent.detail'||method==='global.agent.act'){
+      const keys={'global.agent.feed':['token'],'global.agent.detail':['token','itemId'],'global.agent.act':['token','action','itemId','text']}[method];
+      assert(Object.keys(p).every(key=>keys.includes(key)),'Parámetros no válidos');
+      chats.globalTurn(p.token);
+      const items=globalFeed.list().items;
+      if(method==='global.agent.feed')return {items};
+      if(method==='global.agent.detail'){
+        const item=items.find(i=>i.id===p.itemId);assert(item,'El ítem no está abierto en el feed global.');
+        let detail=null,error;
+        try{detail=item.kind==='card'?await routeIntegration('phantom.detail',{workspaceId:item.workspaceId,topic:'tasks',id:item.entityId}).then(a=>a?.handled?a.result:null):await merges.handle('merge.status',{workspaceId:item.workspaceId,requestId:item.entityId});}
+        catch(e){error=String(e?.message??e).slice(0,300);}
+        const json=JSON.stringify(detail??null);
+        return {item,detail:json.length>16000?`${json.slice(0,16000)}…`:detail,...(error?{error}:{})};
+      }
+      const input={action:p.action,itemId:p.itemId,...(p.text!==undefined?{text:p.text}:{})};
+      const valid=validateAction(input,items);
+      assert(chats.approvals.consume(p.token,actionKey(input)),'sin aprobación: Carlos no aprobó esta acción; no se ejecutó nada');
+      const result=await executeAction(valid,{
+        control:(workspaceId,payload)=>routeIntegration('phantom.control',{workspaceId,...payload}),
+        mergeRetry:(workspaceId,id)=>merges.handle('merge.retry',{workspaceId,id}),
+        tell:async(workspaceId,nodeId,message)=>{
+          let node;try{node=wakeNode({workspaceId,nodeId});}catch{}
+          assert(node,'La terminal dueña ya no existe');
+          const channel=deliveryChannel(null,node);assert(channel,'La terminal dueña no puede recibir el mensaje ahora');
+          const answer=await deliverNotice({workspaceId,nodeId,via:channel==='chat'?'chat':'terminal'},'global',channel==='chat'?message:message.replace(/\s*\n\s*/g,' '));
+          assert(answer?.delivered,'La terminal dueña no puede recibir el mensaje ahora');
+        },
+      });
+      if(result.ok&&globalFeed.dismiss(valid.item.id))feedChanged();
+      return result;
+    }
+    // Sesión global: los RPC de chat con { workspaceId: 'global', nodeId: 'phantom:global' } y ningún otro nodo.
+    if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.permission.answer','chat.question.answer'].includes(method)&&p.workspaceId===GLOBAL_WORKSPACE_ID){
+      assert(p.nodeId===GLOBAL_NODE_ID,'Chat card not found');
+      const node=chats.mainNode(globalW);
+      if(method==='chat.get')return chats.get(node);
+      if(method==='chat.send')return chats.send(globalW,node,p.text);
+      if(method==='chat.configure'){const result=chats.configureMain(globalW,{provider:p.provider,model:p.model,reasoning:p.reasoning});try{pumpGlobal();}catch{}return result;}
+      if(method==='chat.stop')return chats.stop(node.id);
+      if(method==='chat.clear')return chats.clear(globalW,node);
+      if(method==='chat.permission.answer')return chats.answerPermission(node,p.requestId,p.decision);
+      return chats.answerQuestion(node,p.requestId,p.answers===undefined?null:p.answers);
+    }
     if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.compaction.capabilities','chat.compact','chat.continue','chat.terminal.prepare','chat.terminal.summarize','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.models','chat.permission.answer','chat.question.answer'].includes(method)) {
       const w=store.getWorkspace(p.workspaceId),main=p.nodeId===Chats.mainId(w),node=main?chats.mainNode(w):w.nodes.find(n=>n.id===p.nodeId);
       assert(node?.type==='terminal','Chat card not found');
@@ -1121,7 +1186,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     supervisor=createWorkspaceSupervisor({dataDir,...supervisorOptions,
       summarize:supervisorOptions?.summarize??createSupervisorSummarizer({settings:()=>store.state.settings,workspaceOf:id=>store.state.workspaces.find(w=>w.id===id)}),
       onChange:({workspaceId})=>broadcast({type:'supervisor.changed',workspaceId})});
-    terminals=new Terminals(store,emit);merges=new Merges({store,terminals,mutate,emit,onTransition:({workspaceId,id,status,branch,ownerNodeId,reason})=>{if(closingPromise)return;hostEvents.ingest({workspaceId,kind:'integration',entityId:id,status:status==='withdrawn'?'rejected':status,title:branch,branch,ownerNodeId,reason:reason??(status==='withdrawn'?'Solicitud retirada':undefined)});if(status==='integrated')sweepWorktrees(workspaceId);}});merges.resume();for(const w of store.state.workspaces)sweepWorktrees(w.id);branches=new Branches({store,terminals,mutate,merges});repo=new Repo({store});terminals.integrationBase=w=>merges.baseName(w);chats=new Chats(store,emit,(w,node)=>node.data.main?{env:{...merges.agentContext(w,node).env,...mainEnv(w)},instructions:phantomInstructions(w)}:merges.agentContext(w,node),{onTrace:record=>traces.record(record)});
+    terminals=new Terminals(store,emit);merges=new Merges({store,terminals,mutate,emit,onTransition:({workspaceId,id,status,branch,ownerNodeId,reason})=>{if(closingPromise)return;hostEvents.ingest({workspaceId,kind:'integration',entityId:id,status:status==='withdrawn'?'rejected':status,title:branch,branch,ownerNodeId,reason:reason??(status==='withdrawn'?'Solicitud retirada':undefined)});if(status==='integrated')sweepWorktrees(workspaceId);}});merges.resume();for(const w of store.state.workspaces)sweepWorktrees(w.id);branches=new Branches({store,terminals,mutate,merges});repo=new Repo({store});terminals.integrationBase=w=>merges.baseName(w);chats=new Chats(store,emit,(w,node)=>node.data.main?{env:{...merges.agentContext(w,node).env,...mainEnv(w)},instructions:phantomInstructions(w)}:merges.agentContext(w,node),{onTrace:record=>traces.record(record),globalItems:()=>globalFeed.list().items});
     providers=createProviders({...providerOptions,limits,settings:()=>store.state.settings,cwd:()=>{try{return store.getWorkspace(store.state.activeWorkspaceId).canonicalPath;}catch{return dataDir;}}});publishPolicy();limits.start?.();
     mobile=new MobileAccess({...mobileOptions,dataDir,store,terminals,chats});
     android=new AndroidGateway({hostDataDir:dataDir,listWorkspaces:()=>store.state.workspaces});

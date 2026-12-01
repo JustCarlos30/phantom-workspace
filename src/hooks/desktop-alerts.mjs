@@ -84,6 +84,52 @@ export function alertFacts(workspaces, supervisorAlerts = []) {
   return facts;
 }
 
+// Sesión global: workspace sintético 'global' y su nodo de chat. Los textos del
+// feed y de los eventos son datos no confiables: solo se muestran saneados.
+export const GLOBAL_WORKSPACE = 'global';
+export const GLOBAL_NODE = 'phantom:global';
+export const GLOBAL_NAME = 'Phantom (global)';
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const sane = (value, max) => clip((typeof value === 'string' ? value : '').replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim(), max);
+const plainId = value => (typeof value === 'string' && value.length > 0 && value.length <= 128 ? value : '');
+
+// (a) Ítems abiertos del feed global (global.feed): uno por id.
+export function globalFeedFacts(feed, workspaces = []) {
+  const names = new Map(array(workspaces).filter(ws => ws && ws.id).map(ws => [ws.id, ws.name || ws.id]));
+  const facts = [], ids = new Set();
+  for (const item of array(feed?.items)) {
+    const id = plainId(item?.id);
+    if (!id || ids.has(id)) continue;
+    ids.add(id);
+    const workspaceId = plainId(item.workspaceId);
+    const project = sane(names.get(workspaceId) || workspaceId, 60) || 'Proyecto';
+    const body = [sane(item.title, 200) || 'Sin título', sane(item.status, 60)].filter(Boolean).join(' · ');
+    facts.push({ key: `global:item:${id}`, workspaceId: workspaceId || GLOBAL_WORKSPACE, workspaceName: project, kind: 'global-item', title: clip(`${project} · te necesita`, 120), body: clip(body, 300), target: 'global' });
+  }
+  return facts;
+}
+
+// (b) Permisos pendientes del chat phantom:global, leídos de un evento chat.update.
+export function globalPermissionFacts(event) {
+  if (event?.type !== 'chat.update' || event.nodeId !== GLOBAL_NODE || (event.workspaceId && event.workspaceId !== GLOBAL_WORKSPACE)) return [];
+  const facts = [];
+  for (const message of array(event.messages)) for (const part of array(message?.parts)) {
+    const id = plainId(part?.id);
+    if (!id || part.type !== 'permission' || part.status !== 'pending') continue;
+    const body = [sane(part.reason, 200), sane(part.detail, 200)].filter(Boolean).join(' · ') || sane(part.tool, 120);
+    facts.push({ key: `global:permission:${id}`, workspaceId: GLOBAL_WORKSPACE, workspaceName: GLOBAL_NAME, kind: 'global-permission', title: `${GLOBAL_NAME} · pide tu permiso`, body: clip(body, 300), target: 'global', nodeId: GLOBAL_NODE });
+  }
+  return facts;
+}
+
+// Dedupe de la sesión global: lo ya visto no vuelve a avisar (sin siembra silenciosa).
+export function trackSeen(seen, facts) {
+  const known = seen instanceof Set ? seen : new Set();
+  const fresh = [], next = new Set(known);
+  for (const f of array(facts)) if (f?.key && !next.has(f.key)) { next.add(f.key); fresh.push(f); }
+  return { seen: next, fresh };
+}
+
 export function trackAlerts(seen, facts) {
   const list = array(facts);
   const current = new Set(list.map(f => f.key));
@@ -93,7 +139,7 @@ export function trackAlerts(seen, facts) {
 }
 
 // Solo se notifica lo que únicamente el usuario puede resolver; el resto lo reciben los agentes por eventos.
-export const NOTIFY_KINDS = new Set(['permission']);
+export const NOTIFY_KINDS = new Set(['permission', 'global-item', 'global-permission']);
 
 export function planNotifications(fresh, { focused = false } = {}) {
   const list = array(fresh).filter(f => f && NOTIFY_KINDS.has(f.kind));

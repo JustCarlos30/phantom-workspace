@@ -17,6 +17,8 @@ import { provisionBrowserTerminal, credentialFile } from './agent-browser.mjs';
 import { driveOpenCode, openCodeServerEnv } from './opencode-chat.mjs';
 import { codexModels } from './chat-models.mjs';
 import { adaptTraceEvent, adaptTurnTrace, createTraceState, traceRootId } from './agent-trace-adapters.mjs';
+import { GLOBAL_ACT_TOOL, GLOBAL_MCP_SERVER, GLOBAL_NODE_ID, GLOBAL_WORKSPACE_ID, globalInstructions, globalMcpConfig } from './global-agent.mjs';
+import { actionKey, createApprovals, describeAction, validateAction } from './global-actions.mjs';
 
 // Chat cards drive an agent CLI headlessly, one process per turn, and render
 // its structured event stream. No PTY is involved: the conversation lives in
@@ -171,6 +173,26 @@ export function providerArgs(provider, { sessionId, mode = 'ask', autoApprove = 
     ...(gate ? ['--permission-prompt-tool', GATE_TOOL] : []), ...routed.extra];
   }
   return ['serve', '--hostname', '127.0.0.1', '--port', '0'];
+}
+
+// The global session: Claude with no built-in tools and only the approval gate
+// plus phantom_global, from a neutral folder, with an environment built from an
+// allowlist (no merge token, no project identity, no orchestrator role).
+export const GLOBAL_PROVIDER_ERROR = 'La sesión global solo funciona con Claude Code (provider claude, o null para apagarla)';
+export const isGlobalChat = (workspace, node) => workspace?.id === GLOBAL_WORKSPACE_ID && node?.id === GLOBAL_NODE_ID;
+const GLOBAL_ENV = ['HOME', 'PATH', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'TERM', 'TZ', 'TMPDIR',
+  'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'CLAUDE_CONFIG_DIR',
+  'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy'];
+export function globalEnv(cwd, source = process.env) {
+  const env = {};
+  for (const key of GLOBAL_ENV) if (typeof source[key] === 'string') env[key] = source[key];
+  return { ...env, PWD: cwd, MCP_TOOL_TIMEOUT: String(24 * 3600 * 1000), CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0' };
+}
+export function globalArgs({ sessionId, model, reasoning, gate }) {
+  if (reasoning) assert(validReasoning('claude', reasoning), 'Effort/variant inválido');
+  return ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--setting-sources', '',
+    ...(reasoning ? ['--effort', reasoning] : []), '--append-system-prompt', globalInstructions(), ...(model ? ['--model', cliModel(model, 'chat')] : []), ...(sessionId ? ['--resume', sessionId] : []),
+    '--mcp-config', JSON.stringify({ mcpServers: { ...gateConfig(gate).mcpServers, ...globalMcpConfig(gate).mcpServers } }), '--permission-prompt-tool', GATE_TOOL];
 }
 
 // One line that says what a tool call is doing, from its most telling input.
@@ -458,8 +480,11 @@ export class Chats {
   // onTrace(record): optional; receives normalized agent-trace records (host/agent-traces.mjs record())
   // for the root and its sub-agents, with the real workspaceId/nodeId. Its failures never reach the turn;
   // they are counted in this.traceFailures.
-  constructor(store, emit, role = () => ({ env: {}, instructions: '' }), { codexHome, onTrace } = {}) {
+  // globalItems(): open items of the global feed, to validate the global session's act requests.
+  constructor(store, emit, role = () => ({ env: {}, instructions: '' }), { codexHome, onTrace, globalItems } = {}) {
     this.codexHome = codexHome;
+    this.globalItems = typeof globalItems === 'function' ? globalItems : () => [];
+    this.approvals = createApprovals();
     this.onTrace = typeof onTrace === 'function' ? onTrace : NO_TRACE;
     this.traceFailures = { count: 0, last: null };
     this.store = store; this.emit = emit; this.role = role; this.turns = new Map(); this.operations = new Map(); this.drains = new Map(); this.terminalPending = new Set(); this.dirty = false; this.closed = false;
@@ -673,7 +698,8 @@ export class Chats {
   }
   start(workspace, node, message, continuation) {
     this.assertWritable(node);
-    const provider = node.data.chat.provider;
+    const provider = node.data.chat.provider, global = isGlobalChat(workspace, node);
+    assert(!global || provider === 'claude', GLOBAL_PROVIDER_ERROR);
     assertClientAllowed(provider, this.policy(), 'El agente de este chat');
     if (node.data.chat.models?.[provider]) assertClientModel(provider, node.data.chat.models[provider], this.policy(), 'modelo guardado del chat');
     assert(!this.running(node.id), 'El agente todavía está respondiendo');
@@ -684,11 +710,13 @@ export class Chats {
     const reply = { id: randomUUID(), role: 'assistant', provider, parts: [], status: 'streaming', createdAt: now() };
     thread.messages.push(user, reply);
     if (!thread.continuations?.length && !thread.compactions?.length && thread.messages.length > MAX_MESSAGES) thread.messages.splice(0, thread.messages.length - MAX_MESSAGES);
-    const turn = { message: reply, sessionId: thread.sessionId, streamed: new Set(), freshText: true, cwd, ownBranch: inOwnWorktree(node, cwd), mode: chatMode(node, cwd), autoApprove: ['auto', 'full'].includes(explicitMode(node.data.chat)), thread, pending: new Map(), token: provider === 'claude' ? randomUUID() : null, error: '', stderr: '', stopped: false, finished: false, timer: null };
+    const turn = { message: reply, sessionId: thread.sessionId, streamed: new Set(), freshText: true, cwd, ownBranch: !global && inOwnWorktree(node, cwd), mode: global ? 'ask' : chatMode(node, cwd), autoApprove: !global && ['auto', 'full'].includes(explicitMode(node.data.chat)), global, thread, pending: new Map(), token: provider === 'claude' ? randomUUID() : null, error: '', stderr: '', stopped: false, finished: false, timer: null };
     const started = Date.now();
     // Trace identity of this turn: the root agent is stable per card and provider; events are scoped by the turn.
     const traceState = createTraceState(), requestedModel = continuation?.model || node.data.chat.models?.[provider];
     const traceBase = { workspaceId: workspace.id, nodeId: node.id, provider, state: traceState, turnId: reply.id, model: requestedModel };
+    // The global session is not a project: its turns are not traced under any workspace.
+    const trace = global ? () => {} : records => this.trace(records);
     let roleInstructions = '';
     turn.model = continuation?.model || node.data.chat.models?.[provider] || thread.meta?.model;
     // Session facts as known right now: the turn's own readings over the thread's.
@@ -704,7 +732,7 @@ export class Chats {
     const finish = (code, failure) => {
       if (turn.finished) return; turn.finished = true;
       clearTimeout(turn.timer); clearTimeout(turn.killTimer); this.turns.delete(node.id);
-      if (turn.token) this.gates.delete(turn.token);
+      if (turn.token) { this.gates.delete(turn.token); this.approvals.clear(turn.token); }
       turn.browser?.revoke();
       // Nobody is left to answer: whatever was still asking is refused.
       for (const request of turn.pending.values()) { request.part.status = 'cancelled'; request.resolve({ behavior: 'deny', message: 'La respuesta terminó antes de aprobar el permiso.' }); }
@@ -716,7 +744,7 @@ export class Chats {
       if (error && !turn.stopped) reply.error = error;
       else delete reply.error;
       reply.finishedAt = now();
-      this.trace(() => adaptTurnTrace({ ...traceBase, phase: 'end', status: reply.status, error: reply.status === 'error' ? reply.error : '' }));
+      trace(() => adaptTurnTrace({ ...traceBase, phase: 'end', status: reply.status, error: reply.status === 'error' ? reply.error : '' }));
       if (continuation) {
         Object.assign(continuation, { status: reply.status, toSessionId: turn.sessionId || null, finishedAt: reply.finishedAt, ...(error ? { error } : {}) });
         if (!turn.sessionId) thread.sessionId = continuation.fromSessionId;
@@ -742,9 +770,15 @@ export class Chats {
     try {
       // Own process group: stopping a turn must also stop the tools it launched.
       if (turn.token) this.gates.set(turn.token, turn);
+      turn.workspaceId = workspace.id;
+      if (global) {
+        // No role, browser bridge or Phantom MCP: only the gate and phantom_global.
+        env = globalEnv(cwd);
+        child = spawn(bin, globalArgs({ sessionId: thread.sessionId, model: node.data.chat.models?.claude, reasoning: node.data.chat.reasoning?.claude, gate: { token: turn.token, socketPath: path.join(this.store.dir, 'host.sock') } }), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+      } else {
       const role = this.role(workspace, node);
       roleInstructions = typeof role.instructions === 'string' ? role.instructions : '';
-      turn.browserSession = this.browserSession(node.id); turn.workspaceId = workspace.id;
+      turn.browserSession = this.browserSession(node.id);
       // A capability left by an interrupted host is stale; replace it.
       fs.rmSync(credentialFile(this.store.dir, turn.browserSession), { force: true });
       turn.browser = provisionBrowserTerminal(this.store.dir, { sessionId: turn.browserSession, workspaceId: workspace.id, nodeId: node.id });
@@ -756,6 +790,7 @@ export class Chats {
         // OpenCode trusts PWD over the real working directory; keep both in step.
         // A permission waits for the user as long as it takes.
         { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+      }
       lowerPriority(child.pid);
     } catch (error) { if (turn.token) this.gates.delete(turn.token); turn.browser?.revoke(); thread.messages.splice(thread.messages.indexOf(user), 2); throw error; }
     turn.child = child; this.turns.set(node.id, turn);
@@ -783,7 +818,7 @@ export class Chats {
       if (!raw.trim()) return;
       let event; try { event = JSON.parse(raw); } catch { return; }
       if (!event || typeof event !== 'object') return;
-      this.trace(() => adaptTraceEvent({ ...traceBase, event }));
+      trace(() => adaptTraceEvent({ ...traceBase, event }));
       if (apply(turn, event)) schedule();
       if (provider === 'codex' && (event.type === 'turn.completed' || event.type === 'item.completed' && Date.now() - lastContextRead >= 2000)) readContext();
     };
@@ -818,7 +853,7 @@ export class Chats {
       finish(code);
     });
     this.dirty = true;
-    this.trace(() => adaptTurnTrace({ ...traceBase, phase: 'start', message, instructions: roleInstructions }));
+    trace(() => adaptTurnTrace({ ...traceBase, phase: 'start', message, instructions: roleInstructions }));
     this.emit({ type: 'chat.update', workspaceId: workspace.id, nodeId: node.id, provider, running: true, meta: meta(), messages: [structuredClone(user), structuredClone(reply)], queue: structuredClone(thread.queue ?? []) });
     return { ok: true, messageId: reply.id };
   }
@@ -853,12 +888,33 @@ export class Chats {
     text(token, 'permission token', 128); text(tool, 'tool name', 200);
     assert(input && typeof input === 'object' && !Array.isArray(input) && JSON.stringify(input).length <= 1024 * 1024, 'Invalid tool input');
     const turn = this.gates.get(token); assert(turn && !turn.finished, 'Permiso fuera de una respuesta en curso');
+    if (turn.global) return this.globalPermission(turn, tool, input, toolUseId);
+    if (tool.startsWith(`mcp__${GLOBAL_MCP_SERVER}__`)) return { behavior: 'deny', message: 'Esa herramienta solo existe en la sesión global.' };
     if (tool === QUESTION_TOOL) return this.askQuestion(turn, input, toolUseId);
     const decision = permissionDecision({ tool, input, cwd: turn.cwd, mode: turn.mode, ownBranch: turn.ownBranch });
     if (decision.allow || (!decision.danger && turn.thread.grants?.includes(decision.key))) return { behavior: 'allow', updatedInput: input };
     const part = { type: 'permission', id: randomUUID(), tool: tool.slice(0, 120), detail: toolDetail(input, turn.cwd), reason: decision.reason, key: decision.key, status: 'pending', ...(decision.danger ? { danger: true } : {}), ...(typeof toolUseId === 'string' ? { toolUseId: toolUseId.slice(0, 200) } : {}) };
     turn.message.parts.push(part); turn.schedule();
     return new Promise(resolve => turn.pending.set(part.id, { part, input, resolve }));
+  }
+  // The global session reads feed and detail freely; act always asks with
+  // danger (no "always"), and only a click on allow records a single-use
+  // approval for that exact input. Anything else is refused.
+  globalPermission(turn, tool, input, toolUseId) {
+    if (tool === `mcp__${GLOBAL_MCP_SERVER}__feed` || tool === `mcp__${GLOBAL_MCP_SERVER}__detail`) return { behavior: 'allow', updatedInput: input };
+    if (tool !== GLOBAL_ACT_TOOL) return { behavior: 'deny', message: 'La sesión global solo puede usar feed, detail y act.' };
+    let valid;
+    try { valid = validateAction(input, this.globalItems()); } catch (error) { return { behavior: 'deny', message: error.message }; }
+    const key = actionKey(input);
+    const part = { type: 'permission', id: randomUUID(), tool: GLOBAL_ACT_TOOL, detail: describeAction(valid), reason: 'Acción de la sesión global: solo se ejecuta si la apruebas', key, status: 'pending', danger: true, ...(typeof toolUseId === 'string' ? { toolUseId: toolUseId.slice(0, 200) } : {}) };
+    turn.message.parts.push(part); turn.schedule();
+    return new Promise(resolve => turn.pending.set(part.id, { part, input, resolve, act: key }));
+  }
+  // The live global turn that owns this token, or a Forbidden error.
+  globalTurn(token) {
+    const turn = typeof token === 'string' ? this.gates.get(token) : undefined;
+    if (!turn || turn.finished || !turn.global) throw Object.assign(new Error('Forbidden: solo la sesión global con un turno en curso'), { code: 'FORBIDDEN' });
+    return turn;
   }
   async requestOpenCodePermission(turn, request) {
     if (turn.finished || turn.stopped) return { behavior: 'deny', message: 'La respuesta se detuvo en Phantom Workspace.' };
@@ -913,6 +969,7 @@ export class Chats {
       entry.resolve(status === 'denied' ? { behavior: 'deny', message: 'El usuario rechazó este permiso en Phantom Workspace.' } : { behavior: 'allow', updatedInput: entry.input });
     };
     if (decision === 'always' && request.part.danger) decision = 'allow';
+    if (request.act && decision === 'allow') this.approvals.grant(turn.token, request.act);
     if (decision === 'always') {
       turn.thread.grants = [...new Set([...(turn.thread.grants || []), request.part.key])].slice(-200);
       for (const entry of [...turn.pending.values()]) if (entry.part.key === request.part.key) settle(entry, entry === request ? 'always' : 'allowed');
@@ -947,15 +1004,19 @@ export class Chats {
   static mainId(workspace) { return `phantom:${workspace.id}`; }
   mainNode(workspace) {
     const id = Chats.mainId(workspace), settings = this.nodes[id]?.settings || {};
-    return { id, type: 'terminal', title: 'Phantom', data: { main: true, cwd: workspace.canonicalPath, chat: { provider: 'claude', ...settings } } };
+    // The global session's agent stays off until the user turns it on.
+    return { id, type: 'terminal', title: 'Phantom', data: { main: true, cwd: workspace.canonicalPath, chat: { provider: workspace.id === GLOBAL_WORKSPACE_ID ? null : 'claude', ...settings } } };
   }
   configureMain(workspace, { provider, autoApprove, permissionMode, model, reasoning }) {
-    const node = this.mainNode(workspace), patch = permissionPatch({ autoApprove, permissionMode });
+    // The global session always asks: its permission switch is ignored. Claude only; null turns its agent off.
+    const global = workspace.id === GLOBAL_WORKSPACE_ID;
+    const node = this.mainNode(workspace), patch = global ? {} : permissionPatch({ autoApprove, permissionMode });
     if (provider !== undefined) patch.provider = provider;
     validateChat(patch);
-    assert(patch.provider !== null, 'Phantom necesita un agente');
+    if (global) assert(patch.provider === undefined || patch.provider === null || patch.provider === 'claude', GLOBAL_PROVIDER_ERROR);
+    else assert(patch.provider !== null, 'Phantom necesita un agente');
     const policy = this.policy();
-    if (patch.provider !== undefined) assertClientAllowed(patch.provider, policy);
+    if (patch.provider !== undefined && patch.provider !== null) assertClientAllowed(patch.provider, policy);
     if (model !== undefined || reasoning !== undefined) assertClientAllowed(patch.provider ?? node.data.chat.provider, policy, 'El agente de este chat');
     if (typeof model === 'string') assertClientModel(patch.provider ?? node.data.chat.provider, model, policy, 'chat de Phantom');
     assert(patch.provider === undefined || patch.provider === node.data.chat.provider || !this.running(node.id), 'Detén la respuesta antes de cambiar de agente');

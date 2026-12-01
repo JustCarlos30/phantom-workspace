@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SELF_STALE_MS, buildInbox, routeTarget, supervisorLine } from './orchestrator-inbox.mjs';
+import { GLOBAL_LABEL, GLOBAL_WORKSPACE, SELF_STALE_MS, buildInbox, routeTarget, supervisorLine } from './orchestrator-inbox.mjs';
 import { buildActivity } from './activityModel.mjs';
 
 const now = Date.parse('2026-11-26T12:00:00Z');
@@ -208,6 +208,14 @@ test('routeTarget: fila, seleccionado, más urgente, vacío', () => {
   assert.equal(routeTarget(inbox, { selectedWorkspaceId: 'a' }).workspaceId, 'a');
   assert.equal(routeTarget(inbox, { selectedWorkspaceId: 'zz', rowWorkspaceId: 'yy' }).workspaceId, 'b');
   assert.equal(routeTarget({ projects: [] }, {}).workspaceId, null);
+});
+
+test('routeTarget: la sesión global se elige explícitamente y una fila sigue mandando', () => {
+  const inbox = buildInbox({ workspaces: [A, B, C], perWorkspace: per, now });
+  assert.deepEqual(routeTarget(inbox, { selectedWorkspaceId: GLOBAL_WORKSPACE }), { workspaceId: 'global', why: 'global' });
+  assert.deepEqual(routeTarget({ projects: [] }, { selectedWorkspaceId: 'global' }), { workspaceId: 'global', why: 'global' });
+  assert.equal(routeTarget(inbox, { selectedWorkspaceId: 'global', rowWorkspaceId: 'c' }).workspaceId, 'c');
+  assert.equal(GLOBAL_LABEL, 'Phantom (global)');
 });
 
 test('entradas vacías o malformadas no lanzan', () => {

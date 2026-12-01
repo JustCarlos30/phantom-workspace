@@ -136,12 +136,17 @@ export function supervisorLine(data, now = Date.now()) {
   };
 }
 
-// Where a composer message goes: the row's project, else the selected one,
-// else the most urgent project.
+// The global Phantom session: synthetic workspace (never in the store) and its chat node.
+export const GLOBAL_WORKSPACE = 'global';
+export const GLOBAL_LABEL = 'Phantom (global)';
+
+// Where a composer message goes: the row's project, else the selected one
+// (the global session when 'global' is selected), else the most urgent project.
 export function routeTarget(inbox, options) {
   const { selectedWorkspaceId, rowWorkspaceId } = obj(options);
   const ids = itemsOf(inbox?.projects).map(p => p?.workspaceId);
   if (rowWorkspaceId && ids.includes(rowWorkspaceId)) return { workspaceId: rowWorkspaceId, why: 'row' };
+  if (selectedWorkspaceId === GLOBAL_WORKSPACE) return { workspaceId: GLOBAL_WORKSPACE, why: 'global' };
   if (selectedWorkspaceId && ids.includes(selectedWorkspaceId)) return { workspaceId: selectedWorkspaceId, why: 'selected' };
   return ids.length ? { workspaceId: ids[0], why: 'urgent' } : { workspaceId: null, why: 'none' };
 }

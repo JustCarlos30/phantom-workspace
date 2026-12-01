@@ -13,8 +13,15 @@ export const orchestratorHubWorkspaces = [
   { id: 'hub-beta', name: 'Beta · web', nodes: [hubTerminal('n-beta-1', 'Landing nueva', 's-beta-1'), hubOrchestrator('n-beta-orch', 's-beta-orch', false)] },
   { id: 'hub-gamma', name: 'Gamma · docs', nodes: [] },
 ];
-// Only Alfa's main conversation (phantom:hub-alfa) has history; the others start empty.
-const hubThread = nodeId => ({ provider: 'phantom', sessionId: 'hub-thread', running: false, queue: [], compactions: [], continuations: [], meta: {}, messages: nodeId !== 'phantom:hub-alfa' ? [] : [
+// The global session (workspace 'global', node phantom:global) proposes one catalog action and waits for approval:
+// a dangerous permission, so there is no «always».
+export const globalActionPermission = { id: 'global-perm', type: 'permission', status: 'pending', tool: 'mcp__phantom_global__act', danger: true, detail: JSON.stringify({ action: 'rerun', itemId: globalFeedItem.id }), reason: `Reintentar «${globalFeedItem.title}» en Alfa · pagos` };
+const globalMessages = () => [
+  { id: 'global-m1', role: 'user', createdAt: minutesAgo(4), parts: [{ type: 'text', text: '¿Qué necesita de mí ahora mismo?' }] },
+  { id: 'global-m2', role: 'assistant', createdAt: minutesAgo(3), status: 'done', parts: [{ type: 'text', text: 'Alfa · pagos tiene una tarea bloqueada por presupuesto de tokens. Propongo reintentarla.' }, structuredClone(globalActionPermission)] },
+];
+// Only Alfa's main conversation (phantom:hub-alfa) and the global one have history; the others start empty.
+const hubThread = nodeId => ({ provider: 'phantom', sessionId: 'hub-thread', running: false, queue: [], compactions: [], continuations: [], meta: {}, messages: nodeId === 'phantom:global' ? globalMessages() : nodeId !== 'phantom:hub-alfa' ? [] : [
   { id: 'hub-m1', role: 'user', createdAt: minutesAgo(9), parts: [{ type: 'text', text: 'Revisa por qué se bloqueó la migración de facturas.' }] },
   { id: 'hub-m2', role: 'assistant', createdAt: minutesAgo(8), status: 'done', parts: [{ type: 'text', text: 'La rama choca con main en el esquema de facturas. Preparo la resolución y necesito permiso para escribir en la base de cobros.' }, { id: 'hub-perm', type: 'permission', status: 'pending', tool: 'write', detail: 'db/cobros.sql', reason: 'Escribir en la base de cobros' }] },
 ] });
@@ -53,6 +60,17 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
   const hubChats = new Map();
   const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread(nodeId)); return hubChats.get(nodeId); };
   const hubUpdate = (p, chat, messages) => emit({ type: 'chat.update', workspaceId: p.workspaceId, nodeId: p.nodeId, provider: chat.provider, sessionId: chat.sessionId, running: chat.running, messages });
+  const hubSend = p => {
+    const chat = hubChat(p.nodeId), at = chat.messages.length;
+    const sent = [{ id: `hub-u${at}`, role: 'user', createdAt: new Date().toISOString(), parts: [{ type: 'text', text: p.text }] }, { id: `hub-a${at}`, role: 'assistant', createdAt: new Date().toISOString(), status: 'done', parts: [{ type: 'text', text: `Recibido: ${p.text}` }] }];
+    chat.messages.push(...sent); hubUpdate(p, chat, sent); return chat;
+  };
+  const hubAnswer = p => {
+    const chat = hubChat(p.nodeId), changed = [];
+    for (const message of chat.messages) if (message.parts.some(part => part.id === p.requestId)) { for (const part of message.parts) if (part.id === p.requestId) part.status = p.decision === 'deny' ? 'denied' : 'allowed'; changed.push(structuredClone(message)); }
+    hubUpdate(p, chat, changed); return { ok: true };
+  };
+  const isGlobal = p => p?.workspaceId === 'global' && p?.nodeId === 'phantom:global';
   const items = value => ({ available: true, items: scenario === 'empty' ? [] : value, observedAt: date });
   const responses = {
     'state.get': () => model,
@@ -80,13 +98,13 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'terminal.tail': () => ({ lines: ['Phantom · salida sintética', 'Revisando componentes'], text: 'Phantom · salida sintética', status: 'running', observedAt: date }),
     'terminal.resize': () => ({ ok: true }),
     'terminal.write': p => { emit({ type: 'terminal.output', sessionId: p.sessionId, seq: ++seq, data: p.data }); return { ok: true }; },
-    'chat.get': () => chat,
+    'chat.get': p => isGlobal(p) ? hubChat(p.nodeId) : chat,
     'chat.models': () => ({ items: [{ id: 'synthetic', name: 'Modelo sintético' }], models: [] }),
-    'chat.send': p => { chat.messages.push({ id: `sent-${calls.length}`, role: 'user', parts: [{ type: 'text', text: p.text }] }); emit({ type: 'chat.changed', workspaceId: p.workspaceId, nodeId: p.nodeId }); return chat; },
+    'chat.send': p => { if (isGlobal(p)) return hubSend(p); chat.messages.push({ id: `sent-${calls.length}`, role: 'user', parts: [{ type: 'text', text: p.text }] }); emit({ type: 'chat.changed', workspaceId: p.workspaceId, nodeId: p.nodeId }); return chat; },
     'chat.clear': () => { chat.messages = []; return chat; },
     'chat.stop': () => { chat.running = false; return chat; },
     'chat.configure': p => ({ ...p }),
-    'chat.permission.answer': p => { for (const m of chat.messages) for (const part of m.parts) if (part.type === 'permission') part.status = 'answered'; emit({ type: 'chat.changed', workspaceId: p.workspaceId, nodeId: p.nodeId }); return { ok: true }; },
+    'chat.permission.answer': p => { if (isGlobal(p)) return hubAnswer(p); for (const m of chat.messages) for (const part of m.parts) if (part.type === 'permission') part.status = 'answered'; emit({ type: 'chat.changed', workspaceId: p.workspaceId, nodeId: p.nodeId }); return { ok: true }; },
     'phantom.list': p => items(p.topic === 'skills' ? [skill] : tasks),
     'phantom.detail': p => {
       if (p.topic === 'skills') return { ...skill, available: true };
@@ -153,16 +171,8 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
       'merge.status': p => orchestratorHubData(p.workspaceId).merges,
       'supervisor.read': p => orchestratorHubData(p.workspaceId).supervisor,
       'chat.get': p => hubChat(p.nodeId),
-      'chat.send': p => {
-        const chat = hubChat(p.nodeId), at = chat.messages.length;
-        const sent = [{ id: `hub-u${at}`, role: 'user', createdAt: new Date().toISOString(), parts: [{ type: 'text', text: p.text }] }, { id: `hub-a${at}`, role: 'assistant', createdAt: new Date().toISOString(), status: 'done', parts: [{ type: 'text', text: `Recibido: ${p.text}` }] }];
-        chat.messages.push(...sent); hubUpdate(p, chat, sent); return chat;
-      },
-      'chat.permission.answer': p => {
-        const chat = hubChat(p.nodeId), changed = [];
-        for (const message of chat.messages) if (message.parts.some(part => part.id === p.requestId)) { for (const part of message.parts) if (part.id === p.requestId) part.status = p.decision === 'deny' ? 'denied' : 'allowed'; changed.push(structuredClone(message)); }
-        hubUpdate(p, chat, changed); return { ok: true };
-      },
+      'chat.send': hubSend,
+      'chat.permission.answer': hubAnswer,
     } : {}),
     ...overrides,
   };

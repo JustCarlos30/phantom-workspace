@@ -6,7 +6,7 @@ import { QuestionCard } from './chat/ChatTools';
 import { useChat } from '../hooks/useChat';
 import { useComposerSize } from '../hooks/useComposerSize';
 import { useOrchestratorInbox } from '../hooks/useOrchestratorInbox';
-import { routeTarget, supervisorLine } from '../hooks/orchestrator-inbox.mjs';
+import { GLOBAL_LABEL, GLOBAL_WORKSPACE, routeTarget, supervisorLine } from '../hooks/orchestrator-inbox.mjs';
 import { ago } from '../hooks/activityModel.mjs';
 import { formatCount } from '../hooks/attention-levels.mjs';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
@@ -158,7 +158,7 @@ function ThreadLine({ name }) {
   return <p className="oh-thread-line oh-muted" role="status">La conversación de {name} no está disponible sin conexión con el host.</p>;
 }
 
-function Composer({ inbox, target, name, onPick, send, api, connected, notify }) {
+function Composer({ inbox, target, name, onPick, send, api, connected, notify, voiceWorkspaceId }) {
   const [draft, setDraft] = useVoiceDraft(DRAFT_KEY);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -166,7 +166,7 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify })
   const input = useRef(null), armedRef = useRef(false), draftRef = useRef(draft), submitRef = useRef(null);
   draftRef.current = draft;
   const arm = value => { armedRef.current = value; setArmed(value); };
-  const recorderVoice = useVoiceRecorder({ api, workspaceId: target.workspaceId || '', scopeId: DRAFT_KEY, enabled: connected && !!target.workspaceId, onText: text => {
+  const recorderVoice = useVoiceRecorder({ api, workspaceId: voiceWorkspaceId || '', scopeId: DRAFT_KEY, enabled: connected && !!voiceWorkspaceId, onText: text => {
     const merged = mergeDictation(draftRef.current, text), pendingSend = armedRef.current;
     arm(false); draftRef.current = merged; setDraft(merged);
     if (pendingSend) submitRef.current(merged, true);
@@ -200,7 +200,7 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify })
       <div className="oh-input" data-preview={voice.status !== 'idle' || undefined}><VoiceTranscript voice={voice} draft={draft} /><textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected} aria-label={`Mensaje para ${name}`} placeholder={connected ? `Escribe a ${name}…` : 'Sin conexión con el host'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} /></div>
       <div className="oh-tools">
       <label className="oh-target"><span>Para</span>
-        <Select value={target.workspaceId || ''} disabled={!inbox.projects.length} aria-label="Proyecto destino" onChange={onPick} placeholder={inbox.projects.length ? 'Elegir…' : 'Sin proyectos'} options={inbox.projects.map(p => ({ value: p.workspaceId, label: p.name }))} />
+        <Select value={target.workspaceId || ''} aria-label="Proyecto destino" onChange={onPick} placeholder="Elegir…" options={[{ value: GLOBAL_WORKSPACE, label: GLOBAL_LABEL }, ...inbox.projects.map(p => ({ value: p.workspaceId, label: p.name }))]} />
       </label>
       <div className="oh-controls"><VoiceActivity voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" />
         {voice.status === 'idle' && <button type="button" className="oh-icon" disabled={!connected || !target.workspaceId || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : 'Dictar mensaje'} aria-label="Dictar mensaje" onClick={voice.start}><Mic size={18} /></button>}
@@ -218,10 +218,15 @@ function Composer({ inbox, target, name, onPick, send, api, connected, notify })
 export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, connected, notify, onOpenPanel, onSelectWorkspace, onClose }) {
   const { inbox, status, error, reload } = useOrchestratorInbox({ workspaces, api, connected });
   const body = useRef(null);
-  const [picked, setPicked] = useState(null);
-  useEffect(() => { setPicked(null); }, [selectedWorkspaceId]);
-  const target = routeTarget(inbox, { selectedWorkspaceId: picked || selectedWorkspaceId });
-  const targetName = inbox.projects.find(p => p.workspaceId === target.workspaceId)?.name || 'un proyecto';
+  // The global session is the default destination; a later change of the app's project moves the destination to it.
+  const [picked, setPicked] = useState(GLOBAL_WORKSPACE);
+  const shownSelection = useRef(selectedWorkspaceId);
+  useEffect(() => { if (shownSelection.current !== selectedWorkspaceId) { shownSelection.current = selectedWorkspaceId; setPicked(selectedWorkspaceId || GLOBAL_WORKSPACE); } }, [selectedWorkspaceId]);
+  const target = routeTarget(inbox, { selectedWorkspaceId: picked });
+  const isGlobal = target.workspaceId === GLOBAL_WORKSPACE;
+  const targetName = isGlobal ? GLOBAL_LABEL : inbox.projects.find(p => p.workspaceId === target.workspaceId)?.name || 'un proyecto';
+  // Dictation needs a real project: the global session transcribes in the app's project.
+  const voiceWorkspaceId = isGlobal ? (inbox.projects.some(p => p.workspaceId === selectedWorkspaceId) ? selectedWorkspaceId : inbox.projects[0]?.workspaceId) : target.workspaceId;
   const nodeId = target.workspaceId ? `phantom:${target.workspaceId}` : undefined;
   const thread = useChat({ workspaceId: target.workspaceId, nodeId, provider: 'phantom', api, connected });
   // useChat drops its reading when the connection goes; keep the last one per thread.
@@ -269,6 +274,6 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
     {decision && <div className="pc-dock oh-decisions" aria-label={`Decisiones pendientes de ${targetName}`} role="region">{decision.type === 'question'
       ? <QuestionCard key={decision.id} part={decision} onReply={thread.reply} counter={counter} />
       : <PermissionRow key={decision.id} part={decision} onAnswer={thread.answer} counter={counter} />}</div>}
-    <Composer inbox={inbox} target={target} name={targetName} onPick={setPicked} send={thread.send} api={api} connected={connected} notify={notify} />
+    <Composer inbox={inbox} target={target} name={targetName} onPick={setPicked} send={thread.send} api={api} connected={connected} notify={notify} voiceWorkspaceId={voiceWorkspaceId} />
   </section>;
 }
