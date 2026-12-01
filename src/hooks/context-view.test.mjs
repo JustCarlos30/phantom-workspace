@@ -141,6 +141,56 @@ test('El formulario real con capability null prepara, edita y confirma solo por 
   assert.equal(html(), '', 'el éxito cierra la revisión');
 });
 
+test('El resumen del modelo sustituye el borrador solo si no se editó; un error conserva el borrador con una nota', async () => {
+  const { ContinuationForms, terminalReviewActions } = await loadContinuationUI();
+  const source = { workspaceId: 'workspace', nodeId: 'origen', cwd: '/synthetic/worktree', branch: 'feature/contexto' };
+  const run = async ({ edit, fail }) => {
+    let current = null, release;
+    const options = {
+      ...source, identity: 'source-session', blocked: '', pending: { current: false }, closeCodex: () => {},
+      setReview: value => { current = value; }, getReview: () => current,
+      prepareTerminal: async () => ({ summary: 'Borrador por extractos', source }),
+      summarizeTerminal: () => new Promise((resolve, reject) => { release = fail ? () => reject(new Error('Claude Code no está disponible')) : () => resolve({ summary: 'Resumen del modelo', model: 'haiku' }); }),
+      continueTerminal: async () => {},
+    };
+    await terminalReviewActions({ ...options, current }).prepare();
+    assert.equal(current.drafting, true);
+    assert.match(renderToStaticMarkup(React.createElement(ContinuationForms, { terminal: { ...current, ...terminalReviewActions({ ...options, current }) } })), /Redactando el resumen con un modelo económico…[\s\S]*Borrador por extractos/);
+    if (edit) terminalReviewActions({ ...options, current }).edit('Editado por la persona');
+    release();
+    await new Promise(resolve => setImmediate(resolve));
+    return current;
+  };
+  const replaced = await run({});
+  assert.equal(replaced.summary, 'Resumen del modelo');
+  assert.equal(replaced.drafting, false);
+  assert.equal(replaced.origin, 'Redactado por haiku; revísalo antes de confirmar');
+  const edited = await run({ edit: true });
+  assert.equal(edited.summary, 'Editado por la persona');
+  assert.match(edited.note, /editaste/);
+  const failed = await run({ fail: true });
+  assert.equal(failed.summary, 'Borrador por extractos');
+  assert.equal(failed.origin, 'Borrador por extractos');
+  assert.equal(failed.drafting, false);
+  assert.match(failed.note, /Claude Code no está disponible/);
+  assert.equal(failed.error, undefined);
+});
+
+test('Si la confirmación falla mientras se redacta, el estado restaurado deja de redactar', async () => {
+  const { terminalReviewActions } = await loadContinuationUI();
+  const source = { workspaceId: 'workspace', nodeId: 'origen', cwd: '/synthetic/worktree', branch: 'feature/contexto' };
+  const states = [];
+  const current = { identity: 'source-session', source, summary: 'Resumen', drafting: true };
+  await terminalReviewActions({
+    ...source, identity: 'source-session', blocked: '', pending: { current: false }, closeCodex: () => {},
+    setReview: value => states.push(value), current,
+    continueTerminal: async () => { throw new Error('Terminal ocupada'); },
+  }).confirm();
+  const last = states.at(-1);
+  assert.equal(last.drafting, false);
+  assert.equal(last.error, 'Terminal ocupada');
+});
+
 test('La rama Codex todavía renderiza su razón y usa su confirmación propia', async () => {
   const { ContinuationForms } = await loadContinuationUI();
   let confirmed = false;

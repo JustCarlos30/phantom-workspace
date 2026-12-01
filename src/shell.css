@@ -167,15 +167,14 @@
   .app-shell:is(.phantom-chat-open, .studio-inspector-open) .search-command { padding: 0 10px; }
 }
 
-/* ---------- Panel header: title on the left, three bare 28px actions ---------- */
-.app-shell .canvas-node > .node-header .title-button { font-size: calc(14px * var(--map-label-scale, 1)); font-weight: 600; }
-.app-shell .canvas-node > .node-header .icon-button { width: 28px; height: 28px; border-radius: var(--r-ctl); background: none; color: var(--ink); opacity: .55; }
+/* ---------- Panel header (Sistema v3 · sesión): título en --t-headline y acciones fantasma de 28 px ---------- */
+.app-shell .canvas-node > .node-header .title-button { font: var(--t-headline); font-size: calc(13px * var(--map-label-scale, 1)); }
+.app-shell .canvas-node > .node-header .icon-button { width: 28px; height: 28px; border-radius: var(--r-ctl); background: none; color: var(--muted); }
 .app-shell .canvas-node > .node-header .icon-button > svg { width: 16px; height: 16px; }
-.app-shell .canvas-node:is(:hover, .selected, .focused) > .node-header .icon-button { opacity: .9; }
-.app-shell .canvas-node > .node-header .icon-button:hover { opacity: 1; background: var(--surface-3); }
-.app-shell .canvas-node > .node-header .icon-button:active:not(:disabled) { background: var(--surface-2); }
-.app-shell .canvas-node > .node-header .icon-button:is(.active, [aria-pressed="true"], [aria-expanded="true"]) { opacity: 1; background: var(--surface-3); }
-.app-shell .canvas-node > .node-header .icon-button:last-child:hover { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
+.app-shell .canvas-node > .node-header .icon-button:hover { background: var(--surface-3); color: var(--ink); }
+.app-shell .canvas-node > .node-header .icon-button:active:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.app-shell .canvas-node > .node-header .icon-button:is(.active, [aria-pressed="true"], [aria-expanded="true"]) { background: var(--surface-3); color: var(--ink); }
+.app-shell .canvas-node > .node-header .icon-button[data-panel-close]:hover { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
 
 /* ---------- Toasts: top right under the header, clear of the minimap and zoom ---------- */
 .app-shell .toast-stack { top: var(--top-clear); right: var(--gutter); bottom: auto; }

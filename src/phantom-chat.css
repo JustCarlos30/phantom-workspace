@@ -111,10 +111,6 @@ button.pd-deleg-item:hover { background: var(--fill-2); }
 button.pd-deleg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pd-deleg-dot { flex-shrink: 0; width: 6px; height: 6px; margin-top: 5px; border-radius: var(--r-pill); background: var(--muted); }
 .pd-deleg code { font-family: monospace; }
-/* Compartidas con PlanPhases y el plan de la terminal. */
-.pd-deleg-plan-block { min-width: 0; margin: 6px 0 8px 22px; overflow-wrap: anywhere; }
-.pd-deleg-plan { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pd-deleg-child { display: flex; flex-direction: column; min-width: 0; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; color: var(--ink); }
 /* Delegación: la misma fila que la Actividad del chat (40 px, glifo de 16 en columna de 32). El estado es una palabra
    en su tono; los hijos de una card y los subagentes cuelgan de su fila con una guía de 1 px. Sin cajas ni bordes. */
 .pd-delegation { --row-px: 8px; --row-gap: 8px; gap: 4px; }

@@ -48,7 +48,7 @@ const style = panel => panel.evaluate(el => {
   const css = getComputedStyle(el), trace = el.querySelector('.activity-trace');
   const head = trace?.querySelector('.activity-trace__head');
   const edge = head ? getComputedStyle(head) : null, ring = getComputedStyle(el, '::before');
-  const colors = Object.fromEntries(['--success', '--danger', '--attention', '--working', '--working-head', '--muted', '--attention-ring'].map(token => {
+  const colors = Object.fromEntries(['--success', '--danger', '--attention', '--working', '--working-head', '--muted', '--ink', '--ink-3', '--attention-ring'].map(token => {
     // The global reduced-motion rule assigns a tiny !important transition
     // duration even to spans. Reusing a probe then samples the previous token
     // while its colour transition is pending. Resolve each token independently
@@ -67,7 +67,7 @@ const style = panel => panel.evaluate(el => {
   probe.style.boxShadow = 'var(--shadow-chrome)';
   el.append(probe); const neutral = getComputedStyle(probe).backgroundImage, shadow = getComputedStyle(probe).boxShadow; probe.remove();
   const label = el.querySelector('.node-header > .panel-state');
-  return { colors, neutral, expectedShadow: shadow, state: el.dataset.panelState, label: label?.textContent, labelVisible: !!label?.getClientRects().length, labelColor: label && getComputedStyle(label).color,
+  return { colors, neutral, expectedShadow: shadow, state: el.dataset.panelState, label: label?.textContent, labelVisible: !!label?.getClientRects().length, labelColor: label && getComputedStyle(label).color, markColor: label?.querySelector('.panel-state-mark') && getComputedStyle(label.querySelector('.panel-state-mark')).color,
     ring: { background: ring.backgroundColor, image: ring.backgroundImage, padding: ring.paddingTop, mask: ring.maskComposite, radius: ring.borderRadius, pointer: ring.pointerEvents, inset: [ring.top, ring.right, ring.bottom, ring.left] },
     widths: ['Top', 'Right', 'Bottom', 'Left'].map(side => css[`border${side}Width`]),
     radius: css.borderRadius, overviewScale: el.matches('.overview') ? Number(css.getPropertyValue('--ov')) : 1, edgeRadius: edge?.rx, stroke: edge?.stroke, strokeWidth: edge?.strokeWidth,
@@ -95,7 +95,9 @@ const assertEdge = async (panel, fixture) => {
   assert.ok(css.labelVisible, `${fixture.title}: header state remains visible`);
   assert.equal(css.state, state);
   assert.equal(css.label, ({ attention: 'Te necesita', finished: 'Terminó', working: 'Trabajando', error: 'Falló', rest: 'En reposo' })[state]);
-  assert.equal(css.labelColor, css.colors[state === 'attention' ? '--attention' : state === 'error' ? '--danger' : state === 'working' ? '--working' : '--muted']);
+  // Sistema v3 · sesión: la palabra es tinta; el color vive solo en el punto.
+  assert.equal(css.labelColor, css.colors['--ink']);
+  assert.equal(css.markColor, css.colors[state === 'attention' ? '--attention' : state === 'error' ? '--danger' : state === 'working' ? '--working' : '--ink-3']);
   if (state === 'attention') {
     assert.equal(css.ring.background, css.colors['--attention-ring']);
     assert.equal(css.ring.image, 'none');

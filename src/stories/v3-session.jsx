@@ -360,7 +360,7 @@ function Read({ dir, title, items }) {
 /* ---------- Página 1 · Entrada ---------- */
 
 const OBSERVED = [
-  ['La misma sesión tiene dos cromos distintos.', 'En Chat, la interfaz se cambia desde el estado vacío; en Terminal ocupa una fila propia con el proveedor.'],
+  ['La cabecera ya es la de v3.', 'Una fila de 40 px con punto y palabra de estado, motivo y tiempo; las acciones aparecen con hover o foco y el interruptor Chat · Terminal cierra la fila.'],
   ['El plan y el recorrido solo salen si hay fases.', 'Van en una franja sobre el hilo; la traza completa queda plegada en «Plan completo».'],
   ['El compositor ocupa dos filas de controles.', 'Contexto de sesión, permisos, modelo y esfuerzo arriba; conversación nueva, cambios, contexto, voz y enviar abajo. A 600 px ocupa un tercio de la tarjeta.'],
   ['Pasos, subagentes y encargos son tres recetas.', 'Fila de herramienta, «Delegando a…» con su paso anidado y la tarjeta de encargo de Phantom con su cierre.'],

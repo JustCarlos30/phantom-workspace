@@ -1,9 +1,9 @@
 import React from 'react';
-import TerminalJourney, { TerminalDelegates } from '../components/TerminalJourney';
+import TerminalJourney, { SessionBand, TerminalDelegates } from '../components/TerminalJourney';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
 
 // SYNTHETIC: todos los datos son inventados para el catálogo; en producción llegan de node.data, los mensajes y los controllers.
-export default { title: 'Actividad/Recorrido', id: 'actividad', tags: ['!autodocs'], parameters: { docs: { description: { component: 'Recorrido de terminal con datos sintéticos (SYNTHETIC). Solo presentación: sin controles propios ni sockets.' } } } };
+export default { title: 'Actividad/Recorrido', id: 'actividad', tags: ['!autodocs'], parameters: { docs: { description: { component: 'Franja de plan de la sesión (32 px, una marca por fase) y bandas de aviso, con datos sintéticos (SYNTHETIC). Solo presentación: sin sockets.' } } } };
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 const at = seconds => new Date(NOW - seconds * 1000).toISOString();
@@ -15,8 +15,7 @@ const journey = props => terminalJourney({ now: NOW, ...props });
 
 function Frame({ view, width = 440 }) {
   return <div className="catalog-page" style={{ width, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
-    <TerminalJourney view={view} />
-    <TerminalJourney view={view} compact />
+    <TerminalJourney view={view} hideStatus />
     <TerminalDelegates view={view} />
   </div>;
 }
@@ -39,4 +38,13 @@ export const Reparacion = { render: () => <Frame view={journey({ node: node({ st
 export const BloqueadoTrasReparar = { render: () => <Frame view={journey({ node: node({ status: 'blocked', run: run('blocked', { round: 2, activity: '', blocker: { category: 'budget', autonomy: 'human', summary: 'Se agotó el presupuesto sintético tras dos rondas.', remedy: 'Amplía el presupuesto del encargo sintético y reintenta.', commands: ['node scripts/synthetic.mjs retry synthetic-0002'], retryAt: '' } }) }) })} /> };
 export const Cancelado = { render: () => <Frame view={journey({ node: node({ status: 'idle', run: run('cancelled', { elapsedMs: 120_000 }) }) })} /> };
 export const CompletadoSinIntegracion = { render: () => <Frame view={journey({ node: node({ status: 'review', run: run('completed', { elapsedMs: 420_000 }) }) })} /> };
-export const AnchoEstrecho = { render: () => <div className="catalog-row" style={{ alignItems: 'flex-start' }}>{[260, 320].map(width => <div key={width} style={{ width }}><Frame view={working} width={width} /></div>)}</div> };
+const twelve = { phases: ['Explorar', 'Inventario', 'Tokens', 'Cabecera', 'Plan', 'Hilo', 'Compositor', 'Zoom', 'Estados', 'Pruebas', 'Capturas', 'Integrar'].map((title, index) => ({ key: `p${index}`, title, status: index < 6 ? 'done' : index === 6 ? 'running' : 'pending' })) };
+export const DoceFases = { render: () => <Frame view={journey({ node: node({ status: 'working' }, { plan: twelve }) })} width={400} /> };
+export const Cola = { render: () => <Frame view={journey({ node: node({ status: 'working' }, { role: 'orchestrator', plan: { phases: [{ key: 'a', title: 'feat/sesion', status: 'done' }, { key: 'b', title: 'fix/terminal-resize', status: 'running', note: 'Corriendo los checks de integración' }, { key: 'c', title: 'fix/scroll', status: 'blocked', note: 'Conflicto en src/terminal.css' }, { key: 'd', title: 'docs/v3', status: 'pending' }] } }) })} /> };
+export const Bandas = { render: () => <div className="catalog-page" style={{ width: 420, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
+  <SessionBand tone="offline" lead="Sin conexión con el host." text="Lo visible se conserva hasta recuperar la conexión." />
+  <SessionBand tone="error" lead="No se pudieron instalar las dependencias." text="La terminal y el agente ya están disponibles."><button type="button" className="tj-band-action" aria-label="Reintentar instalación">Reintentar</button></SessionBand>
+  <SessionBand tone="info" lead="Espera cuota." text="Se reanuda sola a las 14:30." />
+  <SessionBand tone="info" lead="Continuación abierta" text="en «Continuación: Explorar grafo de ramas». Este historial queda en solo lectura."><button type="button" className="tj-band-action">Ir a la terminal</button></SessionBand>
+</div> };
+export const AnchoEstrecho ={ render: () => <div className="catalog-row" style={{ alignItems: 'flex-start' }}>{[260, 320].map(width => <div key={width} style={{ width }}><Frame view={working} width={width} /></div>)}</div> };

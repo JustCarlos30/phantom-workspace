@@ -11,13 +11,12 @@ import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivit
 import { useVoiceDraft } from './VoiceProvider';
 import { Mic } from 'lucide-react';
 import { formatCost, formatDuration, formatElapsed, formatTokens } from '../hooks/chatState';
-import { locationOf } from './TerminalCard';
+import { RunProgress, locationOf } from './TerminalCard';
 import { sessionChipLabel } from '../hooks/sessionChipLabel.mjs';
 import PlanPhases from './PlanPhases';
 import TouchedFiles from './TouchedFiles.jsx';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { appendReviewComment } from '../hooks/changes-canvas.mjs';
-import { planSummary } from '../hooks/plan-view.mjs';
 import Markdown, { CopyButton } from './Markdown';
 import { ProviderTile } from './Glyphs';
 import { phantomRunIds, turnRunIds } from '../hooks/phantom-run-link.mjs';
@@ -27,10 +26,10 @@ import { livePollDelay } from '../hooks/poll-schedule.mjs';
 import { runHealthView } from '../hooks/run-health-view.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
 import { terminalJourney } from '../hooks/terminal-journey.mjs';
-import TerminalJourney from './TerminalJourney';
+import TerminalJourney, { SessionBand } from './TerminalJourney';
 import { plainMarkdown } from '../hooks/markdownTable.mjs';
 import { compactionBlocked, terminalContinuationBlocked, terminalDestination, TERMINAL_SUMMARY_LIMIT, validTerminalSummary } from '../hooks/context-view.mjs';
-import { AGENT_MODES, AgentChoices, ModeSwitch, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
+import { AGENT_MODES, AgentChoices, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
 import { sessionState } from '../hooks/session-state.mjs';
 import { ContextMeter, ContextNudge, ModelPicker, ReasoningPicker } from './chat/ChatPickers';
 import { PhantomRunCard, QuestionCard, SubagentCard, ToolGroup } from './chat/ChatTools';
@@ -206,13 +205,16 @@ export function SessionContext({ node, workspace, api, notify, provider, label, 
 
 export function ContinuationForms({ terminal, capability, codex }) {
   if (terminal) {
-    const { source, summary, error, phase, blocked, prepare, confirm, edit, cancel, focusDraft } = terminal;
+    const { source, summary, error, phase, blocked, prepare, confirm, edit, cancel, focusDraft, drafting, origin, note } = terminal;
     const busy = !!phase;
     return <section className="pc-continuation pc-terminal-continuation" aria-label="Revisar continuidad en terminal" aria-busy={busy}>
       {phase && <p role="status">{phase === 'prepare' ? 'Preparando el borrador…' : 'Abriendo la terminal…'}</p>}
+      {drafting && !phase && <p role="status">Redactando el resumen con un modelo económico…</p>}
+      {note && <p className="pc-note" role="status">{note}</p>}
       {error && <p className="pc-note is-error" role="alert">{error}</p>}
       {source && <>
         <label>Resumen para la terminal nueva<textarea ref={focusDraft} rows={4} value={summary} disabled={busy} onChange={event => edit(event.target.value)} maxLength={TERMINAL_SUMMARY_LIMIT} /></label>
+        {origin && <p>{origin}</p>}
         <p>Se usará la misma carpeta{source.branch ? <> y rama (<b>{source.branch}</b>)</> : null}. El historial de origen seguirá disponible en solo lectura.</p>
         <p title={source.cwd}>{source.cwd}</p>
       </>}
@@ -235,7 +237,22 @@ export function ContinuationForms({ terminal, capability, codex }) {
   </section>;
 }
 
-export function terminalReviewActions({ current, identity, workspaceId, nodeId, blocked, pending, setReview, prepareTerminal, continueTerminal, closeCodex }) {
+// Pide el resumen al modelo en segundo plano; solo sustituye el borrador si sigue siendo el mismo y no se editó.
+async function requestModelSummary({ identity, source, draft, getReview, setReview, summarizeTerminal }) {
+  const settle = (replacement, note) => {
+    const latest = getReview();
+    if (latest?.identity !== identity || latest.source !== source || latest.phase) return;
+    const edited = latest.summary !== draft;
+    setReview({ ...latest, drafting: false, ...(replacement && !edited ? replacement : {}), note: replacement && edited ? 'El resumen del modelo no se aplicó porque editaste el borrador.' : note });
+  };
+  try {
+    const value = await summarizeTerminal();
+    if (!validTerminalSummary(value?.summary)) throw new Error('El host no devolvió un resumen válido.');
+    settle({ summary: value.summary, origin: `Redactado por ${typeof value.model === 'string' && value.model ? value.model : 'haiku'}; revísalo antes de confirmar` }, '');
+  } catch (error) { settle(null, `No se pudo redactar con el modelo (${error?.message || 'error desconocido'}); se conserva el borrador por extractos.`); }
+}
+
+export function terminalReviewActions({ current, identity, workspaceId, nodeId, blocked, pending, setReview, prepareTerminal, summarizeTerminal, getReview, continueTerminal, closeCodex }) {
   const prepare = async () => {
     if (!prepareTerminal || blocked || pending.current || current?.source) return;
     pending.current = true;
@@ -245,25 +262,29 @@ export function terminalReviewActions({ current, identity, workspaceId, nodeId, 
       const value = await prepareTerminal();
       if (value?.blocked) throw new Error(value.blocked);
       if (!value?.source || value.source.workspaceId !== workspaceId || value.source.nodeId !== nodeId || typeof value.summary !== 'string' || value.summary.length > TERMINAL_SUMMARY_LIMIT) throw new Error('El host no devolvió un borrador válido.');
-      setReview({ identity, source: value.source, summary: value.summary });
+      const drafting = !!(summarizeTerminal && getReview);
+      setReview({ identity, source: value.source, summary: value.summary, origin: 'Borrador por extractos', drafting });
+      if (drafting) requestModelSummary({ identity, source: value.source, draft: value.summary, getReview, setReview, summarizeTerminal });
     } catch (error) { setReview({ identity, error: error?.message || 'No se pudo preparar la continuidad.' }); }
     finally { pending.current = false; }
   };
   const confirm = async () => {
     if (blocked || pending.current || !current?.source || !validTerminalSummary(current.summary)) return;
     pending.current = true;
-    setReview({ ...current, phase: 'continue', error: '' });
+    setReview({ ...current, phase: 'continue', error: '', drafting: false });
     try { await continueTerminal(current.summary); setReview(null); }
-    catch (error) { setReview({ ...current, error: error?.message || 'No se pudo abrir la terminal.' }); }
+    catch (error) { setReview({ ...current, drafting: false, error: error?.message || 'No se pudo abrir la terminal.' }); }
     finally { pending.current = false; }
   };
   return { prepare, confirm, edit: summary => setReview({ ...current, summary }), cancel: () => setReview(null) };
 }
 
-export function useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal, continueTerminal, workspace, nodeId, onOpenPanel, composerBusy }) {
+export function useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal, summarizeTerminal, continueTerminal, workspace, nodeId, onOpenPanel, composerBusy }) {
   const [busy, setBusy] = useState(false), [capability, setCapability] = useState(null), [summary, setSummary] = useState('');
   const pending = useRef(false);
-  const [review, setReview] = useState(null);
+  const [review, setReviewState] = useState(null), reviewRef = useRef(null);
+  const setReview = useCallback(value => { reviewRef.current = value; setReviewState(value); }, []);
+  const getReview = useCallback(() => reviewRef.current, []);
   const identity = JSON.stringify([workspace?.id, nodeId, chat?.provider, chat?.sessionId]);
   const destination = terminalDestination(chat);
   const current = !destination && review?.identity === identity ? review : null;
@@ -271,7 +292,7 @@ export function useCompaction({ chat, connected, capabilities, compact, continue
   const locked = !!destination || !!current?.source || !!current?.phase;
   useEffect(() => { setCapability(null); setSummary(''); }, [chat?.provider, chat?.sessionId]);
   const focusDraft = useCallback(input => input?.focus({ preventScroll: true }), []);
-  const actions = terminalReviewActions({ current, identity, workspaceId: workspace?.id, nodeId, blocked: terminalBlocked, pending, setReview, prepareTerminal, continueTerminal, closeCodex: () => setCapability(null) });
+  const actions = terminalReviewActions({ current, identity, workspaceId: workspace?.id, nodeId, blocked: terminalBlocked, pending, setReview, prepareTerminal, summarizeTerminal, getReview, continueTerminal, closeCodex: () => setCapability(null) });
   const blocked = compactionBlocked(chat, connected), latest = chat?.compactions?.at(-1), continuation = chat?.continuations?.at(-1);
   const act = async () => {
     if (blocked || locked || pending.current) return;
@@ -304,13 +325,11 @@ export function useCompaction({ chat, connected, capabilities, compact, continue
     readOnly: !!destination,
     terminalAction,
     meter: { running: !!chat?.running || !!chat?.operation || busy, blocked: blocked || (locked ? 'Revisa o cancela el borrador primero.' : ''), onCompact: act, terminalAction },
-    status: <>
-      {status && <p className="pc-status-line" role="status">{status}</p>}
-      {destination && <div className="pc-continuation pc-terminal-continuation">
-        <p role="status">Continuación abierta en <strong>{target?.title || destination.nodeId}</strong>. Este historial queda en solo lectura.</p>
-        {target && onOpenPanel ? <button type="button" className="button" onClick={() => onOpenPanel('terminal', { focusNodeId: target.id })}>Ir a la terminal</button> : <p>Busca la terminal en la lista de paneles del proyecto.</p>}
-      </div>}
-    </>,
+    status: status && <p className="pc-status-line" role="status">{status}</p>,
+    // Historial de solo lectura: banda de una línea bajo la cabecera (solo ChatCard continúa en una terminal).
+    band: destination && <SessionBand tone="info" lead="Continuación abierta" text={`en «${target?.title || destination.nodeId}». Este historial queda en solo lectura.${target && onOpenPanel ? '' : ' Busca la terminal en la lista de paneles del proyecto.'}`}>
+      {target && onOpenPanel && <button type="button" className="tj-band-action" onClick={() => onOpenPanel('terminal', { focusNodeId: target.id })}>Ir a la terminal</button>}
+    </SessionBand>,
     form: <ContinuationForms capability={capability} terminal={current && { ...current, ...actions, blocked: terminalBlocked, focusDraft }}
       codex={{ summary, busy, blocked, edit: setSummary, proceed, cancel: () => setCapability(null) }} />,
   };
@@ -372,7 +391,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const onOpenAgent = useCallback(id => { if (openAgentProp) openAgentProp(id); else openAgentContext?.({ workspaceId, nodeId, id }); }, [openAgentProp, openAgentContext, workspaceId, nodeId]);
   const hasOpenAgent = Boolean(openAgentProp || openAgentContext);
   const provider = node.data.chat.provider, label = AGENT_MODES.find(mode => mode.id === provider)?.label || provider;
-  const { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession, prepareTerminal, continueTerminal } = useChat({ workspaceId: workspace.id, nodeId: node.id, provider, api, connected });
+  const { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession, prepareTerminal, summarizeTerminal, continueTerminal } = useChat({ workspaceId: workspace.id, nodeId: node.id, provider, api, connected });
   const [reveal, setReveal] = useState(0);
   const [draft, setDraft] = useVoiceDraft(`${workspace.id}:${node.id}`);
   const [sending, setSending] = useState(false);
@@ -457,7 +476,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const signals = useSessionSignals({ workspaceId: workspace.id, nodeId: node.id, taskIds: [node.data?.agent?.run?.taskId, ...(lastReply ? turnRunIds(lastReply.parts) : [])] });
   const quotaView = signals.quota ? { ...signals.quota, notBefore: signals.quota.notBefore ? clock(signals.quota.notBefore) : '' } : undefined;
   const journey = terminalJourney({ node, connected, messages, running, quota: quotaView, integration: signals.integration });
-  const showJourney = journey.phases.length > 0 || !!journey.blocker;
+  const showJourney = journey.phases.length > 0, showRun = !!node.data?.agent?.run;
   // Una decisión humana (permiso, pregunta, bloqueo humano o declarado) nunca queda en reposo ni se apaga por «visto».
   // Recuperación automática, espera de dependencia y causa desconocida no se marcan como decisión humana.
   const needsYou = Boolean(waitingOn) || journey.needsAttention || journey.blocker?.kind === 'human';
@@ -482,7 +501,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   useEffect(() => { if (focused) input.current?.focus({ preventScroll: true }); }, [focused, provider]);
   const preview = dictationPreview(voice, draft);
   useComposerSize(input, preview, !overview);
-  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal: node.data.role === 'orchestrator' ? undefined : prepareTerminal, continueTerminal, workspace, nodeId: node.id, onOpenPanel, composerBusy: sending || voice.status !== 'idle' });
+  const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal: node.data.role === 'orchestrator' ? undefined : prepareTerminal, summarizeTerminal, continueTerminal, workspace, nodeId: node.id, onOpenPanel, composerBusy: sending || voice.status !== 'idle' });
   const submit = async (value = draftRef.current, fromVoice = false) => {
     if (sending || !connected || compaction.locked) return;
     if (!fromVoice) {
@@ -508,22 +527,24 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
         <span className="pt-provider is-agent"><ProviderTile provider={provider} /><span>{label}</span></span>
         {!waiting && dictating ? <span className="pt-state is-turn"><i aria-hidden="true" />{listening ? 'Grabando' : 'Transcribiendo'}</span> : (running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
         {lastText && <p className="pt-card-step">{plainMarkdown(lastText).slice(-240)}</p>}
-        {showJourney ? <TerminalJourney view={journey} compact /> : <PlanPhases plan={node.data?.plan} compact />}
+        {showJourney ? <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={journey} hideStatus /></div> : <PlanPhases plan={node.data?.plan} />}
       </div>
     </div>;
   }
   return <div className={`pt-card pc ${focused ? 'is-focused' : ''}`} data-provider={provider} data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
     <span className="pc-live" role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
-    {showJourney && <div className="pc-journey">
-      <TerminalJourney view={journey} />
-      {planSummary(node.data?.plan) && <details className="tj-more pc-journey-plan"><summary><ChevronRight size={14} aria-hidden="true" />Plan completo</summary><PlanPhases plan={node.data.plan} /></details>}
+    {!connected && <SessionBand tone="offline" lead="Sin conexión con el host." text="Lo visible se conserva hasta recuperar la conexión." />}
+    {quotaView?.state === 'waiting' && <SessionBand tone="info" lead="Espera cuota." text={quotaView.notBefore ? `Se reanuda sola a las ${quotaView.notBefore}.` : 'Se reanuda sola.'} />}
+    {compaction.band}
+    {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
+      {showJourney && <TerminalJourney view={journey} hideStatus />}
+      {showRun && <RunProgress run={node.data.agent.run} workspaceId={workspace.id} api={api} notify={notify} />}
     </div>}
     <div ref={thread} className="pc-thread" role="log" aria-label={`Conversación con ${label}`} aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
-        {!messages.length && (!connected || !chat) && <p role="status">{connected ? 'Cargando la conversación…' : 'Sin conexión con el host'}</p>}
+        {!messages.length && connected && !chat && <p role="status">Cargando la conversación…</p>}
         {!messages.length && connected && chat && <div className="pc-session-new">
           <AgentChoices node={node} workspace={workspace} api={api} notify={notify} disabled={running} />
-          <section className="pc-session-section"><h3>Interfaz</h3><ModeSwitch node={node} workspace={workspace} api={api} notify={notify} disabled={running} /></section>
           {context}
         </div>}
         {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} docked integration={signals.integration} />)}

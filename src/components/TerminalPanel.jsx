@@ -9,13 +9,10 @@ import { subscribeSession } from '../hooks/useWorkspace';
 import { createTerminalStream } from '../hooks/terminalStream';
 import { writeOwnedTerminalInput } from '../hooks/inputOwnership';
 import AgentIdentity from './AgentIdentity';
-import PlanPhases from './PlanPhases';
-import TerminalJourney, { TerminalDelegates } from './TerminalJourney.jsx';
-import { planSummary } from '../hooks/plan-view.mjs';
+import TerminalJourney, { SessionBand, TerminalDelegates } from './TerminalJourney.jsx';
 import { ProviderBadge, RunProgress, journeyVisible, locationOf, providerOf, sessionLabel, useJourneySummary, useTerminalJourney } from './TerminalCard';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { useSessionSignals } from '../hooks/useSessionSignals';
-import { ModeSwitch } from './ChatCard';
 
 // Phantom engine theme: the well matches the card plane and the caret and
 // selection follow the project accent, so the terminal reads as one surface.
@@ -204,14 +201,29 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
   const signals = useSessionSignals({ workspaceId: workspace?.id, nodeId: node.id });
   const journey = useTerminalJourney({ node, tail, connected, enabled: !overview, integration: signals.integration });
   const showJourney = !overview && journeyVisible(journey);
+  const showRun = !overview && !!agent.run;
   useJourneySummary(journey, onSummary);
-  const plan = planSummary(node.data?.plan);
+  const [setupLog, setSetupLog] = useState(false);
+  const setupOutput = setup?.error || setup?.output || '';
   const provider = providerOf(node, tail?.foreground);
   const { branch, where } = locationOf(node, workspace);
   return <div className="terminal-panel pt-focus" data-agent={agent.status || 'idle'}>
+    {(setupActive || setupFailed) && <>
+      <SessionBand tone={setupFailed ? 'error' : 'info'} label="Preparación de dependencias"
+        lead={setupActive ? (setup.status === 'installing' ? 'Instalando dependencias…' : 'Preparando dependencias…') : setup.status === 'cancelled' ? 'Preparación cancelada.' : 'No se pudieron instalar las dependencias.'}
+        text="La terminal y el agente ya están disponibles. Los comandos del proyecto pueden requerir que termine la instalación.">
+        {setupActive && <progress aria-label="Instalación en curso" />}
+        {setupOutput && <button type="button" className="tj-band-action" aria-expanded={setupLog} onClick={() => setSetupLog(value => !value)}>{setupFailed ? 'Ver error y salida' : 'Ver avance'}</button>}
+        {setupFailed && status === 'running' && <button type="button" className="tj-band-action" aria-label="Reintentar instalación" onClick={() => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session.setup)).catch(e => notify(e.message, 'error'))}>Reintentar</button>}
+      </SessionBand>
+      {setupLog && setupOutput && <pre className="tj-band-log">{setupOutput}</pre>}
+    </>}
+    {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
+      {showJourney && <TerminalJourney view={journey} hideStatus />}
+      {showRun && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
+    </div>}
     <div className="pt-bar">
       <div className="pt-bar-identity">
-        <ModeSwitch node={node} workspace={workspace} api={api} notify={notify} />
         {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
         <div className="pt-context" aria-label="Contexto de la terminal">
           <span className="pt-chip" title={directoryLabel ? `${directoryLabel}\n${cwd}` : cwd}>{branch ? <GitBranch size={12} strokeWidth={1.75} aria-hidden="true" /> : <Folder size={12} strokeWidth={1.75} aria-hidden="true" />}<span>{where}</span></span>
@@ -229,16 +241,6 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
       </div>
     </div>
     <AgentIdentity node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
-    {(showJourney || (!overview && agent.run)) && <div className="pt-journey" data-tone={journey.tone}>
-      {showJourney && <TerminalJourney view={{ ...journey, blocker: null }} hideStatus />}
-      {agent.run && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} />}
-    </div>}
-    {plan && <details className="plan-phases-toggle pt-plan"><summary>Plan<small className="plan-phases-progress" aria-label={`${plan.done} de ${plan.total} fases hechas`}>{plan.done}/{plan.total}</small></summary><PlanPhases plan={node.data.plan} /></details>}
-    {(setupActive || setupFailed) && <section className={`terminal-setup ${setupFailed ? 'has-error' : ''}`} aria-label="Preparación de dependencias">
-      <div className="terminal-setup-heading"><span role="status">{setupActive ? (setup.status === 'installing' ? 'Instalando dependencias…' : 'Preparando dependencias…') : setup.status === 'cancelled' ? 'Preparación cancelada' : 'No se pudieron instalar las dependencias'}</span>{setupActive && <progress aria-label="Instalación en curso" />}{setupFailed && status === 'running' && <button onClick={() => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session.setup)).catch(e => notify(e.message, 'error'))}>Reintentar instalación</button>}</div>
-      <small>La terminal y el agente ya están disponibles. Los comandos del proyecto pueden requerir que termine la instalación.</small>
-      {(setup.output || setup.error) && <details><summary>Ver {setupFailed ? 'error y salida' : 'avance'}</summary><pre>{setup.error || setup.output}</pre></details>}
-    </section>}
     <div ref={host} className="terminal-host" />
     {readingHistory && <button type="button" className="terminal-history-end" onClick={() => { cancelAnchorRef.current?.(); if (terminal.current?.buffer.active.type === 'normal') terminal.current.scrollToBottom(); }}><ArrowDown size={14} strokeWidth={1.75} aria-hidden="true" />Ir al final</button>}
     {(error || !preparing && (status === 'lost' || status === 'exited')) && <div className="terminal-message"><AlertCircle size={14} strokeWidth={1.75} /><span>{error || (status === 'exited' ? 'La sesión ha finalizado. El historial se conserva.' : node.data?.launchError || 'Esta vista no tiene una sesión activa.')}</span>{sessionId && <button disabled={status === 'connecting' || status === 'disconnected'} onClick={() => streamRef.current?.retry()}><RotateCcw size={14} strokeWidth={1.75} /> Reconectar</button>}{status !== 'disconnected' && status !== 'connecting' && <button onClick={() => onRelaunch(node)}>Nueva sesión</button>}</div>}
