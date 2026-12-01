@@ -345,10 +345,11 @@ process.stdout.write('PTY_FIXTURE_READY\\r\\n');
     assert.deepEqual(await panel().locator('.pc-modes [role="radio"]').allTextContents(), ['Chat', 'Terminal']);
     const recipe = () => input.evaluate(el => {
       const composer = el.closest('.pc-composer'), field = composer.querySelector('.pc-field');
-      return { padding: getComputedStyle(composer).padding, field: getComputedStyle(field).backgroundColor !== 'rgba(0, 0, 0, 0)', radius: getComputedStyle(field).borderRadius, shadow: getComputedStyle(field).boxShadow !== 'none', min: getComputedStyle(el).minHeight, controls: getComputedStyle(composer.querySelector('.pc-controls')).gap };
+      return { padding: getComputedStyle(composer).padding, field: getComputedStyle(field).backgroundColor !== 'rgba(0, 0, 0, 0)', radius: getComputedStyle(field).borderRadius, shadow: getComputedStyle(field).boxShadow !== 'none', min: getComputedStyle(el).minHeight, controls: getComputedStyle(composer.querySelector('.pc-controls')).gap, rows: composer.querySelectorAll('.pc-controls').length };
     });
     const before = await recipe();
-    assert.deepEqual(before, { padding: '0px 24px 24px', field: true, radius: '24px', shadow: true, min: '40px', controls: '8px' });
+    // Sistema v3: a hairline box with the group radius, one 20 px line and ONE row of 28 px controls.
+    assert.deepEqual(before, { padding: '0px 8px 8px', field: false, radius: '8px', shadow: true, min: '20px', controls: '2px', rows: 1 });
     await panel().getByRole('button', { name: 'Enfocar panel', exact: true }).click();
     await page.locator('.canvas-node.focused').waitFor();
     assert.deepEqual(await recipe(), before);

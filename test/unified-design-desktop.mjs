@@ -67,7 +67,7 @@ async function geometry(input) {
 async function exercise(input, resize, label) {
   await input.fill('');
   const initial = await geometry(input);
-  assert.equal(initial.height, 40, `${label}: common initial height`);
+  assert.equal(initial.height, 20, `${label}: common initial height (one 20 px line)`);
   await input.fill('Una línea para probar el ajuste de ancho. '.repeat(8));
   const wide = await geometry(input);
   await capture(`${label}-tall`);
@@ -79,7 +79,7 @@ async function exercise(input, resize, label) {
   const limited = await geometry(input);
   assert.ok(limited.scroll > limited.client, `${label}: text scrolls internally`);
   assert.equal(limited.overflow, 'auto');
-  assert.ok(limited.height <= Math.max(40, Math.floor(limited.available * .45)), `${label}: space budget`);
+  assert.ok(limited.height <= Math.max(20, Math.floor(limited.available * .45)), `${label}: space budget`);
   assert.ok(limited.controlVisible && !limited.horizontal, `${label}: controls fit`);
   assert.ok(limited.thread >= 40, `${label}: conversation keeps reading space`);
   assert.equal(limited.transition, 'none', `${label}: typing has no height animation`);
@@ -123,14 +123,16 @@ try {
   const composerRecipe = input => input.evaluate(el => {
     const style = element => { const s = getComputedStyle(element); return { padding: s.padding, gap: s.gap, background: s.backgroundColor, radius: s.borderRadius, shadow: s.boxShadow, minHeight: s.minHeight }; };
     const composer = el.closest('.pc-composer');
-    // The island fill steps on focus; the recipe records that it is translucent and present.
-    const field = style(composer.querySelector('.pc-field')); field.background = field.background !== 'rgba(0, 0, 0, 0)';
+    // Sistema v3: the box is a hairline ring on the well, no fill; focus only tints the ring, so the recipe records that it is present.
+    const field = style(composer.querySelector('.pc-field')); field.background = field.background !== 'rgba(0, 0, 0, 0)'; field.shadow = field.shadow !== 'none';
     return { composer: style(composer), field, input: style(el), controls: style(composer.querySelector('.pc-controls')), send: style(composer.querySelector('.pc-send')) };
   });
   const recipe = await composerRecipe(card);
-  assert.equal(recipe.composer.padding, '0px 24px 24px');
-  assert.equal(recipe.field.background, true, 'composer island has a translucent fill'); assert.notEqual(recipe.field.shadow, 'none');
-  assert.equal(recipe.field.radius, '24px');
+  assert.equal(recipe.composer.padding, '0px 8px 8px');
+  assert.equal(recipe.field.background, false, 'composer box has no fill'); assert.equal(recipe.field.shadow, true, 'composer box has its hairline');
+  assert.equal(recipe.field.radius, '8px');
+  assert.equal(recipe.controls.gap, '2px', 'one row of 28 px controls');
+  assert.equal(recipe.send.radius, '6px', 'send is a 28 px square of --r-ctl');
   const providers = page.locator('.canvas-node .pc-providers');
   assert.deepEqual(await providers.getByRole('radio').allTextContents(), ['ClaudeConversar con Claude Code en esta carpeta']);
   assert.deepEqual(await page.locator('.canvas-node .pc-modes').getByRole('radio').allTextContents(), ['Chat', 'Terminal']);
@@ -144,7 +146,7 @@ try {
   await exercise(card, resizeCard, 'card');
   await page.locator('.canvas-node').getByRole('button', { name: 'Enfocar panel', exact: true }).click();
   await page.locator('.canvas-node.focused').waitFor();
-   assert.equal((await geometry(card)).height, 40, 'focus retains the common initial height');
+   assert.equal((await geometry(card)).height, 20, 'focus retains the common initial height');
    assert.deepEqual(await composerRecipe(card), recipe, 'focus uses the canvas composer recipe');
   await card.fill('Línea sintética en foco\n'.repeat(100));
   const focused = await geometry(card);
@@ -165,7 +167,7 @@ try {
     assert.match(materials[key].background, /^rgb\(/, `${key}: opaque working surface`);
     assert.equal(materials[key].backdrop, 'none', `${key}: no working-plane glass`);
   }
-  assert.notEqual(materials.field.background, 'rgba(0, 0, 0, 0)', 'field is the translucent composer island');
+  assert.equal(materials.field.background, 'rgba(0, 0, 0, 0)', 'field is a hairline box on the well, without fill');
   assert.equal(materials.composer.background, materials.thread.background, 'composer shares the thread well');
   assert.equal(materials.rail.backdrop, 'none', 'navigation uses opaque object material');
   checks.push({ materials });

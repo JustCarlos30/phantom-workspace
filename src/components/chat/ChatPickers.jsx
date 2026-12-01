@@ -172,8 +172,7 @@ export function ContextMeter({ meta, running = false, onCompact, onNew, reveal =
   }, [open]);
   if (!use) return null;
   const advice = contextAdvice(use);
-  const level = use.ratio >= .9 ? 'is-full' : use.ratio >= .7 ? 'is-high' : '';
-  const fill = Math.min(1, use.window ? use.ratio : use.tokens / (CONTEXT_TOKEN_BANDS.compact * 1.5)), ring = 2 * Math.PI * 8;
+  const fill = Math.min(1, use.window ? use.ratio : use.tokens / (CONTEXT_TOKEN_BANDS.compact * 1.5));
   const percent = Math.round(use.ratio * 100);
   const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
   const perTurn = Number.isFinite(meta.costUsd) && meta.costUsd > 0 && meta.turns > 0 ? meta.costUsd / meta.turns : null;
@@ -185,16 +184,12 @@ export function ContextMeter({ meta, running = false, onCompact, onNew, reveal =
   const compactAt = use.window ? CONTEXT_BANDS.compact * 100 : 100 / 1.5;
   const compactBlocked = running ? 'Disponible cuando termine la respuesta' : blocked;
   return <span ref={root} className="pc-context-wrap">
-    <button ref={trigger} type="button" className={`pc-context ${level} is-${advice.band} ${open ? 'is-open' : ''}`} data-danger={use.window && use.ratio >= .95 || undefined} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
+    <button ref={trigger} type="button" className={`pc-context is-${advice.band} ${open ? 'is-open' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
       aria-label={use.window ? `Contexto: ${formatTokens(use.tokens)} de ${formatTokens(use.window)} tokens, ${percent} %` : `Contexto: ${formatTokens(use.tokens)} tokens`}
       title={use.window ? `${use.tokens.toLocaleString()} de ${use.window.toLocaleString()} tokens de contexto en uso · ${advice.title}` : `${use.tokens.toLocaleString()} tokens de contexto en uso · ${advice.title}`}
       onClick={() => setOpen(value => !value)}>
-      <svg className="pc-context-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-        <circle className="pc-context-ring-track" cx="10" cy="10" r="8" />
-        <circle className="pc-context-ring-arc" cx="10" cy="10" r="8" strokeDasharray={`${ring * fill} ${ring}`} transform="rotate(-90 10 10)" />
-      </svg>
-      {use.window && use.ratio >= .7 && <span className="pc-context-share">{percent} %</span>}
-      {use.window && use.ratio >= .9 && <span className="pc-context-low">Queda poco contexto</span>}
+      <i className="pc-context-bar" aria-hidden="true" style={{ '--pct': `${Math.round(fill * 100)}%` }} />
+      <span className="pc-context-share">{use.window ? `${percent} %` : formatTokens(use.tokens)}</span>
     </button>
     {open && <div ref={panel} id={id} className={`pc-context-panel is-${advice.band}`} role="dialog" aria-label="Ventana de contexto" tabIndex={-1}
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
@@ -246,7 +241,6 @@ export function ContextMeter({ meta, running = false, onCompact, onNew, reveal =
 // a new conversation) re-arms it.
 export function ContextNudge({ meta, nodeId, firstMessageId, onReveal, terminalAction }) {
   const use = contextUse(meta);
-  const actionId = React.useId();
   const key = `phantom.chatNudge.${nodeId}.${firstMessageId}`;
   const [dismissed, setDismissed] = useState(() => {
     try { const value = Number(localStorage.getItem(key)); return [0, 1, 2].includes(value) ? value : 0; } catch { return 0; }
@@ -256,14 +250,12 @@ export function ContextNudge({ meta, nodeId, firstMessageId, onReveal, terminalA
   useEffect(() => { try { localStorage.setItem(key, String(dismissed)); } catch { /* Memory only. */ } }, [key, dismissed]);
   const nudge = contextNudge(use, dismissed);
   if (!nudge) return null;
-  const action = nudge.band === 'compact' ? terminalAction : null;
+  // One 32 px line: a sentence and «Ver opciones»; compacting, a new conversation or a terminal continue live in the meter's panel.
+  const text = `${nudge.title}. ${nudge.band === 'compact' && terminalAction ? 'Puedes revisar un resumen y continuar en una terminal nueva en el mismo directorio.' : nudge.body}`;
   return <section className={`pc-nudge is-${nudge.band}`} role="status" aria-label="Aviso de contexto">
     <Lightbulb size={14} aria-hidden="true" />
-    <div><strong>{nudge.title}</strong><p>{action ? 'El contexto es alto. Puedes revisar un resumen y continuar en el mismo directorio.' : nudge.body}</p></div>
-    <span className="pc-nudge-actions">
-      {!action && <button type="button" onClick={onReveal}>Ver opciones</button>}
-      <button type="button" className="pc-icon" title="Entendido" aria-label="Ocultar este aviso" onClick={() => setDismissed(nudge.rank)}><X size={14} /></button>
-    </span>
-    <TerminalContinuationAction action={action} id={actionId} />
+    <span title={text}>{text}</span>
+    <button type="button" className="pc-nudge-more" onClick={onReveal}>Ver opciones</button>
+    <button type="button" className="pc-icon" title="Entendido" aria-label="Ocultar este aviso" onClick={() => setDismissed(nudge.rank)}><X size={14} /></button>
   </section>;
 }

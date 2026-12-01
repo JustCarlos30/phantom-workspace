@@ -7,7 +7,7 @@ import { AlertCircle, ArrowUp, Brain, ChevronRight, Clock, Folder, Play, Shuffle
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
-import { VoiceActivity, VoiceTranscript, dictationPreview } from './VoiceActivity';
+import { VoiceLevel, VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { useVoiceDraft } from './VoiceProvider';
 import { Mic } from 'lucide-react';
 import { formatCost, formatDuration, formatElapsed, formatTokens } from '../hooks/chatState';
@@ -147,21 +147,14 @@ export function QueuedMessages({ queue, running, connected = true, unqueue, resu
   const [busy, setBusy] = useState(false);
   if (!queue?.length) return null;
   const act = async action => { setBusy(true); try { return await action(); } catch (e) { notify?.(e.message, 'error'); } finally { setBusy(false); } };
-  const paused = !running;
+  const paused = !running, first = queue[0];
+  // One 32 px line over the composer: the count, the next message and its actions; the rest move up as it leaves.
   return <section className={`pc-queue ${paused ? 'is-paused' : ''}`} aria-label="Mensajes en espera">
-    <header>
-      <span>{paused ? 'En pausa' : 'En espera'} · {queue.length} {queue.length === 1 ? 'mensaje' : 'mensajes'}</span>
-      {paused && <button type="button" disabled={busy || !connected} onClick={() => act(() => resume())}><ArrowUp size={14} aria-hidden="true" />Reanudar</button>}
-    </header>
-    <ol>
-      {queue.map((item, index) => <li key={item.id}>
-        <span className="pc-queue-num" aria-hidden="true">{index + 1}</span>
-        <p title={item.text}>{item.text}</p>
-        {paused && index > 0 && <button type="button" className="pc-icon" disabled={busy || !connected} title="Enviar este ahora" aria-label="Enviar este mensaje ahora" onClick={() => act(() => resume(item.id))}><ArrowUp size={14} /></button>}
-        <button type="button" className="pc-icon" disabled={busy || !connected} title="Editar" aria-label="Sacar de la cola para editar" onClick={() => act(async () => { const { text } = await unqueue(item.id); onEdit?.(text); })}><Pencil size={14} /></button>
-        <button type="button" className="pc-icon" disabled={busy || !connected} title="Quitar" aria-label="Quitar de la cola" onClick={() => act(() => unqueue(item.id))}><X size={14} /></button>
-      </li>)}
-    </ol>
+    <b>{paused ? 'En pausa' : 'En espera'} · {queue.length}</b>
+    <p title={first.text}>{first.text}</p>
+    {paused && <button type="button" className="pc-queue-resume" disabled={busy || !connected} onClick={() => act(() => resume())}><ArrowUp size={14} aria-hidden="true" />Reanudar</button>}
+    <button type="button" className="pc-icon" disabled={busy || !connected} title="Editar" aria-label="Sacar de la cola para editar" onClick={() => act(async () => { const { text } = await unqueue(first.id); onEdit?.(text); })}><Pencil size={14} /></button>
+    <button type="button" className="pc-icon" disabled={busy || !connected} title="Quitar" aria-label="Quitar de la cola" onClick={() => act(() => unqueue(first.id))}><X size={14} /></button>
   </section>;
 }
 // Pulls a queued message back into the composer without losing what was typed.
@@ -349,17 +342,21 @@ export function SessionChip({ cwd, branch, workspaceName, children }) {
   </details>;
 }
 
-export function ComposerControls({ selectors, leading, meter, voice, hint, onFinish, finishLabel, children }) {
-  return <div className="pc-controls">
-    <div className="pc-selectors" role="group" aria-label="Configuración de la conversación">{selectors}</div>
-    <div className="pc-composer-actions">
-      <div className="pc-composer-tools">{leading}{meter}</div>
+// One row of 28 px controls under the field: selectors and meter on the left; files, new conversation, voice and send on the right.
+export function ComposerControls({ selectors, leading, meter, voice, children }) {
+  const discard = event => { event.currentTarget.closest('.pc-composer')?.querySelector('textarea')?.focus({ preventScroll: true }); voice.cancel(); };
+  return <>
+    {voice.status !== 'idle' && voice.notice && <p className="voice-notice">{voice.notice}</p>}
+    <div className="pc-controls">
+      <div className="pc-selectors" role="group" aria-label="Configuración de la conversación">{selectors}</div>
+      {meter}
       <div className="pc-composer-send">
-        <VoiceActivity voice={voice} onFinish={onFinish || voice.stop} hint={hint} finishLabel={finishLabel} />
+        {leading}
+        {voice.status !== 'idle' && <button type="button" className="pc-icon voice-discard" aria-label="Descartar dictado" title="Descartar dictado · Esc" onClick={discard}><X size={16} /></button>}
         {children}
       </div>
     </div>
-  </div>;
+  </>;
 }
 
 export default function ChatCard({ node, workspace, api, notify, overview = false, focused = false, connected = true, seen = false, onPulse, onOpenPanel, onOpenAgent: openAgentProp }) {
@@ -522,6 +519,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
       <div className="pc-column">
         {!messages.length && connected && !chat && <><div className="pc-skeleton" aria-hidden="true"><i /><i /><i /></div><p className="pc-loading" role="status">Cargando la conversación…</p></>}
         {!messages.length && connected && chat && <div className="pc-session-new">
+          <p className="pc-session-lead">Escribe qué quieres hacer en {workspace.name}.</p>
           <AgentChoices node={node} workspace={workspace} api={api} notify={notify} disabled={running} />
           {context}
         </div>}
@@ -541,19 +539,21 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
       <div className="pc-field" onPointerDown={e => { e.stopPropagation(); if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}>
         {voice.error && <p className="voice-inline-error" role="alert">{voice.error}</p>}
         <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}>
+          <VoiceLevel voice={voice} />
           <VoiceTranscript voice={voice} draft={draft} />
-          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || compaction.locked} aria-label={`Mensaje para ${label}`} placeholder={compaction.readOnly ? 'Historial de solo lectura' : running ? `${label} está respondiendo · lo que envíes queda en espera` : `Escribe a ${label}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || compaction.locked} aria-label={`Mensaje para ${label}`} placeholder={compaction.readOnly ? 'Historial de solo lectura · no se puede escribir' : !connected ? 'Sin conexión · no se puede escribir' : running ? `${label} está respondiendo · lo que envíes queda en espera` : `Escribe a ${label}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
         </div>
-        <ComposerControls voice={voice} onFinish={() => submit()} finishLabel="Terminar dictado y enviar · Enter" selectors={<>
+        <ComposerControls voice={voice} selectors={<>
           <SessionChip cwd={locationOf(node, workspace).cwd} branch={locationOf(node, workspace).branch} workspaceName={workspace.name}>{context}</SessionChip>
           <PermissionSwitch mode={permissionMode} provider={provider} disabled={!chat || compaction.locked} onChange={configurePermission(api, workspace, node, notify)} />
           <ModelPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} observed={model} disabled={!chat || running || compaction.locked} />
           <ReasoningPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} observed={model} disabled={!chat || running || compaction.locked} />
-        </>} leading={<><button type="button" className="pc-icon pc-new-conversation" title="Conversación nueva" aria-label="Empezar una conversación nueva" disabled={running || compaction.locked || !messages.length || voice.status !== 'idle'} onClick={startNew}><MessageSquarePlus size={18} /></button><TouchedFiles node={node} workspace={workspace} api={api} enabled={connected} onComment={connected && !compaction.locked && voice.status === 'idle' ? commentOnChanges : undefined} /></>}
+        </>} leading={<><TouchedFiles node={node} workspace={workspace} api={api} enabled={connected} onComment={connected && !compaction.locked && voice.status === 'idle' ? commentOnChanges : undefined} /><button type="button" className="pc-icon pc-new-conversation" title="Conversación nueva" aria-label="Empezar una conversación nueva" disabled={running || compaction.locked || !messages.length || voice.status !== 'idle'} onClick={startNew}><MessageSquarePlus size={16} /></button></>}
           meter={<ContextMeter meta={meta} {...compaction.meter} reveal={reveal} onNew={messages.length && !compaction.locked ? startNew : undefined} />}>
-          {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || compaction.locked || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : `Dictar a ${label}`} aria-label={`Dictar a ${label}`} onClick={voice.start}><Mic size={18} /></button>}
-          {running && <button type="button" className="pc-send is-stop" title="Detener respuesta" aria-label="Detener respuesta" onClick={() => stop().catch(() => {})}><Square size={14} /></button>}
-          {(!running || draft.trim() || dictating || armed) && <button type="submit" className="pc-send" title={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar · Enter' : running ? 'Poner en espera · ↵' : 'Enviar · ↵ enviar · ⇧↵ línea'} aria-label={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar' : running ? 'Poner mensaje en espera' : 'Enviar mensaje'} aria-busy={armed} disabled={compaction.locked || !canSubmit({ status: voice.status, draft, armed, sending, connected })}><ArrowUp size={18} /></button>}
+          {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || compaction.locked || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : `Dictar a ${label}`} aria-label={`Dictar a ${label}`} onClick={voice.start}><Mic size={16} /></button>}
+          {running && !draft.trim() && !dictating && !armed
+            ? <button type="button" className="pc-send is-stop" title="Detener respuesta" aria-label="Detener respuesta" onClick={() => stop().catch(() => {})}><Square size={12} /></button>
+            : <button type="submit" className="pc-send" title={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar · Enter' : running ? 'Poner en espera · ↵' : 'Enviar · ↵ enviar · ⇧↵ línea'} aria-label={armed ? 'Se enviará al terminar la transcripción' : dictating ? 'Terminar dictado y enviar' : running ? 'Poner mensaje en espera' : 'Enviar mensaje'} aria-busy={armed} disabled={compaction.locked || !canSubmit({ status: voice.status, draft, armed, sending, connected })}><ArrowUp size={16} /></button>}
         </ComposerControls>
       </div>
       {compaction.form}

@@ -7,7 +7,6 @@
   --voice-bar-gap: 3px;
   --voice-bar-radius: 2px;
   --voice-bars-height: 16px;
-  --voice-composer-divider: #ffffff26;
 }
 .voice-activity { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; flex: 1; color: var(--ink); font: var(--t-support); }
 .voice-meter { display: inline-flex; align-items: center; flex-shrink: 0; gap: var(--voice-meter-gap); height: var(--voice-meter-height); padding: 0 var(--voice-meter-px); background: var(--voice-meter-fill); border-radius: var(--r-pill); }
@@ -32,19 +31,9 @@
 .voice-live-confirmed { color: var(--ink); }
 .voice-live-partial { color: var(--muted); }
 .voice-notice { flex-basis: 100%; margin: 0; color: var(--muted); font: var(--t-support); overflow-wrap: anywhere; }
-.pc-composer-send .voice-activity { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; flex: 0 1 auto; }
-.pc-composer-send .voice-meter { grid-column: 2; grid-row: 1; min-width: 0; justify-self: end; padding-inline: 8px; gap: 6px; }
-.pc-composer-send :is(.voice-status, .voice-hint) { grid-column: 1; grid-row: 1; min-width: 0; align-self: center; justify-self: start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pc-composer-send .voice-discard { grid-column: 3; grid-row: 1; margin-left: 0; }
-.pc-composer-send .voice-finish { grid-column: 4; grid-row: 1; }
-.pc-composer-send .voice-status ~ .voice-hint { display: none; }
-.pc-composer-send .voice-notice { grid-column: 1 / -1; }
-@container pc-isle (max-width: 400px) {
-  .pc-composer-send, .pc-composer-send .voice-activity { gap: 4px; }
-  .pc-composer-send .voice-meter > svg { display: none; }
-  .pc-composer-send .voice-bars { gap: 2px; }
-  .pc-composer-send:has(.is-stop) .voice-bars { display: none; }
-}
+/* Composer: the field dictates. One 28 × 3 px bar with the real microphone level opens the line; no decorative loops. */
+.pc-input > .voice-level { position: absolute; top: 8.5px; left: 0; z-index: 1; display: block; flex: none; width: 28px; height: 3px; border-radius: var(--r-mark); background: linear-gradient(to right, var(--ink) calc(var(--voice-level) * 100%), var(--surface-3) calc(var(--voice-level) * 100%)); pointer-events: none; }
+.pc-field > .voice-notice { margin: 0; }
 
 .voice-dialog { box-sizing: border-box; width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); color: var(--ink); border-radius: var(--r-obj); box-shadow: var(--shadow-float); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .app-modal-backdrop.voice-backdrop { z-index: 1100; }
