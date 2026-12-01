@@ -267,8 +267,8 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const { camera, cameraRef, updateCamera, navigate: navigateCamera, flushCamera: settleCamera } = useCanvasCamera(initialCamera(workspace.camera), commitCamera, paintCamera);
   const navigate = useCallback(next => { stopInertia(); navigateCamera(next); }, [stopInertia, navigateCamera]);
   const flushCamera = useCallback(() => { stopInertia(); settleCamera(); }, [stopInertia, settleCamera]);
-  // The settled paint measures the stage and walks the world: only when what it reads changed.
-  useLayoutEffect(() => { paintCamera(cameraRef.current, true); }, [paintCamera, cameraRef, camera, focused, nodes, size, minimap]);
+  // Runs every render: card class changes (e.g. changesActive leaving overview) aren't in any dep list and would leave stale scales.
+  useLayoutEffect(() => { paintCamera(cameraRef.current, true); });
   useEffect(() => registerBeforeFlush?.(flushCamera), [registerBeforeFlush, flushCamera]);
   useEffect(() => { wheelGesture.current.reset(); }, [focused]);
   // See studio.css: a layer while panning, never across a zoom change. An
