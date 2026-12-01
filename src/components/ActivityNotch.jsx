@@ -38,7 +38,7 @@ const workingCount = activity => activity.current ? activity.current.filter(row 
 // the working agent does (titiVoice); every 7 s it glances at the panel that
 // needs you; one-off moments come from real changes of the model (titiMoment);
 // in Concentración it hides behind the dock.
-function DockTiti({ activity, voice, concentration }) {
+function DockTiti({ activity, voice, concentration, control = null }) {
   const face = useRef(null), last = useRef(null), hidden = useRef(concentration);
   const [moment, setMoment] = useState(null), [cue, setCue] = useState(null), [glance, setGlance] = useState(null);
   useEffect(() => {
@@ -71,9 +71,13 @@ function DockTiti({ activity, voice, concentration }) {
     const timer = setInterval(aim, 7000);
     return () => clearInterval(timer);
   }, [voice.target]);
-  return <span ref={face} className="dock-titi" data-hidden={concentration || undefined}>
-    <TitiGhost state={moment || voice.state} glance={glance} cue={cue} size={36} className="phantom-face titi-ghost" data-identity="dock" onState={key => { if (key === 'esperando') setMoment(current => current === 'termino' ? null : current); }} />
-  </span>;
+  const ghost = <TitiGhost state={moment || voice.state} glance={glance} cue={cue} size={36} className="phantom-face titi-ghost" data-identity="dock" onState={key => { if (key === 'esperando') setMoment(current => current === 'termino' ? null : current); }} />;
+  // When the dock falls silent Titi is the control that opens the tray.
+  if (control) {
+    const attach = element => { face.current = element; if (typeof control.buttonRef === 'function') control.buttonRef(element); else if (control.buttonRef) control.buttonRef.current = element; };
+    return <button ref={attach} type="button" className="dock-titi" aria-label="Todo en orden. Abrir la bandeja" aria-expanded={!!control.open} aria-controls="activity-tray" onClick={() => control.onToggle('needs')}>{ghost}</button>;
+  }
+  return <span ref={face} className="dock-titi" data-hidden={concentration || undefined}>{ghost}</span>;
 }
 
 // One ghost control: a 6px dot, the count in mono, a word and, when there is
@@ -95,10 +99,11 @@ export default function ActivityNotch({ activity, open, onToggle, buttonRef, ide
   const leadText = lead ? `${lead.where && lead.where !== lead.headline ? `${lead.where}: ` : ''}${lead.headline}${age ? ` · ${age}` : ''}` : '';
   const said = speaks ? `${voice.word}${voice.lead ? ` ${voice.lead}` : ''}` : '';
   const label = `${shown ? `Te necesitan, ${total}${leadText ? `, ${leadText}` : ''}${said ? `. ${said}` : ''}` : said || status}${stale ? `. ${STALE}` : ''}`;
-  const quiet = !!voice?.silent && !stale;
+  // Silent only at rest with the tray closed and Titi on screen: then Titi is the control.
+  const quiet = !!voice?.silent && !stale && !open && !concentration;
   // Titi stays first so it keeps its rig (and its moments) when the dock falls silent.
   return <div className="activity-strip" role="group" aria-label="Te necesitan" data-silent={quiet ? '' : undefined}>
-    {identity && <DockTiti activity={activity} voice={voice} concentration={concentration} />}
+    {identity && <DockTiti activity={activity} voice={voice} concentration={concentration} control={quiet ? { open, onToggle, buttonRef } : null} />}
     {!quiet && <button ref={buttonRef} type="button" className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} data-state={state} data-voice={voice ? voice.state : undefined} aria-label={label} title={[shown ? total : '', stale ? STALE : ''].filter(Boolean).join(' · ') || undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
       {voice && ((busy && speaks) || shown) ? <>
         {speaks && <strong>{voice.word}</strong>}

@@ -102,7 +102,14 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
     <div ref={scrollRef} className="rail-panel-scroll" data-fade-top={fade.top || undefined} data-fade-bottom={fade.bottom || undefined} onScroll={updateFade}>
       <section className="rail-panel-group">
         <div className="rail-heading"><span>{countTitle(total, 'sesión', 'sesiones') || 'Sin sesiones'}</span>
-          <div className="control-segmented rail-seg" role="radiogroup" aria-label="Agrupar sesiones">{GROUPINGS.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={grouping === value} onClick={() => changeGrouping(value)}>{label}</button>)}</div>
+          <div className="control-segmented rail-seg" role="radiogroup" aria-label="Agrupar sesiones">{GROUPINGS.map(([value, label], index) => <button key={value} type="button" role="radio" aria-checked={grouping === value} tabIndex={grouping === value ? 0 : -1} onClick={() => changeGrouping(value)} onKeyDown={event => {
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const next = (index + step + GROUPINGS.length) % GROUPINGS.length;
+            changeGrouping(GROUPINGS[next][0]);
+            event.currentTarget.parentElement.children[next]?.focus();
+          }}>{label}</button>)}</div>
         </div>
         <nav aria-label="Sesiones">{grouping === 'project' ? byProject.map(projectNode) : <>{groups.map(group => {
           const open = !showGroupLabels || (folds[group.key] ?? !(group.key === 'rest' && rows.length > 10));

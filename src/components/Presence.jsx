@@ -15,6 +15,8 @@ export function Presence({ children, show = !!children, onExit }) {
       const backdrop = element.matches('.popover-dismiss,.rail-scrim,.app-modal-backdrop,.tw-overlay,.main-workspace,.project-rail,.canvas-region,.toast-stack');
       const panel = element.matches('.canvas-node');
       if (show && panel) return null;
+      // The live background layers (halo, ring, arrival wave) keep their own motion.
+      if (element.matches('.canvas-halo,.canvas-shock,.canvas-burst')) return null;
       // Menus, sheets and toasts slide a few pixels while fading; timing comes
       // from the motion.css tokens. Reduced motion collapses duration to 0.
       const still = reduced || backdrop || panel;

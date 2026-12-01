@@ -40,7 +40,8 @@ export default function TitiMascot() {
       const r = ref.current?.getBoundingClientRect();
       if (!r) return;
       const dx = event.clientX - (r.left + r.width / 2), dy = event.clientY - (r.top + r.height / 2);
-      setGaze([clamp(dx / 240, -.5, .5), clamp(dy / 240, -.35, .35)]);
+      const x = Math.round(clamp(dx / 240, -.5, .5) * 20) / 20, y = Math.round(clamp(dy / 240, -.35, .35) * 20) / 20;
+      setGaze(old => (old && old[0] === x && old[1] === y ? old : [x, y]));
       clearTimeout(timer);
       timer = setTimeout(() => setGaze(null), 3000);
     };
