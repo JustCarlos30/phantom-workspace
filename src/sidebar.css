@@ -285,7 +285,6 @@
 .project-rail .rail-panels .rail-session-row > button:first-child {
   display: grid; grid-template-columns: var(--rail-icon) minmax(0, 1fr) auto; align-content: center; align-items: center; column-gap: var(--ds-space-3); row-gap: 0;
 }
-.project-rail .rail-panels .rail-session-row[data-state="attention"] { min-height: 56px; }
 /* Working and waiting rise to --ink; rest and finished stay one step back. */
 .rail-session-row:is([data-state="working"], [data-state="attention"]) :is(.rail-panel-label, .rail-agent-mark) { color: var(--ink); }
 .rail-session-row[data-state="attention"] .rail-panel-label { font-weight: 600; }
@@ -298,7 +297,6 @@
 @media (hover: none) { .rail-session-meta { opacity: 1; } }
 /* The list's single colour: one amber flag instead of the time. */
 .rail-session-flag { flex: none; width: 6px; height: 6px; margin-right: var(--ds-space-1); border-radius: var(--r-pill); background: var(--attention); }
-.rail-session-reason { grid-column: 2 / -1; font: var(--t-support); color: var(--muted); }
 .rail-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* A session's own panels hang one column in, on a hairline guide. */
