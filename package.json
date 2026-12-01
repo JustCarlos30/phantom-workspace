@@ -17,7 +17,7 @@
     "test:storybook": "node test/storybook-smoke.mjs",
     "inventory:storybook": "node scripts/storybook-inventory.mjs",
     "start": "electron .",
-    "test": "node --test --test-concurrency=4 test/*.test.mjs src/hooks/*.test.mjs",
+    "test": "node --test --test-concurrency=2 test/*.test.mjs src/hooks/*.test.mjs",
     "bench:core": "node test/perf-core.mjs",
     "probe:tpm": "node scripts/desktop-tpm-probe.mjs",
     "test:desktop": "node test/desktop-smoke.mjs",

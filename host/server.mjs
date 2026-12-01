@@ -11,6 +11,7 @@ import { Terminals } from './terminals.mjs';
 import { Chats, chatMode, validateChat, validateModel, permissionPatch, applyPatch, assertNewChatPolicy } from './chats.mjs';
 import { continuationDirectory } from './worktrees.mjs';
 import { continuationDraft, continuationSettings, validateSummary } from './continuation.mjs';
+import { createContinuationSummarizer } from './continuation-summary.mjs';
 import { Merges } from './merges.mjs';
 import { releaseTerminalWorktree, sweepTerminalWorktrees } from './worktrees.mjs';
 import { Branches } from './branches.mjs';
@@ -86,7 +87,7 @@ export function probeSocket(socketPath) { return new Promise(resolve => { const 
 async function bounded(promise,milliseconds,label) {
   let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(`${label} timed out`)),milliseconds);})]);}finally{clearTimeout(timer);}
 }
-export async function createHost({dataDir=dataHome(),handleIntegration,shutdownIntegrations,mobileOptions,handoffOptions,processOptions,providerOptions,traceOptions,supervisorOptions,activityOptions,deliveryOptions}={}) {
+export async function createHost({dataDir=dataHome(),handleIntegration,shutdownIntegrations,mobileOptions,handoffOptions,processOptions,providerOptions,traceOptions,supervisorOptions,activityOptions,deliveryOptions,continuationOptions}={}) {
   assert(!process.versions.electron,'Run the host with system Node, never Electron');
   dataDir=path.resolve(dataDir); fs.mkdirSync(dataDir,{recursive:true,mode:0o700}); fs.chmodSync(dataDir,0o700);
   const socketPath=path.join(dataDir,'host.sock'), lockPath=path.join(dataDir,'host.lock');
@@ -100,6 +101,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   const limits=providerOptions?.limits??createLimits();let unsubscribeLimits;
   // Effective provider policy: read from settings on every use, never cached as a fallback.
   const policy=()=>executionPolicy(store.state.settings);
+  const summarizeContinuation=continuationOptions?.summarize??createContinuationSummarizer({settings:()=>store.state.settings});
   const publishPolicy=()=>{try{setExecutionPolicy(policy());}catch{/* Invalid stored settings: execution throws on use; the hint keeps the last valid policy. */}};
   const reserveHandoff=createHandoffLimit(handoffOptions);
   const reserveProcess=createProcessLimit(processOptions);
@@ -505,13 +507,14 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   };
 
   async function terminalContinuation(method,p,w,node) {
-    const prepare=method==='chat.terminal.prepare';
+    const prepare=method!=='chat.terminal.continue', summarizing=method==='chat.terminal.summarize';
     assert(Object.keys(p).every(key=>['workspaceId','nodeId',...(prepare?[]:['summary'])].includes(key)),'Campo desconocido de continuidad');
     const summary=prepare?undefined:validateSummary(p.summary), workspaceId=w.id, nodeId=node.id;
     const thread=chats.nodes[nodeId]?.threads?.[node.data.chat?.provider];
     const archived=node.data.terminalContinuation;
     const source={workspaceId,nodeId,cwd:archived?.source.cwd??null,branch:archived?.source.branch??null};
     const draft=prepare?archived?.summary??continuationDraft(thread?.messages):summary;
+    assert(!(summarizing&&archived),'Esta conversación ya se continuó en una terminal');
     if(archived) return prepare?{summary:draft,source,blocked:'Esta conversación ya se continuó en una terminal'}:
       {workspaceId,nodeId:archived.nodeId,sessionId:archived.sessionId,continuationId:archived.id};
     const existing=terminalTransfers.get(nodeId);
@@ -552,7 +555,13 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if(prepare) {
         await continuationDirectory(store,w,node);
         check();
-        return {summary:continuationDraft(chats.nodes[nodeId]?.threads?.[node.data.chat.provider]?.messages),source};
+        const messages=chats.nodes[nodeId]?.threads?.[node.data.chat.provider]?.messages;
+        if(summarizing) {
+          const result=await summarizeContinuation({messages,cardId,cwd:source.cwd});
+          check();
+          return {summary:result.summary,model:result.model};
+        }
+        return {summary:continuationDraft(messages),source};
       }
       const compatibleBinding=tasks=>cardId&&tasks.find(task=>task.id===cardId&&['task','card'].includes(task.kind)&&['draft','ready','blocked','completed','cancelled'].includes(task.status));
       let binding=compatibleBinding(tasks);
@@ -577,6 +586,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       chats.terminalArchived(w,node);
       return {workspaceId,nodeId:target.id,sessionId:session.id,continuationId:continuation.id};
     };
+    if(summarizing) return run();
     if(prepare) {
       try{return await run();}catch(error){return {summary:draft,source,blocked:error.message};}
     }
@@ -964,10 +974,10 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       return relay.run({workspaceId:p.workspaceId,nodeIds:p.nodeIds,to:p.to});
     }
     if(method==='chat.permission.request') return chats.requestPermission(p);
-    if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.compaction.capabilities','chat.compact','chat.continue','chat.terminal.prepare','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.models','chat.permission.answer','chat.question.answer'].includes(method)) {
+    if(['chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.compaction.capabilities','chat.compact','chat.continue','chat.terminal.prepare','chat.terminal.summarize','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.models','chat.permission.answer','chat.question.answer'].includes(method)) {
       const w=store.getWorkspace(p.workspaceId),main=p.nodeId===Chats.mainId(w),node=main?chats.mainNode(w):w.nodes.find(n=>n.id===p.nodeId);
       assert(node?.type==='terminal','Chat card not found');
-      if(method==='chat.terminal.prepare'||method==='chat.terminal.continue')return terminalContinuation(method,p,w,node);
+      if(method==='chat.terminal.prepare'||method==='chat.terminal.summarize'||method==='chat.terminal.continue')return terminalContinuation(method,p,w,node);
       if(method==='chat.configure')chats.assertWritable(node);
       if(['chat.compaction.capabilities','chat.compact','chat.continue'].includes(method)) {
         const keys=method==='chat.continue'?['workspaceId','nodeId','summary']:['workspaceId','nodeId'];
@@ -1101,7 +1111,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     server=net.createServer(socket=>{
       if(clients.size>=32){socket.destroy();return;}clients.add(socket);outputs.set(socket,createSocketOutput(socket));socket.setEncoding('utf8');let buffer='',pending=0,pendingBytes=0;
       const queues={control:[],normal:[]},active={control:0,normal:0};
-       const priority=new Set(['terminal.attach','terminal.setup.retry','terminal.write','terminal.stop','terminal.close','terminal.resize','chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.terminal.prepare','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.permission.answer','chat.question.answer','state.get','system.info','host.shutdown']);
+       const priority=new Set(['terminal.attach','terminal.setup.retry','terminal.write','terminal.stop','terminal.close','terminal.resize','chat.get','chat.configure','chat.send','chat.stop','chat.clear','chat.terminal.prepare','chat.terminal.summarize','chat.terminal.continue','chat.queue.remove','chat.queue.send','chat.permission.answer','chat.question.answer','state.get','system.info','host.shutdown']);
       function dispatch(lane) {
         while(!socket.destroyed&&active[lane]<8&&queues[lane].length) {
           const {request,bytes}=queues[lane].shift();active[lane]++;
