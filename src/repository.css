@@ -8,7 +8,7 @@
   font: 13px/1.5 var(--sans); color: var(--ink); background: var(--surface);
 }
 .rp-root * { box-sizing: border-box; }
-.rp-root :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rp-root :focus-visible { outline: 2px solid var(--focus-ink); outline-offset: -2px; }
 .rp-root :is(.rp-button, .rp-icon):focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 .tw-content .rp-root p, .rp-root p { margin: 0; max-width: none; overflow-wrap: anywhere; }
 .rp-root code { font: 11px var(--rp-mono); }
@@ -36,9 +36,9 @@
 .rp-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; flex: none; }
 .rp-icon.is-small { width: 22px; height: 22px; }
 .rp-icon:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
-.rp-search { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; color: var(--muted); min-width: 0; }
+.rp-search { display: flex; align-items: center; gap: 6px; height: 32px; min-height: 32px; padding: 0 9px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; color: var(--muted); min-width: 0; }
 .rp-bar .rp-search { flex: 0 1 320px; }
-.rp-search:focus-within { border-color: var(--ds-edge-focus); box-shadow: none; }
+.rp-search:focus-within { border-color: var(--focus-ink); box-shadow: none; }
 .rp-root .rp-search input { flex: 1; min-width: 0; height: auto; min-height: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
 .rp-field { display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
 .rp-root .rp-field input { height: 30px; padding: 0 9px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--bg); color: var(--ink); font: 12.5px system-ui, sans-serif; }

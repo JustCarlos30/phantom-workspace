@@ -29,7 +29,7 @@
 .agent-catalog-error, .agent-error { color: var(--danger); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .agent-error { grid-column: 1 / -1; margin: 0; }
 .agent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.agent-identity :is(button,input,select):focus-visible, .card-agents button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.agent-identity :is(button,input,select):focus-visible, .card-agents button:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 2px; }
 .agent-identity button:disabled { opacity: .5; cursor: default; }
 .agent-editor :is(input,select):disabled { opacity: .65; cursor: wait; }
 .agent-editor :is(input,select):hover:not(:disabled) { border-color: var(--muted); }

@@ -18,8 +18,6 @@
 .research-reader-group { margin: 0 0 8px; }
 .research-reader-group summary { cursor: pointer; color: var(--muted); font-size: 11px; padding: 5px; list-style: none; }
 .research-reader-group summary::-webkit-details-marker { display: none; }
-.research-reader-group summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 2px; border-style: solid; border-color: currentColor; border-width: 0 1.5px 1.5px 0; vertical-align: middle; transform: rotate(-45deg); transition: transform var(--ds-dur-1) var(--ds-ease); }
-.research-reader-group[open] summary::before { transform: rotate(45deg); }
 .research-reader-source { display: block; width: 100%; padding: 8px !important; margin: 1px 0; text-align: left; }
 .research-reader-source.current { background: var(--accent-soft); color: var(--ink); }
 .research-reader-source strong, .research-reader-source small, .research-reader-source em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

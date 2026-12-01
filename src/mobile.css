@@ -32,7 +32,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-
 .mobile-app button:hover:not(:disabled) { background: var(--fill-3); }
 .mobile-app button.mobile-primary { background: var(--on); color: var(--on-ink); box-shadow: var(--shadow-key); font-weight: 600; }
 .mobile-app button:disabled { opacity: .55; cursor: default; }
-.mobile-app :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.mobile-app :focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 3px; }
 .mobile-app input, .mobile-app textarea { display: block; width: 100%; min-width: 0; background: var(--surface-2); border: 0; border-radius: var(--r-ctl); padding: 12px; color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
 .mobile-app label { display: grid; gap: 8px; }
 .mobile-pair { display: grid; gap: 20px; padding: 20px 0; }

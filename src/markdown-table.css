@@ -6,7 +6,7 @@
 
 .md-table-body { position: relative; }
 .md-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb, var(--hairline)) transparent; }
-.md-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.md-table-scroll:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: -2px; }
 /* Edge shadows say "there is more this way" only while there is. */
 .md-table-body::before, .md-table-body::after { content: ""; position: absolute; top: 0; bottom: 0; width: 20px; pointer-events: none; opacity: 0; transition: opacity var(--dur-fast, 120ms) ease-out; z-index: 2; }
 .md-table-body::before { left: 0; background: linear-gradient(to right, color-mix(in srgb, #000 45%, transparent), transparent); }
@@ -28,7 +28,7 @@
 
 .md-table-more { display: block; width: 100%; padding: 7px 13px; border: 0; border-top: 1px solid var(--hairline); background: none; color: var(--muted); font: 500 12px/1.4 var(--sans, inherit); text-align: left; cursor: pointer; }
 .md-table-more:hover { color: var(--ink); background: var(--fill, transparent); }
-.md-table-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.md-table-more:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) { .md-table-body::before, .md-table-body::after { transition: none; } }
 

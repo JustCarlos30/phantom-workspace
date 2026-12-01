@@ -176,9 +176,9 @@
 .pt-focus .terminal-message { position: static; flex-shrink: 0; margin: 0; padding: var(--s-2) var(--s-4); background: var(--surface); border: 0; border-radius: 0; color: var(--ink); font-size: 12px; }
 .pt-focus .terminal-message button { min-height: 28px; padding: 0 var(--s-3); border-radius: var(--r-pill); background: var(--fill-2); color: var(--ink); font-size: 12px; }
 .pt-focus .terminal-message button:disabled { opacity: .4; cursor: not-allowed; }
-.terminal-history-end { position: absolute; right: 22px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 13px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--ink); font-size: 12px; box-shadow: var(--shadow-float); }
+.terminal-history-end { position: absolute; right: 22px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 13px; border-radius: var(--r-ctl); background: var(--surface-3); color: var(--ink); font-size: 12px; box-shadow: var(--shadow-float); }
 .terminal-history-end:hover { background: var(--surface-3); }
-.terminal-history-end:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.terminal-history-end:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 2px; }
 @container (max-width: 480px) { .pt-bar .pt-provider { display: none; } }
 @container (max-width: 400px) { .pt-size { display: none; } }
 

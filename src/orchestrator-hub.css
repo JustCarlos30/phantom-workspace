@@ -14,7 +14,7 @@
 .oh * { box-sizing: border-box; }
 .oh p, .oh h2, .oh h3, .oh h4, .oh ul { margin: 0; padding: 0; }
 .oh ul { list-style: none; }
-.oh :is(button, select, textarea):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.oh :is(button, select, textarea):focus-visible { outline: var(--focus-width) solid var(--focus-ink); outline-offset: var(--focus-offset); }
 
 .oh-head { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 16px; min-width: 0; }
 .oh-head-text { flex: 1 1 auto; min-width: 0; }
@@ -146,7 +146,7 @@
 .oh-button[aria-pressed="true"] { background: var(--row-selected); }
 /* The rail entry is a row of the rail: its shape lives with «Buscar» in sidebar.css. */
 .oh-rail-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oh-button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.oh-button:focus-visible { outline: var(--focus-width) solid var(--focus-ink); outline-offset: var(--focus-offset); }
 
 @container (max-width: 400px) {
   .oh-head { padding: 8px 12px; }

@@ -70,8 +70,8 @@ test('radii come from the three shapes', () => {
   for (const name of ['obj', 'isle']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '10px');
   for (const name of ['ctl', 'row']) assert.equal(rootDeclarations(canvas, `--r-${name}`)[0], '6px');
   assert.equal(rootDeclarations(canvas, '--r-mark')[0], '4px');
-  // Concentric interior radius never goes negative: --r-obj (10px) is smaller than --box-pad (12px).
-  assert.equal(rootDeclarations(canvas, '--r-group')[0], 'max(4px, calc(var(--r-obj) - var(--box-pad)))');
+  // Concentric interior radius with an 8px floor (Sistema v3): --r-obj (10px) is smaller than --box-pad (12px).
+  assert.equal(rootDeclarations(canvas, '--r-group')[0], 'max(8px, calc(var(--r-obj) - var(--box-pad)))');
 });
 
 test('shadows use chrome or matte workplane elevations, or a state ring', () => {
@@ -80,14 +80,14 @@ test('shadows use chrome or matte workplane elevations, or a state ring', () => 
   for (const { name, css } of sheets)
     for (const value of declarations(css, 'box-shadow')) {
       if (/^(none|inherit|initial|unset)$/.test(value)) continue;
-      if (name === 'src/settings.css' && value === 'inset 0 1px 0 #ffffff14') continue;
       for (const layer of split(value, ','))
         if (!/^var\(--(?:shadow-(chrome|rest|float|workplane-rest|workplane-lift|key|well|rim)|ds-focus-ring)\)$/.test(layer) && !ring.test(layer)) bad.push(`${name}: box-shadow ${value}`);
     }
   assert.deepEqual(bad, [], 'Use shared object elevation tokens. Zero-offset, zero-blur rings are allowed for state only.');
   const settings = sheets.find(sheet => sheet.name === 'src/settings.css').css;
   const contacts = [...settings.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => declarations(body, 'box-shadow').includes('inset 0 1px 0 #ffffff14'));
-  assert.deepEqual(contacts.map(([, selector]) => selector.trim()), ['.st-slider'], 'Only the approved slider has inner contact');
+  assert.deepEqual(contacts.map(([, selector]) => selector.trim()), [], 'Sistema v3: the slider is flat, without inner contact');
+  assert.match(settings, /\.st-slider\s*\{[^}]*border-radius: var\(--r-ctl\); background: var\(--surface-3\); box-shadow: none/);
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   assert.equal(rootDeclarations(canvas, '--shadow-chrome')[0], '0 8px 24px rgb(0 0 0 / .32)');
   for (const name of ['float', 'workplane-lift'])
@@ -198,8 +198,9 @@ test('sidebar keeps neutral selection, compact status and consistent control siz
     if (!/rail-(?:session|panel|resource|agent|group|more)/.test(selector)) continue;
     assert.doesNotMatch(body, /(?<![-\w])color:\s*var\(--(?:attention|working|danger|success)\)/, `No state colour in row text: ${selector.trim()}`);
   }
-  // The single colour of the list is one amber flag, drawn only for a session that needs you.
-  assert.deepEqual([...sidebar.matchAll(/([^{}]+)\{[^{}]*background: var\(--attention\)/g)].map(([, selector]) => selector.trim()), ['.rail-session-flag']);
+  // The single colour of the list is one amber flag for a session that needs you, and a 6px dot on a project node.
+  assert.deepEqual([...sidebar.matchAll(/([^{}]+)\{[^{}]*background: var\(--attention\)/g)].map(([, selector]) => selector.trim()), ['.project-rail .rail-project-needs-dot', '.rail-session-flag']);
+  assert.match(sidebar, /\.project-rail \.rail-project-needs-dot \{ width: 6px; height: 6px; border-radius: var\(--r-pill\)/);
   assert.match(source, /row\.needsYou \? <span className="rail-session-flag" aria-hidden="true" \/> : meta &&/);
   assert.equal(source.match(/rail-session-flag/g).length, 1);
   // The reason appears only when the session needs you.
@@ -243,7 +244,9 @@ test('rail head: one 52px block, collapse on hover or focus, Buscar and Bandeja 
   assert.match(sidebar, /\.project-rail \.rail-actions \{[^}]*background: linear-gradient\(var\(--hairline\), var\(--hairline\)\) left bottom \/ 100% 1px no-repeat/);
   assert.match(sidebar, /\.project-rail \.oh-rail-count \{[^}]*color: var\(--attention\); font: var\(--t-micro\); font-family: var\(--mono\)/);
   // The session heading is a bare count; search moved to the row above the list.
-  assert.match(source, /<div className="rail-heading"><span>\{countTitle\(rows\.length, 'sesión', 'sesiones'\) \|\| 'Sin sesiones'\}<\/span><\/div>/);
+  // Sidebar por proyecto: the count sits beside the «Estado | Proyecto» segmented control.
+  assert.match(source, /<div className="rail-heading"><span>\{countTitle\(total, 'sesión', 'sesiones'\) \|\| 'Sin sesiones'\}<\/span>\s*<div className="control-segmented rail-seg" role="radiogroup" aria-label="Agrupar sesiones">/);
+  assert.match(source, /role="radio" aria-checked=\{grouping === value\}/);
   assert.doesNotMatch(source, /onSearch|Buscar en paneles/);
 });
 
@@ -536,7 +539,7 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   assert.doesNotMatch(chat, /\.pc-composer\s*\{[^}]*border-top:/);
   assert.match(chat, /\.pc-field:focus-within\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ds-edge-focus\)/);
   assert.match(chat, /\.pc-field textarea:focus-visible\s*\{[^}]*outline:\s*0/);
-  for (const [name, value] of Object.entries({ 'composer-fill': 'color-mix(in srgb, #fff 3%, transparent)', 'composer-fill-lit': 'color-mix(in srgb, #fff 5%, transparent)', 'composer-ring': 'color-mix(in srgb, #fff 8%, transparent)', 'composer-light-top': 'color-mix(in srgb, #fff 30%, transparent)', 'composer-max': '720px' }))
+  for (const [name, value] of Object.entries({ 'composer-fill': 'var(--surface-2)', 'composer-fill-lit': 'var(--surface-3)', 'composer-ring': 'color-mix(in srgb, #fff 8%, transparent)', 'composer-light-top': 'color-mix(in srgb, #fff 30%, transparent)', 'composer-max': '720px' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value);
   for (const css of [chat, sheets.find(sheet => sheet.name === 'src/phantom-chat.css').css]) {
     assert.doesNotMatch(css, /\.pc-field(?::hover|\.is-listening)\s*\{/);
@@ -721,11 +724,12 @@ test('stable badge palette is defined, rail uses state and active switches stay 
   assert.doesNotMatch(categories, /'working'|'success'|'attention'|'danger'|'accent'/);
   assert.match(source, /className="st-ico" data-tone=\{tone\}/);
   const css = sheets.find(sheet => sheet.name === 'src/settings.css').css;
-  assert.match(css, /\.st-ico\s*\{[^}]*width: var\(--badge-size\); height: var\(--badge-size\); border-radius: 50%; background: var\(--badge-neutral\); color: var\(--badge-ink\)/);
+  assert.match(css, /\.st-ico\s*\{[^}]*width: var\(--badge-size\); height: var\(--badge-size\); border-radius: 50%; background: var\(--surface-3\); color: var\(--muted\)/);
+  assert.doesNotMatch(css, /\.st-ico\[data-tone/, 'Sistema v3: settings discs are neutral');
   assert.doesNotMatch(css, /(?:hover|active|aria-current)[^{]*\.st-ico\s*\{/);
   assert.match(css, /\.st-switch\[aria-checked="true"\]\s*\{\s*background: var\(--on\)/);
   assert.match(css, /\.st-switch\[aria-checked="true"\] > i\s*\{[^}]*background: var\(--on-ink\)/);
-  assert.match(css, /\.st :is\(button, input, select, textarea, summary\):focus-visible\s*\{\s*outline: 2px solid var\(--accent\)/);
+  assert.match(css, /\.st :is\(button, input, select, textarea, summary\):focus-visible\s*\{\s*outline: 0; box-shadow: inset 0 0 0 1px var\(--ds-edge-focus\), var\(--ds-focus-ring\)/);
   const incorporaciones = sheets.find(sheet => sheet.name === 'src/incorporaciones.css').css;
   assert.match(incorporaciones, /\.inc-switch\[aria-checked="true"\]\s*\{\s*background: var\(--on\)/);
   assert.match(incorporaciones, /\.inc-switch\[aria-checked="true"\] i\s*\{[^}]*background: var\(--on-ink\)/);
@@ -740,7 +744,7 @@ test('stable badge palette is defined, rail uses state and active switches stay 
 test('E4 settings use flat groups, inset dividers and borderless aligned controls', () => {
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const css = sheets.find(sheet => sheet.name === 'src/settings.css').css;
-  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'max(4px, calc(var(--r-obj) - var(--box-pad)))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '44px', 'settings-switch-height': '26px', 'settings-switch-thumb': '20px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
+  for (const [name, value] of Object.entries({ 'inspector-width': '320px', 'interior-flat': 'var(--surface-2)', 'r-group': 'max(8px, calc(var(--r-obj) - var(--box-pad)))', 'section-gap': '8px', 'group-gap': '12px', 'row-py': '12px', 'divider-inset': 'calc(var(--row-px) + var(--icon-col) + var(--row-gap))', 'settings-switch-width': '32px', 'settings-switch-height': '18px', 'settings-switch-thumb': '12px', 'settings-slider-height': '32px', 'control-off': '#4e4e50' }))
     assert.equal(rootDeclarations(canvas, `--${name}`)[0], value, name);
   assert.match(css, /\.inspector-host\.settings-sheet\s*\{[^}]*inset: var\(--gutter\) var\(--gutter\) var\(--gutter\) auto;[^}]*width: min\(var\(--inspector-width\)/);
   assert.match(css, /\.st-list\s*\{[^}]*border: 0; border-radius: var\(--r-group\); background: var\(--interior-flat\); box-shadow: none/);
@@ -748,10 +752,15 @@ test('E4 settings use flat groups, inset dividers and borderless aligned control
   assert.match(css, /:is\(:hover, :active\) \+ \*::before/);
   assert.match(css, /\.st-row:hover\s*\{ background-color: var\(--row-hover\)/);
   assert.match(css, /\.st-row:active\s*\{ background-color: var\(--row-press\)/);
-  assert.match(css, /\.st :is\(\.st-input, \.st-select\)\s*\{[^}]*border: 0; background: transparent; box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--ink\) 12%, transparent\)/);
-  assert.match(css, /\.st :is\(\.st-input, \.st-select\):is\(:focus, :focus-visible\)\s*\{ outline: none; box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--ink\) 40%, transparent\)/);
+  // Sistema v3: 32px fields on --surface-2; the hairline is the shared field edge (plugins.css), focus turns it to --focus-ink.
+  assert.match(css, /\.st :is\(\.st-input, \.st-select\)\s*\{[^}]*min-height: 32px; border-color: var\(--hairline\); background: var\(--surface-2\); box-shadow: none/);
+  assert.match(css, /\.st :is\(\.st-input:not\(textarea\), \.st-select\) \{ height: 32px; \}/);
+  assert.match(css, /\.st :is\(\.st-input, \.st-select\):is\(:focus, :focus-visible\)\s*\{ outline: none; border-color: var\(--focus-ink\); box-shadow: none/);
   assert.match(css, /\.st-switch > i\s*\{[^}]*transition: transform 200ms var\(--ease-settle\)/);
-  assert.match(css, /\.st-switch\[aria-checked="true"\] > i\s*\{ transform: translateX\(18px\)/);
+  // Sistema v3: a 32 × 18 switch with a 12px thumb that travels 14px.
+  assert.match(css, /\.st-switch \{[^}]*width: var\(--settings-switch-width\); height: var\(--settings-switch-height\)/);
+  assert.match(css, /\.st-switch > i \{[^}]*width: var\(--settings-switch-thumb\); height: var\(--settings-switch-thumb\)/);
+  assert.match(css, /\.st-switch\[aria-checked="true"\] > i\s*\{ transform: translateX\(14px\)/);
   for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (selectors.includes('.settings-sheet') || selectors.trim() === '.st-slider' || selectors.trim() === '.st-slider-fill') continue;
     for (const value of declarations(body, 'background(?:-image)?')) assert.doesNotMatch(value, /gradient\(|--object-(?:fill|ring)/, selectors);
@@ -794,7 +803,13 @@ test('attention aliases colour only the masked panel ring and compact marks, nev
       if (!aliases.has(name) && usesAttention(value)) { aliases.add(name); changed = true; }
     }
   } while (changed);
-  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.rail-usage-(?:track|bar)\[data-tone="warn"\] > i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i|\.tj-ticks > i\[data-s="blocked"\])$/;
+  const marks = /(?:\.rail-session-dot\.warning|\.rail-session-flag|\.status-dot\.(?:connecting|disconnected)|\.host-indicator\.(?:connecting|reconnecting) i|\.rail-usage-(?:track|bar)\[data-tone="warn"\] > i|\.pt-card-now\[data-tone="attention"\] > i|\.pt-card-line\.is-current::before|\.reference-timeline button|\.phantom-chat-toggle:is\([^{}]+\)::after|\.pd-tab-dot|\.pd-session\[data-tone="attention"\] \.pd-dot|\.notch-dot|\.phantom-launcher-dot|\.pc-context-bands li\.is-watch > i|\.rp-dirty-dot|\.rp-mix-seg\.is-conflict|\.rp-mix-key\.is-conflict i|\.rp-side-mix \.is-conflict|\.pc-dep i|\.tj-ticks > i\[data-s="blocked"\]|\.project-rail \.rail-project-needs-dot|\.st-status\[data-tone="warn"\]::before|\.br-warning::before|\.br-notice:is\(\.is-ok, \.is-warn\) > :first-child::before|\.cc-blocked::before|\.cc-stale:not\(\.cc-freshness > \*\)::before|\.pc-title p\.is-stale::before|\.pc-zone-decide \.pc-card-reason::before|\.pc-card-reason\.is-alert::before)$/;
+  // Sistema v3 «color solo en el punto»: each of those text marks is a 6px dot, the text itself stays --muted.
+  for (const [sheet, selector] of [['plugins', '.pc-card-reason.is-alert::before'], ['branches', '.br-warning::before'], ['settings', '.st-status[data-tone]::before']]) {
+    const css = sheets.find(entry => entry.name === `src/${sheet}.css`).css;
+    const body = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selectors]) => split(selectors.trim(), ',').includes(selector))?.[2] || '';
+    assert.match(body, /width: 6px; height: 6px/, `${sheet}: ${selector} is a 6px dot`);
+  }
   const bad = [];
   for (const { name, css } of sheets) for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const declaration of body.split(';')) {
@@ -852,6 +867,29 @@ test('Sistema v3 en producción: terminal, colour, gestures and notices keep the
   assert.match(css('notices'), /\.app-notice-dot \{[^}]*width: 6px; height: 6px;/);
   assert.match(css('notices'), /\.app-notice \.app-notice-close \{[^}]*width: 28px; height: 28px;/);
   assert.match(css('notices'), /animation: app-notice-time 6500ms linear both/);
+});
+
+test('Sistema v3 en producción: zoom levels, segmented controls, 32px fields, one chevron and one focus ink', async () => {
+  const css = name => sheets.find(sheet => sheet.name === `src/${name}.css`).css;
+  // Zoom: four levels at 70/45/25 %; below full the header (and the session body) is rescaled by --lod-k.
+  const { lodOf, lodScale } = await import('../src/hooks/canvas-lod.mjs');
+  assert.deepEqual([1, .7, .69, .45, .44, .25, .24].map(lodOf), ['full', 'full', 'mid', 'mid', 'far', 'far', 'dot']);
+  assert.equal(lodScale(.5), 2);
+  assert.match(css('canvas-attention'), /\.canvas-node\[data-lod\] > \.node-header \{ zoom: var\(--lod-k, 1\)/);
+  // Segmented: one recipe, a --surface-2 track with --r-group (8px) and 2px inset.
+  for (const [sheet, selector] of [['plugins', '.pc-views'], ['plugins', '.pc-tablist'], ['skills', '.sk-segments'], ['hubs', '.hub-tabs'], ['tools', '.tw-tabs']])
+    assert.match(css(sheet), new RegExp(`${selector.replace('.', '\\.')} \\{[^}]*padding: 2px;[^}]*border-radius: var\\(--r-group\\); background: var\\(--surface-2\\); box-shadow: none`), `${sheet}: ${selector}`);
+  // Fields and search boxes: 32px, --surface-2, a hairline edge; focus turns the edge to --focus-ink without a halo.
+  assert.match(css('tools'), /\.tw-field > :is\(input, select\) \{ height: 32px; \}/);
+  assert.match(css('canvas-ui'), /\.tool-search \{[^}]*height: 32px; min-height: 32px;[^}]*border: 1px solid var\(--hairline\); border-radius: var\(--r-ctl\); background: var\(--surface-2\); box-shadow: none/);
+  assert.match(css('plugins'), /\.cc-filters input \{ height: 32px; min-height: 32px;[^}]*border: 1px solid var\(--hairline\)/);
+  assert.match(css('tools'), /\.tw-field > :is\(input, select, textarea\):focus-visible[^{]*\{ outline: 0; border-color: var\(--focus-ink\); box-shadow: none/);
+  // <details>: no native marker anywhere; one drawn chevron for summaries without an icon.
+  assert.match(css('styles'), /summary\{list-style:none\}/);
+  assert.match(css('styles'), /details>summary:not\(:has\(svg\)\)::after\{content:"";[^}]*border-style:solid;border-color:currentColor;border-width:0 1\.5px 1\.5px 0;transform:rotate\(-45deg\)/);
+  // One keyboard focus ink: no component outline paints the accent any more (background selection keeps its own mark).
+  const accentOutlines = sheets.flatMap(({ name, css: text }) => [...text.matchAll(/([^{}]+)\{[^}]*outline:\s*2px solid var\(--accent\)/g)].map(([, selector]) => `${name}: ${selector.trim()}`));
+  assert.deepEqual(accentOutlines, ['src/studio.css: .background-option[aria-pressed=true]:focus-visible']);
 });
 
 test('neutral CSS fallback agrees between CSS and terminal without losing saved accents or ANSI', () => {

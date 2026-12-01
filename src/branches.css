@@ -18,9 +18,9 @@
 .br-filter:hover { background-color: var(--row-hover); }
 .br-filter[aria-pressed="true"] { background-color: var(--row-hover); color: var(--ink); }
 .br-filter-count { font: var(--t-micro); font-variant-numeric: tabular-nums; }
-.br-search { flex: 1; display: flex; align-items: center; gap: 8px; max-width: 340px; height: 32px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); cursor: text; }
+.br-search { flex: 1; display: flex; align-items: center; gap: 8px; max-width: 340px; height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; color: var(--muted); cursor: text; }
 .br-root .br-search input { flex: 1; min-width: 0; min-height: 0; height: auto; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: var(--t-control); }
-.br-search:focus-within { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus); }
+.br-search:focus-within { outline: 0; border-color: var(--focus-ink); box-shadow: none; }
 .br-root .br-search input:focus-visible { box-shadow: none; }
 .br-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; }
 .br-icon:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
@@ -43,7 +43,7 @@
 .br-line { display: grid; grid-template-columns: minmax(0, 1fr) 112px 132px; align-items: center; gap: 12px; min-height: 64px; padding: 0 14px 0 0; }
 .br-main { display: grid; gap: 2px; align-content: center; min-width: 0; min-height: 64px; padding: 8px 0 8px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 button.br-main { cursor: pointer; }
-button.br-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-ctl); box-shadow: none; }
+button.br-main:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: -2px; border-radius: var(--r-ctl); box-shadow: none; }
 .br-row:not(.is-selected):has(button.br-main:hover) { background: color-mix(in srgb, var(--fill-2) 60%, var(--fill)); }
 .br-title { font: var(--t-headline); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-sub { font: var(--t-support); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -85,8 +85,8 @@ button.br-main:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .br-notice.is-ok, .br-notice.is-warn { color: var(--muted); }
 .br-form { display: grid; gap: 12px; padding: 4px 18px 16px; font: var(--t-support); }
 .br-field { display: grid; gap: 4px; color: var(--muted); }
-.br-root .br-field input { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); font: var(--t-body); }
-.br-root .br-field input:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus); }
+.br-root .br-field input { height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; color: var(--ink); font: var(--t-body); }
+.br-root .br-field input:focus-visible { outline: 0; border-color: var(--focus-ink); box-shadow: none; }
 .br-check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
 
 /* Detail: beside the list when there is room, under its row when not. */

@@ -10,7 +10,7 @@
 .video-log input { caret-color: var(--accent); }
 .video-log input::placeholder { color: var(--muted); opacity: 1; }
 .video-log ::selection { background: var(--accent); color: var(--primary-ink); }
-.video-log :is(button,input,select,summary,[tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.video-log :is(button,input,select,summary,[tabindex]):focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 3px; }
 .vl-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .vl-list, .vl-detail { min-width: 0; }
 .vl-insight { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--hairline); padding: 14px 8px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }

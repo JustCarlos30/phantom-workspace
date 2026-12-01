@@ -19,7 +19,7 @@
 .app-shell .canvas-node .tw-field:not(:where(.pc-root *, .sk-root *)) > textarea { line-height: 20px; }
 .app-shell .canvas-node .tw-field > .tw-code-input { font-family: var(--mono); font-size: 12px; }
 .app-shell .canvas-node .tw-field:not(:where(.pc-root *, .sk-root *)) > :is(input, select, textarea):hover { border-color: var(--ds-edge-hover); }
-.app-shell .canvas-node .tw-field:not(:where(.pc-root *, .sk-root *)) > :is(input, select, textarea):focus-visible { outline: 0; border-color: var(--ds-edge-focus); box-shadow: var(--ds-focus-ring); }
+.app-shell .canvas-node .tw-field:not(:where(.pc-root *, .sk-root *)) > :is(input, select, textarea):focus-visible { outline: 0; border-color: var(--focus-ink); box-shadow: none; }
 
 /* Buttons: pills. The light key is the form's one action. */
 .app-shell .canvas-node .tw-content .tw-button { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); font: var(--t-control); }
@@ -71,8 +71,8 @@
 .app-shell .browser-toolbar { height: 46px; min-height: 46px; gap: 2px; padding: 0 10px; border-bottom: 0; background: transparent; }
 .app-shell .browser-toolbar button { width: 32px; height: 32px; border-radius: var(--r-ctl); }
 .app-shell .browser-toolbar button:hover:not(:disabled) { background: var(--fill-2); color: var(--ink); }
-.app-shell .browser-toolbar input { height: 32px; margin: 0 6px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); font: var(--t-support); }
-.app-shell .browser-toolbar input:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
+.app-shell .browser-toolbar input { height: 32px; min-height: 32px; margin: 0 6px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: none; font: var(--t-support); }
+.app-shell .browser-toolbar input:focus-visible { outline: 0; border-color: var(--focus-ink); box-shadow: none; }
 .app-shell .browser-preview-label { background: var(--well-raised); }
 .app-shell .note-editor { padding: 18px 20px; font: var(--t-body); }
 .app-shell .canvas-node .tw-content small.tw-process-command { font-family: var(--mono); overflow-wrap: anywhere; }
