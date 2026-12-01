@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -64,7 +65,7 @@ function electronRuntime(modules) {
   return { installer, ready: Boolean(executable) && Boolean(exists(path.join(dir, 'dist', executable))) };
 }
 
-const npmCI = (cwd, signal, env, onProgress) => run(cwd, 'npm', ['ci', '--include=dev', '--no-audit', '--no-fund', '--foreground-scripts'], 'npm ci', signal, env, onProgress);
+const npmCI = (cwd, signal, env, onProgress) => run(cwd, 'npm', ['ci', '--include=dev', '--no-audit', '--no-fund', '--prefer-offline', '--foreground-scripts'], 'npm ci', signal, env, onProgress);
 
 async function prepareElectron(cwd, modules, signal, env, onProgress) {
   const runtime = electronRuntime(modules);
@@ -107,7 +108,7 @@ function run(cwd, command, args, label, signal, env, onProgress) {
       cwd, shell: false, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, ...env, npm_config_update_notifier: 'false' },
     });
-    if (child.pid) { installReaper(); liveGroups.add(child.pid); }
+    if (child.pid) { installReaper(); liveGroups.add(child.pid); try { os.setPriority(child.pid, 10); } catch {} }
     const groupSignal = signalName => { if (child.pid) try { process.kill(-child.pid, signalName); } catch (error) { if (error.code !== 'ESRCH') failure ||= error; } };
     const stop = () => {
       if (stopped) return;
