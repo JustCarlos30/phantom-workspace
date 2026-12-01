@@ -274,7 +274,7 @@ export function terminalReviewActions({ current, identity, workspaceId, nodeId, 
     pending.current = true;
     setReview({ ...current, phase: 'continue', error: '', drafting: false });
     try { await continueTerminal(current.summary); setReview(null); }
-    catch (error) { setReview({ ...current, error: error?.message || 'No se pudo abrir la terminal.' }); }
+    catch (error) { setReview({ ...current, drafting: false, error: error?.message || 'No se pudo abrir la terminal.' }); }
     finally { pending.current = false; }
   };
   return { prepare, confirm, edit: summary => setReview({ ...current, summary }), cancel: () => setReview(null) };

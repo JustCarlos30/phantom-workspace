@@ -78,9 +78,22 @@ test('el host compone el resumen: literales del usuario, card, git y secciones d
   assert.doesNotMatch(bare.summary, /Estado del worktree|Card ligada/);
 });
 
+test('conversationInput conserva cabeza y cola con marcador al exceder el presupuesto', () => {
+  const marker = '[… conversación intermedia omitida …]';
+  const long = [text('user', 'CABEZA-DECISION'), ...Array.from({ length: 40 }, (_, i) => text('assistant', `m${i}-${'y'.repeat(100)}`)), text('user', 'COLA-FINAL')];
+  const out = conversationInput(long, 2000);
+  assert.ok(out.length <= 2000);
+  assert.ok(out.startsWith('[usuario]\nCABEZA-DECISION'));
+  assert.ok(out.endsWith('COLA-FINAL'));
+  assert.ok(out.includes(marker));
+  assert.ok(!out.includes('m20-'));
+  const fits = conversationInput(long, 100000);
+  assert.ok(!fits.includes(marker) && fits.includes('m20-'));
+});
+
 test('el tamaño está acotado: entrada conserva la cola y el resumen cabe en 32768', async () => {
-  const input = conversationInput([text('user', `${'x'.repeat(30000)}COLA`)]);
-  assert.ok(input.length <= 24000 && input.endsWith('COLA'));
+  const input = conversationInput([text('user', `${'x'.repeat(200000)}COLA`)]);
+  assert.ok(input.length <= 160000 && input.endsWith('COLA'));
   const huge = Array.from({ length: 10 }, (_, i) => text('user', `${i}`.repeat(50000)));
   const output = JSON.stringify({ decisions: Array(40).fill('d'.repeat(2000)), pending: Array(40).fill('p'.repeat(2000)) });
   const { summary } = await createContinuationSummarizer({ settings: {}, spawnImpl: fakeSpawn(output) })({ messages: huge });

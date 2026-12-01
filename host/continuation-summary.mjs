@@ -10,7 +10,7 @@ import { runClaudeHeadless } from './supervisor-provider.mjs';
 import { hostGitEnv } from './merge-guard.mjs';
 import { validateSummary } from './continuation.mjs';
 
-const INPUT_BUDGET = 24_000;
+const INPUT_BUDGET = 160_000;
 const USER_LIMIT = 3, USER_CAP = 2000, ITEM_LIMIT = 12, ITEM_CAP = 300, GIT_CAP = 2000;
 const execute = promisify(execFile);
 
@@ -29,8 +29,18 @@ const chatMessages = messages => (Array.isArray(messages) ? messages : []).filte
 
 // Solo texto de usuario y asistente (nunca salidas de herramientas), conservando la cola dentro del presupuesto.
 export function conversationInput(messages, budget = INPUT_BUDGET) {
-  const joined = chatMessages(messages).map(m => `[${m.role === 'user' ? 'usuario' : 'asistente'}]\n${m.text}`).join('\n\n');
-  return joined.length > budget ? joined.slice(-budget) : joined;
+  const blocks = chatMessages(messages).map(m => `[${m.role === 'user' ? 'usuario' : 'asistente'}]\n${m.text}`);
+  const joined = blocks.join('\n\n');
+  if (joined.length <= budget) return joined;
+  const mark = '\n\n[… conversación intermedia omitida …]\n\n';
+  const headBudget = Math.floor(budget * 0.2), tailBudget = budget - headBudget - mark.length;
+  const head = [], tail = [];
+  let headLen = 0, tailLen = 0, i = 0, j = blocks.length - 1;
+  while (i <= j && headLen + blocks[i].length + (head.length ? 2 : 0) <= headBudget) { headLen += blocks[i].length + (head.length ? 2 : 0); head.push(blocks[i++]); }
+  while (j >= i && tailLen + blocks[j].length + (tail.length ? 2 : 0) <= tailBudget) { tailLen += blocks[j].length + (tail.length ? 2 : 0); tail.unshift(blocks[j--]); }
+  const headText = head.length ? head.join('\n\n') : blocks[0].slice(0, headBudget);
+  const tailText = tail.length ? tail.join('\n\n') : blocks[blocks.length - 1].slice(-(budget - headText.length - mark.length));
+  return `${headText}${mark}${tailText}`;
 }
 
 const oneLine = (value, cap) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, cap);

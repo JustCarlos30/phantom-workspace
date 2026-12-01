@@ -176,6 +176,21 @@ test('El resumen del modelo sustituye el borrador solo si no se editó; un error
   assert.equal(failed.error, undefined);
 });
 
+test('Si la confirmación falla mientras se redacta, el estado restaurado deja de redactar', async () => {
+  const { terminalReviewActions } = await loadContinuationUI();
+  const source = { workspaceId: 'workspace', nodeId: 'origen', cwd: '/synthetic/worktree', branch: 'feature/contexto' };
+  const states = [];
+  const current = { identity: 'source-session', source, summary: 'Resumen', drafting: true };
+  await terminalReviewActions({
+    ...source, identity: 'source-session', blocked: '', pending: { current: false }, closeCodex: () => {},
+    setReview: value => states.push(value), current,
+    continueTerminal: async () => { throw new Error('Terminal ocupada'); },
+  }).confirm();
+  const last = states.at(-1);
+  assert.equal(last.drafting, false);
+  assert.equal(last.error, 'Terminal ocupada');
+});
+
 test('La rama Codex todavía renderiza su razón y usa su confirmación propia', async () => {
   const { ContinuationForms } = await loadContinuationUI();
   let confirmed = false;
