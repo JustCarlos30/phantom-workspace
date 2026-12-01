@@ -13,6 +13,7 @@ import { ComposerControls, preferredCardMode } from './ChatCard';
 import { ErrorNotice, Switch, useResource } from './PluginPrimitives';
 import { buildCola } from '../hooks/incorporaciones-model.mjs';
 import { agentTree, agoLabel, buildDelegation, delegateView, mergeTraceEvents, traceEventOwner, traceEventView, traceResult, traceView, withCardPlans, withChatSubagents } from '../hooks/delegation-model.mjs';
+import { SUPERVISOR_STATUS, proposalBrief, proposalTargets, supervisorEventView } from '../hooks/supervisor-view.mjs';
 import { useChatSubagents } from '../hooks/useChatSubagents';
 import { useAgentDetail, useAgentTraces, useSupervisor } from '../hooks/useAgentTraces';
 import { formatCost, formatTokens } from '../hooks/chatState';
@@ -152,7 +153,7 @@ export default function PhantomOrchestrator({ workspace, api, notify, connected,
         ? <OrchestratorComposer key={orchestrator.id} workspace={workspace} api={api} connected={connected} nodeId={orchestrator.id} title={orchestrator.title} />
         : null}
     </section>}
-    <SupervisorSection workspace={workspace} api={api} connected={connected} onOpenPanel={onOpenPanel} />
+    <SupervisorSection workspace={workspace} api={api} connected={connected} onOpenPanel={onOpenPanel} orchestrator={orchestrator} agents={traces.items} onSelectAgent={openAgent} />
     <AgentsSection workspace={workspace} tree={tree} traces={traces} onSelect={openAgent} />
     {(delegates.length > 0 || delegation.cards.length > 0) && <section className="pd-deleg pd-delegation" aria-label="Delegación">
       <div className="pd-deleg-head"><strong>Quién tiene qué</strong>{summary && <small>{summary}</small>}</div>
@@ -235,12 +236,21 @@ function AgentsSection({ workspace, tree, traces, onSelect }) {
   </section>;
 }
 
-const SUPERVISOR_STATUS = { disabled: 'Desactivado', idle: 'En espera', running: 'Resumiendo', error: 'Con error', unavailable: 'No disponible' };
 const PROPOSAL_KIND = { 'review-integration': 'Revisar integración', unblock: 'Desbloquear', 'resume-parent': 'Reanudar al padre', dependency: 'Dependencia' };
 
 // The supervisor reads what agents did and proposes; it never merges or runs anything itself.
-function SupervisorSection({ workspace, api, connected, onOpenPanel }) {
+function SupervisorSection({ workspace, api, connected, onOpenPanel, orchestrator, agents, onSelectAgent }) {
   const sup = useSupervisor({ api, workspaceId: workspace.id, connected });
+  const [sends, setSends] = useState({});
+  const patchSend = (key, patch) => setSends(current => ({ ...current, [key]: { ...current[key], ...patch } }));
+  // Only a click gets here: the supervisor itself never sends anything.
+  const ask = async (key, proposal, targets, evidence) => {
+    patchSend(key, { busy: true, error: null });
+    try {
+      await api('chat.send', { workspaceId: workspace.id, nodeId: orchestrator.id, text: proposalBrief(proposal, targets, evidence) });
+      patchSend(key, { busy: false, done: true });
+    } catch (error) { patchSend(key, { busy: false, error }); }
+  };
   const now = useClock(30_000);
   const data = sup.data, config = data?.config || {}, enabled = config.enabled === true;
   const feed = useMemo(() => mergeTraceEvents(Array.isArray(data?.events) ? data.events : []), [data]);
@@ -250,7 +260,7 @@ function SupervisorSection({ workspace, api, connected, onOpenPanel }) {
   const proposals = Array.isArray(data?.proposals) ? data.proposals : [];
   const failure = typeof data?.error === 'string' ? data.error : data?.error?.message;
   const cost = data?.cost?.available === true && Number.isFinite(data.cost.usd) ? formatCost(data.cost.usd) : 'No disponible';
-  const state = typeof data?.status === 'string' && SUPERVISOR_STATUS[data.status] ? SUPERVISOR_STATUS[data.status] : data ? 'Estado no disponible' : '';
+  const state = typeof data?.status === 'string' && Object.hasOwn(SUPERVISOR_STATUS, data.status) ? SUPERVISOR_STATUS[data.status] : data ? 'Estado no disponible' : '';
   return <section className="pd-deleg pd-sup" aria-label="Supervisor">
     <div className="pd-sup-head">
       <div className="pd-deleg-head"><strong>Supervisor</strong>{state && <small>{state}{data?.updatedAt ? ` · ${agoLabel(data.updatedAt, now)}` : ''}</small>}</div>
@@ -267,14 +277,31 @@ function SupervisorSection({ workspace, api, connected, onOpenPanel }) {
         {summary?.text ? <><p>{summary.text}</p>{summary.at && <small>{agoLabel(summary.at, now)}</small>}</> : <p className="tw-muted">Aún sin resumen.</p>}
         <button type="button" className="inc-button is-quiet" disabled={!connected || Boolean(sup.busy)} onClick={sup.refresh}><RefreshCw size={14} aria-hidden="true" />{sup.busy === 'refresh' ? 'Resumiendo…' : 'Actualizar resumen'}</button>
       </div>}
-      {proposals.length > 0 && <ul className="pd-sup-proposals" aria-label="Propuestas del supervisor">{proposals.map((proposal, index) => <li key={`${proposal.kind}:${proposal.title}:${index}`}>
-        <strong>{proposal.title}</strong>
-        <small>{PROPOSAL_KIND[proposal.kind] || 'Propuesta'}</small>
-        {proposal.reason && <span>{proposal.reason}</span>}
-        {Array.isArray(proposal.evidenceIds) && proposal.evidenceIds.length > 0 && <small>Evidencia: {proposal.evidenceIds.map(evidence => { const event = known.get(evidence); return event ? traceEventView(event).text || traceEventView(event).label : `${short(evidence)} (fuera del feed)`; }).join(' · ')}</small>}
-        {proposal.kind === 'review-integration' && onOpenPanel && <button type="button" className="inc-button" onClick={() => onOpenPanel('incorporaciones')}>Revisar cola</button>}
-      </li>)}</ul>}
-      {events.length > 0 && <details className="pd-sup-feed"><summary>Actividad reciente · {events.length}</summary><ol>{events.map((event, index) => { const item = traceEventView(event); return <li key={item.id || index}><span>{item.text || item.label}</span><small>{agoLabel(item.at, now)}</small></li>; })}</ol></details>}
+      {proposals.length > 0 && <ul className="pd-sup-proposals" aria-label="Propuestas del supervisor">{proposals.map((proposal, index) => {
+        const key = proposal.id ?? `${proposal.kind}:${proposal.title}:${index}`;
+        const evidence = Array.isArray(proposal.evidenceIds) ? proposal.evidenceIds.map(id => { const event = known.get(id); return event ? supervisorEventView(event).text : `${short(id)} (fuera del feed)`; }) : [];
+        const targets = proposalTargets(proposal, { events: feed, agents, nodes: workspace.nodes });
+        const send = sends[key] || {}, canAsk = proposal.kind !== 'review-integration' && orchestrator?.chat;
+        return <li key={key}>
+          <strong>{proposal.title}</strong>
+          <small>{PROPOSAL_KIND[proposal.kind] || 'Propuesta'}</small>
+          {proposal.reason && <span>{proposal.reason}</span>}
+          {evidence.length > 0 && <small>Evidencia: {evidence.join(' · ')}</small>}
+          <div className="pd-sup-actions">
+            {canAsk && (send.done
+              ? <><span role="status">Enviado al orquestador</span><button type="button" className="inc-button is-quiet" onClick={() => onOpenPanel?.('terminal', { focusNodeId: orchestrator.id })}>Ir a la sesión</button></>
+              : <button type="button" className="inc-button is-primary" disabled={!connected || send.busy} onClick={() => ask(key, proposal, targets, evidence)}>{send.busy ? 'Enviando…' : 'Pedir al orquestador que lo resuelva'}</button>)}
+            {proposal.kind !== 'review-integration' && orchestrator && !orchestrator.chat && onOpenPanel && <button type="button" className="inc-button" onClick={() => onOpenPanel('terminal', { focusNodeId: orchestrator.id })}>Ir al orquestador</button>}
+            {proposal.kind !== 'review-integration' && !orchestrator && onOpenPanel && <button type="button" className="inc-button is-primary" onClick={() => onOpenPanel('terminal', { role: 'orchestrator', chat: { provider: preferredCardMode() } }, 'Orquestador')}>Abrir orquestador</button>}
+            {targets.taskId && onOpenPanel && <button type="button" className="inc-button" onClick={() => onOpenPanel('phantom-cards', { pluginId: 'phantom', panelId: 'cards', cardId: targets.taskId }, 'Card')}>Abrir encargo</button>}
+            {targets.agentId && onSelectAgent && <button type="button" className="inc-button" onClick={() => onSelectAgent(targets.agentId)}>Ver al agente</button>}
+            {targets.nodeId && onOpenPanel && <button type="button" className="inc-button" onClick={() => onOpenPanel('terminal', { focusNodeId: targets.nodeId })}>Ir a la sesión</button>}
+            {proposal.kind === 'review-integration' && onOpenPanel && <button type="button" className="inc-button" onClick={() => onOpenPanel('incorporaciones')}>Revisar cola</button>}
+          </div>
+          {send.error && <ErrorNotice error={send.error} retry={() => ask(key, proposal, targets, evidence)} />}
+        </li>;
+      })}</ul>}
+      {events.length > 0 && <details className="pd-sup-feed"><summary>Actividad reciente · {events.length}</summary><ol>{events.map((event, index) => { const item = supervisorEventView(event); return <li key={item.id || index}><span>{item.text}</span><small>{agoLabel(item.at, now)}</small></li>; })}</ol></details>}
     </>}
   </section>;
 }

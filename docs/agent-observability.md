@@ -11,7 +11,7 @@ Este documento describe qué registra Phantom Workspace de cada agente, cómo se
 - Cada agente (raíz, subagente o ejecución de Phantom) tiene un registro durable con dueño explícito (`nodeId`, `parentId`, `taskId`, `runId`), estado, modelo (solicitado y observado por separado), actividad actual y un historial paginado de eventos. Persiste al terminar y tras reiniciar el host.
 - El Orquestador del dock muestra el árbol de agentes, el detalle de cada uno (instrucciones, encargo, tokens medidos, historial, resultado) y la sección Supervisor. Lo que el proveedor no expone se muestra como «No disponible» con su motivo; nunca se hereda del padre ni se estima.
 - «Ver detalle e historial» en un subagente de **cualquier tarjeta del canvas** o del chat del dock abre ese agente en el Orquestador.
-- El supervisor (opt-in por proyecto, apagado por defecto) resume el feed de eventos del workspace con Claude Code (haiku por defecto) y propone acciones con evidencia. No ejecuta nada.
+- El supervisor (opt-in por proyecto, apagado por defecto) resume el feed de eventos del workspace con Claude Code (haiku por defecto) y propone acciones con evidencia. No ejecuta nada por sí mismo: el usuario puede, con un clic, enviar la propuesta al orquestador o abrir el encargo, agente o sesión citados.
 
 ## Piezas
 
