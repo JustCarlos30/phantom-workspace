@@ -293,7 +293,7 @@
 .rail-panel-label .terminal-activity-status { font-size: 10px; }
 
 kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: var(--r-mark); background: var(--surface-2); color: var(--muted); font-family: inherit; font-size: 10px; font-weight: 500; line-height: 1; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); color: var(--ink); }
+::selection { background: var(--accent); color: var(--primary-ink); }
 
 /* ---------- Shell: full-bleed canvas ---------- */
 .app-shell { position: relative; overflow: hidden; background: var(--bg); }
@@ -689,7 +689,7 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .pt-card:not(.is-overview) .pt-card-action { font: var(--t-control); }
 * { scrollbar-color: var(--scroll-thumb) transparent; }
 ::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb); border-radius: var(--r-pill); }
-::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); color: var(--ink); }
+::selection { background: var(--accent); color: var(--primary-ink); }
 kbd { height: 19px; padding: 0 6px; border-radius: var(--r-ctl); background: var(--fill-2); color: var(--muted); font-size: 11px; }
 .tw-inspector, .tw-tool-panel, .tw-palette, .tw-voice, .tw-button, .plugin-surface { font-family: inherit; }
 
@@ -1111,12 +1111,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
 }
 
 /* One level below the stage (etapa 6·3). The shelf holds a single row: the
-   dock, centred in the room left of the view tools, and the tools anchored
-   bottom right on the dock's baseline. The minimap floats over the stage's
-   corner just above them. Panning can never put work under the shelf. */
+   navigation at its natural width bottom right (--nav-width, measured by
+   Canvas.jsx), and the dock centred in the room left of it, shedding text
+   (useFitDensity) before anything moves. Titi, right of the dock, keeps its
+   44px out of that room. The minimap floats just above the navigation.
+   Panning can never put work under the shelf. */
 .app-shell {
   --canvas-shelf: calc(var(--dock-clearance) * 2 + var(--dock-h) + var(--nav-lift, 0px)); --shelf-left: 0px; --shelf-right: 0px;
-  --tools-column: clamp(264px, 100% - var(--shelf-left) - var(--shelf-right) - var(--gutter) * 2 - 880px, 480px); --nav-space: calc(var(--tools-column) + 24px);
+  --titi-room: 0px; --nav-space: calc(var(--nav-width, 0px) + 24px + var(--titi-room));
   --shelf-inset: var(--gutter);
   --dock-room: calc(100% - var(--shelf-left) - var(--shelf-right) - var(--shelf-inset) - var(--gutter) - var(--nav-space));
   --dock-x: calc(var(--shelf-left) + var(--shelf-inset) + var(--dock-room) / 2);
@@ -1126,17 +1128,15 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
   .app-shell.studio-inspector-open { --shelf-right: calc(var(--inspector-width) + var(--gutter)); }
 }
 .app-shell.studio-focused { --shelf-left: 0px; --shelf-right: 0px; --nav-space: 0px; --shelf-inset: var(--gutter); }
-/* When the free canvas (window less rail and inspector) drops under ~1050px the
-   two bars no longer fit on one row: the navigation rises above its baseline
-   and the dock takes the whole row. */
-@media (max-width: 1050px) { .app-shell:not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
-@media (min-width: 851px) and (max-width: 1334px) { .app-shell:not(.rail-collapsed):not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
-@media (min-width: 851px) and (max-width: 1382px) { .app-shell.studio-inspector-open:not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
-@media (min-width: 851px) and (max-width: 1666px) { .app-shell.studio-inspector-open:not(.rail-collapsed):not(.studio-focused) { --nav-space: 0px; --nav-lift: calc(var(--dock-h) + 8px); } }
+.app-shell:has(.activity-dock .dock-titi) { --titi-room: 44px; }
+/* Only when the free canvas (window less rail, inspector and chat) is under
+   900px (data-nav-lift, set by Canvas.jsx) does the navigation rise above the
+   dock, on the right, and the dock take the whole row. */
+.app-shell[data-nav-lift]:not(.studio-focused) { --nav-space: var(--titi-room); --nav-lift: calc(var(--dock-h) + 8px); }
 .canvas-stage { position: absolute; inset: 0 var(--shelf-right) var(--canvas-shelf) var(--shelf-left); overflow: clip; }
 .canvas-view-controls {
   position: absolute; right: calc(var(--shelf-right) + var(--gutter)); bottom: calc(var(--dock-clearance) + var(--nav-lift, 0px)); z-index: 12;
-  max-width: var(--tools-column); display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  max-width: calc(100% - var(--shelf-left) - var(--shelf-right) - var(--gutter) * 2); display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
   pointer-events: none;
 }
 .app-shell .canvas .canvas-view-controls .canvas-navigation { position: relative; inset: auto; max-width: 100%; pointer-events: auto; }

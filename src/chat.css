@@ -68,7 +68,7 @@
 .pc-skeleton > i:nth-child(3) { width: 64%; }
 .pc-loading { margin: 0; color: var(--muted); font: var(--t-support); text-align: center; }
 .pc, .pc-thread, .pc-composer { -webkit-backdrop-filter: none; backdrop-filter: none; }
-.pc-thread ::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); color: var(--ink); }
+.pc-thread ::selection { background: var(--accent); color: var(--primary-ink); }
 .pc-column { display: flex; flex-direction: column; gap: var(--group-gap); min-height: 100%; max-width: var(--composer-max); margin: 0 auto; padding: 16px 12px 20px; }
 .pc-thread .pc-message { flex: none; min-width: 0; color: var(--ink); overflow-wrap: anywhere; transition: opacity var(--dur-enter) var(--ease-settle), transform var(--dur-enter) var(--ease-settle); }
 @starting-style { .pc-thread .pc-message { opacity: 0; transform: translateY(4px); } }

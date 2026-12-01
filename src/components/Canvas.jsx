@@ -92,6 +92,22 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const root = useRef(null);
   const stage = useRef(null);
   const world = useRef(null);
+  // The navigation reserves its natural width on the shelf (--nav-width) and rises above the dock only under 900px of free canvas.
+  const navShelf = useCallback(node => {
+    const cleanup = navFit(node);
+    const shell = node?.closest('.app-shell');
+    if (!shell) return cleanup;
+    const free = stage.current || shell.querySelector('.canvas-stage');
+    const measure = () => {
+      shell.style.setProperty('--nav-width', `${node.offsetWidth}px`);
+      shell.toggleAttribute('data-nav-lift', !!free && free.clientWidth < 900);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    if (free) observer.observe(free);
+    measure();
+    return () => { cleanup?.(); observer.disconnect(); shell.style.removeProperty('--nav-width'); shell.removeAttribute('data-nav-lift'); };
+  }, [navFit]);
   const [changesHost, setChangesHost] = useState(null), [expandedHost, setExpandedHost] = useState(null);
   const [changes, setChanges] = useState(null), changesRef = useRef(null);
   const changesFocusFrame = useRef(null), returningChangesFocus = useRef(false);
@@ -824,7 +840,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
     </div>
     <div className="canvas-view-controls">
     {!focused && minimap && <Minimap nodes={nodes} camera={camera} cameraRef={cameraRef} frameRef={minimapFrame} size={size} selected={selected} attention={blockingIds} onUpdate={next => { stopInertia(); updateCamera(next); }} />}
-    {!focused && <><div ref={navFit} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas" onKeyDown={roveToolbar}>
+    {!focused && <><div ref={navShelf} className="canvas-navigation" role="toolbar" aria-label="Navegación del canvas" onKeyDown={roveToolbar}>
       <div className="nav-tools" role="radiogroup" aria-label="Herramientas del canvas">{[['select', 'Herramienta de selección', 'Seleccionar', 'V', MousePointer2], ['hand', 'Herramienta de mano', 'Mover el mapa · mantén Espacio', 'H', Hand], ['comment', 'Herramienta de comentarios', 'Comentar', 'C', MessageCircle]].map(([id, label, name, key, Icon]) => {
         const open = id === 'comment' ? comments.filter(c => !c.resolved).length : 0;
         return <button key={id} type="button" role="radio" className={`nav-tool${id === 'hand' ? ' nav-extra' : ''}`} aria-label={open ? `${label}, ${open} sin resolver` : label} aria-checked={tool === id} onClick={() => { setTool(current => id === 'comment' && current === 'comment' ? 'select' : id); root.current.focus(); }}><Icon size={16} />{open > 0 && <b className="comment-count" aria-hidden="true">{formatCount(open)}</b>}<BarTip kbd={key}>{name}</BarTip></button>;

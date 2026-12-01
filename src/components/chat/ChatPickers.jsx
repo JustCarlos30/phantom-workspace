@@ -250,12 +250,15 @@ export function ContextNudge({ meta, nodeId, firstMessageId, onReveal, terminalA
   useEffect(() => { try { localStorage.setItem(key, String(dismissed)); } catch { /* Memory only. */ } }, [key, dismissed]);
   const nudge = contextNudge(use, dismissed);
   if (!nudge) return null;
-  // One 32 px line: a sentence and «Ver opciones»; compacting, a new conversation or a terminal continue live in the meter's panel.
-  const text = `${nudge.title}. ${nudge.band === 'compact' && terminalAction ? 'Puedes revisar un resumen y continuar en una terminal nueva en el mismo directorio.' : nudge.body}`;
+  // One 32 px line with one action: continue in a new terminal when offered, otherwise «Ver opciones» (the meter's panel).
+  const terminal = nudge.band === 'compact' && terminalAction;
+  const text = `${nudge.title}. ${terminal ? 'Puedes revisar un resumen y seguir en el mismo directorio.' : nudge.body}`;
   return <section className={`pc-nudge is-${nudge.band}`} role="status" aria-label="Aviso de contexto">
     <Lightbulb size={14} aria-hidden="true" />
     <span title={text}>{text}</span>
-    <button type="button" className="pc-nudge-more" onClick={onReveal}>Ver opciones</button>
+    {terminal
+      ? <button type="button" className="pc-nudge-more" disabled={!!terminalAction.blocked} title={terminalAction.blocked || undefined} onClick={() => terminalAction.onPrepare()}>Continuar en una terminal nueva</button>
+      : <button type="button" className="pc-nudge-more" onClick={onReveal}>Ver opciones</button>}
     <button type="button" className="pc-icon" title="Entendido" aria-label="Ocultar este aviso" onClick={() => setDismissed(nudge.rank)}><X size={14} /></button>
   </section>;
 }
