@@ -286,9 +286,17 @@ export function createHostEvents({ stallMs, unattendedMs, tickMs = 30000, broadc
 
   function query(payload, lookup) {
     const principal = payload && 'principal' in payload ? payload.principal : { sessionId: payload?.sessionId };
+    const tail = payload?.tail;
+    const kinds = payload?.kinds;
+    if (tail !== undefined && (!Number.isInteger(tail) || tail < 1 || tail > 200)) throw new Error('tail debe ser un entero entre 1 y 200');
+    if (kinds !== undefined) {
+      const valid = Object.values(ENTITY);
+      if (!Array.isArray(kinds) || !kinds.length || new Set(kinds).size !== kinds.length || !kinds.every((k) => valid.includes(k))) throw new Error('kinds no válido');
+    }
     const filter = authorize(principal, payload, lookup);
+    if (kinds) filter.kinds = kinds;
     limit(principal.sessionId);
-    const result = model.since(payload?.cursor ?? null, filter);
+    const result = model.since(payload?.cursor ?? null, filter, tail === undefined ? {} : { tail });
     const events = result.events.slice(0, MAX_EVENTS_PER_RESPONSE);
     const cut = events.length < result.events.length;
     return { events, cursor: cut ? events[events.length - 1].cursor : result.cursor, truncated: result.truncated };

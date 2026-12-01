@@ -67,6 +67,42 @@ test('bus: cancelled, campos de card saneados y cambio de phase o round con igua
   assert.deepEqual(bad.blocker, { category: 'quota', autonomy: 'wait' });
 });
 
+test('bus: since con tail devuelve los últimos N filtrados; kinds excluye terminales; sin tail cursor null sigue vacío', () => {
+  const { ev } = setup();
+  for (let i = 1; i <= 5; i++) ev.ingest(card(`c${i}`, 'working', { ownerNodeId: i % 2 ? 'n1' : 'n2' }));
+  ev.ingest(term('t1', 'working'));
+  const filter = { workspaceIds: [W], ownerNodeIds: ['n1'], audiences: ['workspace', 'owner'] };
+  assert.equal(ev.since(null, filter).events.length, 0);
+  const got = ev.since(null, filter, { tail: 2 });
+  assert.equal(got.truncated, false);
+  assert.deepEqual(got.events.map((e) => e.seq), [...got.events.map((e) => e.seq)].sort((a, b) => a - b));
+  assert.equal(got.events.length, 2);
+  assert.equal(got.events.at(-1).entityId, 't1');
+  const cards = ev.since(null, { ...filter, kinds: ['card'] }, { tail: 50 }).events;
+  assert.ok(cards.length >= 5 && cards.every((e) => e.kind === 'card'));
+  const ownOnly = ev.since(null, { workspaceIds: [W], ownerNodeIds: ['n9'], audiences: ['owner'] }, { tail: 50 }).events;
+  assert.equal(ownOnly.length, 0);
+});
+
+test('bus: tail con cursor no nulo se ignora y devuelve solo lo posterior', () => {
+  const { ev } = setup();
+  const filter = { workspaceIds: [W], ownerNodeIds: ['n1'], audiences: ['workspace', 'owner'] };
+  ev.ingest(card('c1', 'working', { ownerNodeId: 'n1' }));
+  const { cursor } = ev.since(null, filter, { tail: 5 });
+  assert.equal(ev.since(cursor, filter, { tail: 5 }).events.length, 0);
+  ev.ingest(card('c2', 'working', { ownerNodeId: 'n1' }));
+  assert.equal(ev.since(cursor, filter, { tail: 5 }).events.length, 1);
+});
+
+test('bus: kinds sin coincidencias con tail devuelve vacío y conserva el cursor actual', () => {
+  const { ev } = setup();
+  ev.ingest(term('t1', 'working'));
+  const filter = { workspaceIds: [W], ownerNodeIds: ['n1'], audiences: ['workspace', 'owner'], kinds: ['integration'] };
+  const got = ev.since(null, filter, { tail: 10 });
+  assert.equal(got.events.length, 0);
+  assert.equal(got.truncated, false);
+});
+
 test('bus: integration emite a owner y workspace, o solo a workspace sin dueño', () => {
   const { ev } = setup();
   const integ = (id, status, extra = {}) => ({ workspaceId: W, kind: 'integration', entityId: id, status, branch: 'feat/x', ...extra });

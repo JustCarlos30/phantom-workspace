@@ -77,7 +77,8 @@ const AUDIENCES = Object.values(AUDIENCE);
 
 /** Mismo filtro para since() y para los suscriptores en proceso. Eventos 'owner': denegados salvo ownerNodeIds. */
 export function eventMatches(ev, filter) {
-  const { workspaceIds, ownerNodeIds, audiences } = filter || {};
+  const { workspaceIds, ownerNodeIds, audiences, kinds } = filter || {};
+  if (Array.isArray(kinds) && !kinds.includes(ev.kind)) return false;
   if (Array.isArray(workspaceIds) && !workspaceIds.includes(ev.workspaceId)) return false;
   if (Array.isArray(audiences) && !audiences.includes(ev.audience)) return false;
   if (ev.audience === AUDIENCE.owner && !(Array.isArray(ownerNodeIds) && ev.ownerNodeId && ownerNodeIds.includes(ev.ownerNodeId))) return false;
@@ -305,9 +306,13 @@ export function createWorkspaceEvents({ stallMs = 240000, unattendedMs = 240000,
     return out;
   }
 
-  function since(cursor, filter = {}) {
+  function since(cursor, filter = {}, options = {}) {
     const current = encodeCursor(seq);
-    if (cursor == null) return { events: [], cursor: current, truncated: false };
+    if (cursor == null) {
+      const tail = options?.tail;
+      const events = Number.isInteger(tail) && tail >= 1 ? buffer.filter((ev) => eventMatches(ev, filter)).slice(-tail) : [];
+      return { events, cursor: current, truncated: false };
+    }
     const s = decodeCursor(cursor);
     if (s == null || s > seq) return { events: [], cursor: current, truncated: true };
     const truncated = buffer.length ? buffer[0].seq > s + 1 : seq > s;

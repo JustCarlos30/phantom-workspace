@@ -34,7 +34,7 @@ export function subagentOp(payload) {
 export function hookStatusPatch(payload) {
   if(!payload || typeof payload!=='object' || Array.isArray(payload))return null;
   const {hook_event_name:event,tool_name:tool,notification_type:kind}=payload;
-  if(event==='PermissionRequest'||event==='StopFailure')return {status:'blocked'};
+  if(event==='StopFailure')return {status:'blocked'};
   if(event==='Notification')return ['permission_prompt','elicitation_dialog','agent_needs_input'].includes(kind)?{status:'blocked'}:kind==='idle_prompt'?{status:'review'}:null;
   if(event==='PreToolUse')return tool==='AskUserQuestion'||tool==='ExitPlanMode'?{status:'blocked'}:null;
   if(event==='Stop')return {status:'review'};
