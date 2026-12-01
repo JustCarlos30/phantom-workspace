@@ -409,6 +409,7 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
     if (event.type === 'desktop.notification') {
       if (event.target === 'branches') navigation.go({ workspaceId: event.workspaceId, panel: ['branches'] });
       else if (event.target === 'session') navigation.go({ workspaceId: event.workspaceId, nodeId: event.nodeId });
+      else if (event.target === 'global') setHubOpen(true);
       return;
     }
     if (event.type !== 'browser.agentFocus' || event.workspaceId !== current.current?.id) return;

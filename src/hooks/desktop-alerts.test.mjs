@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alertFacts, trackAlerts, planNotifications, pendingCount, createAlertClaims, alertClaims } from './desktop-alerts.mjs';
+import { alertFacts, trackAlerts, planNotifications, pendingCount, createAlertClaims, alertClaims, globalFeedFacts, globalPermissionFacts, trackSeen } from './desktop-alerts.mjs';
 
 test('claim: primera vez true y luego false dentro de la ventana', () => {
   const c = createAlertClaims({ windowMs: 1000 });
@@ -163,6 +163,71 @@ test('una mezcla solo notifica los permission y la agrupación cuenta solo notif
   assert.equal(away.native.length, 2);
   assert.deepEqual(away.native.map(n => n.title), ['Apolo · t0', 'Apolo · t1']);
   assert.equal(planNotifications(mixed, { focused: true }).toasts.length, 2);
+});
+
+const feedItem = (id, over = {}) => ({ id, workspaceId: 'w1', kind: 'card', entityId: `e-${id}`, title: `Tarea ${id}`, status: 'blocked', ...over });
+const feed = (...items) => ({ items, updatedAt: null });
+const permEvent = (parts, over = {}) => ({ type: 'chat.update', workspaceId: 'global', nodeId: 'phantom:global', provider: 'phantom', messages: [{ id: 'm1', role: 'assistant', parts }], ...over });
+const permPart = (id, over = {}) => ({ id, type: 'permission', status: 'pending', tool: 'mcp__phantom_global__act', danger: true, reason: 'Reintentar la tarea', detail: '{"action":"rerun","itemId":"f1"}', ...over });
+
+test('global: un ítem abierto del feed es notificable, con el proyecto en el título y destino global', () => {
+  const [f] = globalFeedFacts(feed(feedItem('f1')), [ws()]);
+  assert.equal(f.kind, 'global-item');
+  assert.equal(f.key, 'global:item:f1');
+  assert.equal(f.target, 'global');
+  assert.equal(f.workspaceId, 'w1');
+  assert.equal(f.title, 'Apolo · te necesita');
+  assert.equal(f.body, 'Tarea f1 · blocked');
+  const away = planNotifications([f], { focused: false });
+  assert.deepEqual(away.native, [{ title: 'Apolo · te necesita', body: 'Tarea f1 · blocked', target: 'global', workspaceId: 'w1', nodeId: undefined }]);
+  assert.deepEqual(planNotifications([f], { focused: true }), { toasts: ['Apolo · te necesita: Tarea f1 · blocked'], native: [] });
+});
+
+test('global: textos del feed saneados y recortados; entradas inválidas se ignoran', () => {
+  const [f] = globalFeedFacts(feed(feedItem('f1', { workspaceId: 'otro', title: `Hola\u0000${String.fromCharCode(0x202e)}mundo\n${'x'.repeat(400)}`, status: `fail${String.fromCharCode(0x2028)}ed` })), [ws()]);
+  assert.ok(f.title.startsWith('otro · '), 'proyecto desconocido usa su id');
+  assert.doesNotMatch(f.body, /[\u0000-\u001f]/);
+  assert.ok(![0x202e, 0x2028].some(code => f.body.includes(String.fromCharCode(code))), 'sin caracteres de formato ni separadores');
+  assert.ok(f.body.startsWith('Hola mundo x'));
+  assert.ok(f.body.length <= 300 && f.title.length <= 120);
+  for (const bad of [undefined, null, 'x', { items: 'x' }, feed(null, 3, {}, { id: 7 }, { id: '' })]) assert.deepEqual(globalFeedFacts(bad, [ws()]), []);
+  assert.equal(globalFeedFacts(feed(feedItem('f1'), feedItem('f1')), [ws()]).length, 1, 'un aviso por id');
+});
+
+test('global: un permiso pendiente del chat phantom:global es notificable; otros nodos o estados no', () => {
+  const [f] = globalPermissionFacts(permEvent([permPart('p1')]));
+  assert.deepEqual([f.kind, f.key, f.target, f.workspaceId, f.nodeId], ['global-permission', 'global:permission:p1', 'global', 'global', 'phantom:global']);
+  assert.equal(f.title, 'Phantom (global) · pide tu permiso');
+  assert.match(f.body, /Reintentar la tarea/);
+  assert.deepEqual(globalPermissionFacts(permEvent([permPart('p1', { status: 'allowed' })])), []);
+  assert.deepEqual(globalPermissionFacts(permEvent([permPart('p1')], { nodeId: 'phantom:w1' })), []);
+  assert.deepEqual(globalPermissionFacts(permEvent([permPart('p1')], { workspaceId: 'w1' })), []);
+  assert.deepEqual(globalPermissionFacts(permEvent([{ id: 'q', type: 'question', status: 'pending' }])), []);
+  assert.deepEqual(globalPermissionFacts({ type: 'chat.changed', nodeId: 'phantom:global' }), []);
+  assert.deepEqual(globalPermissionFacts(permEvent('x')), []);
+  assert.equal(planNotifications([f], { focused: false }).native[0].target, 'global');
+});
+
+test('global: dedupe por id de ítem y de permiso; lo ya visto no vuelve a avisar', () => {
+  const first = trackSeen(null, globalFeedFacts(feed(feedItem('f1')), [ws()]));
+  assert.deepEqual(first.fresh.map(f => f.key), ['global:item:f1'], 'la primera lectura sí avisa');
+  const again = trackSeen(first.seen, globalFeedFacts(feed(feedItem('f1', { title: 'Otro título' }), feedItem('f2')), [ws()]));
+  assert.deepEqual(again.fresh.map(f => f.key), ['global:item:f2']);
+  const gone = trackSeen(again.seen, []);
+  assert.deepEqual(trackSeen(gone.seen, globalFeedFacts(feed(feedItem('f1')), [ws()])).fresh, [], 'reaparecer no vuelve a avisar');
+  const p = trackSeen(gone.seen, globalPermissionFacts(permEvent([permPart('p1')])));
+  assert.equal(p.fresh.length, 1);
+  assert.deepEqual(trackSeen(p.seen, globalPermissionFacts(permEvent([permPart('p1'), permPart('p1')]))).fresh, []);
+});
+
+test('global: más de 3 avisos globales se agrupan con destino global', () => {
+  const facts = [...globalFeedFacts(feed(feedItem('f1'), feedItem('f2'), feedItem('f3', { workspaceId: 'w2' })), [ws()]), ...globalPermissionFacts(permEvent([permPart('p1')]))];
+  const away = planNotifications(facts, { focused: false });
+  assert.equal(away.native.length, 1);
+  assert.equal(away.native[0].title, '4 avisos en 3 proyectos');
+  assert.equal(away.native[0].target, 'global');
+  assert.equal(planNotifications(facts, { focused: true }).toasts.length, 1);
+  assert.equal(planNotifications(facts.slice(0, 3), { focused: false }).native.length, 3);
 });
 
 test('pendingCount cuenta los hechos vigentes', () => {

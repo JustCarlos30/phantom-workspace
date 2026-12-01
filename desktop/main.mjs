@@ -388,7 +388,9 @@ async function invokeLocal(method, payload) {
   }
   if (method === 'desktop.notify') {
     if (!Notification.isSupported()) return { shown: false };
-    const { title, body = '', target, workspaceId, nodeId } = payload;
+    const { title, body = '', workspaceId, nodeId } = payload;
+    // 'global' abre la Bandeja con la sesión global como destino.
+    const target = ['branches', 'session', 'global'].includes(payload.target) ? payload.target : undefined;
     const notification = new Notification({ title, body, silent: false });
     notification.on('click', () => {
       openMainWindow();

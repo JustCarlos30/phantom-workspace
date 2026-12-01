@@ -40,6 +40,16 @@ test('workspace.events.status is an allowed read-only renderer method', async ()
   assert.doesNotThrow(() => validateInvocation('workspace.events.status', { workspaceId }));
 });
 
+test('global.feed y global.feed.dismiss son métodos del renderer hacia el host', async () => {
+  const { HOST_METHODS } = await import('../desktop/security.mjs');
+  for (const method of ['global.feed', 'global.feed.dismiss']) {
+    assert.equal(HOST_METHODS.has(method), true);
+    assert.equal(LOCAL_METHODS.has(method), false);
+  }
+  assert.doesNotThrow(() => validateInvocation('global.feed', {}));
+  assert.doesNotThrow(() => validateInvocation('global.feed.dismiss', { id: 'w:card:t:blocked:3' }));
+});
+
 test('agent observability RPCs: exact renderer methods are allowed, the agent API never reaches the renderer', async () => {
   const { HOST_METHODS, LOCAL_METHODS } = await import('../desktop/security.mjs');
   for (const method of ['agent.traces.list', 'agent.traces.detail', 'supervisor.read', 'supervisor.configure', 'supervisor.refresh']) {

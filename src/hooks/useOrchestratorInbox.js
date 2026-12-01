@@ -16,6 +16,7 @@ async function read(api, method, payload) {
 export function useOrchestratorInbox({ workspaces, api, connected }) {
   const [per, setPer] = useState({});
   const [phase, setPhase] = useState({ loading: true, error: '' });
+  const [feed, setFeed] = useState({ data: null, error: '' });
   const [now, setNow] = useState(() => Date.now());
   const apiRef = useRef(api); apiRef.current = api;
   const runner = useRef(() => {});
@@ -29,6 +30,7 @@ export function useOrchestratorInbox({ workspaces, api, connected }) {
       if (disposed) return;
       if (inFlight) { again = true; return; }
       inFlight = true;
+      const feedRead = read(apiRef.current, 'global.feed', {}).then(data => [data, ''], error => [null, error?.message || String(error)]);
       const results = await Promise.all(list.map(async workspaceId => {
         const entries = await Promise.all(Object.entries(SOURCES).map(async ([name, [method, payload]]) => {
           try { return [name, await read(apiRef.current, method, { workspaceId, ...payload }), '']; }
@@ -36,9 +38,10 @@ export function useOrchestratorInbox({ workspaces, api, connected }) {
         }));
         return [workspaceId, entries];
       }));
+      const [feedData, feedFailure] = await feedRead;
       inFlight = false;
       if (disposed) return;
-      const all = results.flatMap(([, entries]) => entries), failed = all.filter(([, , error]) => error);
+      const all = [...results.flatMap(([, entries]) => entries), ['feed', feedData, feedFailure]], failed = all.filter(([, , error]) => error);
       const firstError = failed[0]?.[2] || '', failures = failed.length, total = all.length;
       setPer(previous => {
         const next = {};
@@ -49,6 +52,7 @@ export function useOrchestratorInbox({ workspaces, api, connected }) {
         }
         return next;
       });
+      setFeed({ data: feedData, error: feedFailure });
       setNow(Date.now());
       setPhase({ loading: false, error: total > 0 && failures === total ? firstError || 'No se pudo leer ningún proyecto.' : '' });
       if (again) { again = false; load(); }
@@ -61,9 +65,9 @@ export function useOrchestratorInbox({ workspaces, api, connected }) {
 
   const reload = useCallback(() => runner.current(), []);
   const inbox = useMemo(() => {
-    const result = buildInbox({ workspaces, perWorkspace: per, connected, now });
-    return { ...result, projects: result.projects.map(project => ({ ...project, supervisor: per[project.workspaceId]?.supervisor ?? null, readErrors: Object.values(per[project.workspaceId]?.errors || {}) })) };
-  }, [workspaces, per, connected, now]);
+    const result = buildInbox({ workspaces, perWorkspace: per, feed: feed.data, connected, now });
+    return { ...result, projects: result.projects.map(project => ({ ...project, supervisor: per[project.workspaceId]?.supervisor ?? null, readErrors: [...Object.values(per[project.workspaceId]?.errors || {}), ...(feed.error ? [feed.error] : [])] })) };
+  }, [workspaces, per, feed, connected, now]);
   const status = !connected ? 'offline' : phase.loading ? 'loading' : phase.error ? 'error' : 'ready';
   return { inbox, status, error: phase.error, reload };
 }

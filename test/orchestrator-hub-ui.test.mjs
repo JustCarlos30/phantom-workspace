@@ -50,12 +50,20 @@ async function render(options = {}) {
   await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text });
   await page.evaluate(options => window.mountHub(options), { ...options, width });
   await page.getByRole('heading', { name: options.ready || /^Te necesita/ }).waitFor();
+  // The global session is the default destination; `target` picks a project in «Para» like a person would.
+  if (options.target) await pick(page, options.target);
   page.checkFixture = async () => {
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, [], 'Render estrictamente offline');
     assert.deepEqual(await page.evaluate(() => window.hub.unknown), [], 'solo se usan métodos con fixture');
   };
   return page;
+}
+async function pick(page, name) {
+  const target = page.getByRole('combobox', { name: 'Proyecto destino' });
+  await target.click();
+  await page.getByRole('option', { name }).click();
+  await until(async () => (await target.innerText()).startsWith(name));
 }
 async function close(page) { await page.evaluate(() => window.disposeHub()); await page.checkFixture(); await page.close(); }
 const region = (page, name) => page.getByRole('region', { name });
@@ -116,10 +124,10 @@ test('una fila que se repara sola no está en «Te necesita» y sí en el desple
 test('la fila de repo cuenta en texto lo que te necesita, lo que se repara y lo que está en marcha, o «Todo en orden»', async () => {
   const page = await render({ width: 900 });
   const item = name => region(page, 'Repos').locator('.oh-fine-item', { hasText: name }).locator('.oh-fine-text');
-  assert.equal(await item('Alfa · pagos').innerText(), '2 te necesitan');
+  assert.equal(await item('Alfa · pagos').innerText(), '3 te necesitan');
   assert.equal(await item('Beta · web').innerText(), '1 reparándose sola');
   assert.equal(await item('Gamma · docs').innerText(), '1 en marcha');
-  assert.match(await page.locator('.oh-summary').innerText(), /^2 te necesitan · 1 reparándose sola$/);
+  assert.match(await page.locator('.oh-summary').innerText(), /^3 te necesitan · 1 reparándose sola$/);
   await close(page);
   const quiet = await render({ width: 900, quiet: true, ready: 'Repos' });
   assert.equal(await quiet.locator('.oh-fine-text').first().innerText(), 'Todo en orden');
@@ -205,7 +213,7 @@ test('la línea del supervisor muestra su estado real, llamadas y resumen con ho
 });
 
 test('cambiar el proyecto seleccionado mueve el destino sin perder el borrador, y se envía a ese proyecto', async () => {
-  const page = await render({ width: 900 });
+  const page = await render({ width: 900, target: 'Alfa · pagos' });
   const target = page.getByRole('combobox', { name: 'Proyecto destino' });
   assert.match(await target.innerText(), /^Alfa/);
   const box = page.getByRole('textbox', { name: /^Mensaje para / });
@@ -363,7 +371,7 @@ const thread = (page, project = 'Alfa') => region(page, new RegExp(`^Conversaci�
 const decisions = (page, project = 'Alfa') => region(page, new RegExp(`^Decisiones pendientes de ${project}`));
 
 test('el hilo de la conversación principal del repo destino muestra su respuesta, es colapsable y conserva la última lectura sin conexión', async () => {
-  const page = await render({ width: 900 });
+  const page = await render({ width: 900, target: 'Alfa · pagos' });
   const box = thread(page);
   await box.getByText(/La rama choca con main en el esquema de facturas/).waitFor();
   assert.match(await box.innerText(), /Revisa por qué se bloqueó la migración/);
@@ -386,7 +394,7 @@ test('el hilo de la conversación principal del repo destino muestra su respuest
 });
 
 test('enviar usa chat.send a la conversación principal del repo, nunca orchestrator.send, y el mensaje aparece en el hilo', async () => {
-  const page = await render({ width: 900 });
+  const page = await render({ width: 900, target: 'Alfa · pagos' });
   await thread(page).getByText(/La rama choca/).waitFor();
   const box = page.getByRole('textbox', { name: /^Mensaje para / });
   await box.fill('Resuelve primero el conflicto de facturas');
@@ -402,7 +410,7 @@ test('enviar usa chat.send a la conversación principal del repo, nunca orchestr
 });
 
 test('un permiso pendiente del orquestador se responde desde el hub', async () => {
-  const page = await render({ width: 900 });
+  const page = await render({ width: 900, target: 'Alfa · pagos' });
   const dock = decisions(page);
   await dock.getByRole('group', { name: /write pide permiso/ }).waitFor();
   assert.match(await thread(page).innerText(), /Quiere usar[\s\S]*write/, 'el hilo deja una fila de atención');
@@ -435,7 +443,7 @@ test('cambiar de destino cambia de hilo: cada repo tiene su conversación princi
 });
 
 test('con el hilo abierto no hay desborde horizontal a 320 px y la lista y el compositor siguen a la vista', async () => {
-  const page = await render({ width: 320 });
+  const page = await render({ width: 320, target: 'Alfa · pagos' });
   await thread(page).getByText(/La rama choca/).waitFor();
   const found = await page.evaluate(() => {
     const size = selector => { const el = document.querySelector(selector); return { over: el.scrollWidth - el.clientWidth, height: el.getBoundingClientRect().height }; };
@@ -452,7 +460,7 @@ test('con el hilo abierto no hay desborde horizontal a 320 px y la lista y el co
 });
 
 test('a 900 px el hilo abre por defecto con mensajes y «Conversación» empieza en la misma x que el encabezado de grupo y la isla', async () => {
-  const page = await render({ width: 900 });
+  const page = await render({ width: 900, target: 'Alfa · pagos' });
   const box = thread(page);
   await box.getByText(/La rama choca/).waitFor();
   const toggle = box.getByRole('button', { name: /^Conversación/ });
@@ -468,7 +476,7 @@ test('a 900 px el hilo abre por defecto con mensajes y «Conversación» empieza
 });
 
 test('a 320 px el permiso pendiente se ve completo con sus tres acciones en el dock de decisión', async () => {
-  const page = await render({ width: 320 });
+  const page = await render({ width: 320, target: 'Alfa · pagos' });
   await decisions(page).getByRole('group', { name: /write pide permiso/ }).waitFor();
   const found = await page.evaluate(() => {
     const dock = document.querySelector('.oh-decisions').getBoundingClientRect(), hub = document.querySelector('.oh').getBoundingClientRect();
@@ -484,6 +492,109 @@ test('a 320 px el permiso pendiente se ve completo con sus tres acciones en el d
   await page.screenshot({ path: `${artifacts}/orchestrator-hub-permission-320.png` });
   await close(page);
   results.push('A 320 px el permiso pendiente con sus tres acciones queda completamente visible en el dock de decisión entre el hilo y el compositor, sin desborde horizontal y con el compositor a la vista.');
+});
+
+const GLOBAL = 'Phantom (global)';
+const globalThread = page => region(page, /^Conversación de Phantom \(global\)/);
+const globalDecisions = page => region(page, /^Decisiones pendientes de Phantom \(global\)/);
+
+test('«Phantom (global)» es el primer destino de «Para» y el destino por defecto, y envía a phantom:global', async () => {
+  const page = await render({ width: 900 });
+  const target = page.getByRole('combobox', { name: 'Proyecto destino' });
+  assert.ok((await target.innerText()).startsWith(GLOBAL), 'destino por defecto');
+  await target.click();
+  const options = await page.getByRole('option').allInnerTexts();
+  assert.equal(options[0].trim(), GLOBAL, 'primera opción');
+  assert.ok(options.some(text => text.startsWith('Alfa · pagos')), 'los proyectos siguen disponibles');
+  await page.getByRole('option', { name: GLOBAL }).click();
+  const box = page.getByRole('textbox', { name: `Mensaje para ${GLOBAL}` });
+  await box.fill('¿Qué queda pendiente?');
+  await box.press('Enter');
+  await until(async () => (await box.inputValue()) === '');
+  await globalThread(page).getByText(/Recibido: ¿Qué queda pendiente\?/).waitFor();
+  const sends = await page.evaluate(() => window.hub.calls.filter(call => /send$/.test(call.method)).map(call => [call.method, call.payload]));
+  assert.deepEqual(sends, [['chat.send', { workspaceId: 'global', nodeId: 'phantom:global', text: '¿Qué queda pendiente?' }]]);
+  await close(page);
+  results.push('«Phantom (global)» es la primera opción de «Para» y el destino por defecto; enviar usa chat.send { workspaceId: global, nodeId: phantom:global }.');
+});
+
+test('el hilo global se muestra con sus mensajes y conserva la última lectura sin conexión', async () => {
+  const page = await render({ width: 900 });
+  const box = globalThread(page);
+  await box.getByText(/Propongo reintentarla/).waitFor();
+  assert.match(await box.innerText(), /Qué necesita de mí ahora mismo/);
+  assert.equal(await box.getByRole('button', { name: /^Conversación/ }).getAttribute('aria-expanded'), 'true');
+  const reads = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.get').map(call => call.payload));
+  assert.ok(reads.some(p => p.workspaceId === 'global' && p.nodeId === 'phantom:global'), 'chat.get al nodo global');
+  await page.evaluate(() => window.hub.connect(false));
+  await page.getByText(/Sin conexión con el host/).first().waitFor();
+  assert.match(await globalThread(page).innerText(), /Propongo reintentarla/, 'se conserva la última lectura');
+  await close(page);
+  results.push('El hilo de la sesión global se lee con chat.get a phantom:global, abre con sus mensajes y conserva la última lectura sin conexión.');
+});
+
+test('un permiso pendiente del chat global enseña la acción con «Sí, esta vez» y «No», sin «no volver a preguntar»', async () => {
+  const page = await render({ width: 900 });
+  const dock = globalDecisions(page);
+  const group = dock.getByRole('group', { name: /mcp__phantom_global__act pide permiso/ });
+  await group.waitFor();
+  assert.match(await group.innerText(), /Reintentar «Regenerar el informe de cobros»/);
+  assert.match(await group.innerText(), /"action":"rerun"/);
+  assert.deepEqual((await group.getByRole('button').allInnerTexts()).map(text => text.trim()), ['Sí, esta vez', 'No']);
+  assert.equal(await group.getByText(/no volver a preguntar|siempre/i).count(), 0, 'sin permitir siempre');
+  await group.getByRole('button', { name: 'No' }).click();
+  await until(async () => (await globalDecisions(page).count()) === 0);
+  const answers = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.permission.answer').map(call => call.payload));
+  assert.deepEqual(answers, [{ workspaceId: 'global', nodeId: 'phantom:global', requestId: 'global-perm', decision: 'deny' }]);
+  await close(page);
+  results.push('El permiso de mcp__phantom_global__act muestra la acción propuesta con «Sí, esta vez» y «No», nunca «no volver a preguntar»; «No» responde chat.permission.answer al nodo global.');
+});
+
+test('cambiar de «Phantom (global)» a un proyecto muestra el hilo del proyecto, y volver recupera el global', async () => {
+  const page = await render({ width: 900 });
+  await globalThread(page).getByText(/Propongo reintentarla/).waitFor();
+  await pick(page, 'Alfa · pagos');
+  await thread(page).getByText(/La rama choca con main/).waitFor();
+  assert.equal(await globalThread(page).count(), 0, 'el hilo global ya no está');
+  assert.equal(await page.getByPlaceholder('Escribe a Alfa · pagos…').count(), 1);
+  await decisions(page).getByRole('group', { name: /write pide permiso/ }).waitFor();
+  await pick(page, GLOBAL);
+  await globalThread(page).getByText(/Propongo reintentarla/).waitFor();
+  assert.equal(await thread(page).count(), 0);
+  await close(page);
+  results.push('Elegir un proyecto en «Para» muestra su hilo y sus decisiones como antes; volver a «Phantom (global)» recupera el hilo global.');
+});
+
+const configures = page => page.evaluate(() => window.hub.calls.filter(call => call.method === 'chat.configure').map(call => call.payload));
+
+test('agente global apagado: línea de estado, «Encender agente» y compositor deshabilitado; encender y apagar llaman a chat.configure', async () => {
+  const page = await render({ width: 900, scenario: 'orchestrator-hub-off' });
+  await page.getByText('El agente de la sesión global está apagado: los avisos siguen llegando a la Bandeja.').waitFor();
+  assert.equal(await page.getByRole('textbox', { name: `Mensaje para ${GLOBAL}` }).isDisabled(), true);
+  await page.getByRole('button', { name: 'Encender agente' }).click();
+  await page.getByRole('button', { name: 'Apagar agente' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
+  assert.deepEqual(await configures(page), [{ workspaceId: 'global', nodeId: 'phantom:global', provider: 'claude' }]);
+  assert.equal(await page.getByRole('textbox', { name: `Mensaje para ${GLOBAL}` }).isDisabled(), false);
+  await page.getByRole('button', { name: 'Apagar agente' }).click();
+  await page.getByRole('button', { name: 'Encender agente' }).waitFor();
+  assert.deepEqual((await configures(page)).at(-1), { workspaceId: 'global', nodeId: 'phantom:global', provider: null });
+  await close(page);
+});
+
+test('con un proyecto como destino no hay botones de encender ni apagar agente', async () => {
+  const page = await render({ width: 900, scenario: 'orchestrator-hub-off', target: 'Alfa · pagos' });
+  await page.getByRole('textbox', { name: /Mensaje para Alfa/ }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Apagar agente' }).count(), 0);
+  await close(page);
+});
+
+test('agente global encendido: «Apagar agente» visible y sin «Encender agente»', async () => {
+  const page = await render({ width: 900 });
+  await page.getByRole('button', { name: 'Apagar agente' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Encender agente' }).count(), 0);
+  await close(page);
 });
 
 async function until(check, ms = 5000) {
