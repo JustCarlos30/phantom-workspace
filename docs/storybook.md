@@ -26,9 +26,9 @@ El modo de desarrollo escucha en **127.0.0.1:6006**. El build escribe `storybook
 
 Las propuestas de consolidación están separadas del estándar vigente. `DESIGN.md` sigue siendo la referencia de diseño; el catálogo no cambia contratos de producción.
 
-## Sistema v3 (propuesta)
+## Sistema v3
 
-Las páginas «Sistema v3» muestran una propuesta de sistema de diseño; producción no la usa. La barra de Storybook tiene dos menús propios:
+Las páginas «Sistema v3» muestran el sistema de diseño v3, que desde el 2026-11-30 manda en producción. Ya están en la app los fundamentos, el Sidebar, los botones, las barras del lienzo, el desplegable, la sesión (cabecera, hilo, terminal, compositor), el aspecto y los gestos del lienzo, el color «Señal», Titi y los avisos; la propuesta sigue siendo la referencia de lo que falta (niveles de zoom, movimiento por estado, resto de pantallas). El estado exacto está en [design-system-v3.md](design-system-v3.md). `design-system/v3/rules.css` no se toca hasta medir que producción cumple cada regla. La barra de Storybook tiene dos menús propios:
 
 - **Vista** (`v3view`): Hoy, Después, Lado a lado o Apilado. Compara cualquier story con su versión v3.
 - **Dirección** (`v3dir`): A (Monocromo quieto), B (Lienzo con atmósfera) o C (Editorial cálido). La capa se activa con `data-v3`.

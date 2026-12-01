@@ -22,10 +22,11 @@
 .app-shell .header-controls { padding: 0 4px 0 14px; gap: 10px; }
 .app-shell .header-controls .keyboard-mode-indicator { padding: 0; background: none; color: var(--ink-3); font: var(--t-support); }
 /* The search field is the one filled control in the bar; its key is text. */
-.app-shell .search-command { height: var(--control-size); margin: 0 4px 0 8px; padding: 0 12px; gap: 8px; border-radius: var(--r-group); background: var(--control-fill); color: var(--muted); }
+.app-shell .search-command { height: 32px; min-height: 32px; margin: 0 4px 0 8px; padding: 0 12px; gap: 8px; border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); }
+.app-shell .search-command:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 .app-shell .search-command:hover:not(:disabled) { background: var(--control-hover); color: var(--ink); }
 .app-shell .search-command:active:not(:disabled) { background: var(--control-press); }
-.app-shell .search-command kbd { height: auto; padding: 0; background: none; color: var(--ink-3); font: var(--t-micro); }
+.app-shell .search-command kbd { height: auto; padding: 0; border-radius: var(--r-mark); background: none; color: var(--ink-3); font: var(--t-micro); }
 .app-shell .header-controls .oh-button { min-height: var(--control-size); border-radius: var(--r-group); background: transparent; }
 .app-shell .header-controls .oh-button:is(:hover, :focus-visible, :active, [aria-pressed="true"]) { background: var(--fill-2); }
 

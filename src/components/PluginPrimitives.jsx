@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import EmptyState from './EmptyState.jsx';
 import { CopyButton as SharedCopyButton } from './CopyButton.jsx';
 
@@ -36,7 +36,15 @@ export function ErrorNotice({ error, retry, clear, onOpenPanel, clearLabel = 'De
   const message = typeof error === 'string' ? error : error.message || 'No se pudo completar la operación.';
   if (PHANTOM_MISSING.test(message)) return <Unavailable reason={message} onOpenPanel={onOpenPanel} retry={retry} detailsLabel={detailsLabel} />;
   if (CHROMIUM_MISSING.test(message)) return <div className="plugin-error tw-error" role="alert"><span>Falta instalar Chromium para el navegador automático. Ejecuta: <code>npx playwright install chromium</code></span><div className="tw-row">{clear && <Button onClick={clear}>{clearLabel}</Button>}</div><DataView value={message} label={detailsLabel} /></div>;
-  return <div className="plugin-error tw-error" role="alert"><span>{message}</span><div className="tw-row">{retry && <Button icon={RefreshCw} onClick={retry}>Reintentar</Button>}{clear && <Button onClick={clear}>{clearLabel}</Button>}</div></div>;
+  const detail = typeof error === 'object' ? error.detail ?? error.stderr ?? error.code ?? null : null;
+  return <div className="plugin-error tw-error" role="alert"><span className="plugin-error-what"><AlertCircle size={16} aria-hidden="true" />{message}</span><div className="tw-row">{retry && <Button icon={RefreshCw} onClick={retry}>Reintentar</Button>}{clear && <Button onClick={clear}>{clearLabel}</Button>}</div>{detail != null && <DataView value={detail} label={detailsLabel || 'Detalle técnico'} />}</div>;
+}
+
+// Loading keeps the shape of the list it replaces: icon, two lines and meta per row.
+export function Skeleton({ label = 'Cargando…', rows = 3 }) {
+  return <div className="plugin-loading plugin-skel" role="status"><span className="plugin-skel-label">{label}</span>
+    {Array.from({ length: rows }, (_, index) => <div key={index} className="plugin-skel-row" aria-hidden="true" style={{ '--i': index }}><i className="plugin-skel-bone is-icon" /><span className="plugin-skel-text"><i className="plugin-skel-bone" style={{ '--w': '62%' }} /><i className="plugin-skel-bone" style={{ '--w': '86%' }} /></span><i className="plugin-skel-bone is-meta" /></div>)}
+  </div>;
 }
 
 export function useOperation(notify) {
@@ -92,7 +100,7 @@ export function OperationState({ op, onOpenPanel, clearLabel }) {
 
 // strict: the resource must be a list (array or {items}); any other shape is reported, never hidden.
 export function ResourceState({ resource, empty = 'No hay elementos.', onOpenPanel, loadingLabel = 'Consultando la fuente…', strict }) {
-  if (resource.loading) return <p className="plugin-loading tw-muted" role="status">{loadingLabel}</p>;
+  if (resource.loading) return <Skeleton label={loadingLabel} />;
   if (resource.error) return <ErrorNotice error={resource.error} retry={resource.reload} onOpenPanel={onOpenPanel} />;
   if (resource.data?.available === false) return <Unavailable reason={resource.data.reason || 'Fuente no disponible.'} onOpenPanel={onOpenPanel} retry={resource.reload} />;
   const data = resource.data;

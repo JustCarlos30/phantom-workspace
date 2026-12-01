@@ -16,7 +16,7 @@
 .voice-bars i { width: var(--voice-bar-width); height: calc(2px + 14px * var(--bar-level)); border-radius: var(--voice-bar-radius); background: var(--working); transition: height 80ms linear; }
 .voice-activity:not([data-state="recording"]) .voice-meter > svg, .voice-activity:not([data-state="recording"]) .voice-bars i { color: var(--muted); }
 .voice-activity:not([data-state="recording"]) .voice-bars i { background: var(--muted); }
-.voice-activity button { display: grid; place-items: center; flex-shrink: 0; width: var(--control-size); height: var(--control-size); padding: 0; border: 0; border-radius: 50%; background: var(--control-fill); color: var(--ink); cursor: pointer; }
+.voice-activity button { display: grid; place-items: center; flex-shrink: 0; width: var(--control-size); height: var(--control-size); padding: 0; border: 0; border-radius: var(--r-ctl); background: var(--control-fill); color: var(--ink); cursor: pointer; }
 .voice-activity .voice-discard { margin-left: auto; background: transparent; }
 .voice-activity button:hover:not(:disabled) { background: var(--control-hover); }
 .voice-activity button:active:not(:disabled) { background: var(--control-press); }
@@ -24,7 +24,7 @@
 .voice-activity .voice-finish:hover:not(:disabled) { background: var(--on-hover); }
 .voice-activity .voice-finish:active:not(:disabled) { background: var(--on-press); }
 .voice-activity button:disabled { background: var(--control-fill); color: var(--ink-3); cursor: default; }
-.voice-activity button:focus-visible { outline: var(--focus-width) solid var(--on); outline-offset: var(--focus-offset); }
+.voice-activity button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 .voice-hint, .voice-status { color: var(--muted); }
 .voice-hint { flex: 1 0 100%; order: 1; }
 .voice-live { position: absolute; inset: 0; margin: 0; overflow-y: auto; color: var(--ink); font: var(--t-control); overflow-wrap: anywhere; white-space: pre-wrap; pointer-events: none; }

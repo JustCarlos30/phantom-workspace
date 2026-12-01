@@ -7,11 +7,12 @@ import '../../design-system/v3/color.css';
 import { ProviderGlyph, PhantomFace } from '../components/Glyphs';
 import { Select } from './v3-select';
 
-/* Propuesta: devolverle color al v3 sin perder el oficio. No toca producción.
+/* Color «Señal»: ya en producción desde 2026-12-01 (--primary-ink #0a0a0a, Lima disponible, cambios y código en color).
+   Esta página conserva la comparación entre dosis. No toca producción.
    Una misma escena (SYNTHETIC) en cuatro dosis; solo cambian tokens --k-. */
 
 const DOSES = [
-  ['0', 'Hoy', 'El v3 actual: color solo en el estado.'],
+  ['0', 'Hoy', 'El v3 anterior a «Señal»: color solo en el estado.'],
   ['1', 'Contenido', 'El color llega con lo que el agente produce: cambios, código y la marca de cada motor. Nada más.'],
   ['2', 'Señal', 'Además, el color del proyecto, sólido y sin diluir, en lo que actúa: su marca, el botón primario y el progreso.'],
 ];
@@ -65,7 +66,7 @@ const KEEPS = [
   'Los grises neutros, sin temperatura.',
   'Titi: conserva su tinta neutra; no toma el color del proyecto.',
   'Los cuatro colores de estado y su regla: punto, icono o palabra.',
-  'Producción: esta página solo propone. Los tokens --k- viven en design-system/v3/color.css.',
+  'Producción: «Señal» ya está en la app (primario con tinta #0a0a0a, Lima, cambios y código en color). Esta página no cambia producción; los tokens --k- viven en design-system/v3/color.css.',
 ];
 
 const lum = hex => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -175,7 +176,7 @@ export function ColorPage({ dir = 'a' }) {
         <div className="ds-seg" role="radiogroup" aria-labelledby="v3k-dose">{DOSES.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={dose === value} onClick={() => setDose(value)}>{label}</button>)}</div>
       </div>
       <div className="v3sp-ctl"><span className="v3sp-ctl-label">Color del proyecto</span><Select aria-label="Color del proyecto" size="sm" searchable={false} disabled={level < 2} value={accent} onChange={setAccent} options={ACCENTS} /></div>
-      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>Propuesta: no cambia producción.</span><span>La misma escena en las tres dosis; solo cambian tokens.</span></p>
+      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>«Señal» ya está en producción; la dosis «Contenido» y la marca de proyecto en el Sidebar son lo que aún difiere.</span><span>La misma escena en las tres dosis; solo cambian tokens.</span></p>
     </div>
 
     <section className="v3k-row">

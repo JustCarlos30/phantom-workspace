@@ -14,7 +14,7 @@
   background-color: var(--menu); background-image: var(--object-fill);
   border: 0;
   box-shadow: var(--shadow-chrome);
-  --muted: #a1a1a1; --ink-3: #909090;
+  --muted: var(--ink-on-glass); --ink-3: inherit;
 }
 .app-shell :is(.context-menu-panel, .context-menu, .pc-agent-menu, .pc-models, .pc-effort-menu, .pc-context-panel, .dock-more-menu, .canvas-popover, .tool-picker, .panel-index)::before,
 ::picker(select)::before {

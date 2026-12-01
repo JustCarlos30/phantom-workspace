@@ -53,7 +53,7 @@
 .project-active-dot { background: var(--accent); flex-shrink: 0; }
 .rail-path-context { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .workspace-header { height: 64px; min-height: 64px; background: var(--rail); padding: 0 24px; }
-.workspace-path { font-size: 10px; }
+.workspace-path { font-size: 11px; }
 .search-command { background: var(--surface); border-color: transparent; color: var(--muted); height: 32px; }
 .search-command:hover { background: var(--surface-2); border-color: transparent; color: var(--ink); }
 .save-state { color: var(--success); }
@@ -168,7 +168,7 @@
 .background-option>svg { position: absolute; bottom: 9px; right: 8px; }
 .background-upload { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px dashed #62615e; border-radius: var(--r-ctl); position: relative; font-size: 12px; margin: -10px 0 24px; cursor: pointer; }
 .background-upload:hover, .background-upload:focus-within { border-color: var(--accent); background: var(--accent-soft); }
-.background-upload small { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; }
+.background-upload small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
 .background-upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .uploaded-background { display: flex; align-items: center; gap: 10px; margin: -12px 0 24px; font-size: 11px; }
 .uploaded-background img { width: 45px; height: 32px; border-radius: var(--r-mark); object-fit: cover; }
@@ -184,7 +184,7 @@
 .intensity-label output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .intensity-range { width: 100%; accent-color: var(--accent); margin: 0 0 24px; }
 .grid-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; padding: 18px 0; border-top: 1px solid var(--hairline); cursor: pointer; }
-.grid-toggle small { display: block; font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
+.grid-toggle small { display: block; font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
 .grid-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
 .appearance-footer { border-top: 1px solid var(--hairline); padding-top: 20px; margin-top: 8px; }
 .appearance-footer p { font-size: 11px; margin-bottom: 16px; }

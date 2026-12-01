@@ -117,11 +117,11 @@ try {
   await check('bloqueadas primero, estados separados, detalle y salida real', async () => {
     const first = center.locator('.cc-task').first();
     assert.match(await first.innerText(), /confirmar decisión de alcance/);
-    assert.match(await first.innerText(), /Fuente: blocked · Controlador: running/);
+    assert.match(await first.innerText(), /Fuente: Bloqueada · Controlador: En curso/);
     assert.match(await first.innerText(), /falta decisión del operador/);
     await first.click();
     await center.getByText('SYNTHETIC · evento nativo seleccionado', { exact: false }).waitFor();
-    for (const heading of ['Objetivo', 'Worktree exacto', 'Alcance', 'Checks declarados', 'Evidencias de la fuente', 'Últimos eventos']) {
+    for (const heading of ['Objetivo', 'Carpeta', 'Alcance', 'Checks declarados', 'Evidencias de la fuente', 'Últimos eventos']) {
       await center.getByRole('heading', { name: heading, exact: true }).waitFor();
     }
     await page.evaluate(() => {
@@ -130,7 +130,7 @@ try {
       f.emit({ type: 'tool.output', workspaceId: f.state.activeWorkspaceId, id: f.controller.id, data: 'SYNTHETIC · progreso real recibido por stdout\n' });
     });
     await wait(async () => (await center.getByLabel('Salida real del controlador').innerText()).includes('progreso real recibido'), 'actual stdout');
-    assert.match(await first.innerText(), /Fuente: blocked · Controlador: running/);
+    assert.match(await first.innerText(), /Fuente: Bloqueada · Controlador: En curso/);
     assert.doesNotMatch(await center.innerText(), /\d+\s*%/);
     const ids = await page.evaluate(() => window.__commandCenterFixture.calls.filter(c => c.method === 'phantom.events').map(c => c.payload.id));
     assert.ok(ids.length > 0 && ids.every(id => id === 'task_blocked'), 'No event fan-out');

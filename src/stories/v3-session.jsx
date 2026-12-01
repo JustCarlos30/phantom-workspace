@@ -6,6 +6,7 @@ import '../../design-system/v3/states.css';
 import '../../design-system/v3/sidebar-page.css';
 import '../../design-system/v3/session.css';
 import CanvasNode from '../components/canvas/CanvasNode';
+import { lodOf, lodScale } from '../hooks/canvas-lod.mjs';
 import { ProviderGlyph } from '../components/Glyphs';
 import { demo } from './decorators';
 import { noop } from './fixtures';
@@ -145,13 +146,14 @@ function Today({ items, zoom = 1, open = false, width, height }) {
   }) }), []);
   const nodes = useMemo(() => items.map(nodeOf), [items]);
   const tier = open ? 0 : zoom > 1 ? -1 : zoom < .25 ? 2 : zoom < .45 ? 1 : 0;
+  const level = open ? 'full' : lodOf(zoom);
   const panels = nodes.map((node, index) => <CanvasNode key={node.id} node={node} workspace={workspace} api={api} handlers={handlers} activity={items[index].s.activity} chatPulse={pulses[node.id]}
-    focusSize={open ? { width: width + 24, height: height + 88 } : null} anyFocused={open} selected={false} small={tier > 0} compact={tier > 1} magnified={tier < 0}
+    focusSize={open ? { width: width + 24, height: height + 88 } : null} anyFocused={open} selected={false} small={tier > 0} compact={tier > 1} magnified={tier < 0} lod={level}
     refresh={demo.refresh} flush={demo.flush} notify={noop} onOpenPanel={noop} onChange={noop} onRelaunch={noop} connected active={open} keyboardMode={open ? 'interaction' : 'navigation'} inputBlocked={false} obscured={false} />);
   if (open) return <div className="v3ss-view v3ss-before" style={{ width: width + 24, height: height + 88 }}>{panels}</div>;
-  const world = { transform: `scale(${zoom})`, width, height, '--map-label-scale': String(Math.min(2.4, Math.max(1, 1 / zoom))), '--overview-scale': String(1 / zoom) };
+  const world = { transform: `scale(${zoom})`, width, height, '--map-label-scale': String(Math.min(2.4, Math.max(1, 1 / zoom))), '--overview-scale': String(1 / zoom), '--lod-k': String(lodScale(zoom)) };
   return <div className="v3ss-view v3ss-before" style={{ width: width * zoom, height: height * zoom }}>
-    <div className="canvas-world" data-lod={tier === 0 && zoom < .7 ? 'mid' : undefined} style={world}>{panels}</div>
+    <div className="canvas-world" data-lod={level === 'full' ? undefined : level} style={world}>{panels}</div>
   </div>;
 }
 
@@ -360,13 +362,13 @@ function Read({ dir, title, items }) {
 /* ---------- Página 1 · Entrada ---------- */
 
 const OBSERVED = [
-  ['La cabecera ya es la de v3.', 'Una fila de 40 px con punto y palabra de estado, motivo y tiempo; las acciones aparecen con hover o foco y el interruptor Chat · Terminal cierra la fila.'],
-  ['El plan y el recorrido solo salen si hay fases.', 'Van en una franja sobre el hilo; la traza completa queda plegada en «Plan completo».'],
-  ['El compositor ocupa dos filas de controles.', 'Contexto de sesión, permisos, modelo y esfuerzo arriba; conversación nueva, cambios, contexto, voz y enviar abajo. A 600 px ocupa un tercio de la tarjeta.'],
-  ['Pasos, subagentes y encargos son tres recetas.', 'Fila de herramienta, «Delegando a…» con su paso anidado y la tarjeta de encargo de Phantom con su cierre.'],
-  ['En Terminal, lo que te pide solo se lee en la salida.', 'Para contestar hay que abrir; en Chat el permiso sí se contesta desde la tarjeta.'],
-  ['El estado se dice varias veces y no siempre coincide.', 'Recién abierta en Terminal: «En reposo» arriba y «En ejecución» en el pie.'],
-  ['El orquestador es un chat más con un rótulo.', 'En qué paso va solo se ve en el dock «Agentes», no en su tarjeta.'],
+  ['La cabecera es la de v3.', 'Una fila de 40 px con punto y palabra de estado, motivo y tiempo; las acciones aparecen con hover o foco y el interruptor Chat · Terminal cierra la fila.'],
+  ['El estado se dice una vez.', 'Punto y palabra en la cabecera; el pie de Terminal ya no repite «En ejecución».'],
+  ['El plan tiene su franja bajo la cabecera.', 'Fase actual con su nota, una marca por fase y el recuento; cada marca dice su fase al pasar el cursor.'],
+  ['El hilo usa la fila de paso.', 'Pasos, subagentes y encargos con icono, verbo, objeto y dato; lo anidado cuelga de su fila.'],
+  ['El compositor va en una sola fila de controles.', 'Permisos y modelo a la izquierda; archivos tocados, conversación nueva, dictar y enviar a la derecha.'],
+  ['Lo que la sesión te pide se contesta desde la tarjeta.', 'En Chat y en Terminal: permiso, confianza en el proyecto, bloqueo de Phantom o revisión al terminar.'],
+  ['De lejos, cada nivel es su propia interfaz.', 'Medio, lejos y muy lejos se dibujan a tamaño de lectura; la página «Zoom» enseña los tres.'],
 ];
 const CHANGES = [
   ['Nada se pierde: todo sigue en la tarjeta.', 'Permisos, modelo y esfuerzo, contexto, conversación nueva, archivos tocados, voz y enviar o detener.'],
@@ -400,7 +402,7 @@ export function EntradaPage({ dir = 'a' }) {
         <Read dir={dir} title="Qué se observa" items={OBSERVED} />
       </section>
       <section className="v3ss-col" aria-label="Después · v3">
-        <div data-v3={dir} className="v3sp-col-head"><span>Después · v3</span><small>Propuesta: maqueta, sin motor ni datos reales</small></div>
+        <div data-v3={dir} className="v3sp-col-head"><span>Después · v3</span><small>Referencia v3: maqueta, sin motor ni datos reales</small></div>
         <div className="v3ss-stage"><After dir={dir} items={items} open={open} variant="b" look={look} {...SMALL} /></div>
         <Read dir={dir} title="Qué cambia" items={CHANGES} />
       </section>
@@ -421,9 +423,9 @@ const AFTER_ZOOM = {
   0.18: 'Estado, nombre y avance. El punto es grande para leerse de un vistazo; al pasar el ratón sale la misma vista rápida con sus acciones.',
 };
 const TODAY_ZOOM = {
-  0.6: 'La misma tarjeta, encogida: el hilo, los pasos y los controles quedan a unos 7 px.',
-  0.35: 'Proveedor, una píldora de estado y el final del último mensaje, que se monta sobre sí mismo.',
-  0.18: 'El nombre queda en unos 5 px; solo se lee el proveedor.',
+  0.6: 'En producción: cabecera, bandas y franja de plan como en completo y, en lugar del hilo y el compositor, «Ahora»: pasos en curso, lo último dicho y las cifras; si te necesita, la petición con sus botones.',
+  0.35: 'En producción: la ficha con glifo, nombre, estado, lo que pide o hace, el primer paso y el plan o las cifras, con su acción principal. Con el puntero o el foco sale la vista rápida.',
+  0.18: 'En producción: punto de 10 px y palabra, el nombre en dos líneas y las marcas del plan a todo el ancho; la misma vista rápida al pasar el puntero.',
 };
 
 export function ZoomPage({ dir = 'a' }) {
@@ -437,7 +439,7 @@ export function ZoomPage({ dir = 'a' }) {
       <Seg label="Interfaz" value={iface} options={IFACES} onChange={setIface} />
       <Seg label="Momento" value={pick} options={MOMENTS} onChange={setPick} />
     </div>
-    <p data-v3={dir} className="v3sp-notes v3sp-notes--row"><span><b>Regla propuesta</b> · cada nivel es una interfaz propia a tamaño de lectura, no la tarjeta encogida. El estado y el avance nunca desaparecen.</span><span>Cada fila es el mismo panel de {BORN.width} × {BORN.height}, el tamaño con el que nace. A 70 % o más se ve como en «Entrada».</span></p>
+    <p data-v3={dir} className="v3sp-notes v3sp-notes--row"><span><b>Regla en producción</b> · cada nivel es una interfaz propia a tamaño de lectura, no la tarjeta encogida. El estado y el avance nunca desaparecen.</span><span>Cada fila es el mismo panel de {BORN.width} × {BORN.height}, el tamaño con el que nace. A 70 % o más se ve como en «Entrada».</span></p>
     <div className="v3ss-rows">
       {ZOOMS.map(level => <div key={level.z} className="v3ss-row">
         <div data-v3={dir} className="v3ss-row-head"><span>{level.label}</span><small>{level.name}</small><code>{level.range}</code></div>
@@ -460,10 +462,10 @@ const VARIANTS = [
   ['c', 'C · Presencia', 'Lo de B y además el espacio: lo que está en reposo o terminó se pliega a su cabecera, y de lejos pierde el relleno, así lo que te espera es lo único que destaca.'],
 ];
 const BEHAVIOUR = [
-  ['working', 'Trabajando', 'Palabra en lima y una traza animada en el borde.', 'Punto con pulso lento; el motivo dice qué hace.', 'Igual que A: no pide nada, no cambia de forma.', 'Igual que B.'],
-  ['attention', 'Te necesita', 'Palabra y aro en ámbar. En Terminal hay que abrir para contestar.', 'Punto ámbar y aro teñido.', 'La pregunta, el comando y Permitir / Denegar en la tarjeta.', 'Igual que B. De lejos destaca sola: las fichas quietas se apagan a su alrededor.'],
-  ['blocked', 'Bloqueada', '«Falló» en rojo en la cabecera.', 'Punto rojo y el motivo detrás de la palabra.', 'Qué falló, la línea que lo prueba y Ver registro / Reintentar.', 'Además conserva la palabra muy de lejos, como «Te necesita». No tiñe el aro: eso sigue siendo solo de «Te necesita».'],
-  ['done', 'Lista', '«Terminó» en verde en la cabecera.', 'Punto verde y el resumen como motivo.', 'Resumen de cambios y pruebas con Revisar cambios / Incorporar.', 'Igual que B; al revisarla pasa a reposo y se pliega.'],
+  ['working', 'Trabajando', 'Punto que late y la palabra en la cabecera; el paso en curso en el hilo, en «Ahora» y en la ficha.','Punto con pulso lento; el motivo dice qué hace.', 'Igual que A: no pide nada, no cambia de forma.', 'Igual que B.'],
+  ['attention', 'Te necesita', 'Punto ámbar y aro; la petición se contesta desde la tarjeta, en Chat y en Terminal, también de lejos.','Punto ámbar y aro teñido.', 'La pregunta, el comando y Permitir / Denegar en la tarjeta.', 'Igual que B. De lejos destaca sola: las fichas quietas se apagan a su alrededor.'],
+  ['blocked', 'Bloqueada', 'Punto rojo y el motivo; el bloqueo de Phantom con su remedio y sus comandos en la tarjeta.','Punto rojo y el motivo detrás de la palabra.', 'Qué falló, la línea que lo prueba y Ver registro / Reintentar.', 'Además conserva la palabra muy de lejos, como «Te necesita». No tiñe el aro: eso sigue siendo solo de «Te necesita».'],
+  ['done', 'Lista', 'Punto hueco y «Terminó»; Revisar cambios / Abrir en la tarjeta.','Punto verde y el resumen como motivo.', 'Resumen de cambios y pruebas con Revisar cambios / Incorporar.', 'Igual que B; al revisarla pasa a reposo y se pliega.'],
   ['idle', 'En reposo', 'Misma tarjeta a tamaño completo.', 'Punto gris; sin hora salvo al pasar el ratón.', 'Igual que A.', 'Se pliega a su cabecera (40 px) y se despliega al seleccionarla. De lejos pierde el relleno.'],
   ['offline', 'Finalizada', '«Terminó» o error según el código de salida.', 'Punto hueco y Nueva sesión.', 'Igual que A.', 'Plegada, como el reposo.'],
 ];

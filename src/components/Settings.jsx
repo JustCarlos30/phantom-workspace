@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Bot, Check, ChevronLeft, ChevronRight, Folder, GitBranch, Mic, Plug, RefreshCw, Smartphone, Sun, Wrench, X } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, Folder, GitBranch, Mic, Plug, RefreshCw, Smartphone, Sun, Wrench, X } from 'lucide-react';
 import '../settings.css';
 import { Appearance } from './Appearance';
 import Select from './Select.jsx';
@@ -41,7 +41,7 @@ function SaveBar({ form, busy }) {
   return <div className="st-save"><button type="button" className="st-btn" disabled={busy} onClick={form.reset}>Descartar</button><button type="submit" className="st-btn is-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button></div>;
 }
 function Details({ children }) { return <details className="st-details"><summary>Detalles</summary>{children}</details>; }
-function Status({ tone, children }) { return <span className="st-status" data-tone={tone}>{tone === 'ok' && <Check size={14} aria-hidden="true" />}{children}</span>; }
+function Status({ tone, children }) { return <span className="st-status" data-tone={tone}>{children}</span>; }
 
 function NewSession({ settings, saveSettings, notify }) {
   const form = useDraft({ shell: settings.shell || '' });

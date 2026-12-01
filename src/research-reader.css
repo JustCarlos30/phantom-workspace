@@ -18,14 +18,14 @@
 .research-reader-group { margin: 0 0 8px; }
 .research-reader-group summary { cursor: pointer; color: var(--muted); font-size: 11px; padding: 5px; list-style: none; }
 .research-reader-group summary::-webkit-details-marker { display: none; }
-.research-reader-group summary::before { content: '>'; display: inline-block; margin-right: 6px; }
-.research-reader-group[open] summary::before { transform: rotate(90deg); }
+.research-reader-group summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 2px; border-style: solid; border-color: currentColor; border-width: 0 1.5px 1.5px 0; vertical-align: middle; transform: rotate(-45deg); transition: transform var(--ds-dur-1) var(--ds-ease); }
+.research-reader-group[open] summary::before { transform: rotate(45deg); }
 .research-reader-source { display: block; width: 100%; padding: 8px !important; margin: 1px 0; text-align: left; }
 .research-reader-source.current { background: var(--accent-soft); color: var(--ink); }
 .research-reader-source strong, .research-reader-source small, .research-reader-source em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .research-reader-source strong { font-size: 12px; font-weight: 600; }
-.research-reader-source small { font-size: 10px; color: var(--muted); margin-top: 3px; }
-.research-reader-source em { font-style: normal; font-size: 10px; color: var(--muted); margin-top: 4px; }
+.research-reader-source small { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.research-reader-source em { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 4px; }
 .research-reader-empty, .research-reader-status { padding: 18px 13px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .research-reader-status.error { color: var(--danger); }
-.research-reader-help { padding: 8px 10px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+.research-reader-help { padding: 8px 10px; color: var(--muted); font-size: 11px; line-height: 1.4; }

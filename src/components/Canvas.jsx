@@ -16,6 +16,7 @@ import { formatCount } from '../hooks/attention-levels.mjs';
 import { canScroll, hasScrollable, createWheelGesture, isDiscreteWheel, wheelZoomFactor } from '../hooks/wheelGesture';
 import { Presence, PresenceGroup } from './Presence';
 import { cameraTier, useCanvasCamera } from '../hooks/useCanvasCamera';
+import { lodOf, lodScale } from '../hooks/canvas-lod.mjs';
 import { frameFor, reframeOnResize } from '../hooks/panelFraming';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { changesLayout, changesSession } from '../hooks/changes-canvas.mjs';
@@ -63,6 +64,8 @@ const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], Arrow
 // The only elements that read --map-label-scale and --overview-scale.
 const LABEL_SCALED = '.node-header, .zone-label';
 const OVERVIEW_SCALED = '.comment-anchor, .canvas-node.overview';
+// k of the zoom rule (canvas-lod.mjs): only panels below the full level read --lod-k.
+const LOD_SCALED = '.canvas-node[data-lod]';
 function gridStyle(camera) {
   const step = gridStep(GRID, camera.zoom), fade = gridFade(camera.zoom);
   return { '--grid-size': `${step}px`, '--grid-x': `${camera.x}px`, '--grid-y': `${camera.y}px`, '--grid-major': `${step * 4}px`, '--grid-fade-minor': String(fade.minor), '--grid-fade-major': String(fade.major) };
@@ -75,8 +78,6 @@ function returnFocus(saved, host, fallback) {
     : [...(host?.querySelectorAll('[aria-label],[data-path]') || [])].find(el => saved?.path ? el.getAttribute('data-path') === saved.path : saved?.label && el.getAttribute('aria-label') === saved.label);
   (target || host?.querySelector('[role="dialog"]') || fallback)?.focus({ preventScroll: true });
 }
-// Below this zoom (and above the overview tier) panels drop secondary chrome.
-const MID_LOD_ZOOM = .7;
 const EDGE_ARROWS = { top: ArrowUp, right: ArrowRight, bottom: ArrowDown, left: ArrowLeft };
 // Control-layer marks for blocking sessions outside the viewport, one per edge.
 // Arrow and the nearest session's title, truncated; «+N» for the rest on that edge.
@@ -223,9 +224,15 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
         last.overview = overview;
         for (const target of el.querySelectorAll(OVERVIEW_SCALED)) target.style.setProperty('--overview-scale', overview);
       }
+      const k = unfocused ? String(lodScale(c.zoom)) : '1';
+      if (last.world !== el || last.k !== k) {
+        last.k = k;
+        for (const target of el.querySelectorAll(LOD_SCALED)) target.style.setProperty('--lod-k', k);
+      }
       if (settled) {
         put(el, 'world', '--map-label-scale', labelScale);
         put(el, 'world', '--overview-scale', overview);
+        put(el, 'world', '--lod-k', k);
         // A card that left the overview keeps no scale of its own.
         for (const card of el.querySelectorAll('.canvas-node:not(.overview)')) { card.style.removeProperty('--map-label-scale'); card.style.removeProperty('--overview-scale'); }
       }
@@ -780,7 +787,9 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
   const frameNode = useCallback((id, keepZoom = false) => setFrameRequest({ id, keepZoom, nonce: Date.now() }), []);
   useEffect(() => { if (focusedNode?.type === 'zone') { onFocus(null); frameNode(focusedNode.id); } }, [focusedNode, onFocus, frameNode]);
   const tier = focused ? 0 : cameraTier(camera.zoom);
-  const lod = !focused && tier === 0 && camera.zoom < MID_LOD_ZOOM ? 'mid' : undefined;
+  // Four levels (canvas-lod.mjs): full ≥ 70 %, mid 45–70 %, far 25–45 %, dot < 25 %. Each panel paints its own.
+  const level = focused ? 'full' : lodOf(camera.zoom);
+  const lod = level === 'full' ? undefined : level;
   const blocking = useMemo(() => nodes.filter(n => isBlocking(n, terminalActivity[n.id], chatPulses[n.id])), [nodes, terminalActivity, chatPulses]);
   const blockingIds = useMemo(() => blocking.map(n => n.id), [blocking]);
   const [offscreen, setOffscreen] = useState([]), offscreenKey = useRef('[]');
@@ -826,7 +835,7 @@ export default function Canvas({ workspace, api, refresh, notify, onOpenPanel, o
         }
         const editing = rename.editing?.id === node.id ? rename.editing : null;
         const sharedWorkspace = node.type === 'terminal' || node.type === 'browser' || node.type === 'note' || node.type === 'reference' ? panelWorkspace : workspace;
-        return <CanvasNode key={node.id} node={node} preview={preview[node.id]} changesActive={currentChanges?.id === node.id} focusSize={isFocused ? size : null} anyFocused={!!focused} selected={selected.includes(node.id)} single={selected.length === 1 && selected[0] === node.id} flash={flash?.id === node.id ? flash : null} onFlashEnd={setFlash} small={tier > 0} compact={tier > 1} magnified={tier < 0} missionTitle={node.groupId ? workspace.missions?.find(m => m.id === node.groupId)?.title : undefined} activity={node.type === 'terminal' ? terminalActivity[node.id] : undefined} chatPulse={chatPulses[node.id]} editing={editing} anyEditing={!!rename.editing} workspace={sharedWorkspace} handlers={handlers} api={api} refresh={refresh} flush={flush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onRelaunch={onRelaunch} connected={connected} active={!inputBlocked && (isFocused || (!focused && selected.length === 1 && selected[0] === node.id))} keyboardMode={keyboardMode} inputBlocked={inputBlocked} obscured={obscured} comments={node.type === 'reference' ? commentsByNode.get(node.id) || NO_COMMENTS : undefined} commenting={node.type === 'browser' && isFocused && (tool === 'comment' || draft?.nodeId === node.id || (!!openComment && commentsByNode.get(node.id)?.some(c => c.id === openComment)))} commentCount={node.type === 'browser' ? (commentsByNode.get(node.id) || NO_COMMENTS).filter(c => !c.resolved).length : undefined} />;
+        return <CanvasNode key={node.id} node={node} preview={preview[node.id]} changesActive={currentChanges?.id === node.id} focusSize={isFocused ? size : null} anyFocused={!!focused} selected={selected.includes(node.id)} single={selected.length === 1 && selected[0] === node.id} flash={flash?.id === node.id ? flash : null} onFlashEnd={setFlash} small={tier > 0} compact={tier > 1} magnified={tier < 0} lod={level} missionTitle={node.groupId ? workspace.missions?.find(m => m.id === node.groupId)?.title : undefined} activity={node.type === 'terminal' ? terminalActivity[node.id] : undefined} chatPulse={chatPulses[node.id]} editing={editing} anyEditing={!!rename.editing} workspace={sharedWorkspace} handlers={handlers} api={api} refresh={refresh} flush={flush} notify={notify} onOpenPanel={onOpenPanel} onChange={onChange} onRelaunch={onRelaunch} connected={connected} active={!inputBlocked && (isFocused || (!focused && selected.length === 1 && selected[0] === node.id))} keyboardMode={keyboardMode} inputBlocked={inputBlocked} obscured={obscured} comments={node.type === 'reference' ? commentsByNode.get(node.id) || NO_COMMENTS : undefined} commenting={node.type === 'browser' && isFocused && (tool === 'comment' || draft?.nodeId === node.id || (!!openComment && commentsByNode.get(node.id)?.some(c => c.id === openComment)))} commentCount={node.type === 'browser' ? (commentsByNode.get(node.id) || NO_COMMENTS).filter(c => !c.resolved).length : undefined} />;
       })}</PresenceGroup></ReviewContext.Provider>
       {snapView?.guides.map(guide => <span key={guide.axis} className="canvas-guide" data-axis={guide.axis} aria-hidden="true" style={guide.axis === 'x' ? { left: guide.at, top: guide.from, height: guide.to - guide.from } : { top: guide.at, left: guide.from, width: guide.to - guide.from }} />)}
       {snapView && <span className="canvas-measure" aria-hidden="true" style={{ left: snapView.x, top: snapView.y }}>{snapView.text}</span>}

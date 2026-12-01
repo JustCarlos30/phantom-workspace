@@ -38,5 +38,5 @@
   .tw-shortcut-label { flex-basis: 100%; }
   .tw-shortcut-actions { flex: 1; justify-content: space-between; }
   .tw-command-meta { max-width: 45%; }
-  .tw-project-picker .tw-project-current { font-size: 10px; }
+  .tw-project-picker .tw-project-current { font-size: 11px; }
 }

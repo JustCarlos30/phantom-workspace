@@ -211,7 +211,7 @@ try {
   for (let i = 0; i < 3; i++) await check(`UI terminal ${i + 1}: real xterm printf, independent native output/PID/ID`, async () => {
     await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click();
     await poll(async () => (await workspace()).nodes.filter(n => n.type === 'terminal').length === i + 1, 'new terminal node');
-    await focused().getByRole('button', { name: 'Terminal', exact: true }).waitFor(); await focused().locator('.status-dot.running').waitFor(); await renameFocused(`E2E T${i + 1}`);
+    await focused().getByRole('button', { name: 'Terminal', exact: true }).waitFor(); await focused().locator('.pt-card[data-session="running"]').waitFor(); await renameFocused(`E2E T${i + 1}`);
     const node = (await workspace()).nodes.find(n => n.title === `E2E T${i + 1}`);
     await focused().locator('.xterm-helper-textarea').focus(); await page.keyboard.type(`printf '\\nE2E_${i}_%s\\n' '${20 + i}'`); await page.keyboard.press('Enter');
     const attached = await poll(async () => { const a = await invoke('terminal.attach', { sessionId: node.data.sessionId }); return a.data.includes(`E2E_${i}_${20 + i}`) && a; }, 'PTY output');
@@ -390,7 +390,7 @@ try {
       assertNoOverlap(geometry); assert(geometry.every(n => n.titleHeight >= 9 && n.titleWidth > 20), 'map titles must have legible physical size');
       const target = path.join(evidence, name); await page.screenshot({ path: target }); result.screenshots.push({ path: target, width, height, surface: 'real app renderer overview, SYNTHETIC fixture', geometry });
     }
-    await viewport(1520, 980); await palette('E2E T2'); await focused().locator('.status-dot.running').waitFor();
+    await viewport(1520, 980); await palette('E2E T2'); await focused().locator('.pt-card[data-session="running"]').waitFor();
     await settledTerminal('current-build overview -> terminal focus before output');
     await focused().locator('.terminal-host').click({ position: { x: 30, y: 45 } });
     await page.keyboard.type("i=1; while [ \"$i\" -le 50 ]; do printf 'BUILD_LINE_%02d__LOWER_REGION_OK\\n' \"$i\"; i=$((i+1)); done; printf 'BUILD_FINAL_%s\\n' 'CURSOR'"); await page.keyboard.press('Enter');
@@ -426,7 +426,7 @@ try {
   await check('warm restart same profile reattaches exact SAME PID/session, no new shell, task continuity', async () => {
     await launch(); const list = await invoke('terminal.list', { workspaceId }); assert.equal(list.length, 3); const live = list.find(s => s.id === sessions[1].id); assert.equal(live.pid, sessions[1].pid); assert.equal(live.status, 'running');
     assert((await invoke('terminal.attach', { sessionId: live.id })).data.includes('E2E_1_21')); assert((await workspace()).tasks.some(t => t.title === 'SYNTHETIC voice task')); assert.equal((await workspace()).tasks.find(t => t.title === 'SYNTHETIC E2E task').status, 'doing');
-    await palette('E2E T2'); await focused().locator('.status-dot.running').waitFor(); return list;
+    await palette('E2E T2'); await focused().locator('.pt-card[data-session="running"]').waitFor(); return list;
   }, true);
   await check('explicit host shutdown -> exited/null PID, retained history/layout, no auto shells', async () => {
     const before = await workspace(); await closeUI(true); await launch(); const after = await workspace(); assert.deepEqual(after.nodes, before.nodes);
@@ -434,7 +434,7 @@ try {
     const a = await invoke('terminal.attach', { sessionId: sessions[1].id }); assert.equal(a.session.status, 'exited'); assert(a.data.includes('E2E_1_21')); return { list, history: a.data };
   }, true);
   await check('unexpected crash of ONLY known fixture daemon -> lost/null PID and no restored shell', async () => {
-    await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click(); await focused().getByRole('button', { name: 'Terminal', exact: true }).waitFor(); await focused().locator('.status-dot.running').waitFor(); await renameFocused('E2E Crash Fixture');
+    await page.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click(); await focused().getByRole('button', { name: 'Terminal', exact: true }).waitFor(); await focused().locator('.pt-card[data-session="running"]').waitFor(); await renameFocused('E2E Crash Fixture');
     const node = (await workspace()).nodes.find(n => n.title === 'E2E Crash Fixture'); await focused().locator('.xterm-helper-textarea').focus(); await page.keyboard.type("printf '\\nCRASH_%s\\n' 'PERSISTED'"); await page.keyboard.press('Enter');
     const a = await poll(async () => { const a = await invoke('terminal.attach', { sessionId: node.data.sessionId }); return a.data.includes('CRASH_PERSISTED') && a; }, 'crash fixture output'); ownedShells.add(a.session.pid);
     await poll(async () => JSON.parse(await fs.readFile(path.join(home, 'terminals.json'), 'utf8')).some(s => s.id === a.session.id && s.status === 'running' && s.snapshot?.includes('CRASH_PERSISTED')), 'running history persisted before crash');
@@ -528,7 +528,7 @@ async function runRecapture() {
     await window.getByLabel('Datos nativos de Phantom', { exact: false }).fill(path.join(fixture, 'native-phantom')); await window.getByRole('button', { name: 'Guardar preferencias', exact: true }).click();
     await wait(async () => (await api('state.get')).settings.phantomData === path.join(fixture, 'native-phantom'), 'native isolation'); await window.locator('.inspector-switcher button').click();
     for (let i = 1; i <= 3; i++) {
-      await window.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click(); await focus().getByRole('button', { name: 'Terminal', exact: true }).waitFor(); await focus().locator('.status-dot.running').waitFor();
+      await window.locator('.create-dock').getByRole('button', { name: 'Nueva sesión', exact: true }).click(); await focus().getByRole('button', { name: 'Terminal', exact: true }).waitFor(); await focus().locator('.pt-card[data-session="running"]').waitFor();
       await focus().locator('.title-button').click(); await focus().getByLabel('Nombre del panel', { exact: true }).fill(`RC01 T${i}`); await focus().getByLabel('Nombre del panel', { exact: true }).press('Enter'); await wait(async () => (await ws()).nodes.some(n => n.title === `RC01 T${i}`), 'terminal rename');
     }
     for (let i = 0; i < 3; i++) { await window.locator('.create-dock').getByRole('button', { name: 'Nota', exact: true }).click(); await focus().getByRole('button', { name: 'Nota', exact: true }).waitFor(); await focus().locator('.note-editor').fill('SYNTHETIC RC-01 layout fixture'); await flush(); }

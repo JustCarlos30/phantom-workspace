@@ -191,7 +191,7 @@ try {
     const suffix = `${width}x${height}`;
     const required = [['.canvas > .empty-state--hero', 1], ['.rail-panel-group .empty-state--compact', 2]];
     await inspect(`canvas-rail-${suffix}`, required);
-    await page.getByRole('button', { name: 'Buscar en paneles', exact: true }).click();
+    await page.locator('.rail-search').click();
     await inspect(`panel-index-${suffix}`, [...required, ['.panel-index-items > .empty-state--compact', 1]]);
     await page.getByRole('button', { name: 'Cerrar lista', exact: true }).click();
     await page.locator('.panel-index').waitFor({ state: 'hidden' });

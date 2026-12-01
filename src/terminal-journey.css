@@ -47,6 +47,51 @@
 .tj-step.is-child { margin-left: 22px; padding-left: var(--s-2); background: linear-gradient(var(--hairline), var(--hairline)) left top / 1px 100% no-repeat; }
 .tj-step.is-child > span { font-family: var(--mono); }
 
+/* Niveles de zoom de una sesión (TerminalJourney.jsx · SessionNow, SessionTile, SessionPeek). El lienzo reescala por
+   k (canvas-attention.css), así que aquí todo se mide a tamaño de lectura. Hairlines como fondo de 1 px; sin bordes. */
+/* Medio: «Ahora», los pasos en curso con la fila de paso, lo último dicho en 3 líneas y las cifras al pie. */
+.ses-now { display: flex; flex: 1; flex-direction: column; gap: var(--s-2); min-height: 0; overflow: hidden; padding: var(--s-3); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; }
+.ses-now > h4 { margin: 0; color: var(--ink-3); font: var(--t-micro); }
+.ses-now-last { display: -webkit-box; margin: 0; overflow: hidden; color: var(--ink); font: var(--t-body); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.ses-chips { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px var(--s-3); margin-top: auto; color: var(--muted); font: var(--t-support); }
+.ses-chips > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ses-chips > span > svg { flex: none; color: var(--ink-3); }
+
+/* Lejos: la ficha bajo la cabecera; lo que pide o hace en 2 líneas, el primer paso y, al pie, el plan o las cifras y la acción. */
+.pt-card.is-overview { container: ses-tile / inline-size; }
+.ses-tile { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; padding: 6px var(--s-3) var(--s-3); }
+.ses-tile-what { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted); font: var(--t-support); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ses-tile > footer { display: flex; align-items: center; gap: var(--s-2); min-width: 0; margin-top: auto; }
+.ses-tile > footer > .ses-chips { flex: 1; margin: 0; }
+.ses-tile > footer > .pt-card-action { margin-left: auto; }
+.ses-plan { display: flex; flex: 1 1 auto; align-items: center; gap: var(--s-2); min-width: 0; }
+.ses-plan > .tj-ticks { max-width: none; }
+/* Muy lejos: las marcas del plan a todo el ancho, al pie. */
+.ses-mark { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; padding: var(--s-2) var(--s-3); }
+.ses-mark .tj-ticks { width: 100%; }
+.ses-mark .tj-ticks > i { flex: 1; width: auto; }
+/* Tamaño de la tarjeta: lo secundario cede cuando no cabe. */
+@container ses-tile (max-width: 260px) {
+  .ses-tile > .tj-steps, .ses-tile > footer > .pt-card-action { display: none; }
+  .ses-tile-what { -webkit-line-clamp: 1; }
+}
+
+/* Vista rápida: junto a la ficha, 320 px a tamaño real. La muestra el lienzo con el puntero o el foco (canvas-attention.css). */
+.ses-peek { position: absolute; top: 0; left: calc(100% + 8px); z-index: 6; display: none; box-sizing: border-box; width: 320px; border-radius: var(--r-obj); background: var(--surface-2); box-shadow: 0 0 0 1px var(--ds-edge-hover), var(--shadow-float); color: var(--ink); font: var(--t-body); cursor: default; }
+.ses-peek > header { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding: var(--s-2) var(--s-3); }
+.ses-peek > header > b { overflow: hidden; flex: 1; min-width: 0; font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+.ses-peek-time { flex: none; color: var(--ink-3); font: var(--t-support); font-variant-numeric: tabular-nums; }
+.ses-peek-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; color: var(--ink-3); }
+.ses-peek-dot[data-tone="working"] { color: var(--working); }
+.ses-peek-dot[data-tone="success"] { color: var(--success); }
+.ses-peek-dot[data-tone="attention"] { color: var(--attention); }
+.ses-peek-dot[data-tone="error"] { color: var(--danger); }
+.ses-peek > div { display: grid; gap: var(--s-2); padding: var(--s-2) var(--s-3) var(--s-3); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; }
+.ses-peek p { margin: 0; color: var(--muted); font: var(--t-support); }
+.ses-peek p > b { color: var(--ink); font-weight: 500; }
+.ses-peek-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ses-peek-hint { color: var(--ink-3); font: var(--t-micro); }
+
 /* Cursor de bloque de la tarjeta de terminal (terminal.css): parpadea solo mientras la sesión trabaja. */
 .pt-card-caret { animation: tj-caret 1100ms step-end infinite; }
 @keyframes tj-caret { 50% { opacity: 0; } }

@@ -451,10 +451,10 @@ const CHANGES = [
 ];
 const GESTURES = [
   ['Arrastrar la cabecera', 'Mueve el panel. Con varios seleccionados se mueven juntos; una zona arrastra los paneles que contiene por completo.', 'Hoy'],
-  ['Arrastrar con el imán', 'La posición cae en múltiplos de 8 px y se pega a bordes y centros de otros paneles a menos de 6 px de pantalla.', 'Nuevo'],
-  [<><kbd>Alt</kbd> al arrastrar</>, 'Suelta el imán: movimiento libre al píxel.', 'Nuevo'],
-  [<><kbd>Esc</kbd> durante un gesto</>, 'Devuelve paneles, selección y cámara a como estaban al empezar.', 'Nuevo'],
-  ['Arrastrar un borde o esquina', 'Cambia el tamaño. Mínimos: terminal 400 × 240, nota 320 × 240, referencia 180 × 150, zona 240 × 160.', 'Nuevo: hoy solo la esquina inferior derecha'],
+  ['Arrastrar con el imán', 'La posición cae en múltiplos de 8 px y se pega a bordes y centros de otros paneles a menos de 6 px de pantalla.', 'En producción (interruptor «Imán» en Vista del canvas)'],
+  [<><kbd>Alt</kbd> al arrastrar</>, 'Suelta el imán: movimiento libre al píxel.', 'En producción'],
+  [<><kbd>Esc</kbd> durante un gesto</>, 'Devuelve paneles, selección y cámara a como estaban al empezar.', 'En producción'],
+  ['Arrastrar un borde o esquina', 'Cambia el tamaño. Mínimos: terminal 400 × 240, nota 320 × 240, referencia 180 × 150, zona 240 × 160.', 'En producción: ocho asas; los bordes solo cambian el cursor'],
   ['Clic en un panel', 'Lo selecciona. Si queda recortado por el borde, la cámara lo centra sin cambiar el zoom.', 'Hoy'],
   [<><kbd>Mayús</kbd> + clic</>, 'Suma el panel a la selección.', 'Hoy'],
   ['Arrastrar el fondo', 'Marco de selección: los paneles entran por intersección; las zonas, solo si caben enteras.', 'Hoy'],
@@ -462,7 +462,7 @@ const GESTURES = [
   ['Rueda o trackpad', <>Desplaza el mapa. Con <kbd>Ctrl</kbd> o pellizco, zoom hacia el cursor entre 15 % y 180 %.</>, 'Hoy'],
   ['Doble clic en la cabecera', 'Enfoca el panel a pantalla completa; Esc vuelve al mapa.', 'Hoy · no está en la maqueta'],
   [<><kbd>Tab</kbd></>, 'Selecciona el siguiente panel y lo trae a la vista si no cabe.', 'Hoy'],
-  ['Flechas', <>Mueven la selección 8 px; con <kbd>Mayús</kbd>, 24 px.</>, 'Nuevo'],
+  ['Flechas', <>Mueven la selección 8 px; con <kbd>Mayús</kbd>, 24 px.</>, 'En producción con <kbd>Alt</kbd> + flechas'],
   [<><kbd>1</kbd> · <kbd>2</kbd> · <kbd>+</kbd> <kbd>−</kbd></>, 'Zoom real, ajustar a la selección, acercar y alejar.', 'Hoy'],
   ['Pegar o soltar', 'Archivos y enlaces entran como referencias y el texto como nota, donde está el puntero.', 'Hoy · no está en la maqueta'],
   ['Alejar el zoom', 'Bajo 70 % se oculta el cromo secundario; bajo 45 % cada panel es una tarjeta resumen.', 'Hoy'],
@@ -519,7 +519,7 @@ export function ComportamientoPage({ dir = 'a' }) {
   return <V3Page dir={dir}>
     <header className="v3p-head">
       <h1>Lienzo · comportamiento</h1>
-      <p>Qué cambia en el lienzo con el sistema v3 y cómo responde cada elemento. La historia «Lienzo» es la maqueta interactiva de esta página; lo marcado como nuevo todavía no existe en producción.</p>
+      <p>Qué cambia en el lienzo con el sistema v3 y cómo responde cada elemento. La historia «Lienzo» es la maqueta interactiva de esta página; desde el 2026-12-01 están en producción el aspecto del panel y de la zona (aro de 1,5 px en tinta de foco, sin sombra al seleccionar), la rejilla «escala», las ocho asas, el imán de 8 px, Esc, Alt + flechas y los avisos de `.app-notice`. La columna «Hoy» de las tablas describe el estado anterior a esa entrega. Siguen solo aquí el fondo vivo y el movimiento por estado.</p>
     </header>
 
     <section className="v3p-section">
@@ -558,7 +558,7 @@ export function ComportamientoPage({ dir = 'a' }) {
 
     <section className="v3p-section">
       <h2>Avisos</h2>
-      <p className="v3p-note">Qué pasa cuando una sesión vigilada cambia de estado. En la maqueta, la barra «Avisos» los dispara; «Hoy» reproduce el aviso de producción con su marcado, estilos, texto, duración y tono, sobre los paneles de la maqueta.</p>
+      <p className="v3p-note">Qué pasa cuando una sesión vigilada cambia de estado. En la maqueta, la barra «Avisos» los dispara; «Hoy» reproduce el aviso anterior (un solo tono de 660 Hz, `.toast`), que producción ya sustituyó por `.app-notice` (src/notices.css: punto de estado, «palabra · motivo», «Ir», cerrar; «Terminó» a los 6,5 s, «Te necesita» y «Falló» esperan; firma de sonido por estado). Aquí «v3» es la propuesta y producción la sigue sin el trazo de tiempo animado de la maqueta.</p>
       <table className="cv-table">
         <thead><tr><th>Pieza</th><th>Hoy</th><th>Con v3</th></tr></thead>
         <tbody>{ALERTS.map(([name, before, after]) => <tr key={name}><td>{name}</td><td>{before}</td><td style={{ whiteSpace: 'normal' }}>{after}</td></tr>)}</tbody>
@@ -576,10 +576,10 @@ export function ComportamientoPage({ dir = 'a' }) {
     <section className="v3p-section">
       <h2>Decisiones pendientes</h2>
       <ol className="ds-state-rules">
-        <li><span>1</span><span>Paso del imán: 8 px (fino, como en la maqueta) o 24 px (los puntos que se ven).</span></li>
-        <li><span>2</span><span>«Trabajando»: solo el punto con pulso, o conservar el trazo animado del borde de producción.</span></li>
-        <li><span>3</span><span>Tinta de selección en la dirección A: blanco al 60 % como aquí, o el acento del proyecto.</span></li>
-        <li><span>4</span><span>Sombra al seleccionar: aquí se retira; producción la usa para levantar el panel activo.</span></li>
+        <li><span>1</span><span>Paso del imán: decidido y en producción, 8 px.</span></li>
+        <li><span>2</span><span>«Trabajando»: solo el punto con pulso, o conservar el trazo animado del borde. Abierto.</span></li>
+        <li><span>3</span><span>Tinta de selección: decidido y en producción, blanco al 60 % (`--focus-ink`).</span></li>
+        <li><span>4</span><span>Sombra al seleccionar: decidido y en producción, se retira; solo flota el panel arrastrado o enfocado.</span></li>
         <li><span>5</span><span>Fondo vivo: cuánto movimiento es demasiado con muchas sesiones trabajando a la vez. Aquí cada panel late por su cuenta.</span></li>
         <li><span>6</span><span>Color en el fondo: el halo usa el color del estado, lo que estira la regla «el color va solo en el punto».</span></li>
       </ol>

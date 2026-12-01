@@ -6,12 +6,11 @@ import { useTerminalTail } from '../hooks/useTerminalTail';
 import { useSessionSignals } from '../hooks/useSessionSignals';
 import { useNow } from '../hooks/terminalPulse.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
-import { terminalJourney } from '../hooks/terminal-journey.mjs';
+import { sessionGlance, terminalJourney } from '../hooks/terminal-journey.mjs';
 import { subscribeSession } from '../hooks/useWorkspace';
 import { CopyButton } from './CopyButton';
 import EmptyState from './EmptyState.jsx';
-import PlanPhases from './PlanPhases';
-import TerminalJourney, { SessionBand, SetupBand, TerminalDelegates } from './TerminalJourney.jsx';
+import TerminalJourney, { SessionBand, SessionNow, SessionPeek, SessionTile, SetupBand, TerminalDelegates } from './TerminalJourney.jsx';
 import TouchedFiles from './TouchedFiles.jsx';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { useVoiceWorkspace } from './VoiceProvider';
@@ -168,7 +167,9 @@ function Need({ title, line, detail, children }) {
 
 const lastLine = (lines, test) => [...(lines || [])].reverse().find(line => line.trim() && test(line))?.trim() || '';
 
-export default function TerminalCard({ node, workspace, api, notify, overview = false, connected = true, enabled = true, reviewOnly = false, onOpen, onRelaunch, onSummary }) {
+export default function TerminalCard({ node, workspace, api, notify, overview = false, lod = 'full', connected = true, enabled = true, reviewOnly = false, onOpen, onRelaunch, onSummary }) {
+  // Medio cambia la salida y el pie por «Ahora»; lejos y muy lejos son una ficha con su vista rápida.
+  const mid = !overview && lod === 'mid';
   const card = useRef(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -224,30 +225,40 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   // «Revisar cambios» abre el panel de TouchedFiles: por el lienzo si existe; si no, con su propio botón del pie.
   const review = () => changes ? changes.open(node.id) : card.current?.querySelector('.pt-card-footer .tf-badge')?.click();
   const retrySetup = () => api('terminal.setup.retry', { sessionId }).then(session => setSetup(session?.setup || null)).catch(err => notify?.(err?.message || String(err), 'error'));
-  const glimpse = overview ? (tail?.lines || []).filter(line => line.trim()).slice(-3).join('\n') : null;
+  const said = lastLine(tail?.lines, () => true);
+  const glance = sessionGlance(journey);
   // El estado vive en la cabecera; solo lo que no es obvio (sin conexión, sin sesión) baja a una banda.
   const band = overview || preparing ? null
     : status === 'disconnected' ? { lead: 'Sin conexión con el host.', text: 'Lo visible se conserva hasta recuperar la conexión.' }
     : status === 'lost' ? { lead: 'Sin sesión activa.', text: node.data?.launchError || (tail?.lines?.length ? 'Se conserva la última captura.' : 'Inicia una nueva para continuar.') }
     : null;
-  return <div ref={card} className={`pt-card ${overview ? 'is-overview' : ''}`} style={reviewOnly ? { display: 'none' } : undefined} data-agent={state || 'idle'} data-session={status} onDoubleClick={e => { if (!e.target.closest('button')) onOpen(); }}>
+  if (overview) {
+    // Lo que pide o hace; la petición pone su acción principal en la ficha y todas en la vista rápida.
+    const what = trustAsked ? `Pide confiar en ${project}` : asked ? (tail.screenState === 'awaiting_approval' ? 'Pide permiso en la terminal' : 'Espera tu respuesta en la terminal')
+      : done ? 'Terminó · falta tu revisión' : journey.activity ? [journey.activity.label, journey.activity.detail].filter(Boolean).join(' · ') : agent.step || (preparing || ended ? sessionLabel(status, preparing) : said);
+    const actions = primaryOnly => trustAsked ? <><button type="button" className="pt-card-action is-primary" disabled={trusting} onClick={trust}>Confiar en este proyecto</button>{!primaryOnly && <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>}</>
+      : asked ? <button type="button" className="pt-card-action is-primary" onClick={onOpen}>Abrir para responder</button>
+      : done ? <><button type="button" className="pt-card-action is-primary" onClick={review}>Revisar cambios</button>{!primaryOnly && <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>}</> : null;
+    return <div ref={card} className="pt-card is-overview" data-lod={lod === 'dot' ? 'dot' : 'far'} style={reviewOnly ? { display: 'none' } : undefined} data-agent={state || 'idle'} data-session={status} onDoubleClick={e => { if (!e.target.closest('button')) onOpen(); }}>
+      <SessionTile level={lod === 'dot' ? 'dot' : 'far'} view={journey} glance={glance} what={what} action={actions(true)} />
+      <SessionPeek title={node.title} view={journey} glance={glance} actions={actions(false)} />
+    </div>;
+  }
+  return <div ref={card} className={`pt-card${mid ? ' is-mid' : ''}`} style={reviewOnly ? { display: 'none' } : undefined} data-agent={state || 'idle'} data-session={status} onDoubleClick={e => { if (!e.target.closest('button')) onOpen(); }}>
     {!overview && <SetupBand setup={setup} running={status === 'running'} onRetry={retrySetup} />}
     {band && <SessionBand tone="offline" lead={band.lead} text={band.text} label="Estado de la sesión" />}
     {showJourney && <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={journey} hideStatus /></div>}
-    <div className="pt-card-identity">
+    {!mid && <div className="pt-card-identity">
       {provider.kind !== 'shell' && <ProviderBadge provider={provider} />}
-      {overview && <span className="pt-card-session"><i className={`status-dot ${status}`} aria-hidden="true" />{sessionLabel(status, preparing)}</span>}
-      {overview && agent.step && <p className="pt-card-step" title={agent.step}>{agent.step}</p>}
-      {overview && <PlanPhases plan={node.data?.plan} />}
-    </div>
-    {overview && !agent.step && <p className="pt-card-glimpse" aria-hidden="true">{glimpse || (ended || preparing ? '' : '…')}</p>}
-    {!overview && <div className={`pt-card-screen ${alternate ? 'is-alternate' : ''}`} role="log" aria-label={`Últimas líneas de ${node.title}`} aria-live="off" style={alternate ? { '--rows': tail.lines.length || 1, '--cols': tail.cols || 80 } : undefined}>
+    </div>}
+    {mid && <SessionNow glance={glance} last={said} need={trustAsked || asked || done} files={<TouchedFiles node={node} workspace={workspace} api={api} enabled={connected && enabled && visible} />} />}
+    {!overview && !mid && <div className={`pt-card-screen ${alternate ? 'is-alternate' : ''}`} role="log" aria-label={`Últimas líneas de ${node.title}`} aria-live="off" style={alternate ? { '--rows': tail.lines.length || 1, '--cols': tail.cols || 80 } : undefined}>
       {preparing ? <><div className="pt-card-skel" aria-hidden="true"><i style={{ width: '46%' }} /><i style={{ width: '72%' }} /><i style={{ width: '31%' }} /></div><p className="pt-card-status" role="status">Preparando una copia del proyecto para esta sesión…</p></>
         : tail?.lines?.length ? <pre>{alternate ? tail.lines.join('\n') : tail.lines.map((line, index) => <React.Fragment key={index}><span className={`pt-card-line${index === currentLine ? ' is-current' : ''}`}>{line}{index === currentLine && working && <i className="pt-card-caret" aria-hidden="true" />}</span>{index < tail.lines.length - 1 ? '\n' : null}</React.Fragment>)}</pre>
         : !sessionId ? null
         : error || !tail ? <p className="pt-card-status" role="status">{emptyText}</p> : <EmptyState className="pt-card-empty" description={emptyText} />}
     </div>}
-    {!overview && journey.delegates.total > 0 && <div className="pt-delegates"><TerminalDelegates view={journey} /></div>}
+    {!overview && !mid && journey.delegates.total > 0 && <div className="pt-delegates"><TerminalDelegates view={journey} /></div>}
     {!overview && trustAsked && <Need title={`Claude Code pide confiar en ${project}`} line={lastLine(tail?.lines, line => /trust/i.test(line))} detail="Se marca el proyecto como confiable en la configuración de Claude.">
       <button type="button" className="pt-card-action is-primary" disabled={trusting} onClick={trust} title={`Confiar en ${project} para Claude Code`} aria-label={`Confiar en el proyecto ${project}`}>Confiar en este proyecto</button>
       <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>
@@ -260,7 +271,7 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
       <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>
     </Need>}
     {showRun && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} onOpen={trustAsked || asked || done ? null : onOpen} />}
-    {!overview && <footer className="pt-card-footer">
+    {!overview && !mid && <footer className="pt-card-footer">
       <span className="pt-card-location" title={cwd}>{branch ? <GitBranch size={14} aria-hidden="true" /> : <Folder size={14} aria-hidden="true" />}<span>{where}</span></span>
       <TouchedFiles node={node} workspace={workspace} api={api} enabled={connected && enabled && visible} />
       {voice && !ended && !preparing && <button type="button" className="pt-card-icon" aria-label="Dictar en esta sesión" title="Dictar en esta sesión" disabled={!connected || status !== 'running'} onClick={() => voice.openDictation(destination)}><Mic size={16} aria-hidden="true" /></button>}

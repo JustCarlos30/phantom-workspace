@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Maximize2 } from 'lucide-react';
 import { LayersIcon as Layers, MapIcon } from './ShellIcons.jsx';
-import { buildSessionRows, groupSessionRows, visibleSessionRows } from '../hooks/sidebarModel.mjs';
+import { buildSessionRows, groupProjectRows, groupSessionRows, visibleSessionRows } from '../hooks/sidebarModel.mjs';
 import { countTitle, formatCount } from '../hooks/attention-levels.mjs';
 import EmptyState from './EmptyState.jsx';
 import { ProviderGlyph } from './Glyphs';
+import { ProjectMark } from './ProjectSwitcher.jsx';
 
 const toggle = (set, key) => {
   const next = new Set(set);
@@ -13,13 +14,35 @@ const toggle = (set, key) => {
 };
 const shortTime = time => (time || '').replace(/^hace /, '');
 const planText = plan => (plan ? `${plan.tone === 'done' ? plan.total : plan.index}/${plan.total}` : '');
+const GROUPINGS = [['status', 'Estado'], ['project', 'Proyecto']];
 
-export default function SidebarPanels({ nodes = [], types, selected, focused, sessions, onJump, onFocus, onMap }) {
+export default function SidebarPanels({ nodes = [], types, selected, focused, sessions, onJump, onFocus, onMap, projects = [], workspace = null, onOpenProject }) {
   const [folds, setFolds] = useState(() => ({}));
   const [expanded, setExpanded] = useState(() => new Set());
   const [mapOpen, setMapOpen] = useState(false);
+  const [grouping, setGrouping] = useState(() => { try { return localStorage.getItem('phantom.rail.grouping') === 'project' ? 'project' : 'status'; } catch { return 'status'; } });
+  const changeGrouping = value => { setGrouping(value); try { localStorage.setItem('phantom.rail.grouping', value); } catch { /* per-viewer preference only */ } };
+  const scrollRef = useRef(null);
+  const [fade, setFade] = useState({ top: false, bottom: false });
+  const updateFade = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 1, bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    setFade(f => (f.top === top && f.bottom === bottom ? f : { top, bottom }));
+  };
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    updateFade();
+    const ro = new ResizeObserver(updateFade);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    return () => ro.disconnect();
+  }, []);
   const { rows, resources } = buildSessionRows(nodes, sessions);
   const groups = groupSessionRows(rows);
+  const byProject = grouping === 'project' ? groupProjectRows(projects, workspace, { nodes, sessions }) : [];
+  const total = grouping === 'project' ? byProject.reduce((n, group) => n + group.rows.length, 0) : rows.length;
   const showGroupLabels = groups.some(group => group.key !== 'rest');
   const count = (n, singular, plural) => {
     const total = countTitle(n, singular, plural);
@@ -34,28 +57,54 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
       {focusButton(node)}
     </div>;
   };
-  const sessionRow = row => {
-    const active = selected.includes(row.id);
+  // A row of another project opens that project instead of jumping on this map.
+  const sessionRow = (row, project) => {
+    const active = !project && selected.includes(row.id);
     const meta = [planText(row.plan), shortTime(row.time)].filter(Boolean).join(' · ');
+    const open = project && { title: `Abrir ${project.name} · ${row.title}`, 'aria-label': `Abrir ${project.name} · ${row.title}`, onClick: () => onOpenProject?.(project.id) };
     return <div key={row.id} className="rail-session">
       <div className={`rail-panel-row rail-session-row ${active ? 'selected' : ''} ${row.needsYou ? 'needs-you' : ''}`} data-state={row.needsYou ? 'attention' : row.tone === 'working' ? 'working' : 'rest'}>
-        <button onClick={() => onJump(row.id)} title={`${row.fullTitle} · Ver en el mapa`} aria-label={`Ver ${row.fullTitle} en el mapa`} aria-describedby={`rail-meta-${row.id}`} aria-current={active ? 'true' : undefined}>
+        <button onClick={() => onJump(row.id)} title={`${row.fullTitle} · Ver en el mapa`} aria-label={`Ver ${row.fullTitle} en el mapa`} aria-describedby={`rail-meta-${row.id}`} aria-current={active ? 'true' : undefined} {...open}>
           <span className="rail-agent-mark" aria-hidden="true"><ProviderGlyph provider={row.provider === 'terminal' ? 'shell' : row.provider} size={16} /></span>
           <span className="rail-panel-label" title={row.fullTitle}>{row.title}</span>
           {row.needsYou ? <span className="rail-session-flag" aria-hidden="true" /> : meta && <span className="rail-session-meta" aria-hidden="true">{meta}</span>}
           {row.needsYou && <span className="rail-session-reason" aria-hidden="true">{row.statusLabel}</span>}
           <span id={`rail-meta-${row.id}`} className="rail-sr">{[row.providerLabel, row.statusLabel, row.plan?.label, row.time].filter(Boolean).join(' · ')}</span>
         </button>
-        {focusButton(row.node)}
+        {!project && focusButton(row.node)}
       </div>
       {active && row.resources.length > 0 && <div className="rail-session-resources">{row.resources.map(resourceRow)}</div>}
     </div>;
   };
+  const projectNode = (group, index) => {
+    const key = `project:${group.project.id ?? index}`;
+    const open = folds[key] ?? group.active;
+    const more = expanded.has(key);
+    const { visible, hidden, collapsible } = visibleSessionRows(group.rows, { expanded: more, selected, limit: 5 });
+    const id = `rail-project-${index}`;
+    const sessionsText = countTitle(group.rows.length, 'sesión', 'sesiones') || 'sin sesiones';
+    const needsText = group.needs ? `, ${group.needs} te ${group.needs === 1 ? 'necesita' : 'necesitan'}` : '';
+    return <section key={key} className="rail-project" data-open={open || undefined}>
+      <h3 className="rail-project-label"><button type="button" className="rail-project-head" data-quiet={group.needs > 0 ? undefined : ''} aria-expanded={open} aria-controls={id} aria-label={`${group.project.name || 'Proyecto'}: ${sessionsText}${needsText}`} onClick={() => setFolds(state => ({ ...state, [key]: !open }))}>
+        <ProjectMark project={group.project} small />
+        <span className="rail-project-name">{group.project.name}</span>
+        {group.needs > 0 && <span className="rail-project-needs" aria-hidden="true"><i className="rail-project-needs-dot" />{formatCount(group.needs)}</span>}
+        <ChevronDown size={16} aria-hidden="true" />
+      </button></h3>
+      <div id={id} className="rail-session-list rail-project-list" hidden={!open}>
+        {open && visible.map(row => sessionRow(row, group.active ? null : group.project))}
+        {open && collapsible && (more || hidden > 0) && <button type="button" className="rail-more" aria-expanded={more} aria-controls={id} onClick={() => setExpanded(set => toggle(set, key))}>{more ? 'Mostrar menos' : `Mostrar ${hidden} más`}</button>}
+        {open && !group.rows.length && <p className="rail-project-empty">Sin sesiones</p>}
+      </div>
+    </section>;
+  };
   return <section className="rail-panels" aria-label="Paneles del proyecto">
-    <div className="rail-panel-scroll">
+    <div ref={scrollRef} className="rail-panel-scroll" data-fade-top={fade.top || undefined} data-fade-bottom={fade.bottom || undefined} onScroll={updateFade}>
       <section className="rail-panel-group">
-        <div className="rail-heading"><span>{countTitle(rows.length, 'sesión', 'sesiones') || 'Sin sesiones'}</span></div>
-        <nav aria-label="Sesiones">{groups.map(group => {
+        <div className="rail-heading"><span>{countTitle(total, 'sesión', 'sesiones') || 'Sin sesiones'}</span>
+          <div className="control-segmented rail-seg" role="radiogroup" aria-label="Agrupar sesiones">{GROUPINGS.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={grouping === value} onClick={() => changeGrouping(value)}>{label}</button>)}</div>
+        </div>
+        <nav aria-label="Sesiones">{grouping === 'project' ? byProject.map(projectNode) : <>{groups.map(group => {
           const open = !showGroupLabels || (folds[group.key] ?? !(group.key === 'rest' && rows.length > 10));
           const more = expanded.has(group.key);
           const { visible, hidden, collapsible } = visibleSessionRows(group.rows, { expanded: more, selected, limit: 5 });
@@ -63,11 +112,11 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
           return <div key={group.key} className="rail-session-group">
             {showGroupLabels && <h3 className="rail-group-label"><button type="button" aria-expanded={open} aria-controls={id} aria-label={`${group.label}: ${countTitle(group.rows.length, 'sesión', 'sesiones')}`} onClick={() => setFolds(state => ({ ...state, [group.key]: !open }))}><span>{group.label}</span>{count(group.rows.length, 'sesión', 'sesiones')}<ChevronDown size={14} aria-hidden="true" /></button></h3>}
             <div id={id} className="rail-session-list" hidden={!open}>
-              {open && visible.map(sessionRow)}
+              {open && visible.map(row => sessionRow(row))}
               {open && collapsible && (more || hidden > 0) && <button type="button" className="rail-more" aria-expanded={more} aria-controls={id} onClick={() => setExpanded(set => toggle(set, group.key))}>{more ? 'Mostrar menos' : `Mostrar ${hidden} más`}</button>}
             </div>
           </div>;
-        })}{!rows.length && <EmptyState className="rail-empty" size="compact" description="Sin terminales en este espacio." />}</nav>
+        })}{!rows.length && <EmptyState className="rail-empty" size="compact" description="Sin terminales en este espacio." />}</>}</nav>
       </section>
       <section className="rail-panel-group">
         <h3 className="rail-group-label"><button type="button" aria-expanded={mapOpen} aria-controls="rail-map-list" aria-label={`En el mapa: ${countTitle(resources.length, 'panel', 'paneles') || 'sin paneles'}`} onClick={() => setMapOpen(open => !open)}><span>En el mapa</span>{count(resources.length, 'panel', 'paneles')}<ChevronDown size={14} aria-hidden="true" /></button></h3>

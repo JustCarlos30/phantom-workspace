@@ -3,12 +3,19 @@ import { AlertTriangle, ArrowLeft, Check, GitBranch, Clock, Columns3, ExternalLi
 import { Button, Field, ErrorNotice, DataView, useResource, useOperation } from './PluginPrimitives';
 import Select from './Select.jsx';
 import { itemsOf, contractOf, stateOf, refOf, goalOf, emptyCardForm, cardFormOf, buildCardInput, cardActions, executionFacts } from '../hooks/plugin-model.mjs';
-import { ZONES, STATUS, buildDesk, changedStatuses, statusMap, statusLabel, statusTone, relative, duration, lastLine, budgetText, argvText, runsOf, parseCommand, commandOf, budgetFieldsOf, budgetJsonOf, checkResult, eventLabel, eventDetails, phaseOf, titleOf, humanTitleOf, briefOf, storyOf, sectionsOf, runSummary, groupByCause, tailOf } from '../hooks/phantom-desk.mjs';
+import { ZONES, STATUS, buildDesk, changedStatuses, statusMap, statusLabel, statusTone, relative as relativeRaw, duration, lastLine, budgetText, argvText, runsOf, parseCommand, commandOf, budgetFieldsOf, budgetJsonOf, checkResult, eventLabel, eventDetails, phaseOf, titleOf, humanTitleOf, briefOf, storyOf, sectionsOf, runSummary, groupByCause, tailOf } from '../hooks/phantom-desk.mjs';
 import { cardLocations } from '../hooks/branches-model.mjs';
 import { useEnabledProviders } from './ChatCard';
 const unavailableReason = reason => reason?.replace(/^Phantom unavailable: /, '') || 'sin motivo informado';
 
 const POLL_MS = 4000;
+// «hace N días» con tope: pasada una semana, fecha legible («3 ene» o «3 ene 2025»).
+function relative(value, now = Date.now()) {
+  const text = relativeRaw(value, now), t = Date.parse(value);
+  if (!text || !Number.isFinite(t) || now - t < 7 * 86400000) return text;
+  const date = new Date(t);
+  return date.toLocaleDateString('es', { day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
+}
 
 function StatusPill({ status }) {
   return <span className={`pc-pill pc-${statusTone(status)}`}><i aria-hidden="true" />{statusLabel(status)}</span>;
@@ -103,7 +110,7 @@ function CheckLine({ check, index }) {
   const failed = check.passed === false;
   const stdout = tailOf(check.stdout), stderr = tailOf(check.stderr), error = typeof check.error === 'string' ? check.error : '';
   return <li className={`pc-check-line${failed ? ' is-failed' : check.passed === true ? ' is-ok' : ''}`}>
-    <span className="pc-check-mark" aria-hidden="true">{check.passed === true ? '✓' : failed ? '✗' : '·'}</span>
+    <span className="pc-check-mark" aria-hidden="true" />
     <div><strong>{check.name || `Check ${index + 1}`}</strong> <span className="pc-check-meta">{checkResult(check)}{Number.isFinite(check.durationMs) ? ` · ${msText(check.durationMs)}` : ''}</span>
       {check.reason && <p>{check.reason}</p>}
       {(stdout || stderr || error) && <details className="pc-check-evidence" open={failed}><summary>Últimas líneas de salida</summary>{error && <pre>{error}</pre>}{stderr && <><p>Salida de errores</p><pre>{stderr}</pre></>}{stdout && <><p>Salida estándar</p><pre>{stdout}</pre></>}</details>}

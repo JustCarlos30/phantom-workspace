@@ -170,10 +170,10 @@ function Moments() {
 
 const CHANGES = [
   'En reposo el dock no dice nada: sin «Todo en orden». Titi tranquilo ya es esa señal, y el texto aparece solo cuando pasa algo.',
-  'El dock dice qué hace el agente con un verbo y su destino: leyendo, buscando, escribiendo, delegando. Hoy todo eso es el mismo «trabajando».',
+  'El dock dice qué hace el agente con un verbo y su destino: leyendo, buscando, escribiendo, delegando. Ya está en producción (titi-voice.mjs); antes todo era el mismo «trabajando».',
   'Cuando una sesión te necesita, Titi no interrumpe: sigue con lo suyo y le echa un vistazo de vez en cuando. Pulsar el estado te lleva a ella. «Te llama» y «No cambia» quedan como variantes para comparar.',
   'Terminar, fallar y aprobar son gestos de una vez; después vuelve a reposo.',
-  'En Concentración Titi se esconde tras el dock en vez de atenuarse al 12 %.',
+  'En Concentración Titi se esconde tras el dock en vez de atenuarse al 12 %. Ya está en producción.',
   'Titi firma lo que hace Phantom en el hilo. Claude y Codex conservan su marca: son el motor.',
   'Fuera de la ventana: bandeja y notificaciones con su cara y ojos ámbar cuando te necesita.',
 ];
@@ -216,11 +216,11 @@ export function TitiPage({ dir = 'a' }) {
       <div className="v3sp-ctl"><span className="v3sp-ctl-label">Lugar de Titi</span><Select aria-label="Lugar de Titi" size="sm" value={place} onChange={setPlace} options={PLACE_OPTIONS} /></div>
       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={playing} onClick={() => { setNeed('nadie'); setPlaying(v => !v); }}>{playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}{playing ? 'Detener' : 'Reproducir un turno'}</button>
       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" aria-pressed={hidden} onClick={() => setHidden(v => !v)}>Concentración</button>
-      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>Propuesta: no cambia producción.</span><span>Usa el rig de producción con sus estados ya dibujados.</span></p>
+      <p className="v3sp-notes"><span>Datos <b>SYNTHETIC</b>.</span><span>En producción desde 2026-12-01: Titi fuera del dock (36 px), dock callado en reposo, verbo y destino (titi-voice.mjs) y Concentración que lo esconde. Pendiente: bandeja y notificaciones con su cara, y «Te llama».</span><span>Usa el rig de producción con sus estados ya dibujados.</span></p>
     </div>
 
     <section className="v3t-row">
-      <header className="v3sp-col-head">Hoy <small>producción · 5 moods en src/components/TitiGhost.jsx</small></header>
+      <header className="v3sp-col-head">Antes <small>el Titi anterior a la voz de Phantom · 5 moods en src/components/TitiGhost.jsx</small></header>
       <div className="v3t-today">
         <span className="v3t-today-face"><PhantomFace mood={mood} size={36} /></span>
         <div><b>{TODAY_WORD[mood]}</b><p>mood «{mood}». Leer, buscar, escribir y delegar se ven igual; terminar no se distingue del reposo.</p></div>
@@ -228,7 +228,7 @@ export function TitiPage({ dir = 'a' }) {
     </section>
 
     <section className="v3t-row">
-      <header className="v3sp-col-head">Propuesta <small>Titi hace lo que hace el agente. Cuando te necesitan: {noticeNote}</small></header>
+      <header className="v3sp-col-head">Producción y variantes <small>Titi hace lo que hace el agente (en producción: «Te necesita» es el punto ámbar y la cuenta; «Mira» y «Te llama» siguen siendo variantes de comparación). Cuando te necesitan: {noticeNote}</small></header>
       <Scene verb={verb} need={active} notice={notice} label={label} place={place} hidden={hidden} located={located} onLocate={setLocated} onAllow={() => choose('nadie')} onState={key => { if (key === 'esperando') setVerb(current => (current === 'termino' ? 'esperando' : current)); }} />
     </section>
 

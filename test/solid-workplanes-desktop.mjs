@@ -360,7 +360,9 @@ try {
     await input.fill('SYNTHETIC · control usable');
     const send = card(0).getByRole('button', { name: 'Enviar mensaje', exact: true });
     await exposed(send); await send.click();
-    const stop = card(0).getByRole('button', { name: 'Detener respuesta', exact: true });
+    // The send button becomes «Detener respuesta» only while the field is empty (no draft).
+    await page.waitForFunction(handle => !handle.value, await input.elementHandle());
+    const stop =card(0).getByRole('button', { name: 'Detener respuesta', exact: true });
     await exposed(stop); await stop.focus(); await page.keyboard.press('Enter');
     await send.waitFor(); await shot(`${width}-focus-chat`);
     await map(); await card(2).locator('.node-glyph').click();

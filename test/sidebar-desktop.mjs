@@ -75,8 +75,13 @@ try {
     // «Buscar» and «Bandeja» are the two 36px rows under the head, on the list's axis.
     assert.equal(await rail.locator('.rail-head + .rail-actions > .rail-search + .oh-rail').count(), 1, 'Buscar and Bandeja follow the head');
     for (const action of await rail.locator('.rail-actions > .rail-action').all()) assert.ok(Math.abs((await action.boundingBox()).height - 36) <= 1 / 64, 'Action rows are 36px');
-    assert.equal(await rail.locator('.rail-heading button').count(), 0, 'Search left the sessions heading');
-    assert.match(await rail.locator('.rail-heading').innerText(), /^1 sesión$/);
+    // The heading holds the count and the «Estado | Proyecto» segmented, no search.
+    const grouping = rail.getByRole('radiogroup', { name: 'Agrupar sesiones' });
+    assert.equal(await rail.locator('.rail-heading button').count(), 2, 'Only the two grouping options live in the heading');
+    assert.deepEqual(await grouping.getByRole('radio').allInnerTexts(), ['Estado', 'Proyecto']);
+    assert.equal(await grouping.getByRole('radio', { name: 'Estado' }).getAttribute('aria-checked'), 'true');
+    assert.ok(Math.abs((await grouping.boundingBox()).height - 28) <= 1 / 64, 'The segmented track is 28px');
+    assert.match(await rail.locator('.rail-heading > span').innerText(), /^1 sesión$/);
     const row = rail.locator('.rail-session-row').first();
     // Sistema v3: a session at rest is one 36px line on the shared 24px icon axis.
     assert.notEqual(await row.getAttribute('data-state'), 'attention');
@@ -102,6 +107,15 @@ try {
     await rail.getByRole('button', { name: 'Ver todo el mapa' }).click();
     await page.locator('.canvas-node.focused').waitFor({ state: 'detached' });
     assert.ok(await screen.evaluate(el => el.isConnected), 'Navigation preserves terminal instance');
+    // «Proyecto»: the open project goes first and unfolded with its live row; the choice is remembered.
+    await grouping.getByRole('radio', { name: 'Proyecto' }).click();
+    const projectNode = rail.getByRole('button', { name: /^Proyecto de desarrollo: 1 sesión/ });
+    assert.equal(await projectNode.getAttribute('aria-expanded'), 'true');
+    assert.ok(Math.abs((await projectNode.boundingBox()).height - 40) <= 1 / 64, 'Project heads are 40px');
+    assert.equal(await rail.getByRole('navigation', { name: 'Sesiones' }).locator('.rail-project-list .rail-session-row').count(), 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem('phantom.rail.grouping')), 'project');
+    await grouping.getByRole('radio', { name: 'Estado' }).click();
+    assert.equal(await rail.locator('.rail-project').count(), 0);
     // «Buscar» opens the same panel index as the header button and its shortcut.
     await rail.locator('.rail-search').click();
     await page.locator('.panel-index-button.active').waitFor();

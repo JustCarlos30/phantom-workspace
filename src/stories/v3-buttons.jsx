@@ -101,11 +101,11 @@ export function ButtonsPage({ dir = 'a' }) {
   return <div className="v3sp v3bt">
     <div className="v3sp-bar" data-v3={dir}>
       <h1 className="v3sp-title">Botones · antes y después</h1>
-      <p className="v3sp-notes"><span>«Hoy» usa las clases de producción con su CSS; las medidas se leen del navegador.</span><span>El botón v3 todavía no está en la app: esta página es la comparación para decidirlo.</span></p>
+      <p className="v3sp-notes"><span>«Hoy» usa las clases de producción con su CSS; las medidas se leen del navegador.</span><span>La receta v3 ya está en producción (2026-11-30): las ocho clases la comparten y `.icon-button` es el cuadrado fantasma de 32 px. La tabla muestra cuánto se parecen las familias hoy; el primario usa `--primary-ink #0a0a0a` desde «Señal» (2026-12-01).</span></p>
     </div>
 
     <section className="v3bt-section">
-      <h2 className="v3bt-h" data-v3={dir}>Hoy hay ocho recetas para el mismo botón</h2>
+      <h2 className="v3bt-h" data-v3={dir}>Ocho clases de producción para el mismo botón</h2>
       <div className="v3bt-scroll">
         <table ref={table} className="v3bt-table">
           <thead data-v3={dir}><tr><th scope="col">Receta</th><th scope="col">Primario</th><th scope="col">Secundario</th><th scope="col">Alto</th><th scope="col">Radio</th><th scope="col">Relleno</th><th scope="col">Letra</th><th scope="col">Peso</th></tr></thead>

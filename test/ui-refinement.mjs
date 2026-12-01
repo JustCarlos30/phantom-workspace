@@ -38,7 +38,13 @@ export async function assertFormGeometry(page, context) {
       probe.style.boxShadow = 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent)';
       el.parentElement.append(probe); expectedShadow = getComputedStyle(probe).boxShadow; probe.remove();
     }
-    return { label, tag: el.tagName, type: el.type, settings, expectedShadow, search: Boolean(search), width: b.width, height: b.height, left: b.left, right: b.right, top: b.top, bottom: b.bottom, clips,
+    // Receta v3 de campo: --surface-2, radio --r-ctl (se leen de los tokens vigentes).
+    const recipe = document.createElement('span');
+    recipe.style.background = 'var(--surface-2)'; recipe.style.borderRadius = 'var(--r-ctl)';
+    box.parentElement.append(recipe);
+    const expectedBackground = getComputedStyle(recipe).backgroundColor, expectedRadius = getComputedStyle(recipe).borderRadius;
+    recipe.remove();
+    return { label, tag: el.tagName, type: el.type, settings, expectedShadow, expectedBackground, expectedRadius, search: Boolean(search), width: b.width, height: b.height, left: b.left, right: b.right, top: b.top, bottom: b.bottom, clips,
       reachable: box.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
       background: bs.backgroundColor, borderWidth: bs.borderTopWidth, borderColor: bs.borderTopColor, radius: bs.borderRadius,
       padding: bs.padding, fontSize: s.fontSize, align: s.textAlign, shadow: bs.boxShadow,
@@ -57,10 +63,10 @@ export async function assertFormGeometry(page, context) {
     assert.deepEqual(control.clips, [], `${name}: recorte horizontal`);
     assert.ok(control.left >= 0 && control.right <= viewport.width + 1, `${name}: fuera del viewport`);
     assert.ok(control.top >= 0 && control.bottom <= viewport.height + 1 && control.reachable, `${name}: recortado o interceptado tras desplazar los contenedores`);
-    assert.ok(control.width >= 70 && control.height >= 38, `${name}: tamaño insuficiente ${control.width}×${control.height}`);
-    assert.equal(control.background, control.settings ? 'rgba(0, 0, 0, 0)' : 'rgb(17, 17, 19)', `${name}: superficie`);
+    assert.ok(control.width >= 70 && control.height >= 32, `${name}: tamaño insuficiente ${control.width}×${control.height}`);
+    assert.equal(control.background, control.settings ? 'rgba(0, 0, 0, 0)' : control.expectedBackground, `${name}: superficie`);
     assert.equal(control.borderWidth, control.settings ? '0px' : '1px', `${name}: borde`);
-    assert.equal(control.radius, '12px', `${name}: radio`);
+    assert.equal(control.radius, control.settings ? '12px' : control.expectedRadius, `${name}: radio`);
     assert.equal(control.shadow, control.expectedShadow, `${name}: borde interior sin relieve decorativo`);
     assert.ok(['12px', '14px'].includes(control.fontSize), `${name}: tipo`);
     assert.ok(['left', 'start', ...(control.type === 'number' ? ['right'] : [])].includes(control.align), `${name}: alineación`);
@@ -83,13 +89,13 @@ export async function assertVisibleFocus(page, control, context) {
     const box = el.closest('.pc-search, .sk-search, .pc-select') || el;
     await Promise.all(box.getAnimations().map(animation => animation.finished));
     const s = getComputedStyle(box);
-    return { shadow: s.boxShadow, width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor };
+    return { shadow: s.boxShadow, width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor, edge: s.borderTopColor };
   });
   await control.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   assert.ok(await control.evaluate(el => document.activeElement === el && el.matches(':focus-visible')), `${context}: foco de teclado`);
-  const focus = await control.evaluate(async el => {
+  const focus = await control.evaluate(async (el, resting) => {
     const box = el.closest('.pc-search, .sk-search, .pc-select') || el;
     await Promise.all(box.getAnimations().map(animation => animation.finished));
     const s = getComputedStyle(box), r = box.getBoundingClientRect();
@@ -107,8 +113,10 @@ export async function assertVisibleFocus(page, control, context) {
       if (/(auto|scroll|hidden|clip)/.test(ps.overflowX) && (r.left - inset < pr.left - 1 || r.right + inset > pr.right + 1)) clips.push(`${p.className}:x`);
       if (/(auto|scroll|hidden|clip)/.test(ps.overflowY) && (r.top - inset < pr.top - 1 || r.bottom + inset > pr.bottom + 1)) clips.push(`${p.className}:y`);
     }
-    return { internal, shadow: s.boxShadow, expectedShadow, width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor, clips };
-  });
+    // Foco suave v3: borde con --ds-edge-focus o anillo --ds-focus-ring, sin contorno.
+    const soft = s.outlineStyle === 'none' && (s.borderTopColor !== resting.edge || (s.boxShadow !== 'none' && s.boxShadow !== resting.shadow));
+    return { internal, soft, shadow: s.boxShadow, expectedShadow, width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor, edge: s.borderTopColor, clips };
+  }, resting);
   if (focus.internal) {
     assert.notEqual(focus.expectedShadow, 'none', `${context}: falta el borde de foco interior`);
     assert.equal(focus.shadow, focus.expectedShadow, `${context}: foco interior reforzado`);
@@ -119,9 +127,9 @@ export async function assertVisibleFocus(page, control, context) {
     assert.equal(focus.style, 'solid', `${context}: foco sólido`);
     assert.notEqual(focus.color, 'rgba(0, 0, 0, 0)', `${context}: foco invisible`);
   } else {
-    assert.ok(focus.internal, `${context}: falta el indicador de foco`);
+    assert.ok(focus.internal || focus.soft, `${context}: falta el indicador de foco`);
   }
-  assert.notDeepEqual({ shadow: focus.shadow, width: focus.width, style: focus.style, color: focus.color }, resting, `${context}: foco indistinguible del reposo`);
+  assert.notDeepEqual({ shadow: focus.shadow, width: focus.width, style: focus.style, color: focus.color, edge: focus.edge }, resting, `${context}: foco indistinguible del reposo`);
   assert.deepEqual(focus.clips, [], `${context}: foco recortado`);
   return focus;
 }

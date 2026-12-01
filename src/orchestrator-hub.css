@@ -76,7 +76,7 @@
 .oh-sup-alerts { font: var(--t-support); color: var(--muted); overflow-wrap: anywhere; }
 .oh-sup[data-tone="danger"] .oh-sup-alerts { color: var(--danger); }
 
-.oh-icon { flex: none; display: inline-grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); cursor: pointer; }
+.oh-icon { flex: none; display: inline-grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; }
 .oh-icon:hover:not(:disabled) { background: var(--control-hover); color: var(--ink); }
 .oh :is(button, select, textarea):disabled { cursor: default; opacity: .5; }
 
@@ -121,7 +121,7 @@
 .oh-error { display: flex; align-items: center; gap: 8px; font: var(--t-support); color: var(--danger); overflow-wrap: anywhere; min-width: 0; }
 .oh-error > span { flex: 1 1 auto; min-width: 0; }
 .oh-target { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; font: var(--t-support); color: var(--muted); min-width: 0; }
-.oh-target select { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: var(--control-fill); color: var(--ink); font: var(--t-control); text-overflow: ellipsis; }
+.oh-target select { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: var(--control-fill); color: var(--ink); font: var(--t-control); text-overflow: ellipsis; }
 .oh-field { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 8px 8px 12px; border-radius: var(--r-obj); background: var(--composer-fill); box-shadow: inset 0 0 0 1px var(--composer-ring); transition: background-color 120ms linear; }
 .oh-field::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(var(--composer-light-top), transparent 50%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity 120ms linear; }
 .oh-field:focus-within { background: var(--composer-fill-lit); }
@@ -131,7 +131,7 @@
 .oh-input textarea:focus-visible { outline: 0; }
 .oh-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .oh-controls { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.oh-controls .oh-icon, .oh-send { width: 36px; height: 36px; border-radius: 50%; }
+.oh-controls .oh-icon, .oh-send { width: 36px; height: 36px; border-radius: var(--r-ctl); }
 .oh-controls .oh-icon { background: var(--control-fill); color: var(--ink); }
 .oh-controls .oh-icon:hover:not(:disabled) { background: var(--control-hover); }
 .oh-send { flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; background: var(--primary); color: var(--primary-ink); cursor: pointer; transition: none; }
@@ -141,7 +141,7 @@
 .oh-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--fill-2); font: var(--t-micro); }
 .oh-count[data-tone="danger"] { color: var(--danger); }
 .oh-count[data-tone="attention"] { color: var(--attention); }
-.oh-button { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-size); padding: 0 12px; border-radius: var(--r-pill); background: var(--control-fill); }
+.oh-button { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-size); padding: 0 12px; border-radius: var(--r-ctl); background: var(--control-fill); }
 .oh-button:hover { background: var(--control-hover); }
 .oh-button[aria-pressed="true"] { background: var(--row-selected); }
 /* The rail entry is a row of the rail: its shape lives with «Buscar» in sidebar.css. */

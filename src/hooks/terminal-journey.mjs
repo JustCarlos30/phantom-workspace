@@ -221,3 +221,15 @@ export function terminalJourney({ node, screenState, connected = true, messages 
     lastEventAt: stamps.length ? new Date(Math.max(...stamps)).toISOString() : null,
   };
 }
+
+// «Ahora» de una sesión vista de lejos (niveles de zoom): los pasos en curso con la fila de paso y las cifras.
+// Solo lee lo que terminalJourney() ya calculó; un paso en curso existe si la sesión trabaja o te necesita.
+const GLANCE_STEP = { working: 'running', attention: 'blocked', error: 'failed' };
+export function sessionGlance(view) {
+  const items = list(view?.delegates?.items);
+  const s = GLANCE_STEP[view?.tone];
+  const steps = [];
+  if (s && view.activity?.label) steps.push({ key: 'now', kind: 'tool', verb: view.activity.label, target: view.activity.detail || '', meta: view.activity.age || '', s });
+  for (const item of items) if (item.status === 'running') steps.push({ key: item.key, kind: 'delegate', verb: 'Delegando a', target: item.type || '', text: item.label || '', meta: item.statusLabel || '', s: 'running' });
+  return { steps, subagents: items.filter(item => item.source === 'subagent').length, runs: items.filter(item => item.source !== 'subagent').length };
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionMonogram, buildSessionRows, groupSessionRows, providerOf, sessionTitle, railDensity, statusWord, visibleSessionRows, RAIL_ROW_LIMIT } from './sidebarModel.mjs';
+import { sessionMonogram, buildSessionRows, groupSessionRows, groupProjectRows, providerOf, sessionTitle, railDensity, statusWord, visibleSessionRows, RAIL_ROW_LIMIT } from './sidebarModel.mjs';
 
 const terminal = (id, provider = 'claude', title = 'Terminal', data = {}) => ({
   id, type: 'terminal', title, data: { chat: { provider }, ...data },
@@ -255,6 +255,43 @@ test('status words reduce the label to one word by meaning', () => {
   assert.equal(statusWord({ statusLabel: 'En espera', tone: 'unknown' }), 'Reposo');
   assert.equal(statusWord(), 'Reposo');
   for (const label of ['Pide permiso', 'Terminó · tu turno', 'Sin conexión']) assert.doesNotMatch(statusWord({ statusLabel: label }), /\s/);
+});
+
+const declared = (id, status, extra = {}) => terminal(id, 'claude', id, { agent: { status }, ...extra });
+
+test('project grouping puts the open project first with its live rows', () => {
+  const open = { id: 'p2', name: 'Dos', nodes: [declared('stale', 'blocked')] };
+  const projects = [{ id: 'p1', name: 'Uno', nodes: [] }, open];
+  const live = [terminal('a', 'claude', 'Viva'), terminal('b', 'codex', 'Otra')];
+  const groups = groupProjectRows(projects, open, { nodes: live, sessions: { b: { needsYou: true, label: 'Pide permiso' } } });
+  assert.deepEqual(groups.map(group => [group.project.id, group.active]), [['p2', true], ['p1', false]]);
+  assert.deepEqual(groups[0].rows.map(r => r.id), ['b', 'a'], 'Live rows, sorted as in the rail');
+  assert.equal(groups[0].rows[0].statusLabel, 'Pide permiso');
+  assert.equal(groups[0].needs, 1, 'Live sessions, not the saved nodes, count for the open project');
+  assert.equal(groupProjectRows(projects, { id: 'p2', name: 'Dos' }, { nodes: live })[0].project, open, 'The listed project wins over the active copy');
+});
+
+test('other projects show the sessions their saved nodes declare', () => {
+  const other = { id: 'p1', name: 'Uno', nodes: [declared('x', 'running'), declared('hidden', 'blocked', { hidden: true }), { id: 'n', type: 'note', data: {} }] };
+  const [, group] = groupProjectRows([other, { id: 'p2', name: 'Dos', nodes: [] }], { id: 'p2' }, { nodes: [], sessions: { x: { needsYou: true } } });
+  assert.equal(group.project, other);
+  assert.equal(group.active, false);
+  assert.deepEqual(group.rows.map(r => [r.id, r.title, r.needsYou, r.tone]), [['x', 'x', false, 'unknown']], 'Saved terminals only, never live state of the open project');
+});
+
+test('project grouping counts the sessions that need you per project', () => {
+  const other = { id: 'p1', name: 'Uno', nodes: [declared('a', 'blocked'), declared('b', 'awaiting_input'), declared('c', 'running')], attention: [{ id: 'alert' }] };
+  const [open, rest] = groupProjectRows([other], { id: 'p2', name: 'Dos' }, { nodes: [terminal('l1'), terminal('l2')], sessions: { l1: { needsYou: true }, l2: { tone: 'working' } } });
+  assert.equal(open.needs, 1);
+  assert.equal(rest.needs, 2, 'Declared sessions that need you; alerts are not sessions');
+  assert.equal(groupProjectRows([{ id: 'p', nodes: [declared('a', 'done')] }])[0].needs, 0);
+});
+
+test('a project without sessions keeps its node with no rows', () => {
+  const groups = groupProjectRows([{ id: 'p1', name: 'Vacío' }, { id: 'p2', name: 'Nota', nodes: [{ id: 'n', type: 'note', data: {} }] }], { id: 'p1', name: 'Vacío' });
+  assert.deepEqual(groups.map(group => [group.project.name, group.rows.length, group.needs]), [['Vacío', 0, 0], ['Nota', 0, 0]]);
+  assert.deepEqual(groupProjectRows(), []);
+  assert.deepEqual(groupProjectRows([], { id: 'solo', name: 'Solo' }).map(group => [group.project.id, group.active]), [['solo', true]]);
 });
 
 test('building rows does not mutate inputs', () => {

@@ -23,18 +23,41 @@
 /* Minimapa: lo bloqueante se dibuja en ámbar como marca compacta. */
 .canvas .canvas-minimap .minimap-node.is-attention { color: var(--attention); fill: currentColor; stroke: none; }
 
-/* Detalle intermedio: sin cromo secundario; título y estado con la escala de etiqueta del mapa. */
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header {
-  height: max(40px, calc(32px * var(--map-label-scale, 1))); min-height: max(40px, calc(32px * var(--map-label-scale, 1)));
+/* Regla del zoom (Sistema v3 · sesión; niveles en hooks/canvas-lod.mjs): completo ≥ 70 % · medio 45–70 % ·
+   lejos 25–45 % · muy lejos < 25 %. Bajo el 70 % cada nivel es una interfaz propia a tamaño de lectura, no la
+   tarjeta encogida: el hueco del panel sigue en el mundo escalado y su contenido se compone a (ancho / k) ×
+   (alto / k) y se reescala por k = 1 / zoom (--lod-k). Textos, puntos y botones miden en pantalla lo mismo que a
+   100 %. Una sesión reescala cabecera y cuerpo; los demás paneles conservan su resumen y solo reescalan la cabecera. */
+.canvas-node[data-lod] > .node-header { zoom: var(--lod-k, 1); --map-label-scale: 1 !important; --ov: 1; }
+.canvas-node[data-lod][data-type="terminal"] > .node-body { zoom: var(--lod-k, 1); --ov: 1; }
+
+/* Medio: la cabecera de completo sin acciones ni motivo; el cuerpo es «Ahora» (TerminalJourney.jsx · SessionNow). */
+.canvas-node[data-lod="mid"] > .node-header > :is(.node-actions, .mission-chip, .panel-now, .pc-modes) { display: none; }
+
+/* Lejos y muy lejos: la cabecera de una sesión es el arranque de la ficha. Lejos: glifo y nombre en dos líneas
+   y, debajo, punto y palabra. Muy lejos: punto de 10 px y palabra en micro encima del nombre. */
+.canvas-node[data-type="terminal"]:is([data-lod="far"], [data-lod="dot"]) > .node-header {
+  flex-wrap: wrap; align-items: flex-start; align-content: flex-start; row-gap: 6px; height: auto; min-height: 0; padding: var(--s-3) var(--s-3) 0;
 }
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > :is(.node-actions, .mission-chip, .panel-now, .panel-age),
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) :is(.pc-modes, .pt-card-footer, .tj, .pt-journey) { display: none; }
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .node-title { min-width: calc(96px * var(--map-label-scale, 1)); }
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .panel-state {
-  column-gap: calc(6px * var(--map-label-scale, 1));
-  font-size: calc(12px * var(--map-label-scale, 1)); line-height: calc(16px * var(--map-label-scale, 1));
+.canvas-node[data-type="terminal"]:is([data-lod="far"], [data-lod="dot"]) > .node-header > :is(.node-actions, .mission-chip, .node-role, .panel-now, .panel-age) { display: none; }
+.canvas-node[data-type="terminal"]:is([data-lod="far"], [data-lod="dot"]) > .node-header > .node-title { flex: 1 1 0; min-width: 0; }
+.canvas-node[data-type="terminal"]:is([data-lod="far"], [data-lod="dot"]) > .node-header .title-button {
+  display: -webkit-box; overflow: hidden; color: var(--ink); font: var(--t-title); text-align: left; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .panel-state > .panel-state-mark {
-  width: calc(6px * var(--map-label-scale, 1)); height: calc(6px * var(--map-label-scale, 1));
-}
-.canvas-world[data-lod="mid"] .canvas-node:not(.overview) > .node-header > .terminal-activity-status { max-width: 45%; }
+.canvas-node[data-type="terminal"]:is([data-lod="far"], [data-lod="dot"]) > .node-header > .panel-state { flex-basis: 100%; }
+.canvas-node[data-type="terminal"][data-lod="far"] > .node-header > .node-glyph { margin-top: 2px; }
+.canvas-node[data-type="terminal"][data-lod="dot"] > .node-header { row-gap: 4px; padding: var(--s-2) var(--s-3) 0; }
+.canvas-node[data-type="terminal"][data-lod="dot"] > .node-header > .node-glyph { display: none; }
+.canvas-node[data-type="terminal"][data-lod="dot"] > .node-header > .panel-state { order: -1; font: var(--t-micro); }
+.canvas-node[data-type="terminal"][data-lod="dot"] > .node-header .title-button { font: var(--t-headline); }
+/* El punto de 10 px; el ámbar solo pinta marcas de 6 px, así que «Te necesita» deja su marca en 6 px centrada. */
+.canvas-node[data-type="terminal"][data-lod="dot"] > .node-header > .panel-state > .panel-state-mark { width: 10px; height: 10px; }
+.canvas-node[data-type="terminal"][data-lod="dot"] > .node-header > .panel-state[data-tone="attention"] > .panel-state-mark { width: 6px; height: 6px; margin: 2px; }
+
+/* La vista rápida sale de la ficha: el panel deja de recortar y se pone delante mientras se asoma. */
+.canvas-node[data-type="terminal"]:is([data-lod="far"], [data-lod="dot"]) { overflow: visible; }
+.canvas-node[data-type="terminal"].overview:is([data-lod="far"], [data-lod="dot"]) > .node-body { overflow: visible; }
+.canvas-node[data-lod]:is(:hover, :focus-within) { z-index: 5; }
+.canvas-node[data-lod]:is(:hover, :focus-within) .ses-peek { display: grid; }
+/* Mientras se arrastra o se mueve el mapa no aparece: nunca roba los gestos del lienzo. */
+.canvas:is(.is-panning, [data-gesture]) .canvas-node[data-lod] .ses-peek, .canvas-node[data-lod].is-dragging .ses-peek { display: none; }

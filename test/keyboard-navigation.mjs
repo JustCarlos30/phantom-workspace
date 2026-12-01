@@ -82,7 +82,7 @@ async function choosePanel(title, id) {
 async function terminalOwnsFocus(id) {
   await poll(async () => await focused().getAttribute('data-node-id') === id, `enfoque ${id}`);
   await page.waitForFunction(() => !!document.activeElement?.closest('.xterm') && document.querySelector('.app-shell')?.dataset.keyboardMode === 'interaction');
-  await focused().locator('.pt-session .status-dot.running').waitFor();
+  await focused().locator('.pt-card[data-session="running"]').waitFor();
   await poll(async () => (await invoke('terminal.attach', { sessionId: sessions.find(s => s.nodeId === id).id })).session.status === 'running', 'PTY listo');
 }
 async function stableTerminal(sessionId) {

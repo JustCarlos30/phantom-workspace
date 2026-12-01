@@ -13,20 +13,18 @@ import { Mic } from 'lucide-react';
 import { formatCost, formatDuration, formatElapsed, formatTokens } from '../hooks/chatState';
 import { RunProgress, locationOf } from './TerminalCard';
 import { sessionChipLabel } from '../hooks/sessionChipLabel.mjs';
-import PlanPhases from './PlanPhases';
 import TouchedFiles from './TouchedFiles.jsx';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { appendReviewComment } from '../hooks/changes-canvas.mjs';
 import Markdown, { CopyButton } from './Markdown';
-import { ProviderTile } from './Glyphs';
 import { phantomRunIds, turnRunIds } from '../hooks/phantom-run-link.mjs';
 import { delegatedRuns, delegationState } from '../hooks/delegated-runs.mjs';
 import { delegateSummary } from '../hooks/delegation-model.mjs';
 import { livePollDelay } from '../hooks/poll-schedule.mjs';
 import { runHealthView } from '../hooks/run-health-view.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
-import { terminalJourney } from '../hooks/terminal-journey.mjs';
-import TerminalJourney, { SessionBand } from './TerminalJourney';
+import { sessionGlance, terminalJourney } from '../hooks/terminal-journey.mjs';
+import TerminalJourney, { SessionBand, SessionNow, SessionPeek, SessionTile } from './TerminalJourney';
 import { plainMarkdown } from '../hooks/markdownTable.mjs';
 import { compactionBlocked, terminalContinuationBlocked, terminalDestination, TERMINAL_SUMMARY_LIMIT, validTerminalSummary } from '../hooks/context-view.mjs';
 import { AGENT_MODES, AgentChoices, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
@@ -381,7 +379,7 @@ export function ComposerControls({ selectors, leading, meter, voice, children })
   </>;
 }
 
-export default function ChatCard({ node, workspace, api, notify, overview = false, focused = false, connected = true, seen = false, onPulse, onOpenPanel, onOpenAgent: openAgentProp }) {
+export default function ChatCard({ node, workspace, api, notify, overview = false, lod = 'full', focused = false, connected = true, seen = false, onPulse, onOpen, onOpenPanel, onOpenAgent: openAgentProp }) {
   // The canvas does not pass props down to this card: the app offers the dock opener by context and the card adds
   // its own identity (project, card) to the agent the user clicked. An explicit prop (the dock chat) wins.
   const openAgentContext = useContext(AgentOpenContext), workspaceId = workspace.id, nodeId = node.id;
@@ -497,7 +495,9 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   useEffect(() => { pinned.current = true; }, [provider]);
   useEffect(() => { if (focused) input.current?.focus({ preventScroll: true }); }, [focused, provider]);
   const preview = dictationPreview(voice, draft);
-  useComposerSize(input, preview, !overview);
+  // Medio cambia el hilo y el compositor por «Ahora»; lejos y muy lejos son una ficha.
+  const mid = !overview && lod === 'mid';
+  useComposerSize(input, preview, !overview && !mid);
   const compaction = useCompaction({ chat, connected, capabilities, compact, continueSession, prepareTerminal: node.data.role === 'orchestrator' ? undefined : prepareTerminal, summarizeTerminal, continueTerminal, workspace, nodeId: node.id, onOpenPanel, composerBusy: sending || voice.status !== 'idle' });
   const submit = async (value = draftRef.current, fromVoice = false) => {
     if (sending || !connected || compaction.locked) return;
@@ -517,17 +517,33 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   const model = meta.model;
   const startNew = () => clear().catch(() => {});
   const context =<SessionContext node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} model={model} permissionMode={permissionMode} running={running} ready={!!chat} />;
+  const glance = sessionGlance(journey);
+  const lastText = lastReply?.parts?.findLast?.(part => part.type === 'text')?.text;
+  const said = lastText ? plainMarkdown(lastText).slice(-280) : '';
+  // La acción principal de la petición, a tamaño real en la ficha y en la vista rápida.
+  const askActions = primaryOnly => decision?.type === 'permission'
+    ? <><button type="button" className="pt-card-action is-primary" onClick={() => Promise.resolve(answer(decision.id, 'allow')).catch(() => {})}>Sí, esta vez</button>{!primaryOnly && <button type="button" className="pt-card-action" onClick={() => Promise.resolve(answer(decision.id, 'deny')).catch(() => {})}>No</button>}</>
+    : decision ? <button type="button" className="pt-card-action is-primary" onClick={() => onOpen?.()}>Responder</button> : null;
   if (overview) {
-    const lastText = last?.parts.findLast?.(part => part.type === 'text')?.text;
-    return <div className="pt-card pc is-overview" data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
-      <div className="pt-card-identity">
-        <span className="pt-provider is-agent"><ProviderTile provider={provider} /><span>{label}</span></span>
-        {!waiting && dictating ? <span className="pt-state is-turn"><i aria-hidden="true" />{listening ? 'Grabando' : 'Transcribiendo'}</span> : (running || waiting) && <span className={`pt-state ${waiting ? 'is-approval' : 'is-working'}`}><i aria-hidden="true" />{waiting || 'Respondiendo'}</span>}
-        {lastText && <p className="pt-card-step">{plainMarkdown(lastText).slice(-240)}</p>}
-        {showJourney ? <div className="pt-journey" data-tone={journey.tone}><TerminalJourney view={journey} hideStatus /></div> : <PlanPhases plan={node.data?.plan} />}
-      </div>
+    const what = journey.activity ? [journey.activity.label, journey.activity.detail].filter(Boolean).join(' · ') : journey.detail || said;
+    return <div className="pt-card pc is-overview" data-lod={lod === 'dot' ? 'dot' : 'far'} data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
+      {!waiting && dictating && <span className="pt-state is-turn"><i aria-hidden="true" />{listening ? 'Grabando' : 'Transcribiendo'}</span>}
+      <SessionTile level={lod === 'dot' ? 'dot' : 'far'} view={journey} glance={glance} what={what} action={askActions(true)} />
+      <SessionPeek title={node.title} view={journey} glance={glance} actions={askActions(false)} />
     </div>;
   }
+  if (mid) return <div className="pt-card pc is-mid" data-provider={provider} data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
+    {!connected && <SessionBand tone="offline" lead="Sin conexión con el host." text="Lo visible se conserva hasta recuperar la conexión." />}
+    {quotaView?.state === 'waiting' && <SessionBand tone="info" lead="Espera cuota." text={quotaView.notBefore ? `Se reanuda sola a las ${quotaView.notBefore}.` : 'Se reanuda sola.'} />}
+    {(showJourney || showRun) && <div className="pt-journey" data-tone={journey.tone}>
+      {showJourney && <TerminalJourney view={journey} hideStatus />}
+      {showRun && <RunProgress run={node.data.agent.run} workspaceId={workspace.id} api={api} notify={notify} />}
+    </div>}
+    <SessionNow glance={glance} last={said} files={<TouchedFiles node={node} workspace={workspace} api={api} enabled={connected} />}
+      need={decision && <div className="pc-dock">{decision.type === 'question'
+        ? <QuestionCard key={decision.id} part={decision} onReply={reply} counter={counter} />
+        : <PermissionRow key={decision.id} part={decision} onAnswer={answer} counter={counter} />}</div>} />
+  </div>;
   return <div className={`pt-card pc ${focused ? 'is-focused' : ''}`} data-provider={provider} data-agent={needsYou ? 'approval' : running ? 'working' : 'idle'}>
     <span className="pc-live" role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
     {!connected && <SessionBand tone="offline" lead="Sin conexión con el host." text="Lo visible se conserva hasta recuperar la conexión." />}
