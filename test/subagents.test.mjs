@@ -7,9 +7,14 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { subagentOp, hookStatusPatch } from '../scripts/agent.mjs';
 
+test('hookStatusPatch: PermissionRequest no produce parche de estado (evita el parpadeo blocked)', () => {
+  assert.equal(hookStatusPatch({hook_event_name:'PermissionRequest',tool_name:'Bash'}),null);
+});
+
 test('hookStatusPatch maps hook events to terminal status', () => {
   const p=(hook_event_name,extra={})=>hookStatusPatch({hook_event_name,...extra});
-  assert.deepEqual(p('PermissionRequest'),{status:'blocked'});
+  assert.equal(p('PermissionRequest'),null);
+  assert.deepEqual(p('StopFailure'),{status:'blocked'});
   for(const k of ['permission_prompt','elicitation_dialog','agent_needs_input'])assert.deepEqual(p('Notification',{notification_type:k}),{status:'blocked'});
   assert.deepEqual(p('Notification',{notification_type:'idle_prompt'}),{status:'review'});
   assert.equal(p('Notification',{notification_type:'auth_success'}),null);

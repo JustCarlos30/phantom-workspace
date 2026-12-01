@@ -277,6 +277,23 @@ test('la tool events rechaza argumentos extra o inválidos y exige sesión sin l
   g.end();
 });
 
+test('la tool events envía tail y kinds al host y rechaza recent con cursor o valores inválidos', async () => {
+  const host = fakeHost();
+  const h = harness({ call: host.call });
+  h.send({ id: 80, method: 'tools/call', params: { name: 'events', arguments: { recent: 20, kinds: ['card', 'integration'] } } });
+  await until(() => h.responseTo(80));
+  assert.equal(h.responseTo(80).result.isError, false);
+  assert.deepEqual(host.calls[0].payload, { principal: { sessionId: 'session-1' }, cursor: null, kinds: ['card', 'integration'], tail: 20 });
+  const bad = [{ recent: 5, cursor: 'cur-1' }, { recent: 0 }, { recent: 201 }, { kinds: [] }, { kinds: ['x'] }, { kinds: ['card', 'card'] }];
+  for (const [index, args] of bad.entries()) {
+    h.send({ id: 81 + index, method: 'tools/call', params: { name: 'events', arguments: args } });
+    await until(() => h.responseTo(81 + index));
+    assert.equal(h.responseTo(81 + index).result.isError, true);
+  }
+  assert.equal(host.calls.length, 1);
+  h.end();
+});
+
 test('configuración MCP: mismo servidor en formato Claude, OpenCode y Codex', () => {
   const env = { PHANTOM_TERMINAL_SESSION_ID: 's', PATH: '/bin', lower: 'x' };
   const server = phantomMcpServer(env, '/usr/bin/node');

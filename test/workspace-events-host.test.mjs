@@ -76,6 +76,26 @@ test('child cards are visible only to the owner terminal', () => {
   assert.equal(orch.length, 0);
 });
 
+test('query: tail y kinds restringen tras authorize y los inválidos se rechazan', () => {
+  const { host, nodeOf } = make();
+  const lookup = world();
+  host.feed(tool('running', 'P'), nodeOf);
+  host.feed(tool('running', 'Q'), nodeOf);
+  host.feed({ type: 'terminal.exit', workspaceId: 'w1', sessionId: 's-w1' }, nodeOf);
+  const q = (extra, sessionId = 's-w1') => host.query({ principal: { sessionId }, ...extra }, lookup);
+  assert.equal(q({}).events.length, 0);
+  const last = q({ tail: 1 });
+  assert.equal(last.events.length, 1);
+  assert.equal(last.events[0].kind, 'terminal');
+  const cards = q({ tail: 50, kinds: ['card'] }).events;
+  assert.ok(cards.length >= 2 && cards.every((e) => e.kind === 'card'));
+  assert.equal(q({ tail: 50 }, 's-other').events.length, 0);
+  assert.equal(q({ tail: 50, kinds: ['card'] }, 's-w2').events.filter((e) => e.audience === 'owner').length, 0);
+  for (const bad of [{ tail: 0 }, { tail: 201 }, { tail: 1.5 }, { tail: '5' }, { kinds: [] }, { kinds: ['x'] }, { kinds: ['card', 'card'] }, { kinds: 'card' }]) {
+    assert.throws(() => q(bad), /tail|kinds/);
+  }
+});
+
 test('worker cannot see another workspace nor request it', () => {
   const { host, nodeOf } = make();
   const lookup = world();
