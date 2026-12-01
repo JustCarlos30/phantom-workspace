@@ -45,6 +45,37 @@ test('branch.overview shares reads within DISPLAY_TTL unless fresh is requested'
   assert.equal(rounds, 2, 'fresh forces a new read');
 });
 
+function detachedFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-detached-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const polling = new GitPolling(async () => '0\t0');
+  const base = { source: '/repo', branch: 'main', oid: 'a'.repeat(40) };
+  const w = { id: 'detached', nodes: [] };
+  const branches = new Branches({ store: { getWorkspace: () => w }, terminals: { sessions: [] }, merges: { polling } });
+  branches.repository = async () => ({ base, branches: [], trees: [{ path: dir, oid: 'c'.repeat(40), detached: true }] });
+  let reads = 0;
+  branches.readStatus = async () => { reads++; return [{ status: ' M', path: 'a.txt' }]; };
+  return { branches, polling, w, reads: () => reads };
+}
+
+test('detached worktree status survives generic invalidation and store mutations', async t => {
+  const { branches, polling, w, reads } = detachedFixture(t);
+  const first = await branches.overview(w);
+  assert.equal(first.branches.length, 1); assert.equal(first.branches[0].detached, true); assert.equal(first.branches[0].changeCount, 1);
+  w.nodes.push({ id: 'n1', type: 'note', title: 'irrelevante' });
+  polling.invalidate();
+  await branches.overview(w);
+  await branches.handle('branch.overview', { workspaceId: w.id });
+  assert.equal(reads(), 1, 'detached status is not re-read');
+});
+
+test('branch.overview fresh re-reads detached worktrees', async t => {
+  const { branches, w, reads } = detachedFixture(t);
+  await branches.overview(w);
+  await branches.handle('branch.overview', { workspaceId: w.id, fresh: true });
+  assert.equal(reads(), 2);
+});
+
 test('Ramas: every branch and worktree is visible, and integration never loses work', async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-branches-'))), repository = path.join(root, 'repository'), dataDir = path.join(root, 'state');
   fs.mkdirSync(repository);

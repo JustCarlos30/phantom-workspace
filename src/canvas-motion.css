@@ -30,7 +30,7 @@
 .canvas-node[data-panel-state="working"] > .node-header > .panel-state > .panel-state-word {
   background: linear-gradient(90deg, var(--muted) 0 35%, var(--ink) 50%, var(--muted) 65% 100%) 0 0 / 200% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: life-shine 2200ms linear infinite; animation-delay: var(--life-lag, 0ms);
+  animation: life-shine 2200ms steps(44) infinite; animation-delay: var(--life-lag, 0ms);
 }
 .canvas-node[data-panel-state="attention"]:not(.selected, .is-dragging, .focused)::before { animation: life-need 2400ms ease-in-out infinite; animation-delay: var(--life-lag, 0ms); }
 .canvas-node > .node-header > .panel-state > .panel-state-mark { position: relative; }
@@ -105,6 +105,10 @@
 .studio-concentration .canvas-halo[data-kind="done"] { opacity: 0; }
 .studio-concentration .canvas-node > .node-header > .panel-state > .panel-state-mark::after { content: none; }
 .studio-concentration .canvas-node[data-panel-state="working"] > .node-header > .panel-state > .panel-state-word { background: none; color: var(--ink); }
+/* Fuera de pantalla o en LOD far/dot el brillo y la marca no corren: texto estático en su color normal. */
+:is(.canvas-node[data-visible="false"], .canvas-node:is([data-lod="far"], [data-lod="dot"])) > .node-header > .panel-state > .panel-state-word { animation: none; background: none; color: var(--ink); }
+:is(.canvas-node[data-visible="false"], .canvas-node:is([data-lod="far"], [data-lod="dot"])) .tj-step[data-s="running"] > b { animation: none; background: none; color: var(--ink); }
+:is(.canvas-node[data-visible="false"], .canvas-node:is([data-lod="far"], [data-lod="dot"])) > .node-header > .panel-state[data-tone="working"] > .panel-state-mark { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .minimap-view { transition: none; }

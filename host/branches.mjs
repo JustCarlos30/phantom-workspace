@@ -83,11 +83,16 @@ export class Branches {
   }
 
   overview(w) {
-    return this.merges.polling.read(JSON.stringify(['branch.overview', w, this.terminals.sessions.map(({ nodeId, status }) => [nodeId, status])]), () => this.readOverview(w), DISPLAY_TTL);
+    // Only what shapes the result: terminal nodes' branch/card facts, the integration queue and session states.
+    const nodes = w.nodes.filter(n => n.type === 'terminal').map(n => [n.id, n.title, n.data?.role, n.data?.worktree?.branch, n.data?.agent?.step, n.data?.agent?.status, n.data?.agent?.cardId, n.data?.agent?.cardTitle]);
+    const key = ['branch.overview', w.id, nodes, Boolean(w.integration?.enabled), w.integration?.checks, w.integration?.queue ?? [], this.terminals.sessions.map(({ nodeId, status }) => [nodeId, status])];
+    return this.merges.polling.read(JSON.stringify(key), () => this.readOverview(w), DISPLAY_TTL);
   }
+  readStatus(cwd) { return readStatus(cwd); }
   async readOverview(w) {
     const git = (cwd, args) => this.merges.polling.git(cwd, args);
-    const status = cwd => this.merges.polling.read(JSON.stringify(['status', cwd]), () => this.merges.polling.limit(() => readStatus(cwd)), DISPLAY_TTL);
+    const status = cwd => this.merges.polling.read(JSON.stringify(['status', cwd]), () => this.merges.polling.limit(() => this.readStatus(cwd)), DISPLAY_TTL);
+    const detachedStatus = tree => this.merges.polling.readDetached(JSON.stringify(['status', tree.path, tree.oid ?? null]), () => this.merges.polling.limit(() => this.readStatus(tree.path)));
     const result = { available: false, base: null, branches: [], observedAt: new Date().toISOString() };
     let repository;
     try { repository = await this.repository(w); } catch (error) { return { ...result, reason: error.message }; }
@@ -124,7 +129,7 @@ export class Branches {
     // Read in parallel (bounded by the polling limit): run artifacts can leave hundreds of them.
     const detached = await Promise.all(trees.filter(item => !item.branch).map(async tree => {
       const exists = !tree.prunable && fs.existsSync(tree.path);
-      return { tree, exists, changes: exists ? await status(tree.path).catch(() => []) : [] };
+      return { tree, exists, changes: exists ? await detachedStatus(tree).catch(() => []) : [] };
     }));
     for (const { tree, exists, changes } of detached) {
       rows.push({ name: null, oid: tree.oid ?? null, detached: true, isBase: false, last: null, worktree: { path: tree.path, exists, main: real(tree.path) === base.source, locked: Boolean(tree.locked) }, terminal: null, ahead: 0, behind: 0, committed: [], changes: changes.slice(0, MAX_FILES), changeCount: changes.length, changeSummary: summarizeChanges(changes), conflicts: null, request: null });
@@ -168,10 +173,10 @@ export class Branches {
   }
 
   async handle(method, p) {
-    if (method === 'branch.overview') { if (p.fresh) this.merges.polling.invalidate(); return this.overview(this.store.getWorkspace(p.workspaceId)); }
-    this.merges.polling.invalidate();
+    if (method === 'branch.overview') { if (p.fresh) { this.merges.polling.invalidate(); this.merges.polling.invalidateDetached(); } return this.overview(this.store.getWorkspace(p.workspaceId)); }
+    this.merges.polling.invalidate(); this.merges.polling.invalidateDetached();
     try { return await this.act(method, p); }
-    finally { this.merges.polling.invalidate(); }
+    finally { this.merges.polling.invalidate(); this.merges.polling.invalidateDetached(); }
   }
   async act(method, p) {
     const w = this.store.getWorkspace(p.workspaceId);

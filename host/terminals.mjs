@@ -99,6 +99,7 @@ function cachedForeground(entry) {
   if(!entry.fg||now-entry.fg.at>=1000) entry.fg={at:now,value:foregroundOf(entry.child.pid)};
   return entry.fg.value;
 }
+export const SNAPSHOT_INTERVAL_MS = 5000;
 export class Terminals {
   constructor(store, emit) {
     this.store = store; this.emit = emit; this.live = new Map(); this.sessions = []; this.dirty = false; this.closingNodes = new Map(); this.creating = new Map(); this.setupControllers = new Map(); this.setupJobs = new Map(); this.closed = false;
@@ -112,8 +113,8 @@ export class Terminals {
       if(store.state.terminalHistory) {delete store.state.terminalHistory;store.persist();}
     }
     this.timer = setInterval(() => {
-      if(this.dirty&&!this.flushing) {
-        this.flushing=this.flush().then(()=>this.save()).finally(()=>{this.flushing=null;});
+      if(this.dirty&&!this.flushing&&[...this.live.values()].some(e=>!e.provisional&&e.snapshotDirty&&Date.now()-(e.capturedAt??0)>=SNAPSHOT_INTERVAL_MS)) {
+        this.flushing=this.flush(true).then(()=>this.save()).finally(()=>{this.flushing=null;});
         this.flushing.catch(error=>this.emit({type:'host.error',message:`Terminal persistence failed: ${error.message}`}));
       }
     },1000);this.timer.unref();
@@ -301,8 +302,8 @@ export class Terminals {
     this.startSetup(session);
     return this.descriptor(session);
   }
-  capture(s,e) {if(e.snapshotDirty){s.snapshot=snapshotOf(e,s);s.snapshotSeq=s.seq;e.snapshotDirty=false;e.snapshotCount++;}}
-  async flush() {await Promise.all([...this.live].filter(([,e])=>!e.provisional).map(([id,e])=>{e.chain=e.chain.then(()=>this.capture(this.get(id),e));return e.chain;}));}
+  capture(s,e) {if(e.snapshotDirty){s.snapshot=snapshotOf(e,s);s.snapshotSeq=s.seq;e.snapshotDirty=false;e.snapshotCount++;e.capturedAt=Date.now();}}
+  async flush(onlyDue=false) {await Promise.all([...this.live].filter(([,e])=>!e.provisional&&(!onlyDue||Date.now()-(e.capturedAt??0)>=SNAPSHOT_INTERVAL_MS)).map(([id,e])=>{e.chain=e.chain.then(()=>this.capture(this.get(id),e));return e.chain;}));}
   save() {
     // Prefer recent sessions when the global disk-history budget is exhausted.
     let budget=8*1024*1024;

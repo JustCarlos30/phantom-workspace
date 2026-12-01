@@ -1,13 +1,13 @@
 /* Vida del borde (Sistema v3 · sesión, «Vida»). Trabajando: una luz fina en tinta
    recorre el aro, una vuelta cada 3,2 s. Lista: un destello único del aro (0,9 s).
    Solo se anima el ángulo del degradado y la opacidad; la máscara deja el aro de
-   --trace-width en pantalla. Capa propia (will-change, contain) para que el giro
-   repinte solo el aro y no el panel; a 30 pasos por segundo, como medía la traza
-   anterior (lineal ~104 % CPU con 3 paneles; por pasos y en capa propia ~17 %). */
-@property --trace-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+   --trace-width en pantalla. El degradado cónico vive en un cuadrado centrado que
+   gira con rotate bajo la máscara estática (solo compositor, sin repintar); a 30
+   pasos por segundo, como medía la traza anterior. */
 .canvas-node > .activity-trace {
   will-change: transform;
   contain: strict;
+  container-type: size;
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -16,8 +16,16 @@
   pointer-events: none;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.canvas-node > .activity-trace[data-state="pulse-working"] {
-  background: conic-gradient(from var(--trace-angle), transparent 0 68%, color-mix(in srgb, var(--ink) 25%, transparent) 86%, color-mix(in srgb, var(--ink) 80%, transparent) 97%, transparent 100%);
+.canvas-node > .activity-trace[data-state="pulse-working"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 160cqmax;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  will-change: transform;
+  background: conic-gradient(from 0deg, transparent 0 68%, color-mix(in srgb, var(--ink) 25%, transparent) 86%, color-mix(in srgb, var(--ink) 80%, transparent) 97%, transparent 100%);
   animation: trace-orbit 3200ms steps(96) infinite;
   animation-delay: var(--life-lag, 0ms);
 }
@@ -29,7 +37,7 @@
 .canvas-node > .activity-trace:is([data-hidden="true"], [data-visible="false"]),
 .canvas-node:is([data-lod="far"], [data-lod="dot"]) > .activity-trace,
 .studio-concentration .canvas-node > .activity-trace { display: none; }
-@keyframes trace-orbit { to { --trace-angle: 360deg; } }
+@keyframes trace-orbit { to { rotate: 360deg; } }
 @keyframes trace-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .canvas-node > .activity-trace { display: none; animation: none; }
