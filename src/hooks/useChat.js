@@ -55,6 +55,7 @@ export function useChat({ workspaceId, nodeId, provider, api, connected = true }
   const answer = useCallback((requestId, decision) => call('chat.permission.answer', { requestId, decision }), [call]);
   const reply = useCallback((requestId, answers) => call('chat.question.answer', { requestId, answers }), [call]);
   const prepareTerminal = () => api('chat.terminal.prepare', { workspaceId, nodeId });
+  const summarizeTerminal = () => api('chat.terminal.summarize', { workspaceId, nodeId });
   const continueTerminal = async summary => {
     const result = await api('chat.terminal.continue', { workspaceId, nodeId, summary });
     const { nodeId: destination, sessionId } = result;
@@ -63,5 +64,5 @@ export function useChat({ workspaceId, nodeId, provider, api, connected = true }
     setError('');
     return result;
   };
-  return { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession, prepareTerminal, continueTerminal };
+  return { chat, error, send, stop, clear, answer, reply, unqueue, resume, capabilities, compact, continueSession, prepareTerminal, summarizeTerminal, continueTerminal };
 }

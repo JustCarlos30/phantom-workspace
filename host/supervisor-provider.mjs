@@ -72,9 +72,16 @@ export function createSupervisorSummarizer({ settings, workspaceOf, spawnImpl = 
     const payload = JSON.stringify(input ?? {});
     if (payload.length > maxInput) throw new SupervisorProviderError(`La entrada del supervisor excede el límite de ${maxInput} caracteres.`);
     const bin = typeof current.claudePath === 'string' && current.claudePath ? current.claudePath : 'claude';
+    const text = await runClaudeHeadless({ bin, model: cliModel, system: SUPERVISOR_SYSTEM, stdin: `<datos>\n${payload}\n</datos>`, spawnImpl, timeoutMs, maxStdout, signal });
+    return extractJson(text);
+  };
+}
 
+// Ejecutor compartido: Claude Code sin herramientas, MCP, skills, ajustes ni sesión guardada, en un tmpdir.
+// Resuelve con el texto del resultado final.
+export function runClaudeHeadless({ bin, model, system, stdin, spawnImpl = spawn, timeoutMs = 90_000, maxStdout = MAX_STDOUT, signal, who = 'el supervisor' }) {
     // Mismo mecanismo que la limpieza de dictado: sin herramientas, MCP, skills, ajustes ni sesión guardada.
-    const args = ['-p', '--model', cliModel, '--effort', 'low', '--system-prompt', SUPERVISOR_SYSTEM, '--tools', '',
+    const args = ['-p', '--model', model, '--effort', 'low', '--system-prompt', system, '--tools', '',
       '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--setting-sources', '',
       '--output-format', 'stream-json', '--verbose'];
     const env = { ...process.env };
@@ -82,7 +89,7 @@ export function createSupervisorSummarizer({ settings, workspaceOf, spawnImpl = 
     delete env.ANTHROPIC_API_KEY;
     delete env.ANTHROPIC_AUTH_TOKEN;
 
-    return await new Promise((resolvePromise, reject) => {
+    return new Promise((resolvePromise, reject) => {
       let child;
       let settled = false;
       let stdout = '';
@@ -135,12 +142,11 @@ export function createSupervisorSummarizer({ settings, workspaceOf, spawnImpl = 
         const failure = result?.is_error || (result && result.subtype !== 'success') ? String(result.result ?? '') : '';
         if (failure || code || !result) {
           const detail = redact(failure || stderr).slice(-300);
-          if (AUTH_RE.test(failure || stderr)) return finish(unavailable('Claude Code no tiene una sesión válida. Abre `claude` e inicia sesión con /login; el supervisor no usa otro proveedor.'));
+          if (AUTH_RE.test(failure || stderr)) return finish(unavailable(`Claude Code no tiene una sesión válida. Abre \`claude\` e inicia sesión con /login; ${who} no usa otro proveedor.`));
           return finish(new SupervisorProviderError(detail ? `Claude Code falló: ${detail}` : `Claude Code terminó con código ${code ?? 'desconocido'}.`));
         }
-        try { finish(null, extractJson(result.result)); } catch (error) { finish(error); }
+        finish(null, String(result.result ?? ''));
       });
-      child.stdin?.end(`<datos>\n${payload}\n</datos>`);
+      child.stdin?.end(stdin);
     });
-  };
 }
