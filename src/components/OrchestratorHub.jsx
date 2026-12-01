@@ -18,7 +18,6 @@ import '../orchestrator-hub.css';
 const DRAFT_KEY = 'orchestrator-hub';
 const KIND = { session: 'Sesión', task: 'Encargo', card: 'Card', integration: 'Incorporación' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const clock = iso => { const at = Date.parse(iso); return Number.isFinite(at) ? new Date(at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : ''; };
 
 const countLabel = pending => pending > 0 ? plural(pending, 'te necesita', 'te necesitan') : 'nada pendiente';
 
@@ -51,14 +50,14 @@ function openRow(row, { onOpenPanel, onSelectWorkspace }) {
 
 const KIND_ICON = { session: SquareTerminal, task: ClipboardList, card: ClipboardList, integration: GitMerge };
 
-function Row({ row, tone, now, handlers, primary, actionLabel }) {
+function Row({ row, tone, now, handlers, primary, actionLabel, oneLine = false }) {
   const when = row.at ? ago(Date.parse(row.at), now) : '';
   const label = actionLabel || row.action?.label || 'Abrir';
   const Icon = KIND_ICON[row.kind] || ClipboardList;
   return <li className="oh-row" data-tone={tone}>
     <span className="oh-disc" aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
     <div className="oh-row-main">
-      <p className="oh-row-title">{row.title}</p>
+      <p className={`oh-row-title${oneLine ? ' oh-line' : ''}`} title={oneLine ? row.title : undefined}>{row.title}</p>
       <p className="oh-row-head"><span className="oh-kind">{KIND[row.kind] || 'Elemento'}</span> · <span className="oh-state">{row.state}</span>{when && <> · <time className="oh-when" dateTime={row.at}>{when}</time></>}</p>
       {row.reason && <p className="oh-row-reason">{row.reason}</p>}
     </div>
@@ -79,13 +78,35 @@ function Group({ id, title, tone, projects, pick, now, handlers, primary = false
   </section>;
 }
 
-function SupervisorLine({ data, now }) {
-  const line = supervisorLine(data, now);
-  const rest = [line.calls, line.ago && `resumen ${line.ago}`].filter(Boolean).map(part => ` · ${part}`).join('');
+function SupervisorLine({ line, workspaceId }) {
+  const [open, setOpen] = useState(false);
+  const summaryId = `oh-sup-${workspaceId}`;
   return <div className="oh-sup" data-tone={line.tone}>
-    <p className="oh-sup-summary">{line.summary ? <>{line.summary.text}{line.summary.at && <time className="oh-when" dateTime={line.summary.at}> · {clock(line.summary.at)}</time>}</> : <span className="oh-muted">Aún sin resumen.</span>}</p>
-    <p className="oh-sup-meta">Supervisor: <span className="oh-sup-state">{line.state}</span>{rest}</p>
-    {line.alerts.length > 0 && <ul className="oh-sup-alerts" aria-label="Avisos del supervisor">{line.alerts.map((alert, index) => <li key={index}>{alert}</li>)}</ul>}
+    {line.summary
+      ? <div className="oh-sup-fold"><p id={summaryId} className={`oh-sup-summary${open ? '' : ' oh-line'}`}>{line.summary.text}</p>
+        <button type="button" className="oh-link" data-oh-nav="" aria-expanded={open} aria-controls={summaryId} onClick={() => setOpen(!open)}>{open ? 'Ver menos' : 'Ver más'}</button></div>
+      : <p className="oh-sup-summary oh-muted">Aún sin resumen.</p>}
+    <p className="oh-sup-meta">Supervisor: <span className="oh-sup-state">{line.state}</span>{line.calls && ` · ${line.calls}`}
+      {line.ago && <> · <time className="oh-when" dateTime={line.summary?.at || undefined}>resumen {line.ago}</time></>}
+      {line.stale && <> <span className="oh-tag">Desactualizado</span></>}</p>
+  </div>;
+}
+
+const ALERTS_SHOWN = 3;
+
+function Alerts({ project, now, handlers }) {
+  const [open, setOpen] = useState(false);
+  const { alerts } = project, moreId = `oh-alerts-${project.workspaceId}`, rest = alerts.length - ALERTS_SHOWN;
+  const list = rows => rows.map(row => <Row key={row.id} row={row} tone="alert" now={now} handlers={handlers} oneLine />);
+  return <div className="oh-self">
+    <p className="oh-sub-title">Avisos ({alerts.length})</p>
+    <ul className="oh-rows" aria-label={`Avisos · ${project.name}`}>{list(alerts.slice(0, ALERTS_SHOWN))}</ul>
+    {rest > 0 && <>
+      <ul id={moreId} className="oh-rows" aria-label={`Más avisos · ${project.name}`} hidden={!open}>{list(alerts.slice(ALERTS_SHOWN))}</ul>
+      <button type="button" className="oh-thread-toggle" data-oh-nav="" aria-expanded={open} aria-controls={moreId} onClick={() => setOpen(!open)}>
+        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}<span>{open ? 'Ver menos' : `Ver ${rest} más`}</span>
+      </button>
+    </>}
   </div>;
 }
 
@@ -95,15 +116,24 @@ function repoCounts(project) {
   return parts.length ? parts.join(' · ') : 'Todo en orden';
 }
 
+const supervisorOf = (project, now) => project.supervisor ? supervisorLine(project.supervisor, now) : null;
+const alertsOf = project => project.alerts || [];
+// A repo «en orden»: nothing that needs you, repairs itself, runs, warns, fails to read or summarises.
+const isQuiet = (project, now) => !project.asks.length && !project.selfRepairing.length && !(project.working > 0) && !alertsOf(project).length && !(project.readErrors || []).length && !supervisorOf(project, now)?.summary;
+
+function GoButton({ project, handlers }) {
+  return <button type="button" className="oh-link" data-oh-nav="" aria-label={`Ir a ${project.name}`} onClick={() => handlers.onSelectWorkspace?.(project.workspaceId)}>Ir</button>;
+}
+
 function Repo({ project, now, handlers }) {
   const [open, setOpen] = useState(false);
   const bodyId = `oh-self-${project.workspaceId}`;
-  const supervisor = project.supervisor ? supervisorLine(project.supervisor, now) : null;
+  const supervisor = supervisorOf(project, now), alerts = alertsOf(project);
   return <li className="oh-fine-item">
     <div className="oh-fine-line">
       <span className="oh-project-name">{project.name}</span>
       <span className="oh-fine-text">{repoCounts(project)}</span>
-      <button type="button" className="oh-link" data-oh-nav="" aria-label={`Ir a ${project.name}`} onClick={() => handlers.onSelectWorkspace?.(project.workspaceId)}>Ir</button>
+      <GoButton project={project} handlers={handlers} />
     </div>
     {project.selfRepairing.length > 0 && <div className="oh-self">
       <button type="button" className="oh-thread-toggle" data-oh-nav="" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
@@ -111,22 +141,45 @@ function Repo({ project, now, handlers }) {
       </button>
       <div id={bodyId} hidden={!open}><ul className="oh-rows" aria-label={`Reparándose solas · ${project.name}`}>{project.selfRepairing.map(row => <Row key={row.id} row={row} tone="self" now={now} handlers={handlers} actionLabel="Abrir" />)}</ul></div>
     </div>}
+    {alerts.length > 0 && <Alerts project={project} now={now} handlers={handlers} />}
     {project.readErrors.length > 0 && <p className="oh-fine-error" role="status">No se pudo leer todo: {project.readErrors[0]}</p>}
-    {supervisor && (supervisor.summary || supervisor.alerts.length > 0) && <SupervisorLine data={project.supervisor} now={now} />}
+    {supervisor && (supervisor.summary || alerts.length > 0) && <SupervisorLine line={supervisor} workspaceId={project.workspaceId} />}
   </li>;
 }
 
 function Projects({ projects, now, handlers }) {
+  const [open, setOpen] = useState(false);
+  const busy = projects.filter(project => !isQuiet(project, now)), quiet = projects.filter(project => isQuiet(project, now));
   return <section className="oh-group" aria-labelledby="oh-projects">
     <h3 id="oh-projects" className="oh-group-title">Repos</h3>
-    <ul className="oh-fine" aria-label="Estado por repo">{projects.map(project => <Repo key={project.workspaceId} project={project} now={now} handlers={handlers} />)}</ul>
+    {busy.length > 0 && <ul className="oh-fine" aria-label="Estado por repo">{busy.map(project => <Repo key={project.workspaceId} project={project} now={now} handlers={handlers} />)}</ul>}
+    {quiet.length > 0 && <div className="oh-self">
+      <button type="button" className="oh-thread-toggle" data-oh-nav="" aria-expanded={open} aria-controls="oh-quiet" onClick={() => setOpen(!open)}>
+        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}<span>{plural(quiet.length, 'repo en orden', 'repos en orden')}</span>
+      </button>
+      <ul id="oh-quiet" className="oh-fine oh-quiet" aria-label="Repos en orden" hidden={!open}>{quiet.map(project => <li key={project.workspaceId} className="oh-fine-item">
+        <div className="oh-fine-line"><span className="oh-project-name">{project.name}</span><span className="oh-fine-text">Todo en orden</span><GoButton project={project} handlers={handlers} /></div>
+      </li>)}</ul>
+    </div>}
   </section>;
 }
 
 const THREAD_LIMIT = 20;
 
 // The repo's main conversation (phantom:<workspaceId>), read in place.
-function Thread({ name, workspaceId, chat, error, connected, answer, reply, api, onOpenPanel, onSelectWorkspace }) {
+// Header of the global session: its name, the agent's state in words and its switch.
+function GlobalHead({ off, onSwitch }) {
+  return <div className="oh-thread-head">
+    <div className="oh-thread-head-line">
+      <h3 className="oh-thread-name">{GLOBAL_LABEL}</h3>
+      <span className="oh-thread-state" role="status">{off ? 'Agente apagado' : 'Agente encendido'}</span>
+      <button type="button" className="oh-link" data-oh-nav="" onClick={() => onSwitch(off ? 'claude' : null)}>{off ? 'Encender agente' : 'Apagar agente'}</button>
+    </div>
+    {off && <p className="oh-muted">El agente de la sesión global está apagado: los avisos siguen llegando a la Bandeja.</p>}
+  </div>;
+}
+
+function Thread({ name, workspaceId, chat, error, connected, answer, reply, api, onOpenPanel, onSelectWorkspace, head }) {
   const [choice, setChoice] = useState(null);
   const thread = useRef(null), pinned = useRef(true);
   const messages = chat?.messages || [];
@@ -138,6 +191,7 @@ function Thread({ name, workspaceId, chat, error, connected, answer, reply, api,
   useLayoutEffect(() => { const el = thread.current; if (el && pinned.current) el.scrollTop = el.scrollHeight; }, [messages, expanded]);
   const bodyId = `oh-thread-${workspaceId}`;
   return <section className="oh-thread" aria-label={`Conversación de ${name}`}>
+    {head}
     <button type="button" className="oh-thread-toggle" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setChoice(!expanded)}>
       {expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
       <span>Conversación</span>{messages.length > 0 && <span className="oh-thread-count">{plural(messages.length, 'mensaje', 'mensajes')}</span>}
@@ -262,7 +316,7 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') { event.preventDefault(); onClose?.(); return; }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || !event.target.matches?.('[data-oh-nav]')) return;
-    const items = [...body.current.querySelectorAll('[data-oh-nav]')].filter(el => !el.closest('[hidden]'));
+    const items = [...event.currentTarget.querySelectorAll('[data-oh-nav]')].filter(el => !el.closest('[hidden]'));
     const index = items.indexOf(event.target);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1);
     if (items[next]) { event.preventDefault(); items[next].focus(); }
@@ -286,11 +340,8 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
       {projects.length > 0 && <Projects projects={projects} now={now} handlers={handlers} />}
     </div>
     {target.workspaceId && (chat || connected
-      ? <Thread key={threadKey} name={targetName} workspaceId={target.workspaceId} chat={chat} error={connected ? thread.error : ''} connected={connected} answer={thread.answer} reply={thread.reply} api={api} onOpenPanel={onOpenPanel} onSelectWorkspace={onSelectWorkspace} />
+      ? <Thread key={threadKey} name={targetName} workspaceId={target.workspaceId} chat={chat} error={connected ? thread.error : ''} connected={connected} answer={thread.answer} reply={thread.reply} api={api} onOpenPanel={onOpenPanel} onSelectWorkspace={onSelectWorkspace} head={agentKnown ? <GlobalHead off={agentOff} onSwitch={switchAgent} /> : null} />
       : <ThreadLine name={targetName} />)}
-    {agentKnown && (agentOff
-      ? <p className="oh-thread-line oh-muted" role="status">El agente de la sesión global está apagado: los avisos siguen llegando a la Bandeja. <button type="button" className="oh-link" onClick={() => switchAgent('claude')}>Encender agente</button></p>
-      : <p className="oh-thread-line oh-muted"><button type="button" className="oh-link" onClick={() => switchAgent(null)}>Apagar agente</button></p>)}
     {isGlobal && agentError && <p className="oh-banner" data-tone="danger" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{agentError}</span></p>}
     {decision && <div className="pc-dock oh-decisions" aria-label={`Decisiones pendientes de ${targetName}`} role="region">{decision.type === 'question'
       ? <QuestionCard key={decision.id} part={decision} onReply={thread.reply} counter={counter} />
