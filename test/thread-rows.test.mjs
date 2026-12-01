@@ -133,8 +133,10 @@ test('pending permission and question share one decision block in the dock', () 
   assert.match(dock, /<QuestionCard [^>]*counter=\{counter\}/);
   assert.match(dock, /<PermissionRow [^>]*counter=\{counter\}/);
   assert.match(permissions, /\{counter\.index\} de \{counter\.total\}/);
-  assert.match(card, /<PendingRow key=\{group\.id\} part=\{group\} \/>/);
-  assert.match(permissions, /'Quiere usar' : 'Hace una pregunta'/);
+  // The dock is the only place of a waiting decision: no duplicated attention row in the thread.
+  assert.doesNotMatch(card, /PendingRow/);
+  assert.doesNotMatch(permissions, /PendingRow|Quiere usar|Hace una pregunta/);
+  assert.match(card, /!\(part\.status === 'pending' && \(part\.type === 'permission' \|\| \(docked && part\.type === 'question'\)\)\)/);
   assert.match(chat, /\.pc-decision-label\s*\{[^}]*color: var\(--attention\)/);
 });
 
@@ -184,11 +186,22 @@ test('system notes sit between hairlines; the turn error is a thread row that ke
   assert.match(tools, /<div className="pc-tool is-done pc-closure" role="group" aria-label="Cierre del encargo"><div className="pc-tool-row is-nested">/, 'the closure is a row, not a card');
 });
 
-test('one live line: square mark, shared word, elapsed time, no invented stop hint', () => {
-  assert.match(card, /<i className="pc-working-mark" aria-hidden="true" \/>/);
-  assert.match(card, /sessionState\(\{ delegating: [^}]+running: true \}\)\.label : 'Pensando'/);
-  assert.match(card, /formatElapsed\(elapsed\)/);
+test('the thread carries no «Trabajando» line nor turn foot: the header says the state, the rows say the work', () => {
+  assert.doesNotMatch(card, /<i className="pc-working-mark"/);
+  assert.doesNotMatch(card, /pc-working-agents|pc-turn-foot|Copiar respuesta/);
   assert.doesNotMatch(card, /esc detener/i);
+  assert.match(card, /pc-thread/);
+  assert.match(chat, /\.pc-column\s*\{[^}]*justify-content: flex-end/, 'the thread sticks to the bottom');
+  assert.match(card, /import '\.\.\/chat-v3-composer\.css';\s*import '\.\.\/chat-v3-rows\.css';/);
+  assert.match(card, /<ModelEffortPicker /);
+  assert.match(card, /'Lo que envíes queda en espera…' : 'Escribe a la sesión…'/);
+  assert.match(card, /Preparando una copia del proyecto para esta sesión…/);
+  assert.match(card, /launchState === 'creating'/);
+  assert.match(card, /Escribe qué quieres hacer en \{workspace\.name\}/);
+  assert.match(card, /Phantom la bloqueó: \{blocked\.title\}/);
+  assert.match(card, /Resolver bloqueo<\/button>[\s\S]*Abrir en Phantom/);
+  assert.match(card, /Terminó: \{changed\.count\}/);
+  assert.match(card, /Revisar cambios<\/button>[\s\S]*Incorporar<\/button>/);
   assert.match(chat, /\.pc-working-mark\s*\{[^}]*width: 6px; height: 6px;[^}]*background: var\(--working\)/);
 });
 
@@ -219,5 +232,6 @@ test('a folded group names up to three objects besides counting', () => {
   const group = tools.slice(tools.indexOf('export const ToolGroup'), tools.indexOf('export const SubagentCard'));
   assert.match(group, /\.slice\(0, 3\)/);
   assert.match(group, /pc-steps-objects/);
-  assert.match(group, /chosen \?\? live/);
+  assert.match(group, /chosen \?\? false/, 'what is done stays folded unless the user opens it');
+  assert.match(group, /running\.length > 0 && <ul className="pc-tools" aria-label="Paso en curso">/, 'the running step stays outside the fold');
 });

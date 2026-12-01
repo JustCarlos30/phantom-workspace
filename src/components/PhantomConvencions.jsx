@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BookOpen, ListChecks, RefreshCw } from 'lucide-react';
 import EmptyState from './EmptyState.jsx';
 import Select from './Select.jsx';
-import { Button, Field, ErrorNotice, useResource } from './PluginPrimitives';
+import { Button, Field, ErrorNotice, Skeleton, useResource } from './PluginPrimitives';
 import { CONVENCION_STATES, filterConvencions, validateConvencionsSnapshot } from '../../shared/convencions.mjs';
 import '../convencions.css';
 
@@ -57,7 +57,7 @@ export function PhantomConvencions({ type, workspace, api, onOpenPanel }) {
     <nav className="tw-row" aria-label="Vistas de Convencions"><Button onClick={navigate}>{baseView ? 'Ver Proyecto / integración' : 'Ver Base madre / versiones'}</Button><Button onClick={() => onOpenPanel?.('plugins')}>Configurar en Centro</Button></nav>
     <p className="cv-semantics">Adoptada: obligación vigente. Observada: patrón con evidencia, sin obligación. Propuesta: pendiente de adopción. Exceptuada: excepción con motivo.</p>
     <p>Registrar identifica el repositorio; integrar fija base, versión y perfil mediante una decisión explícita. Consultar otra versión no cambia la integración.</p>
-    {resource.loading && <p role="status">Cargando Convencions…</p>}
+    {resource.loading && <Skeleton label="Cargando Convencions…" />}
     <ErrorNotice error={resource.error} retry={resource.reload} />
     {!resource.loading && !resource.error && snapshot?.state !== 'ready' && <EmptyState icon={Icon} title={snapshot?.state === 'disabled' ? 'Plugin desactivado' : 'Backend aún no disponible'} description={snapshot?.reason || 'No se recibió una capacidad de lectura.'} actions={<Button onClick={resource.reload}>Reintentar</Button>} />}
     {ready && <>

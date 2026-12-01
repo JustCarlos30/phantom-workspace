@@ -2,11 +2,11 @@
 .agent-run-state.is-live { color: var(--ink); }
 .agent-run-state.is-blocked { color: var(--pc-del, var(--ink)); }
 .titi-ghost { display: block; flex-shrink: 0; image-rendering: pixelated; }
-.app-shell [data-identity] { color: var(--identity-ink); opacity: var(--identity-opacity, .55); }
+.app-shell [data-identity] { color: var(--identity-ink); opacity: var(--identity-opacity, 1); }
 .app-shell [data-operation-glyph="titi"] { width: var(--identity-glyph-size) !important; height: var(--identity-glyph-size) !important; }
 .app-shell .canvas-empty .empty-state__icon:has(.titi-mascot) { width: auto; height: auto; }
 /* The dock's Titi does not dim: in Concentración it hides behind the dock (shell.css). */
-.studio-focused [data-identity], .studio-concentration [data-identity]:not([data-identity="dock"]) { opacity: calc(var(--identity-opacity, .55) * .12); }
+.studio-focused [data-identity], .studio-concentration [data-identity]:not([data-identity="dock"]) { opacity: calc(var(--identity-opacity, 1) * .12); }
 @media (max-height: 699px) { .canvas-empty .titi-mascot { width: 66px !important; height: 66px !important; } }
 
 /* Both exact silhouettes ship together so chrome can reflect native ARIA state. */

@@ -4,6 +4,7 @@ import { BAND_RANK, CONTEXT_BANDS, CONTEXT_SIZE_CAPS, CONTEXT_TOKEN_BANDS, conte
 import { ProviderGlyph } from '../Glyphs';
 import EmptyState from '../EmptyState.jsx';
 import { EFFORTS } from '../../../shared/chat-options.mjs';
+import { effortLabel, modelEffortLabel, modelLabel } from '../../hooks/model-label.mjs';
 
 // The model for this provider in this card. The list comes from the provider
 // (OpenCode's catalog, Claude's aliases); any other model name can be typed.
@@ -48,6 +49,53 @@ export function ModelPicker({ node, workspace, api, notify, provider, label, obs
         {catalog && !items.length && !custom && <EmptyState size="compact" description="Ningún modelo coincide." />}
         {catalog?.note && <p>{catalog.note}</p>}
       </div>
+    </div>}
+  </div>;
+}
+
+// One selector for model + effort («Opus 5.5 · alto»). Used by the chat card
+// only; the dock and the hub keep ModelPicker and ReasoningPicker.
+export function ModelEffortPicker({ node, workspace, api, notify, provider, label, observed, disabled }) {
+  const selected = node.data.chat.models?.[provider] || null, effort = node.data.chat.reasoning?.[provider] || '';
+  const shown = selected || observed || '';
+  const [open, setOpen] = useState(false), [catalog, setCatalog] = useState(null), [failure, setFailure] = useState(''), [query, setQuery] = useState('');
+  const root = useRef(null), search = useRef(null), trigger = useRef(null);
+  useEffect(() => { setOpen(false); setCatalog(null); }, [provider]);
+  useEffect(() => {
+    if (!open) return;
+    setQuery(''); setFailure(''); search.current?.focus({ preventScroll: true });
+    let stale = false;
+    api('chat.models', { workspaceId: workspace.id, nodeId: node.id }).then(value => { if (!stale) setCatalog(value); }, e => { if (!stale) setFailure(e.message); });
+    const outside = e => { if (!root.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', outside, true);
+    return () => { stale = true; document.removeEventListener('pointerdown', outside, true); };
+  }, [open, api, workspace.id, node.id]);
+  const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
+  const configure = async patch => { try { await api('chat.configure', { workspaceId: workspace.id, nodeId: node.id, ...patch }); } catch (e) { notify?.(e.message, 'error'); } };
+  const chooseModel = model => { if (model !== selected) configure({ model }); setOpen(false); trigger.current?.focus({ preventScroll: true }); };
+  const chooseEffort = next => { if (next !== effort) configure({ reasoning: next || null }); };
+  const needle = query.trim().toLowerCase(), items = (catalog?.items || []).filter(item => !needle || item.id.toLowerCase().includes(needle));
+  const custom = query.trim() && !catalog?.items?.some(item => item.id === query.trim()) ? query.trim() : '';
+  const levels = provider === 'opencode' ? (catalog?.items?.find(item => item.id === shown)?.variants || []) : (EFFORTS[provider] || []);
+  const text = modelEffortLabel(shown, effort);
+  return <div ref={root} className="pc-me" onKeyDown={e => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close(); } }}>
+    <button ref={trigger} type="button" className={`pc-me-trigger ${open ? 'is-open' : ''}`} aria-label={`Modelo y esfuerzo de ${label}: ${text}`} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} title={`Modelo y esfuerzo de razonamiento de ${label}`} onClick={() => setOpen(value => !value)}>
+      <ProviderGlyph provider={provider} size={14} /><span>{text}</span><ChevronDown size={14} aria-hidden="true" />
+    </button>
+    {open && <div className="pc-me-panel" role="dialog" aria-label={`Modelo y esfuerzo de ${label}`}>
+      <input ref={search} type="text" value={query} placeholder="Buscar o escribir un modelo…" aria-label="Buscar modelo" spellCheck={false} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const first = custom || items[0]?.id; if (first) chooseModel(first); } }} />
+      <div className="pc-me-models" role="listbox" aria-label="Modelos disponibles">
+        {!needle && <button type="button" role="option" aria-selected={!selected} onClick={() => chooseModel(null)}><span>Predeterminado de {label}</span>{!selected && <Check size={14} aria-hidden="true" />}</button>}
+        {items.map(item => <button key={item.id} type="button" role="option" aria-selected={item.id === selected} onClick={() => chooseModel(item.id)}><span>{modelLabel(item.id)}</span>{item.id !== modelLabel(item.id) && <small className="pc-mono">{item.id}</small>}{item.id === selected && <Check size={14} aria-hidden="true" />}</button>)}
+        {custom && <button type="button" role="option" aria-selected={false} onClick={() => chooseModel(custom)}><span>Usar <span className="pc-mono">{custom}</span></span></button>}
+        {!catalog && !failure && <p role="status">Leyendo modelos…</p>}
+        {failure && <p role="alert">{failure}. Puedes escribir el nombre del modelo.</p>}
+        {catalog && !items.length && !custom && <EmptyState size="compact" description="Ningún modelo coincide." />}
+      </div>
+      {(levels.length > 0 || effort) && <div className="pc-me-effort" role="radiogroup" aria-label="Esfuerzo de razonamiento">
+        <h4>Esfuerzo</h4>
+        {['', ...levels, ...(effort && !levels.includes(effort) ? [effort] : [])].map(option => <button key={option || 'auto'} type="button" role="radio" aria-checked={option === effort} className={option === effort ? 'is-on' : ''} onClick={() => chooseEffort(option)}>{effortLabel(option)}</button>)}
+      </div>}
     </div>}
   </div>;
 }

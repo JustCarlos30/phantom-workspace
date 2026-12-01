@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, MessageCircleQuestion, MessageSquare, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react';
+import { ChevronRight, MessageSquare, ShieldAlert, ShieldCheck, ShieldOff, SquareTerminal } from 'lucide-react';
 import { ProviderGlyph } from '../Glyphs';
 import { executionPolicy } from '../../../shared/execution-policy.mjs';
 
@@ -93,17 +93,6 @@ export function Decision({ as: Tag = 'div', className = '', icon, label, counter
     <header className="pc-decision-head"><span className="pc-decision-label">{icon}{label}</span>{counter?.total > 1 && <span className="pc-decision-count pc-num">{counter.index} de {counter.total}</span>}</header>
     {children}
   </Tag>;
-}
-
-// While a decision waits in the dock, the thread keeps an attention row where it happened.
-export function PendingRow({ part }) {
-  const permission = part.type === 'permission';
-  const object = permission ? part.tool : part.questions?.map(q => q.header || q.question).join(' · ');
-  return <div className="pc-tool is-pending pc-pending-row"><div className="pc-tool-row">
-    <span className="pc-tool-mark" aria-hidden="true">{permission ? <ShieldAlert size={14} /> : <MessageCircleQuestion size={14} />}</span>
-    <span className="pc-tool-label">{permission ? 'Quiere usar' : 'Hace una pregunta'}</span>
-    {object && <span className={`pc-tool-detail${permission ? ' is-code' : ''}`} title={object}>{object}</span>}
-  </div></div>;
 }
 
 // A permission the agent is waiting on: the decision block while pending, an ink row once answered.

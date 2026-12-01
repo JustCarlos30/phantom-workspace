@@ -10,7 +10,6 @@ import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
 import { VoiceLevel, VoiceTranscript, dictationPreview } from './VoiceActivity';
 import { useVoiceDraft } from './VoiceProvider';
 import { Mic } from 'lucide-react';
-import { formatCost, formatDuration, formatElapsed, formatTokens } from '../hooks/chatState';
 import { RunProgress, locationOf } from './TerminalCard';
 import { sessionChipLabel } from '../hooks/sessionChipLabel.mjs';
 import TouchedFiles from './TouchedFiles.jsx';
@@ -19,7 +18,6 @@ import { appendReviewComment } from '../hooks/changes-canvas.mjs';
 import Markdown, { CopyButton } from './Markdown';
 import { phantomRunIds, turnRunIds } from '../hooks/phantom-run-link.mjs';
 import { delegatedRuns, delegationState } from '../hooks/delegated-runs.mjs';
-import { delegateSummary } from '../hooks/delegation-model.mjs';
 import { livePollDelay } from '../hooks/poll-schedule.mjs';
 import { runHealthView } from '../hooks/run-health-view.mjs';
 import { runProgressView } from '../hooks/run-progress-view.mjs';
@@ -27,9 +25,10 @@ import { sessionGlance, terminalJourney } from '../hooks/terminal-journey.mjs';
 import TerminalJourney, { SessionBand, SessionNow, SessionPeek, SessionTile } from './TerminalJourney';
 import { plainMarkdown } from '../hooks/markdownTable.mjs';
 import { compactionBlocked, terminalContinuationBlocked, terminalDestination, TERMINAL_SUMMARY_LIMIT, validTerminalSummary } from '../hooks/context-view.mjs';
-import { AGENT_MODES, AgentChoices, PendingRow, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
-import { sessionState } from '../hooks/session-state.mjs';
-import { ContextMeter, ContextNudge, ModelPicker, ReasoningPicker } from './chat/ChatPickers';
+import { AGENT_MODES, AgentChoices, PermissionRow, PermissionSwitch, ProjectPermissions } from './chat/ChatPermissions';
+import { ContextMeter, ContextNudge, ModelEffortPicker } from './chat/ChatPickers';
+import '../chat-v3-composer.css';
+import '../chat-v3-rows.css';
 import { PhantomRunCard, QuestionCard, SubagentCard, ToolGroup } from './chat/ChatTools';
 
 export { rememberPolicy, useEnabledProviders, preferredCardMode, permissionLabel, PermissionSwitch, PermissionRow, ProjectPermissions, ProviderChoices, ModeSwitch } from './chat/ChatPermissions';
@@ -97,24 +96,16 @@ function PhantomCommand({ part }) {
 }
 
 function AgentMessage({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked, integration }) {
-  const streaming = message.status === 'streaming', usage = message.usage;
-  const elapsed = useElapsed(message.createdAt, streaming);
-  const waiting = message.parts.some(part => ['permission', 'question'].includes(part.type) && part.status === 'pending');
-  const text = message.parts.filter(part => part.type === 'text').map(part => part.text).join('\n\n');
-  const groups = groupParts(message.parts.filter(part => docked || !(part.type === 'permission' && part.status === 'pending')));
-  // The live line's word comes from the shared vocabulary: «Esperando» when only delegations are moving.
-  const busyTool = message.parts.some(part => part.type === 'tool' && part.status === 'running' && !part.agent);
+  const streaming = message.status === 'streaming';
+  // A decision waiting in the dock is not repeated in the thread: the dock is its only place.
+  const groups = groupParts(message.parts.filter(part => !(part.status === 'pending' && (part.type === 'permission' || (docked && part.type === 'question')))));
   const runIds = turnRunIds(message.parts);
-  // Assignments report their own tone once Phantom answers; only those working count in the "Trabajando" line.
-  const [runViews, setRunViews] = useState({});
+  const [, setRunViews] = useState({});
   const reportRun = useCallback((id, tone) => setRunViews(known => {
     if (known[id] === tone || (!tone && !(id in known))) return known;
     const { [id]: gone, ...rest } = known;
     return tone ? { ...rest, [id]: tone } : rest;
   }), []);
-  const delegated = streaming ? delegateSummary(message.parts, Object.values(runViews).map(tone => ({ kind: 'run', tone }))) : '';
-  const facts = usage ? [usage.outputTokens ? `${formatTokens(usage.outputTokens)} tokens de salida` : '', Number.isFinite(usage.costUsd) && usage.costUsd > 0 ? formatCost(usage.costUsd) : ''].filter(Boolean) : [];
-  const stamp = [message.model || model, streaming ? formatElapsed(elapsed) : formatDuration(usage?.durationMs) || clock(message.createdAt), ...facts].filter(Boolean).join(' · ');
   return <article className={`pc-message is-agent is-${message.status}`} aria-label={`Respuesta de ${label || provider}`}>
     {groups.map((group, i) => group.type === 'tools'
       ? <ToolGroup key={i} items={group.items} />
@@ -122,8 +113,6 @@ function AgentMessage({ message, label, provider, model, onAnswer, onReply, api,
         ? <div key={group.part.id} className="pc-phantom-link"><ToolGroup items={[group.part]} /><PhantomCommand part={group.part} /></div>
       : group.type === 'subagent'
         ? <SubagentCard key={group.part.id} part={group.part} onOpenAgent={onOpenAgent} />
-      : docked && (group.type === 'permission' || group.type === 'question') && group.status === 'pending'
-        ? <PendingRow key={group.id} part={group} />
       : group.type === 'permission'
         ? <PermissionRow key={group.id} part={group} onAnswer={onAnswer} />
       : group.type === 'question'
@@ -132,10 +121,8 @@ function AgentMessage({ message, label, provider, model, onAnswer, onReply, api,
         ? <details key={i} className="pc-thinking"><summary><Brain size={14} aria-hidden="true" />Razonamiento<ChevronRight className="pc-tool-caret" size={14} aria-hidden="true" /></summary><p>{group.text}</p></details>
         : <Markdown key={i} source={group.text} streaming={streaming && i === groups.length - 1} />)}
     {runIds.length > 0 && <div className="pc-phantom-final" role="group" aria-label="Estado actual en Phantom">{runIds.map(id => <PhantomRunCard key={id} id={id} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onTone={reportRun} integration={integration} />)}</div>}
-    {streaming && !waiting && <p className="pc-working" role="status"><i className="pc-working-mark" aria-hidden="true" />{message.parts.length ? sessionState({ delegating: Boolean(delegated) && !busyTool, running: true }).label : 'Pensando'}<span className="pc-working-time pc-num">{formatElapsed(elapsed)}</span>{delegated && <span className="pc-working-agents"> · {delegated}</span>}</p>}
     {message.status === 'stopped' && <p className="pc-note"><Square size={14} aria-hidden="true" /><span><strong>Respuesta detenida</strong> Lo que llegó antes de detenerla se conserva.</span></p>}
     {message.error && <div className="pc-tool is-error pc-turn-error" role="alert"><p className="pc-tool-row"><span className="pc-tool-mark" aria-hidden="true"><AlertCircle size={14} /></span><strong className="pc-tool-label">El turno falló</strong><span className="pc-turn-error-text">{message.error}</span></p></div>}
-    {(stamp || text) && <footer className="pc-turn-foot">{!streaming && text && <CopyButton text={text} label="Copiar respuesta" />}<time className="pc-num" dateTime={message.createdAt}>{stamp}</time></footer>}
   </article>;
 }
 
@@ -482,6 +469,25 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     setAnnouncement(phase === 'running' ? `${label} está respondiendo` : phase === 'waiting' ? `${label} ${waiting.toLowerCase()}` : phase === 'delegating' ? `${label} ${delegatingLabel.toLowerCase()}` : `${label} terminó de responder`);
   }, [phase, chat, label]);
   const last = messages.at(-1);
+  // Docks over the composer: «Bloqueada» when Phantom blocked the work on something a person decides, «Lista» when a turn
+  // ended and the session's own copy has changes to review.
+  const blocked = !decision && journey.blocker && ['human', 'decision', 'unknown'].includes(journey.blocker.kind) ? journey.blocker : null;
+  const tree = node.data?.worktree?.path, branch = node.data?.worktree?.branch;
+  const finished = !blocked && !decision && !running && !delegating && last?.role === 'assistant' && last.status === 'done';
+  const [changed, setChanged] = useState(null);
+  useEffect(() => {
+    setChanged(null);
+    if (!finished || !connected || !tree || typeof api !== 'function') return;
+    let live = true;
+    Promise.resolve().then(() => api('repo.changes', { workspaceId: workspace.id, tree })).then(value => {
+      if (!live || !Array.isArray(value?.files)) return;
+      const files = value.files, sum = (key) => files.reduce((total, file) => total + (Number.isFinite(file?.[key]) ? file[key] : 0), 0);
+      setChanged({ count: files.length, added: sum('added'), removed: sum('removed') });
+    }, () => {});
+    return () => { live = false; };
+  }, [finished, connected, tree, workspace.id, last?.id]);
+  const phantomId = node.data?.agent?.run?.taskId || node.data?.agent?.cardId;
+  const openPhantom = target => onOpenPanel?.('phantom-cards', { pluginId: 'phantom', panelId: 'cards', cardId: phantomId, ...target }, node.data?.agent?.cardTitle || node.title);
   const basePulse = useChatPulse({ nodeId: node.id, chat, running: running || delegating, waitingOn: needsYou, last, seen });
   const failing = journey.tone === 'error';
   const pulse = !chat || needsYou || running || delegating ? basePulse : finishedRun && ackedRun !== finishedRun.id ? 'pulse-attention' : failing && !basePulse ? 'pulse-error' : basePulse;
@@ -515,6 +521,7 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
   };
   submitRef.current = submit;
   const model = meta.model;
+  const preparing = !chat && node.data?.launchState === 'creating';
   const startNew = () => clear().catch(() => {});
   const context =<SessionContext node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} model={model} permissionMode={permissionMode} running={running} ready={!!chat} />;
   const glance = sessionGlance(journey);
@@ -555,11 +562,11 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     </div>}
     <div ref={thread} className="pc-thread" role="log" aria-label={`Conversación con ${label}`} aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
-        {!messages.length && connected && !chat && <><div className="pc-skeleton" aria-hidden="true"><i /><i /><i /></div><p className="pc-loading" role="status">Cargando la conversación…</p></>}
+        {preparing && <><div className="pc-skeleton" aria-hidden="true"><i /><i /><i /></div><p className="pc-loading" role="status">Preparando una copia del proyecto para esta sesión…</p></>}
+        {!preparing && !messages.length && connected && !chat && <><div className="pc-skeleton" aria-hidden="true"><i /><i /><i /></div><p className="pc-loading" role="status">Cargando la conversación…</p></>}
         {!messages.length && connected && chat && <div className="pc-session-new">
-          <p className="pc-session-lead">Escribe qué quieres hacer en {workspace.name}.</p>
+          <p className="pc-session-lead">Escribe qué quieres hacer en {workspace.name}</p>
           <AgentChoices node={node} workspace={workspace} api={api} notify={notify} disabled={running} />
-          {context}
         </div>}
         {messages.map(message => <Message key={message.id} message={message} label={label} provider={provider} model={model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={hasOpenAgent ? onOpenAgent : undefined} docked integration={signals.integration} />)}
         <QuotaNotes notes={signals.quotaNotes} />
@@ -570,7 +577,16 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
     {decision && <div className="pc-dock">{decision.type === 'question'
       ? <QuestionCard key={decision.id} part={decision} onReply={reply} counter={counter} />
       : <PermissionRow key={decision.id} part={decision} onAnswer={answer} counter={counter} />}</div>}
-    <form className="pc-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
+    {blocked && <div className="pc-dock"><section className="pc-decision pc-state-dock is-blocked" aria-label="Sesión bloqueada">
+      <p className="pc-decision-question">Phantom la bloqueó: {blocked.title}</p>
+      {(blocked.summary || blocked.commands?.[0]) && <pre className="pc-decision-object" title={blocked.summary || blocked.commands[0]}>{blocked.summary || blocked.commands[0]}</pre>}
+      {phantomId && onOpenPanel && <div className="pc-decision-actions"><button type="button" className="is-primary" onClick={() => openPhantom({ resolve: true })}>Resolver bloqueo</button><button type="button" onClick={() => openPhantom({})}>Abrir en Phantom</button></div>}
+    </section></div>}
+    {finished && changed?.count > 0 && <div className="pc-dock"><section className="pc-decision pc-state-dock is-ready" aria-label="Sesión lista">
+      <p className="pc-decision-question">Terminó: {changed.count} {changed.count === 1 ? 'archivo' : 'archivos'}, <span className="pc-num">+{changed.added} −{changed.removed}</span></p>
+      <div className="pc-decision-actions">{changesCanvas && <button type="button" className="is-primary" onClick={() => changesCanvas.open(node.id)}>Revisar cambios</button>}{branch && onOpenPanel && <button type="button" onClick={() => onOpenPanel('branches', { branch })}>Incorporar</button>}</div>
+    </section></div>}
+    {(chat || !connected) && !preparing && <form className="pc-composer" data-dictating={voice.status !== 'idle' || undefined} onSubmit={e => { e.preventDefault(); submit(); }} onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
       {!compaction.readOnly && <ContextNudge key={`${node.id}.${chat?.messages?.[0]?.id || 'empty'}`} nodeId={node.id} firstMessageId={chat?.messages?.[0]?.id || 'empty'} meta={meta} terminalAction={compaction.terminalAction} onReveal={() => setReveal(n => n + 1)} />}
       <QueuedMessages queue={chat?.queue} running={running} connected={connected && !compaction.locked} unqueue={unqueue} resume={resume} notify={notify} onEdit={text => { setDraft(withEdited(text)); input.current?.focus({ preventScroll: true }); }} />
       {compaction.status}
@@ -579,13 +595,12 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
         <div className="pc-input" data-preview={voice.status !== 'idle' || undefined}>
           <VoiceLevel voice={voice} />
           <VoiceTranscript voice={voice} draft={draft} />
-          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || compaction.locked} aria-label={`Mensaje para ${label}`} placeholder={compaction.readOnly ? 'Historial de solo lectura · no se puede escribir' : !connected ? 'Sin conexión · no se puede escribir' : running ? `${label} está respondiendo · lo que envíes queda en espera` : `Escribe a ${label}…`} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+          <textarea ref={input} rows={1} value={preview} readOnly={voice.status !== 'idle'} disabled={!connected || compaction.locked} aria-label={`Mensaje para ${label}`} placeholder={compaction.readOnly ? 'Historial de solo lectura · no se puede escribir' : !connected ? 'Sin conexión · no se puede escribir' : running ? 'Lo que envíes queda en espera…' : 'Escribe a la sesión…'} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
         </div>
         <ComposerControls voice={voice} selectors={<>
           <SessionChip cwd={locationOf(node, workspace).cwd} branch={locationOf(node, workspace).branch} workspaceName={workspace.name}>{context}</SessionChip>
           <PermissionSwitch mode={permissionMode} provider={provider} disabled={!chat || compaction.locked} onChange={configurePermission(api, workspace, node, notify)} />
-          <ModelPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} observed={model} disabled={!chat || running || compaction.locked} />
-          <ReasoningPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} observed={model} disabled={!chat || running || compaction.locked} />
+          <ModelEffortPicker node={node} workspace={workspace} api={api} notify={notify} provider={provider} label={label} observed={model} disabled={!chat || running || compaction.locked} />
         </>} leading={<><TouchedFiles node={node} workspace={workspace} api={api} enabled={connected} onComment={connected && !compaction.locked && voice.status === 'idle' ? commentOnChanges : undefined} /><button type="button" className="pc-icon pc-new-conversation" title="Conversación nueva" aria-label="Empezar una conversación nueva" disabled={running || compaction.locked || !messages.length || voice.status !== 'idle'} onClick={startNew}><MessageSquarePlus size={16} /></button></>}
           meter={<ContextMeter meta={meta} {...compaction.meter} reveal={reveal} onNew={messages.length && !compaction.locked ? startNew : undefined} />}>
           {voice.status === 'idle' && <button type="button" className="phantom-chat-mic" disabled={!connected || compaction.locked || voice.busyElsewhere} title={voice.busyElsewhere ? 'Otro dictado en curso: detén o cancela su audio' : `Dictar a ${label}`} aria-label={`Dictar a ${label}`} onClick={voice.start}><Mic size={16} /></button>}
@@ -595,6 +610,6 @@ export default function ChatCard({ node, workspace, api, notify, overview = fals
         </ComposerControls>
       </div>
       {compaction.form}
-    </form>
+    </form>}
   </div>;
 }

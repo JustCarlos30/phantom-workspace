@@ -66,6 +66,7 @@ export default function SidebarPanels({ nodes = [], types, selected, focused, se
       <div className={`rail-panel-row rail-session-row ${active ? 'selected' : ''} ${row.needsYou ? 'needs-you' : ''}`} data-state={row.needsYou ? 'attention' : row.tone === 'working' ? 'working' : 'rest'}>
         <button onClick={() => onJump(row.id)} title={`${row.fullTitle} · Ver en el mapa`} aria-label={`Ver ${row.fullTitle} en el mapa`} aria-describedby={`rail-meta-${row.id}`} aria-current={active ? 'true' : undefined} {...open}>
           <span className="rail-agent-mark" aria-hidden="true"><ProviderGlyph provider={row.provider === 'terminal' ? 'shell' : row.provider} size={16} /></span>
+          {project && <ProjectMark project={project} small />}
           <span className="rail-panel-label" title={row.fullTitle}>{row.title}</span>
           {row.needsYou ? <span className="rail-session-flag" aria-hidden="true" /> : meta && <span className="rail-session-meta" aria-hidden="true">{meta}</span>}
           {row.needsYou && <span className="rail-session-reason" aria-hidden="true">{row.statusLabel}</span>}

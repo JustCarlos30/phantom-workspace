@@ -109,6 +109,7 @@ export function GlanceSteps({ steps }) {
     {steps.map(step => { const Glyph = step.kind === 'delegate' ? Cpu : Activity; return <div key={step.key} className="tj-step" role="listitem" data-s={step.s}>
       <Glyph size={14} strokeWidth={1.75} aria-hidden="true" /><b>{step.verb}</b>
       {step.target && <code title={step.target}>{step.target}</code>}{step.text && <span title={step.text}>{step.text}</span>}
+      {Number.isFinite(step.added) && <small className="tj-diff"><span className="tf-add">+{step.added}</span> <span className="tf-del">−{step.removed}</span></small>}
       {step.meta && <small>{step.meta}</small>}
     </div>; })}
   </div>;
@@ -138,20 +139,20 @@ export function SessionNow({ glance, last, need, files }) {
 
 // Lejos (25–45 %): bajo la cabecera (glifo, nombre y estado), lo que pide o hace, el primer paso y, al pie, el plan o las cifras y la acción.
 // Muy lejos (< 25 %): la cabecera dice estado y nombre; aquí solo quedan las marcas del plan a todo el ancho.
-export function SessionTile({ level, view, glance, what, action, files }) {
+export function SessionTile({ level, view, glance, what, action, files, glyph }) {
   if (level === 'dot') return <div className="ses-mark">{view?.phases?.length > 0 && <span className="ses-plan"><JourneyTicks view={view} count={false} /></span>}</div>;
   return <div className="ses-tile">
-    {what && <p className="ses-tile-what" title={what}>{what}</p>}
+    {(glyph || what) && <p className="ses-tile-what" title={what}>{glyph && <span className="ses-glyph">{glyph}</span>}{what}</p>}
     {!action && glance.steps[0] && <GlanceSteps steps={glance.steps.slice(0, 1)} />}
     <footer>{view?.phases?.length > 0 ? <span className="ses-plan"><JourneyTicks view={view} /></span> : <GlanceChips glance={glance} files={files} />}{action}</footer>
   </div>;
 }
 
 // Vista rápida de lejos y muy lejos: sale con el puntero o el foco, a 320 px de pantalla, sin acercarse.
-export function SessionPeek({ title, view, glance, actions }) {
+export function SessionPeek({ title, view, glance, actions, glyph }) {
   const line = planLine(view), reason = view?.detail || view?.activity?.label || '';
   return <aside className="ses-peek" aria-label={`Vista rápida de ${title}`}>
-    <header><i className="ses-peek-dot" data-tone={view?.tone || 'idle'} aria-hidden="true" /><b title={title}>{title}</b>{view?.activity?.age && <span className="ses-peek-time">{view.activity.age}</span>}</header>
+    <header><i className="ses-peek-dot" data-tone={view?.tone || 'idle'} aria-hidden="true" />{glyph && <span className="ses-glyph">{glyph}</span>}<b title={title}>{title}</b>{view?.activity?.age && <span className="ses-peek-time">{view.activity.age}</span>}</header>
     <div>
       <p><b>{view?.state?.label || ''}</b>{reason ? ` · ${reason}` : ''}</p>
       {line && <p>{line}</p>}

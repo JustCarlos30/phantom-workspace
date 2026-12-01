@@ -18,7 +18,8 @@ export function CardAgents({ cardId, workspace, onOpenPanel, onRetry }) {
   })}</ul>;
 }
 
-export default function AgentIdentity({ node, workspace, api, refresh, flush, onOpenPanel, overview = false }) {
+// inline: vive dentro de la barra de la terminal (una sola fila); solo vínculo y editor, el estado ya lo dice la cabecera.
+export default function AgentIdentity({ node, workspace, api, refresh, flush, onOpenPanel, overview = false, inline = false }) {
   const id = useId();
   const agent = node.data.agent || {};
   const [open, setOpen] = useState(false), [form, setForm] = useState(null);
@@ -82,9 +83,9 @@ export default function AgentIdentity({ node, workspace, api, refresh, flush, on
   });
   const set = (key, value) => setForm(old=>({...old,[key]:value,...(key==='cardId'&&value!==old.cardId?{step:'',status:'idle'}:{})}));
   const change = key => e => set(key, e.target.value);
-  return <div className="agent-identity" hidden={overview} inert={overview ? true : undefined}>
-    <div className="agent-identity-bar"><button ref={toggleRef} type="button" className="agent-identity-toggle" aria-expanded={open} aria-controls={`${id}-editor`} onClick={toggle}><Link2 size={14} /><span>{agent.cardTitle || 'Identidad y card'}</span></button>{agent.cardId && <button type="button" className="agent-card-link" title="Ver card vinculada" aria-label="Ver card vinculada" onClick={()=>onOpenPanel?.('tasks',{cardId:agent.cardId},agent.cardTitle)}><ArrowUpRight size={14}/></button>}{badge && <span className={`agent-run-state is-${badge.tone}`} role="status" title="Estado real leído de Phantom">{badge.label}{badge.elapsed ? ` · ${badge.elapsed}` : ''}</span>}{agent.status && <span className={`agent-state agent-${agent.status}`}>{AGENT_LABELS[agent.status]}</span>}</div>
-    {!open && agent.step && <p className="agent-current-step" title={`${agent.step}\n${agent.source==='agent'?'Reportado por agente':'Declarado manualmente'}${agent.updatedAt?` · ${new Date(agent.updatedAt).toLocaleString()}`:''}`}><span>{agent.step}</span><small>{agent.source==='agent'?'Agente':'Manual'}</small></p>}
+  return <div className={inline ? 'agent-identity is-inline' : 'agent-identity'} hidden={overview} inert={overview ? true : undefined}>
+    <div className="agent-identity-bar"><button ref={toggleRef} type="button" className="agent-identity-toggle" aria-expanded={open} aria-controls={`${id}-editor`} onClick={toggle}><Link2 size={14} /><span>{agent.cardTitle || 'Identidad y card'}</span></button>{agent.cardId && <button type="button" className="agent-card-link" title="Ver card vinculada" aria-label="Ver card vinculada" onClick={()=>onOpenPanel?.('tasks',{cardId:agent.cardId},agent.cardTitle)}><ArrowUpRight size={14}/></button>}{!inline && badge && <span className={`agent-run-state is-${badge.tone}`} role="status" title="Estado real leído de Phantom">{badge.label}{badge.elapsed ? ` · ${badge.elapsed}` : ''}</span>}{!inline && agent.status && <span className={`agent-state agent-${agent.status}`}>{AGENT_LABELS[agent.status]}</span>}</div>
+    {!inline && !open && agent.step &&<p className="agent-current-step" title={`${agent.step}\n${agent.source==='agent'?'Reportado por agente':'Declarado manualmente'}${agent.updatedAt?` · ${new Date(agent.updatedAt).toLocaleString()}`:''}`}><span>{agent.step}</span><small>{agent.source==='agent'?'Agente':'Manual'}</small></p>}
     {open && form && <section id={`${id}-editor`} className="agent-editor" aria-labelledby={`${id}-heading`} onKeyDown={event=>{event.stopPropagation();if(event.key==='Escape'){event.preventDefault();close();}}}><header><strong id={`${id}-heading`}>Identidad y asignación</strong><button type="button" aria-label="Cerrar identidad" onClick={close}><X size={16}/></button></header><form onSubmit={save}>
       <div className="agent-field"><label htmlFor={`${id}-name`}>Nombre del agente</label><input ref={nameRef} id={`${id}-name`} required maxLength={512} value={form.name} onChange={change('name')}/></div>
       <div className="agent-field"><label htmlFor={`${id}-card`}>Card de Phantom</label><Select id={`${id}-card`} value={form.cardId} onChange={v=>set('cardId',v)} disabled={loading} options={[{value:'',label:'Sin card'},...(agent.cardId&&!catalog?.cards.items?.some(c=>c.id===agent.cardId)?[{value:agent.cardId,label:`${agent.cardTitle || agent.cardId} · vínculo guardado`}]:[]),...(catalog?.cards.items?.filter(c=>c.kind==='card').map(c=>({value:c.id,label:c.title}))||[])]}/></div>

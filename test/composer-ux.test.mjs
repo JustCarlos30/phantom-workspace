@@ -12,10 +12,12 @@ const results = [];
 const artifacts = '.test-artifacts';
 const checkboxName = 'Usar estos permisos en nuevas conversaciones de este proyecto';
 const barPermission = '.pc-selectors > .pc-permission';
-const barModel = '.pc-selectors > .pc-model-picker > .pc-model';
-const barReasoning = '.pc-selectors > .pc-effort > .pc-reasoning';
-const barModels = '.pc-selectors > .pc-model-picker > .pc-models';
-const barEffortMenu = '.pc-selectors > .pc-effort > .pc-effort-menu';
+// The card has one «Opus 5.5 · alto» selector (model and effort in one panel); the dock keeps model and effort apart.
+const BAR = {
+  card: { model: '.pc-selectors > .pc-me > .pc-me-trigger', models: '.pc-selectors > .pc-me > .pc-me-panel', list: '.pc-me-models' },
+  dock: { model: '.pc-selectors > .pc-model-picker > .pc-model', models: '.pc-selectors > .pc-model-picker > .pc-models', list: '.pc-models-list', reasoning: '.pc-selectors > .pc-effort > .pc-reasoning', effortMenu: '.pc-selectors > .pc-effort > .pc-effort-menu' },
+};
+const BAR_TARGETS = '.pc-selectors > .pc-session-settings > summary, .pc-selectors > .pc-permission, .pc-selectors > .pc-me > button, .pc-selectors > .pc-model-picker > button, .pc-selectors > .pc-effort > button, .pc-controls > .pc-context-wrap > button, .pc-composer-send button';
 
 before(async () => {
   await mkdir(artifacts, { recursive: true });
@@ -68,7 +70,7 @@ async function render(options = {}) {
   await page.addStyleTag({ content: `body.app-shell { margin: 0; min-width: 0; display: block; } #fixture { height: ${options.fixtureHeight || height - 50}px; position: relative; container-type: inline-size; } #fixture > .phantom-chat { position: relative; inset: auto; width: 100%; height: 100%; }` });
   await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text });
   await page.evaluate(options => window.mountComposer(options), options);
-  await page.locator(barModel).waitFor();
+  await page.locator(options.surface === 'dock' ? BAR.dock.model : BAR.card.model).waitFor();
   page.checkFixture = async () => {
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, [], 'Render estrictamente offline');
@@ -100,11 +102,11 @@ async function focusAt(page, selector, surface, width, step, visible = false) {
 }
 
 async function geometry(page, surface, width, state, menu = null) {
-  const data = await page.evaluate(({ surface, width, state, menu }) => {
+  const data = await page.evaluate(({ surface, width, state, menu, targetsSelector }) => {
     const rect = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
     const visible = el => el.checkVisibility() && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
     const field = document.querySelector('.pc-field'), bounds = rect(field);
-    const targets = [...field.querySelectorAll('.pc-selectors > .pc-session-settings > summary, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > button, .pc-selectors > .pc-effort > button, .pc-controls > .pc-context-wrap > button, .pc-composer-send button')].filter(visible);
+    const targets = [...field.querySelectorAll(targetsSelector)].filter(visible);
     const controls = targets.map(el => ({ name: el.getAttribute('aria-label') || el.title || el.textContent, ...rect(el), disabled: el.disabled }));
     const overlaps = [];
     for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
@@ -124,10 +126,11 @@ async function geometry(page, surface, width, state, menu = null) {
       popup = { rect: r, clipped: points.some(([x, y]) => !el.contains(document.elementFromPoint(x, y))), overflow: el.scrollWidth - el.clientWidth };
     }
     return { surface, width, state, bounds, controls, overlaps, occluded, outside, overflow, popup };
-  }, { surface, width, state, menu });
+  }, { surface, width, state, menu, targetsSelector: BAR_TARGETS });
   measurements.push(data);
   await page.screenshot({ path: `${artifacts}/composer-${surface}-${width}-${state}.png` });
-  assert.ok(data.controls.length >= 5, 'Controles productivos visibles');
+  // The card folds model and effort into one selector: one control fewer than the dock.
+  assert.ok(data.controls.length >= (surface === 'card' ? 4 : 5), 'Controles productivos visibles');
   assert.equal(data.overflow, 0, JSON.stringify(data));
   assert.deepEqual(data.overlaps, [], JSON.stringify(data));
   // An open menu deliberately covers the controls behind it; test the menu hit targets instead.
@@ -196,7 +199,7 @@ test('Permisos: fallo visible, estado conservado y reintento desde checkbox real
 
 test('Geometría: 320/480/640/960, menús completos, controles clicables y foco por teclado', async () => {
   for (const surface of ['card', 'dock']) for (const width of [320, 480, 640, 960]) {
-    const page = await render({ surface, width });
+    const page = await render({ surface, width }), bar = BAR[surface];
     try {
       await geometry(page, surface, width, 'idle');
       await page.locator('textarea').focus();
@@ -215,24 +218,36 @@ test('Geometría: 320/480/640/960, menús completos, controles clicables y foco 
       await page.keyboard.press('Tab');
       await focusAt(page, barPermission, surface, width, 'Tab desde contexto a permisos');
       await page.keyboard.press('Tab');
-      await focusAt(page, barModel, surface, width, 'Tab desde permisos a modelo');
+      await focusAt(page, bar.model, surface, width, 'Tab desde permisos a modelo');
       await page.keyboard.press('Enter');
       await page.getByRole('textbox', { name: 'Buscar modelo' }).waitFor();
-      await focusAt(page, `${barModels} input`, surface, width, 'Enter abre búsqueda de modelo');
-      await geometry(page, surface, width, 'model-menu', barModels);
+      await focusAt(page, `${bar.models} input`, surface, width, 'Enter abre búsqueda de modelo');
+      await geometry(page, surface, width, 'model-menu', bar.models);
       await page.keyboard.press('Escape');
-      await focusAt(page, barModel, surface, width, 'Escape desde modelo');
+      await focusAt(page, bar.model, surface, width, 'Escape desde modelo');
       await page.keyboard.press('Enter');
       await page.getByRole('textbox', { name: 'Buscar modelo' }).waitFor();
-      await focusAt(page, `${barModels} input`, surface, width, 'reabrir búsqueda de modelo');
-      await page.locator(barModels).getByRole('option').last().click();
-      await focusAt(page, barModel, surface, width, 'elegir modelo');
-      await page.locator(barReasoning).click();
-      await focusAt(page, barEffortMenu, surface, width, 'abrir effort');
-      await geometry(page, surface, width, 'effort-menu', barEffortMenu);
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('Enter');
-      await focusAt(page, barReasoning, surface, width, 'Enter elige effort');
+      await focusAt(page, `${bar.models} input`, surface, width, 'reabrir búsqueda de modelo');
+      await page.locator(bar.models).getByRole('option').last().click();
+      await focusAt(page, bar.model, surface, width, 'elegir modelo');
+      if (surface === 'card') {
+        // Effort lives in the same panel as the model: «Opus 5.5 · alto» is one control.
+        await page.locator(bar.model).click();
+        await page.getByRole('radiogroup', { name: 'Esfuerzo de razonamiento' }).waitFor();
+        await geometry(page, surface, width, 'effort-menu', bar.models);
+        const before = await page.evaluate(() => window.fixture.calls.filter(call => call.method === 'chat.configure' && 'reasoning' in call.payload).length);
+        await page.locator(`${bar.models} .pc-me-effort [role=radio][aria-checked=false]`).first().click();
+        await page.waitForFunction(count => window.fixture.calls.filter(call => call.method === 'chat.configure' && 'reasoning' in call.payload).length === count + 1, before);
+        await page.keyboard.press('Escape');
+        await focusAt(page, bar.model, surface, width, 'Escape cierra el selector único');
+      } else {
+        await page.locator(bar.reasoning).click();
+        await focusAt(page, bar.effortMenu, surface, width, 'abrir effort');
+        await geometry(page, surface, width, 'effort-menu', bar.effortMenu);
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await focusAt(page, bar.reasoning, surface, width, 'Enter elige effort');
+      }
       await page.locator('textarea').fill('Mensaje sintético');
       await page.locator('.pc-send').click({ trial: true });
       await page.locator('.phantom-chat-mic').click({ trial: true });
@@ -246,13 +261,13 @@ test('Barra en una sola fila de 28 px: selectores, medidor y acciones comparten 
     const page = await render({ surface, width });
     try {
       const data = await geometry(page, surface, width, 'one-row');
-      const { centers, heights, meter } = await page.evaluate(() => {
+      const { centers, heights, meter } = await page.evaluate(targets => {
         const visible = el => el.checkVisibility() && el.getBoundingClientRect().width > 0;
-        const items = [...document.querySelectorAll('.pc-selectors > .pc-session-settings > summary, .pc-selectors > .pc-permission, .pc-selectors > .pc-model-picker > button, .pc-selectors > .pc-effort > button, .pc-controls > .pc-context-wrap > button, .pc-composer-send button')].filter(visible);
+        const items = [...document.querySelectorAll(targets)].filter(visible);
         const meter = document.querySelector('.pc-controls > .pc-context-wrap > button.pc-context');
         return { centers: items.map(el => { const r = el.getBoundingClientRect(); return r.y + r.height / 2; }), heights: items.map(el => Math.round(el.getBoundingClientRect().height)), meter: meter ? visible(meter) : null };
-      });
-      assert.ok(centers.length >= 5, `${surface}/${width}px: controles visibles`);
+      }, BAR_TARGETS);
+      assert.ok(centers.length >= (surface === 'card' ? 4 : 5),`${surface}/${width}px: controles visibles`);
       assert.ok(Math.max(...centers) - Math.min(...centers) < 4, `${surface}/${width}px: una sola fila ${JSON.stringify(centers)}`);
       assert.ok(heights.every(height => height === 28), `${surface}/${width}px: controles de 28 px ${JSON.stringify(heights)}`);
       assert.equal(await page.locator('.pc-controls').count(), 1, `${surface}/${width}px: una sola fila de controles`);
@@ -332,16 +347,16 @@ test('Popover de sesión: rueda dentro no cierra, rueda fuera (conversación) s�
 
 test('Modelo: catálogo largo sin solapamiento con el control a 320/480/900', async () => {
   for (const surface of ['card', 'dock']) for (const width of [320, 480, 900]) {
-    const page = await render({ surface, width, catalog: 120 });
+    const page = await render({ surface, width, catalog: 120 }), bar = BAR[surface], barModel = bar.model, barModels = bar.models;
     try {
       await page.locator(barModel).click();
       await page.getByRole('textbox', { name: 'Buscar modelo' }).waitFor();
-      await page.locator(`${barModels} .pc-models-list button`).nth(5).waitFor();
-      const data = await page.evaluate(({ barModel, barModels }) => {
-        const r = el => el.getBoundingClientRect(), button = r(document.querySelector(barModel)), menu = document.querySelector(barModels), box = r(menu), input = r(menu.querySelector('input')), list = menu.querySelector('.pc-models-list'), listBox = r(list);
+      await page.locator(`${barModels} ${bar.list} button`).nth(5).waitFor();
+      const data = await page.evaluate(({ barModel, barModels, listSelector }) => {
+        const r = el => el.getBoundingClientRect(), button = r(document.querySelector(barModel)), menu = document.querySelector(barModels), box = r(menu), input = r(menu.querySelector('input')), list = menu.querySelector(listSelector), listBox = r(list);
         const overlapY = Math.min(box.bottom, button.bottom) - Math.max(box.y, button.y), overlapX = Math.min(box.right, button.right) - Math.max(box.x, button.x);
         return { overlap: overlapX > .5 && overlapY > .5, inputHeight: input.height, inputInside: input.y >= box.y - .5 && input.bottom <= listBox.y + .5, scrolls: list.scrollHeight > list.clientHeight, listHeight: listBox.height, left: box.x, right: box.right, viewport: innerWidth };
-      }, { barModel, barModels });
+      }, { barModel, barModels, listSelector: bar.list });
       assert.equal(data.overlap, false, JSON.stringify(data));
       assert.ok(data.inputHeight >= 34, JSON.stringify(data));
       assert.equal(data.inputInside, true, JSON.stringify(data));

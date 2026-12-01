@@ -97,6 +97,22 @@
   to { box-shadow: 0 0 0 calc(18px * var(--overview-scale, 1)) color-mix(in srgb, var(--event) 0%, transparent); }
 }
 @keyframes life-shock { 0% { opacity: 0; mask-size: 40% 40%; } 20% { opacity: 1; } 100% { opacity: 0; mask-size: 100% 100%; } }
+.canvas-halo[data-kind="failed"] { --halo-ink: var(--danger); opacity: .3; }
+
+/* Asas de esquina: entran con salto de escala. */
+.canvas:not([data-gesture]) .canvas-world :is(.canvas-node, .canvas-zone).is-single > :is([data-handle="nw"], [data-handle="ne"], [data-handle="sw"], [data-handle="se"]) { animation: handle-in 180ms var(--ds-ease) both; }
+@keyframes handle-in { from { opacity: 0; transform: scale(.4); } }
+
+/* Marcador de destino al soltar archivos. */
+.canvas-drop { animation: life-word var(--ds-dur-1) var(--ds-ease) both; }
+
+/* Interruptor «Vivo» apagado: sin halo, ondas, aros ni movimiento; la rejilla no se toca. */
+.canvas[data-alive="off"] :is(.canvas-halo, .canvas-burst, .canvas-shock) { display: none; }
+.canvas[data-alive="off"] .canvas-node > .node-header > :is(.panel-state > .panel-state-word, .panel-state > .panel-state-mark, .panel-now), .canvas[data-alive="off"] .canvas-node[data-panel-state]::before { animation: none !important; }
+.canvas[data-alive="off"] .canvas-node > .node-header > .panel-state > .panel-state-mark::after { content: none; }
+.canvas[data-alive="off"] .canvas-node[data-panel-state="working"] > .node-header > .panel-state > .panel-state-word { background: none; color: var(--ink); }
+.canvas[data-alive="off"] .minimap-node:is(.pulse, [data-pulse]) { animation: none; }
+
 /* Sin rejilla no hay fondo que reaccione. */
 .studio-no-grid :is(.canvas-halo, .canvas-shock) { display: none; }
 
@@ -108,6 +124,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .minimap-view { transition: none; }
+  .canvas .canvas-world :is(.canvas-node, .canvas-zone) > [data-handle], .canvas-drop { animation: none !important; }
   .minimap-node:is(.pulse, [data-pulse]) { animation: none; }
   /* Sin movimiento: el halo queda fijo y la onda no sale; el estado sigue en el punto. */
   .canvas-halo { transition: none; }

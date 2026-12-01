@@ -30,9 +30,9 @@ export function sessionState(input) {
     return result('idle', 'En espera', quota.notBefore ? `Cuota · se reanuda ${quota.notBefore}` : 'Cuota');
   }
   if (blocker && blocker.autonomy === 'orchestrator') return result('idle', 'En espera', title);
-  if (blocker || run.phase === 'blocked') return result('error', 'Bloqueado', title);
-  if (integration.status === 'conflict') return result('error', 'Bloqueado', 'Conflicto al integrar');
-  if (integration.status === 'rejected') return result('error', 'Bloqueado', 'Integración rechazada');
+  if (blocker || run.phase === 'blocked') return result('error', 'Bloqueada', title);
+  if (integration.status === 'conflict') return result('error', 'Bloqueada', 'Conflicto al integrar');
+  if (integration.status === 'rejected') return result('error', 'Bloqueada', 'Integración rechazada');
 
   switch (run.phase) {
     case 'agent': return result('working', 'Trabajando');
@@ -50,13 +50,14 @@ export function sessionState(input) {
     case 'merged': return result('success', 'Integrada');
     default:
   }
-  if (run.phase === 'completed') return result('idle', 'Terminó');
+  if (run.phase === 'completed') return result('success', 'Lista', str(i.summary));
+  if (i.preparing) return result('working', 'Preparando');
   if (i.delegating) return result('working', 'Esperando');
   if (i.running || i.declared === 'working') return result('working', 'Trabajando');
   if (i.turn) return result('attention', 'Te necesita', 'Terminó · tu turno');
   if (i.declared === 'review') return result('idle', 'Lista para revisar');
   if (i.declared === 'blocked') return result('attention', 'Te necesita', 'Declaró un bloqueo');
-  return result('idle', 'En reposo');
+  return result('idle', 'En espera');
 }
 
 /** Pares [en curso, hecho] por tipo de paso. */

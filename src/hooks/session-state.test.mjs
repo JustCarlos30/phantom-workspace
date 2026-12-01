@@ -26,9 +26,9 @@ test('sessionState: permiso gana a run en curso', () => {
 test('sessionState: bloqueos por autonomía', () => {
   assert.deepEqual(s({ blocker: { autonomy: 'ask_user', title: 'Falta clave' } }), { tone: 'attention', label: 'Te necesita', detail: 'Falta clave', needsYou: true });
   assert.deepEqual(s({ blocker: { autonomy: 'orchestrator', title: 'Reintenta' } }), { tone: 'idle', label: 'En espera', detail: 'Reintenta', needsYou: false });
-  assert.deepEqual(s({ blocker: { autonomy: 'human', title: 'Roto' } }), { tone: 'error', label: 'Bloqueado', detail: 'Roto', needsYou: false });
+  assert.deepEqual(s({ blocker: { autonomy: 'human', title: 'Roto' } }), { tone: 'error', label: 'Bloqueada', detail: 'Roto', needsYou: false });
   assert.equal(s({ blocker: { autonomy: 'rara' } }).tone, 'error');
-  assert.deepEqual(s({ run: { phase: 'blocked' } }), { tone: 'error', label: 'Bloqueado', detail: '', needsYou: false });
+  assert.deepEqual(s({ run: { phase: 'blocked' } }), { tone: 'error', label: 'Bloqueada', detail: '', needsYou: false });
 });
 
 test('sessionState: cuota en espera no es error', () => {
@@ -45,7 +45,7 @@ test('sessionState: integración con conflicto o rechazo', () => {
 });
 
 test('sessionState: fases de run', () => {
-  const phases = { agent: ['working', 'Trabajando'], checks: ['working', 'Verificando'], repair: ['working', 'Reparando'], judge: ['working', 'Juzgando'], children: ['working', 'Coordinando'], waiting: ['idle', 'En espera'], cancelled: ['idle', 'Cancelado'], completed: ['idle', 'Terminó'] };
+  const phases = { agent: ['working', 'Trabajando'], checks: ['working', 'Verificando'], repair: ['working', 'Reparando'], judge: ['working', 'Juzgando'], children: ['working', 'Coordinando'], waiting: ['idle', 'En espera'], cancelled: ['idle', 'Cancelado'], completed: ['success', 'Lista'] };
   for (const [phase, [tone, label]] of Object.entries(phases)) {
     const r = s({ run: { phase } });
     assert.deepEqual([r.tone, r.label], [tone, label], phase);
@@ -62,7 +62,9 @@ test('sessionState: integración y resto', () => {
   assert.deepEqual(s({ turn: true }), { tone: 'attention', label: 'Te necesita', detail: 'Terminó · tu turno', needsYou: true });
   assert.equal(s({ declared: 'review' }).label, 'Lista para revisar');
   assert.equal(s({ declared: 'blocked' }).detail, 'Declaró un bloqueo');
-  assert.deepEqual(s({}), { tone: 'idle', label: 'En reposo', detail: '', needsYou: false });
+  assert.deepEqual(s({}), { tone: 'idle', label: 'En espera', detail: '', needsYou: false });
+  assert.deepEqual(s({ preparing: true }), { tone: 'working', label: 'Preparando', detail: '', needsYou: false });
+  assert.deepEqual(s({ run: { phase: 'completed' }, summary: 'Hecho' }), { tone: 'success', label: 'Lista', detail: 'Hecho', needsYou: false });
 });
 
 test('needsYou solo con attention', () => {
@@ -142,5 +144,5 @@ test('tolerancia a entradas nulas', () => {
       sessionState(v); stepVerb(v, v); stepState(v); childState(v, v); blockerKind(v); quotaNote(v); closure(v);
     });
   }
-  assert.equal(sessionState({ run: null, blocker: null, quota: null, integration: null }).label, 'En reposo');
+  assert.equal(sessionState({ run: null, blocker: null, quota: null, integration: null }).label, 'En espera');
 });

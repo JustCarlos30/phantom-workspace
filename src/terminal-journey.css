@@ -92,6 +92,13 @@
 .ses-peek-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ses-peek-hint { color: var(--ink-3); font: var(--t-micro); }
 
+/* Glifo del proveedor en la ficha (reemplaza la fila de identidad) y +/− del paso. */
+.ses-glyph { display: inline-flex; flex: none; vertical-align: middle; margin-right: var(--s-2); }
+.tj-step > small.tj-diff { font: var(--t-code); }
+.tj-step > small.tj-diff + small { margin-left: 0; }
+.tj-diff > .tf-add { color: var(--success); }
+.tj-diff > .tf-del { color: var(--danger); }
+
 /* Cursor de bloque de la tarjeta de terminal (terminal.css): parpadea solo mientras la sesión trabaja. */
 .pt-card-caret { animation: tj-caret 1100ms step-end infinite; }
 @keyframes tj-caret { 50% { opacity: 0; } }

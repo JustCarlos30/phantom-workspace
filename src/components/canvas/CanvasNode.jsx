@@ -93,7 +93,7 @@ const CanvasNode = React.memo(function CanvasNode({ node, preview, changesActive
   const [journeySummary, setJourneySummary] = useState(null);
   const onSummary = useCallback(next => setJourneySummary(current => current?.now === next?.now && current?.nowDetail === next?.nowDetail && current?.age === next?.age ? current : next), []);
   const live = state === 'working' || state === 'attention';
-  const summary = node.type === 'terminal' ? headerSummary(state, provider ? chatPulse?.summary : live && journeySummary ? { tone: PANEL_WORDS[state].tone, ...journeySummary } : null, connected === false) : null;
+  const summary = node.type === 'terminal' ? headerSummary(state, provider ? chatPulse?.summary : live && journeySummary ? { tone: PANEL_WORDS[state].tone, ...journeySummary } : journeySummary ? { tone: PANEL_WORDS[state].tone, age: journeySummary.age } : null, connected === false) : null;
   const engine = provider ? ENGINES[providerKey(provider, 'agent')] || provider : 'la terminal';
   // Nivel de zoom (canvas-lod.mjs): el lienzo reescala cabecera y cuerpo por --lod-k; revisar cambios pide la tarjeta completa.
   const level = isFocused || changesActive ? 'full' : lod;

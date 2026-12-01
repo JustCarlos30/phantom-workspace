@@ -12,7 +12,7 @@ test('sin run no hay vista', () => {
 });
 
 test('etiquetas y tonos por fase', () => {
-  const cases = { waiting: ['Esperando eventos', 'idle'], agent: ['Agente trabajando', 'working'], checks: ['Ejecutando checks', 'working'], judge: ['Juez revisando', 'working'], children: ['Hijos', 'working'], completed: ['Terminado', 'review'], blocked: ['Bloqueado', 'error'], cancelled: ['Cancelado', 'idle'] };
+  const cases = { waiting: ['En espera', 'idle'], agent: ['Agente trabajando', 'working'], checks: ['Ejecutando checks', 'working'], judge: ['Juez revisando', 'working'], children: ['Hijos', 'working'], completed: ['Lista', 'review'], blocked: ['Bloqueada', 'error'], cancelled: ['Cancelado', 'idle'] };
   for (const [phase, [label, tone]] of Object.entries(cases)) {
     const view = runProgressView({ ...base, phase }, T0 + 20_000);
     assert.equal(view.label, label, phase);
@@ -166,7 +166,7 @@ test('recorrido: en reparación Desarrollo y Checks ya ocurrieron y se marcan he
   assert.deepEqual(view.phases.map(p => [p.key, p.status, p.detail]), [['agent', 'done', ''], ['checks', 'done', ''], ['repair', 'current', 'ronda 1'], ['judge', 'pending', '']]);
 });
 
-test('recorrido: un bloqueo tras reparar conserva el camino recorrido y termina en Bloqueado', () => {
+test('recorrido: un bloqueo tras reparar conserva el camino recorrido y termina en Bloqueada', () => {
   const view = terminalJourney({ node: node({ run: { ...blocked({ category: 'budget', autonomy: 'human' }), round: 2 } }), now: T0 });
   assert.deepEqual(view.phases.map(p => [p.key, p.status, p.detail]), [['agent', 'done', ''], ['checks', 'done', ''], ['repair', 'done', '2 rondas'], ['blocked', 'blocked', '']]);
   assert.equal(view.phases.at(-1).current, true);
@@ -179,8 +179,8 @@ test('recorrido: un bloqueo tras reparar conserva el camino recorrido y termina 
 
 test('recorrido: terminar no infiere integración ni la inventa', () => {
   const done = terminalJourney({ node: node({ run: { ...base, phase: 'completed', elapsedMs: 90_000 } }), now: T0 + 999_000 });
-  assert.equal(done.statusLabel, 'Terminó');
-  assert.equal(done.tone, 'idle');
+  assert.equal(done.statusLabel, 'Lista');
+  assert.equal(done.tone, 'success');
   assert.deepEqual(done.phases.map(p => [p.key, p.status, p.detail]), [['agent', 'done', ''], ['completed', 'done', 'Sin datos de integración']]);
   assert.equal(done.phases.some(p => p.kind === 'integration'), false);
   const plan = { phases: [{ key: 'dev', title: 'Desarrollo', status: 'done' }, { key: 'int', title: 'Integrar a main', status: 'pending' }] };
@@ -190,7 +190,7 @@ test('recorrido: terminar no infiere integración ni la inventa', () => {
 
 test('recorrido: sin datos o sin conexión queda en reposo y no inventa fases, actividad ni hora', () => {
   for (const view of [terminalJourney(), terminalJourney({ node: node() })]) {
-    assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['idle', 'En reposo', false]);
+    assert.deepEqual([view.tone, view.statusLabel, view.needsAttention], ['idle', 'En espera', false]);
     assert.deepEqual([view.phases, view.activity, view.blocker, view.lastEventAt], [[], null, null, null]);
     assert.deepEqual(view.delegates, { total: 0, running: 0, items: [] });
   }

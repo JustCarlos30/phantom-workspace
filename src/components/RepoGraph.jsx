@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, FolderOpen, GitBranch, GitMerge, SquareTerminal, Tag } from 'lucide-react';
 import { filesText, shortBranch } from '../hooks/branches-model.mjs';
 import { layoutGraph, parseRefs, relativeTime } from '../hooks/repo-graph.mjs';
+import { Skeleton } from './PluginPrimitives.jsx';
 import '../repository.css';
 
 const ROW = 28, LANE = 18;
@@ -80,7 +81,7 @@ export default function RepoGraph({ graph, trees = [], base, query = '', selecte
     return path;
   }, [hovered, commits]);
   useEffect(() => { if (selected?.kind === 'commit') list.current?.querySelector(`[data-oid="${selected.oid}"]`)?.scrollIntoView({ block: 'nearest' }); }, [selected]);
-  if (!graph) return <p className="rp-quiet rp-pad" role="status">Leyendo historial…</p>;
+  if (!graph) return <div className="rp-pad"><Skeleton label="Leyendo historial…" /></div>;
   if (!graph.available) return <p className="rp-warning rp-pad">{graph.reason || 'Sin historial disponible.'}</p>;
   return <div className={`rp-graph${compact ? ' is-compact' : ''}`} style={{ '--graph-width': `${width * LANE + 6}px` }} role="grid" aria-label="Historial de commits" ref={list} onMouseLeave={() => setHovered(null)}>
     <div className="rp-graph-head" role="row"><span role="columnheader">Grafo</span><span role="columnheader">Ramas</span><span role="columnheader">Mensaje</span>{!compact && <span role="columnheader">Autor</span>}<span role="columnheader">Fecha</span>{!compact && <span role="columnheader">SHA</span>}</div>

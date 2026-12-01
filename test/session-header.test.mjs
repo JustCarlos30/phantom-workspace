@@ -229,7 +229,7 @@ test('el motivo trunca detrás de la palabra y el tiempo cierra el texto', () =>
   assert.match(canvasCss, /:is\(\.panel-now, \.panel-age\) ~ \.pc-modes \{ margin-left: 0; \}/);
 });
 
-test('Terminó sin verificación es tinta', () => {
+test('Lista: el header de un run completado usa el vocabulario de sessionState', () => {
   assert.match(node, /finished: sessionState\(\{ run: \{ phase: 'completed' \} \}\)/);
   assert.doesNotMatch(canvasCss, /\.panel-state\[data-state="finished"\] \{ color: var\(--success\)/);
 });

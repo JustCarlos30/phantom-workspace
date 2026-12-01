@@ -1,0 +1,17 @@
+/* Sistema v3 · compositor del chat: selector único de modelo + esfuerzo. */
+.pc-me { position: relative; display: inline-flex; }
+.pc-me-trigger { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; font: var(--t-support); color: inherit; background: transparent; border: 1px solid var(--line, currentColor); border-radius: 6px; cursor: pointer; }
+.pc-me-trigger:disabled { opacity: .5; cursor: default; }
+.pc-me-trigger.is-open { background: color-mix(in srgb, currentColor 8%, transparent); }
+.pc-me-panel { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; min-width: 260px; max-width: min(360px, 90vw); padding: 8px; background: var(--surface-raised, Canvas); border: 1px solid var(--line, currentColor); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.pc-me-panel input { height: 32px; padding: 0 10px; font: var(--t-support); color: inherit; background: transparent; border: 1px solid var(--line, currentColor); border-radius: 6px; }
+.pc-me-models { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
+.pc-me-models button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; font: var(--t-support); color: inherit; text-align: left; background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.pc-me-models button:hover, .pc-me-models button[aria-selected="true"] { background: color-mix(in srgb, currentColor 8%, transparent); }
+.pc-me-models button svg { margin-left: auto; }
+.pc-me-models small { opacity: .6; }
+.pc-me-models p { margin: 4px 8px; font: var(--t-support); opacity: .7; }
+.pc-me-effort { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line, currentColor); }
+.pc-me-effort h4 { flex-basis: 100%; margin: 0; font: var(--t-support); opacity: .7; }
+.pc-me-effort button { height: 28px; padding: 0 10px; font: var(--t-support); color: inherit; background: transparent; border: 1px solid var(--line, currentColor); border-radius: 6px; cursor: pointer; }
+.pc-me-effort button.is-on { background: color-mix(in srgb, currentColor 14%, transparent); }

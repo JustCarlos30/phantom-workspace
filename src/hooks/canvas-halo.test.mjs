@@ -36,7 +36,8 @@ test('qué dice el fondo por estado', () => {
   assert.equal(haloKind('attention'), 'attention');
   assert.equal(haloKind('finished'), 'done');
   assert.equal(haloKind('rest'), null);
-  assert.equal(haloKind('error'), null);
+  assert.equal(haloKind('error'), 'failed');
+  assert.equal(haloKind('rest'), null);
   assert.equal(haloKind('rest', { selected: true }), 'selected');
   assert.equal(haloKind('working', { selected: true, dragging: true }), 'dragging');
 });
