@@ -61,7 +61,7 @@ export function SesionPage({ dir = 'a' }) {
           <div className="ds-seg" role="radiogroup" aria-label="Color de Trabajando">
             {[['lime', 'Lima'], ['gray', 'Gris claro']].map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={working === value} onClick={() => setWorking(value)}>{label}</button>)}
           </div>
-          <span className="v3p-note">Decisión pendiente de Carlos.</span>
+          <span className="v3p-note">Decidido por Carlos: en producción es lima.</span>
         </div>
       </header>
 
@@ -116,7 +116,7 @@ export function SesionPage({ dir = 'a' }) {
 
       <section className="v3p-section">
         <h2>Así no</h2>
-        <p className="v3p-note">Dos casos que hoy salen en la app, con su versión correcta.</p>
+        <p className="v3p-note">Dos casos que salían en la app antes del v3, con su versión correcta, ya en producción.</p>
         <div className="ds-state-dont">
           <figure className="ds-state-case">
             <figcaption><X size={14} aria-hidden="true" />Así no · frase entera en ámbar</figcaption>

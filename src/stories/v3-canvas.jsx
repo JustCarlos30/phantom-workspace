@@ -465,7 +465,7 @@ const GESTURES = [
   ['Flechas', <>Mueven la selección 8 px; con <kbd>Mayús</kbd>, 24 px.</>, 'En producción con <kbd>Alt</kbd> + flechas'],
   [<><kbd>1</kbd> · <kbd>2</kbd> · <kbd>+</kbd> <kbd>−</kbd></>, 'Zoom real, ajustar a la selección, acercar y alejar.', 'Hoy'],
   ['Pegar o soltar', 'Archivos y enlaces entran como referencias y el texto como nota, donde está el puntero.', 'Hoy · no está en la maqueta'],
-  ['Alejar el zoom', 'Bajo 70 % se oculta el cromo secundario; bajo 45 % cada panel es una tarjeta resumen.', 'Hoy'],
+  ['Alejar el zoom', 'Cuatro niveles: completo desde 70 %, medio 45–70 %, lejos 25–45 % y muy lejos bajo 25 %. Cabecera y cuerpo se reescalan para leerse a tamaño real.', 'Hoy'],
   ['Sesión que te necesita fuera de pantalla', 'Marca en el borde más cercano; un clic lleva la cámara hasta ella.', 'Hoy · ahora con el título'],
 ];
 
@@ -519,7 +519,7 @@ export function ComportamientoPage({ dir = 'a' }) {
   return <V3Page dir={dir}>
     <header className="v3p-head">
       <h1>Lienzo · comportamiento</h1>
-      <p>Qué cambia en el lienzo con el sistema v3 y cómo responde cada elemento. La historia «Lienzo» es la maqueta interactiva de esta página; desde el 2026-12-01 están en producción el aspecto del panel y de la zona (aro de 1,5 px en tinta de foco, sin sombra al seleccionar), la rejilla «escala», las ocho asas, el imán de 8 px, Esc, Alt + flechas y los avisos de `.app-notice`. La columna «Hoy» de las tablas describe el estado anterior a esa entrega. Siguen solo aquí el fondo vivo y el movimiento por estado.</p>
+      <p>Qué cambia en el lienzo con el sistema v3 y cómo responde cada elemento. La historia «Lienzo» es la maqueta interactiva de esta página; desde el 2026-12-01 están en producción el aspecto del panel y de la zona (aro de 1,5 px en tinta de foco, sin sombra al seleccionar), la rejilla «escala», las ocho asas, el imán de 8 px, Esc, Alt + flechas y los avisos de `.app-notice`. También lo están el fondo vivo y el movimiento por estado. La columna «Hoy» de las tablas describe el estado anterior a esas entregas.</p>
     </header>
 
     <section className="v3p-section">
@@ -577,11 +577,11 @@ export function ComportamientoPage({ dir = 'a' }) {
       <h2>Decisiones pendientes</h2>
       <ol className="ds-state-rules">
         <li><span>1</span><span>Paso del imán: decidido y en producción, 8 px.</span></li>
-        <li><span>2</span><span>«Trabajando»: solo el punto con pulso, o conservar el trazo animado del borde. Abierto.</span></li>
+        <li><span>2</span><span>«Trabajando»: decidido y en producción, lima solo en el punto con pulso; el borde lleva una luz fina en tinta.</span></li>
         <li><span>3</span><span>Tinta de selección: decidido y en producción, blanco al 60 % (`--focus-ink`).</span></li>
         <li><span>4</span><span>Sombra al seleccionar: decidido y en producción, se retira; solo flota el panel arrastrado o enfocado.</span></li>
-        <li><span>5</span><span>Fondo vivo: cuánto movimiento es demasiado con muchas sesiones trabajando a la vez. Aquí cada panel late por su cuenta.</span></li>
-        <li><span>6</span><span>Color en el fondo: el halo usa el color del estado, lo que estira la regla «el color va solo en el punto».</span></li>
+        <li><span>5</span><span>Fondo vivo: en producción, cada panel con su desfase; fuera de pantalla se pausa y bajo el 45 % de zoom no se pinta.</span></li>
+        <li><span>6</span><span>Color en el fondo: el halo usa el color del estado, lo que estira la regla «el color va solo en el punto». Se conserva así en producción.</span></li>
       </ol>
     </section>
   </V3Page>;

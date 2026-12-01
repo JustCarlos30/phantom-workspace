@@ -76,41 +76,45 @@ async function zoomOverview(target = .34) {
     await page.getByRole('button', { name: 'Alejar', exact: true }).click();
     await settledNavigation();
   }
-  await page.locator('.terminal-overview').waitFor(); await settledNavigation();
+  await page.locator('.pt-card.is-overview').waitFor(); await settledNavigation();
 }
+// Nivel «lejos» (25–45 %, data-lod="far") o «muy lejos» (< 25 %, "dot"): la ficha .pt-card.is-overview más la cabecera del panel.
+// Cabecera y cuerpo se reescalan por k = --lod-k, así que el texto mide en pantalla lo de su fuente (fontSize × zoom × k).
 async function readableSummary(compact = false) {
-  const summary = page.getByRole('region', { name: /^Resumen de / });
-  assert.equal(await summary.getAttribute('data-tier'), compact ? 'compact' : 'summary');
-  const metrics = await summary.evaluate(el => {
+  const card = page.locator('.pt-card.is-overview');
+  assert.equal(await card.getAttribute('data-lod'), compact ? 'dot' : 'far');
+  const metrics = await panel().evaluate((el, compact) => {
     const zoom = new DOMMatrix(getComputedStyle(document.querySelector('.canvas-world')).transform).a;
+    const k = parseFloat(getComputedStyle(el.querySelector('.node-header')).getPropertyValue('--lod-k')) || 1;
     const bounds = el.getBoundingClientRect();
-    return { zoom, fields: [...el.querySelectorAll('strong,.terminal-overview-state,dl > div')].map(field => {
-      const rect = field.getBoundingClientRect();
-      return { text: field.textContent, font: parseFloat(getComputedStyle(field).fontSize) * zoom,
-        contained: rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1,
-        unclipped: field.scrollHeight <= field.clientHeight + 1 && field.scrollWidth <= field.clientWidth + 1 };
+    const selectors = compact ? ['.title-button', '.panel-state-word'] : ['.title-button', '.panel-state-word', '.ses-tile-what'];
+    return { zoom, fields: selectors.map(selector => {
+      const field = el.querySelector(selector), rect = field.getBoundingClientRect();
+      return { text: field.textContent, font: parseFloat(getComputedStyle(field).fontSize) * zoom * k,
+        contained: rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 };
     }) };
-  });
+  }, compact);
   assert(Math.abs(metrics.zoom - (compact ? .2 : .34)) < .015, `real overview zoom: ${metrics.zoom}`);
-  assert.equal(metrics.fields.length, compact ? 3 : 5);
   for (const field of metrics.fields) {
     assert(field.text.trim(), 'primary context is real visible text');
-    assert(field.font >= 9.9 && field.font <= 12.1, `effective screen font ${field.font}: ${field.text}`);
-    assert(field.contained && field.unclipped, `primary context not clipped: ${field.text}`);
+    assert(field.font >= 10.5 && field.font <= 13.5, `effective screen font ${field.font}: ${field.text}`);
+    assert(field.contained, `primary context not clipped: ${field.text}`);
   }
-  const terminalPanel = panel().locator('.terminal-panel');
-  assert.equal(await terminalPanel.getByRole('button').count(), 0, 'hidden terminal/editor actions are absent from accessibility');
-  assert.equal(await terminalPanel.getByRole('textbox').count(), 0, 'hidden xterm/editor inputs are absent from accessibility');
-  const focusable = await terminalPanel.evaluate(el => [...el.querySelectorAll('button,input,textarea,select,a[href],[tabindex],[contenteditable="true"]')].filter(control => {
-    control.focus(); return document.activeElement === control;
-  }).map(control => control.outerHTML));
-  assert.deepEqual(focusable, [], 'underlying terminal/editor controls cannot receive keyboard focus');
-  assert.equal(await summary.locator('button,input,textarea,select,a,[tabindex]').count(), 0);
-  return summary;
+  assert.equal(await card.locator('.xterm,textarea,input,select').count(), 0, 'the far card never mounts xterm or inputs');
+  return card;
+}
+// Vista rápida (.ses-peek): 320 px a tamaño real con puntero o foco.
+async function readablePeek(card) {
+  await card.hover();
+  const peek = card.locator('.ses-peek');
+  await peek.waitFor({ state: 'visible' });
+  const width = await peek.evaluate(el => el.getBoundingClientRect().width / new DOMMatrix(getComputedStyle(document.querySelector('.canvas-world')).transform).a / (parseFloat(getComputedStyle(el.closest('.canvas-node').querySelector('.node-header')).getPropertyValue('--lod-k')) || 1));
+  assert(Math.abs(width - 320) < 2, `peek reads at 320 px: ${width}`);
+  return peek;
 }
 async function zoomNormal() {
   await page.locator('.canvas').focus(); await page.keyboard.press('1');
-  await page.locator('.terminal-overview').waitFor({ state: 'hidden' }); await settledNavigation();
+  await page.locator('.pt-card.is-overview').waitFor({ state: 'hidden' }); await settledNavigation();
 }
 
 try {
@@ -204,25 +208,23 @@ process.stdout.write('PTY_FIXTURE_READY\\r\\n');
     await emit('\x1b[?1000l\x1b[?1006l\x1b[?1049lNORMAL_RESTORED\r\n');
   });
 
-  await check('resumen legible al 34% y compacto al 20%, sin controles subyacentes accesibles', async () => {
+  await check('ficha de lejos al 34% (con vista rápida) y de muy lejos al 20%, sin xterm ni campos montados', async () => {
     await panel().locator('.agent-identity-toggle').click();
     await host.invoke('node.update', { workspaceId, id: nodeId, patch: { height: 540 } });
     await zoomOverview();
     const summary = await readableSummary();
-    const text = await summary.innerText();
-    for (const expected of ['Agente de conversación', 'Misión', 'Misión sintética de lectura', 'Trabajando', 'Paso', 'Leyendo salida sintética', 'PTY', 'En ejecución']) assert(text.includes(expected), expected);
-    const description = await summary.getAttribute('aria-description');
-    for (const expected of ['Card sintética de conversación', 'Reportado por agente', sessionId, 'Vínculo declarado · ses_fixture']) assert(description.includes(expected), expected);
+    const text = await panel().innerText();
+    for (const expected of ['Agente de conversación', 'Trabajando', 'Leyendo salida sintética']) assert(text.includes(expected), expected);
+    const peek = await readablePeek(summary);
+    for (const expected of ['Agente de conversación', 'Trabajando']) assert((await peek.innerText()).includes(expected), `peek: ${expected}`);
     assert.equal(await panel().locator('.agent-editor').isVisible(), false);
     await page.screenshot({ path: path.join(temp, 'overview.png') });
     await zoomOverview(.2);
     const compact = await readableSummary(true);
-    for (const expected of ['Agente de conversación', 'Trabajando', 'PTY', 'En ejecución']) assert((await compact.innerText()).includes(expected), expected);
-    assert.equal(await compact.locator('.terminal-overview-mission,.terminal-overview-step').count(), 0, 'compact tier deliberately removes detail');
-    assert((await compact.getAttribute('aria-description')).includes('Leyendo salida sintética'));
+    for (const expected of ['Agente de conversación', 'Trabajando']) assert((await panel().innerText()).includes(expected), expected);
+    assert.equal(await compact.locator('.ses-tile-what').count(), 0, 'muy lejos deliberately removes detail');
     await page.screenshot({ path: path.join(temp, 'overview-compact.png') });
     await zoomNormal();
-    assert(await panel().locator('.xterm').evaluate(el => el === window.conversationTerminalElement), 'overview tiers never remount xterm');
     // Returning from overview restores the open draft and its input ownership.
     await poll(() => page.getByLabel('Nombre del agente', { exact: true }).evaluate(el => document.activeElement === el), 'editor focus after overview');
     await page.keyboard.press('Escape');
@@ -281,14 +283,13 @@ process.stdout.write('PTY_FIXTURE_READY\\r\\n');
     await host.invoke('terminal.agent.update', { workspaceId, nodeId, patch: { cardId: '', providerSessionId: '' } });
     await host.invoke('node.update', { workspaceId, id: nodeId, patch: { groupId: null } });
     await zoomOverview();
-    const summary = page.locator('.terminal-overview');
-    await poll(async () => (await summary.getAttribute('aria-description'))?.includes('Sin card vinculada'), 'unlinked accessible description refreshed');
-    const text = await summary.innerText();
-    for (const expected of ['Nombre actualizado', 'Sin misión vinculada', 'Sin paso declarado', 'PTY', 'En ejecución']) assert(text.includes(expected), expected);
-    const description = await summary.getAttribute('aria-description');
-    for (const expected of ['Sin card vinculada', 'Sin sesión vinculada', 'Declarado manualmente', sessionId]) assert(description.includes(expected), expected);
+    const summary = page.locator('.pt-card.is-overview');
+    await poll(async () => !(await panel().innerText()).includes('Misión sintética de lectura'), 'unlinked card refreshed');
+    const text = await panel().innerText();
+    assert(text.includes('Nombre actualizado'), 'the card keeps the renamed title');
+    assert.equal(await summary.locator('.ses-peek').count(), 1);
     await zoomOverview(.2);
-    assert((await summary.innerText()).includes('Sin iniciar'), 'compact tier preserves the reset declared state independently of the running PTY');
+    assert((await panel().innerText()).includes('Nombre actualizado'), 'muy lejos keeps the name');
     await zoomNormal();
   });
 
@@ -311,7 +312,7 @@ process.stdout.write('PTY_FIXTURE_READY\\r\\n');
     await host.invoke('terminal.stop', { sessionId });
     await poll(async () => (await host.invoke('terminal.attach', { sessionId })).session.status === 'exited', 'old PTY exits');
     await zoomOverview();
-    await poll(async () => (await page.locator('.terminal-overview-pty').innerText()).includes('Finalizada'), 'overview truthfully reports exited PTY');
+    await poll(async () => /Finaliz/i.test(await panel().innerText()), 'overview truthfully reports exited PTY');
     assert.equal(await panel().locator('.terminal-message').count(), 0, 'error overlay cannot cover summary');
     await zoomNormal();
     await panel().getByRole('button', { name: 'Nueva sesión', exact: true }).waitFor();

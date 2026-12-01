@@ -16,16 +16,16 @@ function Chip({ tone, children }) {
 
 /* ---------- Portal ---------- */
 
-const STATUS = { done: ['success', 'Resuelto en la capa'], partial: ['attention', 'Parcial'], component: ['danger', 'Necesita cambiar el componente'] };
+const STATUS = { done: ['success', 'En producción'], partial: ['attention', 'Parcial'], component: ['danger', 'Necesita cambiar el componente'] };
 const FINDINGS = [
   [1, 'Superficies', 'Negro sobre negro (#020203, #0b0b0c, #111113), sin estructura.', 'Cuatro grises separados y un pozo.', 'done'],
   [2, 'Bordes y sombras', 'Sin bordes; 190 sombras y 72 degradados para compensar.', 'Borde de 1 px al 8 % y superficies planas. Sombra solo en lo flotante.', 'done'],
   [3, 'Radios', '24 px y píldoras en todo.', '6 px en controles y 10 px en paneles. Píldora solo en chips, interruptores y avatares.', 'done'],
   [4, 'Tipografía', '29 tamaños y mucho texto a 9–11 px.', 'Estilos fijos, mínimo 11 px. Jerarquía por peso y tres tintas.', 'done'],
-  [5, 'Color de estado', 'Ámbar y lima pintan frases enteras.', 'Color solo en el punto, el icono o la palabra de estado.', 'partial'],
-  [6, 'Controles', 'El mismo control con varias formas: 4 botones primarios, 3 segmentados, 3 buscadores.', 'Una forma por control.', 'partial'],
-  [7, 'Datos crudos', 'Se ve el dato sin preparar: «## Título», «Fuente: blocked», «hace 331 días».', 'Títulos con formato, estados en palabras y fechas legibles.', 'component'],
-  [8, 'Ancho', 'Filas de 1400 px sin ancho máximo.', 'Ancho de lectura en listas y detalle.', 'partial'],
+  [5, 'Color de estado', 'Ámbar y lima pintan frases enteras.', 'Color solo en el punto, el icono o la palabra de estado.', 'done'],
+  [6, 'Controles', 'El mismo control con varias formas: 4 botones primarios, 3 segmentados, 3 buscadores.', 'Una forma por control.', 'done'],
+  [7, 'Datos crudos', 'Se ve el dato sin preparar: «## Título», «Fuente: blocked», «hace 331 días».', 'Estados en palabras y fechas legibles, en producción. El «## » de Markdown sin renderizar no se localizó en los componentes revisados.', 'partial'],
+  [8, 'Ancho', 'Filas de 1400 px sin ancho máximo.', 'Ancho de lectura de 880 px en el Centro de mando y el contrato.', 'done'],
   [9, 'Marcadores', 'Triángulos nativos de los desplegables y marcas ✔ ✖.', 'Chevron propio y punto de estado.', 'done'],
   [10, 'Iconos de Configuración', 'Círculos de color azul y morado.', 'Iconos neutros.', 'done'],
 ];
@@ -49,7 +49,7 @@ export function PortalPage() {
   return <>
     <header className="v3p-head">
       <h1>Sistema v3</h1>
-      <p>Propuesta de sistema de diseño para Phantom Workspace, aplicada como una capa que solo carga Storybook. Producción no cambia: aquí comparas cada componente antes y después para decidir.</p>
+      <p>Sistema de diseño de Phantom Workspace, en producción desde el 2026-11-30. La capa «Después» de Storybook ya no difiere de «Hoy»; el portal sigue sirviendo para ver cada componente y su especificación.</p>
       <p className="v3p-links"><a href={storyHref('sistema-v3--reglas', false)} target="_top">Reglas</a><a href={storyHref('sistema-v3--primitivas', false)} target="_top">Primitivas</a></p>
     </header>
 
@@ -58,7 +58,7 @@ export function PortalPage() {
       <div className="v3p-bar">
         <div><h3>Vista</h3><dl>
           <dt>Hoy</dt><dd>El componente tal como está en producción.</dd>
-          <dt>Después</dt><dd>El mismo componente con la capa v3.</dd>
+          <dt>Después</dt><dd>El mismo componente con la capa v3, hoy vacía: coincide con «Hoy».</dd>
           <dt>Lado a lado</dt><dd>Hoy y después en dos columnas.</dd>
           <dt>Apilado</dt><dd>Hoy encima, después debajo. Útil en paneles anchos.</dd>
         </dl></div>

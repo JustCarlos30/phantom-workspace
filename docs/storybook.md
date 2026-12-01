@@ -28,9 +28,9 @@ Las propuestas de consolidación están separadas del estándar vigente. `DESIGN
 
 ## Sistema v3
 
-Las páginas «Sistema v3» muestran el sistema de diseño v3, que desde el 2026-11-30 manda en producción. Ya están en la app los fundamentos, el Sidebar, los botones, las barras del lienzo, el desplegable, la sesión (cabecera, hilo, terminal, compositor), el aspecto y los gestos del lienzo, el color «Señal», Titi y los avisos; la propuesta sigue siendo la referencia de lo que falta (niveles de zoom, movimiento por estado, resto de pantallas). El estado exacto está en [design-system-v3.md](design-system-v3.md). `design-system/v3/rules.css` no se toca hasta medir que producción cumple cada regla. La barra de Storybook tiene dos menús propios:
+Las páginas «Sistema v3» muestran el sistema de diseño v3, que desde el 2026-11-30 manda en producción y ya está entero en la app: fundamentos, Sidebar (también agrupar por proyecto), botones, barras del lienzo, desplegable, la sesión completa con niveles de zoom y movimiento por estado, el lienzo con fondo vivo, el color «Señal», Titi, los avisos y el resto de pantallas. La capa «Después» de `design-system/v3/rules.css` está vacía; se comprueba con `npm run -s build-storybook` y `node design-system/v3/parity.mjs` (0 diferencias; desviaciones aceptadas: `--ink-3` en `#909090` y «Trabajando» en lima). Lo que queda (bandeja y notificaciones con Titi, banda «sin conexión», piezas del portal que faltan) está en [design-system-v3.md](design-system-v3.md), sección 8. La barra de Storybook tiene dos menús propios:
 
-- **Vista** (`v3view`): Hoy, Después, Lado a lado o Apilado. Compara cualquier story con su versión v3.
+- **Vista** (`v3view`): Hoy, Después, Lado a lado o Apilado. Con la capa vacía, «Después» coincide con «Hoy».
 - **Dirección** (`v3dir`): A (Monocromo quieto), B (Lienzo con atmósfera) o C (Editorial cálido). La capa se activa con `data-v3`.
 
 Tokens en `design-system/v3/`. Reglas, piezas y estado en [design-system-v3.md](design-system-v3.md).
