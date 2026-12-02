@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useComposerSize } from '../hooks/useComposerSize';
 import { AgentOpenContext } from '../hooks/useAgentTraces';
 import { useSessionSignals } from '../hooks/useSessionSignals';
-import { AlertCircle, ArrowUp, Brain, ChevronRight, Clock, Folder, Play, Shuffle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
+import { autoNotice } from '../hooks/auto-notice.mjs';
+import { AlertCircle, ArrowUp, Bell, Brain, ChevronRight, Clock, Folder, Play, Shuffle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
@@ -71,7 +72,12 @@ const clock = iso => { const date = new Date(iso); return Number.isNaN(date.getT
 
 // `docked`: the host draws pending permissions and questions in its decision dock; the thread keeps an attention row.
 export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false, integration }) {
-  if (message.role === 'user') return <blockquote className="pc-message is-user"><Markdown source={message.parts.map(part => part.text).join('\n')} /></blockquote>;
+  if (message.role === 'user') {
+    const source = message.parts.map(part => part.text).join('\n');
+    const notice = autoNotice(source);
+    if (notice) return <details className="pc-message pc-auto-notice"><summary><Bell size={14} aria-hidden="true" /><strong>Aviso de Phantom</strong><span>{notice.text}</span></summary><p>{notice.text}</p></details>;
+    return <blockquote className="pc-message is-user"><Markdown source={source} /></blockquote>;
+  }
   return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} integration={integration} />;
 });
 

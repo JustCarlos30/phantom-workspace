@@ -294,6 +294,17 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-thinking summary:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 2px; }
 .pc-thinking p { margin: 6px 0 0; padding-left: 14px; border-left: 1px solid var(--hairline); white-space: pre-wrap; font: 13px/20px var(--sans); color: var(--muted); max-width: 72ch; }
 
+/* Aviso automático del host: fila discreta de sistema, no burbuja del usuario. */
+.pc-auto-notice { margin: 0 0 var(--quote-gap); margin-inline: 16px; color: var(--muted); font: var(--t-support); }
+.pc-auto-notice summary { display: flex; align-items: center; gap: var(--s-2); cursor: pointer; list-style: none; min-width: 0; }
+.pc-auto-notice summary::-webkit-details-marker { display: none; }
+.pc-auto-notice summary:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 2px; }
+.pc-auto-notice strong { flex-shrink: 0; color: var(--ink); font-weight: 500; }
+.pc-auto-notice summary > svg { flex-shrink: 0; color: var(--muted); }
+.pc-auto-notice summary > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pc-auto-notice[open] summary > span { display: none; }
+.pc-auto-notice p { margin: var(--s-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* System note (turn error, stopped reply): one line between hairlines, title in ink and its explanation. */
 .pc-note { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0; padding: var(--s-2) 0; background: linear-gradient(var(--divider), var(--divider)) top / 100% var(--divider-width) no-repeat, linear-gradient(var(--divider), var(--divider)) bottom / 100% var(--divider-width) no-repeat; color: var(--muted); font: var(--t-support); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pc-note strong { color: var(--ink); font-weight: 500; }
