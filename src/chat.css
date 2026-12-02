@@ -416,7 +416,7 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-dock { background: var(--well-terminal); }
 .pc.is-focused .pc-dock { padding: 0 20px 10px; }
 /* Compositor (v3): one box with a hairline and the group radius; the field on top and ONE row of 28 px controls. */
-.pc-composer { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; max-height: calc(100% - 40px); min-height: 0; margin: 0; padding: 0 var(--ds-space-2) var(--ds-space-2); flex-shrink: 0; background: var(--well-terminal); }
+.pc-composer { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; max-height: calc(100% - 40px); min-height: 0; margin: 0; padding: 0 var(--ds-space-2) var(--ds-space-3); flex-shrink: 0; background: var(--well-terminal); }
 .pc, .phantom-chat { overflow-x: clip; }
 .pc-field { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; max-width: var(--composer-max); min-width: 0; margin-inline: auto; padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-1) var(--ds-space-3); flex-shrink: 0; border: 0; border-radius: var(--r-group); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); cursor: text; transition: box-shadow var(--dur-fast) linear; }
 .pc-field:focus-within { box-shadow: inset 0 0 0 1px var(--ds-edge-focus); }
