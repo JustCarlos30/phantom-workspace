@@ -58,6 +58,7 @@
 .sk-group-title span { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .sk-dot { width: 7px; height: 7px; border-radius: var(--r-mark); background: var(--sk-tone); flex: none; }
 .sk-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 8px; border: 0; border-radius: var(--r-row); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 140ms ease-out; }
+.sk-row + .sk-row { margin-top: var(--row-air); }
 .sk-row:hover { background: var(--row-hover); }
 .sk-row.is-active { background: var(--row-selected); color: var(--ink); }
 .sk-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }

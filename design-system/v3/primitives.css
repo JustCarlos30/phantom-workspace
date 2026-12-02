@@ -176,7 +176,7 @@
 /* ---------- Fila de lista ----------
    Una línea: --ds-row-h-lg (40) o compacta --ds-row-h (32).
    Dos líneas: 20 + 16 de texto + --ds-space-1 arriba y abajo = 44. */
-[data-v3] .ds-list { display: grid; width: 100%; max-width: 720px; }
+[data-v3] .ds-list { display: grid; gap: var(--ds-row-air); width: 100%; max-width: 720px; }
 [data-v3] .ds-row {
   display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: var(--ds-row-h-lg);
   padding: var(--ds-space-1) var(--ds-space-3); border: 0; border-radius: var(--r-row);

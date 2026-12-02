@@ -62,7 +62,7 @@
 [data-v3] .ds-sb-title { overflow: hidden; flex: 1; min-width: 0; color: var(--ink); font: var(--t-control); text-overflow: ellipsis; white-space: nowrap; }
 [data-v3] .ds-sb-count { color: var(--ink-3); font: var(--t-micro); font-variant-numeric: tabular-nums; }
 [data-v3] .ds-sb-chev { flex: none; color: var(--ink-3); transition: transform var(--ds-dur-2) var(--ds-ease); }
-[data-v3] .ds-sb-list { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin: 0; padding: 0; overflow: hidden; list-style: none; }
+[data-v3] .ds-sb-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-row-air); min-width: 0; margin: 0; padding: 0; overflow: hidden; list-style: none; }
 [data-v3] .ds-sb-list > li { min-width: 0; }
 
 /* Marca del proyecto: cuadrado redondeado con el tinte del acento; 'md' 24 con dos iniciales, 'sm' 20 con una. */
@@ -92,7 +92,7 @@
 [data-v3] .ds-sb-brand:is(:focus-within, :focus-visible) .ds-sb-collapse { opacity: 1; }
 @media (hover: hover) { [data-v3] .ds-sb-brand:hover .ds-sb-collapse { opacity: 1; } }
 @media (hover: none) { [data-v3] .ds-sb-collapse { opacity: 1; } }
-[data-v3] .ds-sb-projects { max-height: calc(36px * 6); overflow-y: auto; padding-bottom: var(--ds-space-1); border-bottom: 1px solid var(--hairline); }
+[data-v3] .ds-sb-projects { max-height: calc(36px * 6 + var(--ds-row-air) * 5); gap: var(--ds-row-air); overflow-y: auto; padding-bottom: var(--ds-space-1); border-bottom: 1px solid var(--hairline); }
 [data-v3] .ds-sb-projects .ds-sb-row[aria-current="true"] { background: var(--surface-2); }
 [data-v3] .ds-sb-projects .ds-sb-row[aria-current="true"]::before { content: none; }
 [data-v3] .ds-sb-action { gap: var(--ds-space-3); min-height: 36px; }

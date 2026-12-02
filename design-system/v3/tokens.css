@@ -140,6 +140,7 @@
      gap y margin. Radios concéntricos: interior = exterior − padding (mín. 4px). */
   --ds-space-1: 4px;
   --ds-space-2: 8px;
+  --ds-row-air: 2px;
   --ds-space-3: 12px;
   --ds-space-4: 16px;
   --ds-space-5: 24px;

@@ -87,7 +87,7 @@
 
 /* «Buscar» and «Bandeja»: two 36px rows on the list's axis, then the rail's
    one hairline between this block and the list. */
-.project-rail .rail-actions { display: flex; flex-direction: column; flex-shrink: 0; padding-bottom: var(--ds-space-2); background: linear-gradient(var(--hairline), var(--hairline)) left bottom / 100% 1px no-repeat; }
+.project-rail .rail-actions { display: flex; flex-direction: column; gap: var(--row-air); flex-shrink: 0; padding-bottom: var(--ds-space-2); background: linear-gradient(var(--hairline), var(--hairline)) left bottom / 100% 1px no-repeat; }
 .project-rail .rail-action {
   display: flex; align-items: center; gap: var(--ds-space-3); width: 100%; min-height: 36px; padding: 0 var(--ds-space-2);
   border-radius: var(--r-ctl); background-color: transparent; color: var(--muted); font: var(--t-control); text-align: left;
@@ -214,7 +214,7 @@
 .rail-panel-group { --empty-inset: var(--row-pad); }
 /* Groups are separated by space alone: no rules between them. */
 .rail-panel-group + .rail-panel-group { margin-top: var(--ds-space-5); }
-.rail-panel-group nav { display: flex; flex-direction: column; gap: 0; }
+.rail-panel-group nav { display: flex; flex-direction: column; gap: var(--row-air); }
 .rail-panel-group nav[hidden] { display: none; }
 .project-rail .rail-heading { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 var(--circle-inset) 0 var(--ds-space-2); font: var(--t-micro); font-weight: 500; color: var(--ink-3); }
 /* «N sesiones»: a micro count; search lives in the row above the list. */
@@ -263,7 +263,7 @@
 .project-rail .rail-project-head[aria-expanded="false"] > svg { transform: rotate(-90deg); }
 @media (hover: hover) { .project-rail .rail-project-head:hover { background-color: var(--row-hover); } }
 .project-rail .rail-project-head:active:not(:disabled) { background-color: var(--row-press); }
-.project-rail .rail-project-list { position: relative; padding-left: calc(var(--rail-icon) + var(--ds-space-3)); }
+.project-rail .rail-project-list { position: relative; display: flex; flex-direction: column; gap: var(--row-air); padding-left: calc(var(--rail-icon) + var(--ds-space-3)); }
 .project-rail .rail-project-list::before { content: ""; position: absolute; inset-block: 0; left: calc(var(--ds-space-2) + var(--rail-icon) / 2); width: 1px; background: var(--hairline); pointer-events: none; }
 .project-rail .rail-project-list .rail-more { padding-left: var(--ds-space-2); }
 .project-rail .rail-project-empty { margin: 0; padding: var(--ds-space-1) var(--ds-space-2); color: var(--ink-3); font: var(--t-support); }
