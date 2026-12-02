@@ -78,7 +78,7 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
     cancelAnchorRef.current = cancelAnchor;
     setReadingHistory(false); setError(''); setStatus(sessionId ? 'connecting' : 'lost');
     // Buffer inspection and reading anchors use xterm's public proposed APIs.
-    const term = new Terminal({ fontFamily: '"Monaspace Neon", "GeistMono Nerd Font", "JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", "Liberation Mono", monospace', fontSize, lineHeight: 1.4, cursorBlink: true, scrollback: 4000, allowProposedApi: true, theme: phantomTheme() });
+    const term = new Terminal({ fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace', fontSize, lineHeight: 1.4, cursorBlink: true, scrollback: 4000, allowProposedApi: true, theme: phantomTheme() });
     const fit = new FitAddon(); term.loadAddon(fit); term.open(host.current); terminal.current = term;
     const syncHistory = () => {
       if (!disposed) {
@@ -101,8 +101,9 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
       queueMicrotask(() => { if (wheelEvent === event) wheelEvent = null; });
       return true;
     });
-    const resize = () => {
-      clearTimeout(fitting); fitting = setTimeout(() => {
+    const resize = (immediate = false) => {
+      clearTimeout(fitting);
+      const run = () => {
         if (disposed || !host.current?.clientWidth || !host.current?.clientHeight) return;
         // Layout pixels exclude the canvas transform; padding belongs to xterm.
         const buffer = term.buffer.active;
@@ -132,9 +133,11 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
             api('terminal.resize', { sessionId, cols: term.cols, rows: term.rows }).catch(e => { if (!disposed && stream.version() === version) setError(e.message); });
           }
         } catch (e) { cancelAnchor(); if (!disposed) setError(`No se pudo ajustar la terminal: ${e.message}`); }
-      }, 90);
+      };
+      if (immediate === true) run(); else fitting = setTimeout(run, 90);
     };
     resizeRef.current = resize;
+    resize(true);
     if (sessionId) {
       stream = createTerminalStream({ sessionId, invoke: api, subscribe: callback => subscribeSession(sessionId, callback), connected: connectedRef.current,
         snapshot: (text, current, session) => new Promise(resolve => {
@@ -218,17 +221,20 @@ export default function TerminalPanel({ node, workspace, api, active, overview =
         <AgentIdentity inline node={node} workspace={workspace} api={api} refresh={refresh} flush={flush} onOpenPanel={onOpenPanel} />
       </div>
       <div className="pt-bar-tools">
-        {grid && <span className="pt-size" title="Columnas × filas del proceso">{grid.cols} × {grid.rows}</span>}
-        <button type="button" title="Dictar en esta terminal · Ctrl/Cmd + Shift + M" aria-label="Dictar en esta terminal" disabled={!connected || status !== 'running'} onClick={() => openDictation(destination.current)}><Mic size={16} strokeWidth={1.75} /></button>
-        <div className="pt-type" role="group" aria-label="Tamaño del texto de la terminal">
-          <button type="button" aria-label="Reducir texto de la terminal" title="Reducir texto" disabled={fontSize <= 12} onClick={() => changeFontSize(fontSize - 1)}><Minus size={14} strokeWidth={1.75} /></button>
-          <button type="button" className="pt-type-reset" aria-label={`Tamaño del texto: ${fontSize} píxeles. Restablecer a 16`} title="Restablecer a 16 px" onClick={() => changeFontSize(16)}>{fontSize}</button>
-          <button type="button" aria-label="Ampliar texto de la terminal" title="Ampliar texto" disabled={fontSize >= 24} onClick={() => changeFontSize(fontSize + 1)}><Plus size={14} strokeWidth={1.75} /></button>
+        <div className="pt-secondary">
+          {grid && <span className="pt-size" title="Columnas × filas del proceso">{grid.cols} × {grid.rows}</span>}
+          <div className="pt-type" role="group" aria-label="Tamaño del texto de la terminal">
+            <button type="button" aria-label="Reducir texto de la terminal" title="Reducir texto" disabled={fontSize <= 12} onClick={() => changeFontSize(fontSize - 1)}><Minus size={14} strokeWidth={1.75} /></button>
+            <button type="button" className="pt-type-reset" aria-label={`Tamaño del texto: ${fontSize} píxeles. Restablecer a 16`} title="Restablecer a 16 px" onClick={() => changeFontSize(16)}>{fontSize}</button>
+            <button type="button" aria-label="Ampliar texto de la terminal" title="Ampliar texto" disabled={fontSize >= 24} onClick={() => changeFontSize(fontSize + 1)}><Plus size={14} strokeWidth={1.75} /></button>
+          </div>
         </div>
+        <button type="button" title="Dictar en esta terminal · Ctrl/Cmd + Shift + M" aria-label="Dictar en esta terminal" disabled={!connected || status !== 'running'} onClick={() => openDictation(destination.current)}><Mic size={16} strokeWidth={1.75} /></button>
         {status === 'running' && <button type="button" className="pt-stop" title="Terminar proceso" aria-label="Terminar proceso" onClick={() => api('terminal.stop', { sessionId }).catch(e => notify(e.message, 'error'))}><Square size={14} strokeWidth={1.75} /></button>}
       </div>
     </div>
-    <div ref={host} className="terminal-host" />
+    <div ref={host} className="terminal-host" data-ready={status !== 'connecting'} />
+    {status === 'connecting' && <span className="terminal-connecting" role="status">Conectando…</span>}
     {readingHistory && <button type="button" className="terminal-history-end" onClick={() => { cancelAnchorRef.current?.(); if (terminal.current?.buffer.active.type === 'normal') terminal.current.scrollToBottom(); }}><ArrowDown size={14} strokeWidth={1.75} aria-hidden="true" />Ir al final</button>}
     {(error || !preparing && (status === 'lost' || status === 'exited')) && <div className="terminal-message"><AlertCircle size={14} strokeWidth={1.75} /><span>{error || (status === 'exited' ? 'La sesión ha finalizado. El historial se conserva.' : node.data?.launchError || 'Esta vista no tiene una sesión activa.')}</span>{sessionId && <button disabled={status === 'connecting' || status === 'disconnected'} onClick={() => streamRef.current?.retry()}><RotateCcw size={14} strokeWidth={1.75} /> Reconectar</button>}{status !== 'disconnected' && status !== 'connecting' && <button onClick={() => onRelaunch(node)}>Nueva sesión</button>}</div>}
     {!overview && journey.delegates.total > 0 && <div className="pt-delegates"><TerminalDelegates view={journey} /></div>}
