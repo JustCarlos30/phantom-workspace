@@ -12,7 +12,7 @@
 /* ---------- Pie ---------- */
 [data-v3] .ds-sbf { display: flex; flex-direction: column; flex: none; gap: var(--ds-space-1); width: 272px; max-width: 100%; box-sizing: border-box; padding: var(--ds-space-2) var(--ds-space-3); border-top: 1px solid var(--hairline); background: var(--surface); color: var(--ink); font: var(--t-control); }
 [data-v3] .ds-sbf[data-detail="ventana"] { position: relative; }
-[data-v3] .ds-sbf-list { display: grid; margin: 0; padding: 0; list-style: none; }
+[data-v3] .ds-sbf-list { display: grid; gap: var(--ds-row-air); margin: 0; padding: 0; list-style: none; }
 [data-v3] .ds-sbf-error { margin: 0; padding: 0 var(--ds-space-2) 0 56px; color: var(--ink-3); font: var(--t-support); }
 
 [data-v3] .ds-sbf-row {
