@@ -19,6 +19,7 @@
 .cv-filters > :first-child { flex-basis: 240px; }
 .cv-reading { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px; align-items: start; }
 .cv-list { list-style: none; padding: 0; margin: 0; min-width: 0; }
+.cv-list > li + li { margin-top: var(--row-air); }
 .cv-list button { width: 100%; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: transparent; color: var(--ink); border: 0; border-radius: var(--r-ctl); overflow-wrap: anywhere; font: inherit; cursor: pointer; }
 .cv-list button:hover { background: var(--fill); }
 .cv-list button[aria-pressed="true"] { background: var(--accent-soft); }

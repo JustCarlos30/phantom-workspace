@@ -106,7 +106,8 @@
 .app-shell .project-rail .open-folder > svg { width: 16px; flex-shrink: 0; }
 .app-shell .project-rail .space-select i { margin: 0 5px; }
 .app-shell .pc-models-list { padding: 6px; }
-.app-shell .context-menu-panel :is(.project-list, .space-list) { gap: 0; }
+.app-shell .context-menu-panel .project-list { gap: var(--row-air); }
+.app-shell .context-menu-panel .space-list { gap: 0; }
 
 /* Reusable separator: 1px line in the border token between groups. */
 .menu-separator, [role="separator"].menu-separator {

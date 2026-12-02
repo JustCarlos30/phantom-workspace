@@ -3,7 +3,7 @@
    24px y título a --ds-space-3. Sin bordes: las líneas son box-shadow inset o
    pseudo-elementos. El detalle es una columna pegada al rail, no una ventana. */
 .project-rail > .rail-usage { flex-shrink: 0; }
-.rail-usage-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.rail-usage-list { display: grid; gap: var(--row-air); margin: 0; padding: 0; list-style: none; }
 .project-rail .rail-usage-row {
   display: flex; align-items: center; gap: var(--ds-space-2); width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 var(--ds-space-2);
   border-radius: var(--r-ctl); background-color: transparent; color: var(--muted); font: var(--t-support); text-align: left; cursor: pointer;

@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useComposerSize } from '../hooks/useComposerSize';
 import { AgentOpenContext } from '../hooks/useAgentTraces';
 import { useSessionSignals } from '../hooks/useSessionSignals';
-import { AlertCircle, ArrowUp, Brain, ChevronRight, Clock, Folder, Play, Shuffle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
+import { autoNotice } from '../hooks/auto-notice.mjs';
+import { AlertCircle, ArrowUp, Bell, Brain, ChevronRight, Clock, Folder, Play, Shuffle, MessageSquarePlus, Pencil, Settings2, Square, X } from 'lucide-react';
 import { useChat } from '../hooks/useChat';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { canSubmit, mergeDictation, sendAction } from '../hooks/voice-send.mjs';
@@ -73,10 +74,15 @@ const clock = iso => { const date = new Date(iso); return Number.isNaN(date.getT
 // `docked`: the host draws pending permissions and questions in its decision dock; the thread keeps an attention row.
 export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false, integration }) {
   if (message.role === 'user') {
-    const notice = parseSystemNotice(message.parts.map(part => part.text).join('\n'));
-    if (notice) return <p className="pc-message is-notice" data-tone={notice.tone}>{notice.text}</p>;
+    const source = message.parts.map(part => part.text).join('\n');
+    // Aviso del host: fila discreta plegable; el resumen (con tono) sale de parseSystemNotice y el detalle es el texto completo.
+    const notice = parseSystemNotice(source);
+    if (notice) {
+      const full = autoNotice(source)?.text ?? source.slice(source.indexOf(']') + 1).trim();
+      return <details className="pc-message pc-auto-notice" data-tone={notice.tone}><summary><Bell size={14} aria-hidden="true" /><strong>Aviso de Phantom</strong><span>{notice.text}</span></summary><p>{full}</p></details>;
+    }
+    return <blockquote className="pc-message is-user"><Markdown source={source} /></blockquote>;
   }
-  if (message.role === 'user') return <blockquote className="pc-message is-user"><Markdown source={message.parts.map(part => part.text).join('\n')} /></blockquote>;
   return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} integration={integration} />;
 });
 
