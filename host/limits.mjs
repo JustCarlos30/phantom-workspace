@@ -9,6 +9,7 @@ import path from 'node:path';
 
 const TIMEOUT_MS = 10000;
 export const LIMITS_TTL_MS = 60000;
+export const CLAUDE_TTL_MS = 5 * 60000;
 export const TRANSIENT_RETRY_MS = 60000;
 const RATE_DEFAULT_MS = 5 * 60000;
 const RATE_MAX_MS = 30 * 60000;
@@ -135,7 +136,7 @@ const FILE_MAX_AGE_MS = 10 * 60000;
 const FILE_LABELS = { five_hour: ['Sesión · 5 h', WINDOW_SESSION_S], seven_day: ['Semanal · todos los modelos', WINDOW_WEEK_S] };
 export const defaultStatePath = (env = process.env, home = os.homedir()) => path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'phantom-workspace', 'claude-rate-limits.json');
 
-export function createLimits({ home = os.homedir(), env = process.env, fetchImpl = globalThis.fetch, ttlMs = LIMITS_TTL_MS, retryMs = TRANSIENT_RETRY_MS, now = Date.now, statePath = defaultStatePath(env, home) } = {}) {
+export function createLimits({ home = os.homedir(), env = process.env, fetchImpl = globalThis.fetch, ttlMs = LIMITS_TTL_MS, claudeTtlMs = CLAUDE_TTL_MS, retryMs = TRANSIENT_RETRY_MS, now = Date.now, statePath = defaultStatePath(env, home) } = {}) {
   const fileWindows = () => {
     const data = readJson(statePath);
     const observed = Date.parse(data?.observedAt);
@@ -144,9 +145,11 @@ export function createLimits({ home = os.homedir(), env = process.env, fetchImpl
     return out.length ? { observed, windows: out } : null;
   };
   const overlay = (id, value) => {
-    if (id !== 'claude' || !value?.available) return value;
+    if (id !== 'claude' || !value) return value;
     const file = fileWindows();
-    if (!file || now() - file.observed > FILE_MAX_AGE_MS || file.observed <= (state.claude.loadedAt || 0)) return value;
+    if (!file || now() - file.observed > FILE_MAX_AGE_MS) return value;
+    if (value.available && file.observed <= (state.claude.loadedAt || 0)) return value;
+    if (!value.available) { const { reason, retryAt, stale, staleSince, ...rest } = value; value = { ...rest, available: true, status: 'ok' }; }
     const windows = [...(value.windows || [])];
     for (const w of file.windows) {
       const [label, windowSeconds] = FILE_LABELS[w.id];
@@ -166,7 +169,7 @@ export function createLimits({ home = os.homedir(), env = process.env, fetchImpl
     const { retryAfterMs, ...value } = result;
     if (value.status === 'ok') {
       value.updatedAt = new Date(t).toISOString();
-      s.good = value; s.goodAt = t; s.nextAt = t + ttlMs; s.hardUntil = 0;
+      s.good = value; s.goodAt = t; s.nextAt = t + (id === 'claude' ? claudeTtlMs : ttlMs); s.hardUntil = 0;
     } else {
       if (value.status === 'rate_limited') { s.hardUntil = t + retryAfterMs; s.nextAt = s.hardUntil; value.retryAt = new Date(s.hardUntil).toISOString(); }
       else { s.hardUntil = 0; s.nextAt = t + retryMs; if (value.status === 'error') value.retryAt = new Date(s.nextAt).toISOString(); }
@@ -245,7 +248,7 @@ export function createLimits({ home = os.homedir(), env = process.env, fetchImpl
     async poke() {
       if (!running) return;
       const t = now();
-      const ids = Object.keys(readers).filter(id => t >= state[id].hardUntil && (!state[id].loadedAt || t - state[id].loadedAt >= POKE_MIN_MS));
+      const ids = Object.keys(readers).filter(id => t >= state[id].hardUntil && (!state[id].loadedAt || t - state[id].loadedAt >= (id === 'claude' ? claudeTtlMs : POKE_MIN_MS)));
       if (!ids.length) return;
       await Promise.all(ids.map(one));
       notify();
