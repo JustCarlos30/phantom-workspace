@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createLimits, LIMITS_TTL_MS, claudeWindows, codexWindows, parseRetryAfter } from '../host/limits.mjs';
+import { createLimits, LIMITS_TTL_MS, CLAUDE_TTL_MS, claudeWindows, codexWindows, parseRetryAfter } from '../host/limits.mjs';
 
 const home = () => fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-limits-'));
 const write = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(value)); };
@@ -56,7 +56,7 @@ test('429 con Retry-After conserva datos y no reintenta ni con force', async () 
     calls++;
     return mode === 'ok' ? okClaude : { ok: false, status: 429, headers: { get: () => '120' }, json: async () => ({}) };
   };
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, now: () => t });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, claudeTtlMs: 1000, now: () => t });
   await limits.read();
   t += 2000; mode = '429';
   const c = (await limits.read()).providers[0];
@@ -87,7 +87,7 @@ test('error transitorio conserva datos y reintenta a ~60 s; TTL independiente po
     if (id === 'claude' && fail) return reply(503, {});
     return id === 'claude' ? okClaude : okCodex;
   };
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, now: () => t });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, claudeTtlMs: 60000, now: () => t });
   await limits.read();
   t += 59000;
   await limits.read();
@@ -110,7 +110,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 test('subscribe notifica solo cuando cambia el contenido observable (incluido updatedAt)', async () => {
   let t = 1_000_000, percent = 30;
   const fetchImpl = async url => (url.includes('anthropic') ? reply(200, { limits: [{ kind: 'session', percent }] }) : okCodex);
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, now: () => t });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, claudeTtlMs: 1000, now: () => t });
   const seen = [];
   limits.subscribe(data => seen.push(data));
   await limits.read();
@@ -134,7 +134,7 @@ test('TTL por defecto de 60 s, updatedAt de la última lectura buena y windowSec
     if (url.includes('anthropic')) return fail ? reply(503, {}) : reply(200, { limits: [{ kind: 'session', percent: 10 }, { kind: 'weekly_all', percent: 20 }, { kind: 'weekly_scoped', percent: 5, scope: { model: { display_name: 'Fable' } } }] });
     return reply(200, { rate_limit: { primary_window: { used_percent: 1, limit_window_seconds: 18000 } } });
   };
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, now: () => t });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, claudeTtlMs: 60000, now: () => t });
   const c = (await limits.read()).providers[0];
   assert.equal(c.updatedAt, new Date(5_000_000).toISOString());
   assert.deepEqual(c.windows.map(w => w.windowSeconds), [18000, 604800, 604800]);
@@ -152,7 +152,7 @@ test('el vigilante no consulta a un proveedor con 429 antes de Retry-After', asy
     calls++;
     return limited ? { ok: false, status: 429, headers: { get: () => '600' }, json: async () => ({}) } : okClaude;
   };
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, now: () => t });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, claudeTtlMs: 1000, now: () => t });
   await limits.read();
   t += 2000; limited = true;
   await limits.read();
@@ -168,7 +168,7 @@ test('el vigilante no consulta a un proveedor con 429 antes de Retry-After', asy
 test('poke respeta el mínimo de 60 s entre lecturas', async () => {
   let t = 1_000_000, calls = 0;
   const fetchImpl = async url => { if (url.includes('anthropic')) calls++; return url.includes('anthropic') ? okClaude : okCodex; };
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, now: () => t });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, claudeTtlMs: 60000, now: () => t });
   limits.start();
   await flush();
   limits.stop();
@@ -185,11 +185,61 @@ test('poke respeta el mínimo de 60 s entre lecturas', async () => {
   limits.stop();
 });
 
+const stateFile = () => path.join(home(), 'claude-rate-limits.json');
+const slFile = (ageMs = 1000) => ({ observedAt: new Date(Date.now() - ageMs).toISOString(), windows: [{ id: 'five_hour', percent: 55, resetsAt: '2030-01-01T05:00:00.000Z' }, { id: 'seven_day', percent: 66, resetsAt: '2030-01-03T00:00:00.000Z' }] });
+const limited = { ok: false, status: 429, headers: { get: () => '120' }, json: async () => ({}) };
+const only429 = async url => (url.includes('anthropic') ? limited : okCodex);
+
+test('overlay con 429 y sin lectura previa muestra las ventanas del archivo como ok', async () => {
+  const statePath = stateFile();
+  write(statePath, slFile());
+  const c = (await createLimits({ home: setup(), env: {}, fetchImpl: only429, statePath }).read()).providers[0];
+  assert.deepEqual([c.available, c.status, c.stale, c.reason, c.retryAt], [true, 'ok', undefined, undefined, undefined]);
+  assert.deepEqual(c.windows.map(w => [w.label, w.percent]), [['Sesión · 5 h', 55], ['Semanal · todos los modelos', 66]]);
+});
+
+test('overlay con archivo viejo (>10 min) no se usa', async () => {
+  const statePath = stateFile();
+  write(statePath, slFile(11 * 60000));
+  const c = (await createLimits({ home: setup(), env: {}, fetchImpl: only429, statePath }).read()).providers[0];
+  assert.deepEqual([c.available, c.status], [false, 'rate_limited']);
+});
+
+test('TTL por defecto: Claude CLAUDE_TTL_MS y Codex 60 s', async () => {
+  assert.equal(CLAUDE_TTL_MS, 300000);
+  let t = 1_000_000;
+  const calls = { claude: 0, codex: 0 };
+  const fetchImpl = async url => { const id = url.includes('anthropic') ? 'claude' : 'codex'; calls[id]++; return id === 'claude' ? okClaude : okCodex; };
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, now: () => t });
+  await limits.read();
+  t += 61000;
+  await limits.read();
+  assert.deepEqual(calls, { claude: 1, codex: 2 });
+  t += 240000;
+  await limits.read();
+  assert.equal(calls.claude, 2);
+});
+
+test('poke de Claude respeta claudeTtlMs', async () => {
+  let t = 1_000_000, calls = 0;
+  const fetchImpl = async url => { if (url.includes('anthropic')) calls++; return url.includes('anthropic') ? okClaude : okCodex; };
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, claudeTtlMs: 120000, now: () => t });
+  limits.start();
+  await flush();
+  t += 61000;
+  await limits.poke();
+  assert.equal(calls, 1);
+  t += 60000;
+  await limits.poke();
+  assert.equal(calls, 2);
+  limits.stop();
+});
+
 test('stop detiene el temporizador', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let calls = 0;
   const fetchImpl = async url => { calls++; return url.includes('anthropic') ? okClaude : okCodex; };
-  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000 });
+  const limits = createLimits({ home: setup(), env: {}, fetchImpl, ttlMs: 1000, claudeTtlMs: 1000 });
   limits.start();
   await flush();
   const after = calls;
