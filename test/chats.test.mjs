@@ -7,7 +7,7 @@ import { createHost } from '../host/server.mjs';
 import { Chats, applyClaudeEvent, applyOpenCodeEvent, applyCodexEvent, openCodeConfigWithPhantom, openCodeModels, providerArgs, toolDetail, toolDiff, toolOutput, validateChat } from '../host/chats.mjs';
 import { mergeChat } from '../src/hooks/chatState.js';
 import { createEventHub } from '../src/hooks/eventHub.js';
-import { applyDelta, encodeDelta } from '../shared/chat-delta.mjs';
+import { applyDelta, encodeDelta, cloneMessage, flushInterval } from '../shared/chat-delta.mjs';
 import { handleIntegration } from '../integrations/index.mjs';
 import { createAgentTraceStore } from '../host/agent-traces.mjs';
 import { adaptTraceEvent, adaptTurnTrace, createTraceState, traceRootId } from '../host/agent-trace-adapters.mjs';
@@ -913,6 +913,29 @@ const hubFeed = () => {
   hub.subscribe(event => received.push(event));
   return { feed: event => feed(event), received };
 };
+
+test('chat delta: cloneMessage shares unchanged parts and yields the same delta as a full clone', () => {
+  const sent = { id: 'r', status: 'streaming', parts: [{ type: 'text', text: 'Hola' }, { type: 'tool', id: 't', status: 'running', input: { a: 1 } }, { type: 'thinking', text: 'x' }] };
+  const reply = { id: 'r', status: 'streaming', model: 'm', parts: [{ type: 'text', text: 'Hola!' }, { type: 'tool', id: 't', status: 'running', input: { a: 1 } }, { type: 'thinking', text: 'x' }, { type: 'text', text: 'n' }] };
+  const lean = cloneMessage(sent, reply);
+  assert.deepEqual(lean, reply);
+  assert.notEqual(lean.parts[0], reply.parts[0]);
+  assert.equal(lean.parts[1], sent.parts[1]);
+  assert.equal(lean.parts[2], sent.parts[2]);
+  assert.deepEqual(encodeDelta(sent, lean, 1, 2), encodeDelta(sent, structuredClone(reply), 1, 2));
+  reply.parts[1].input.a = 2;
+  const mutated = cloneMessage(sent, reply);
+  assert.notEqual(mutated.parts[1], sent.parts[1]);
+  assert.deepEqual(applyDelta(sent, encodeDelta(sent, mutated, 2, 3)), reply);
+});
+
+test('chat flush interval: 40 ms up to 3 turns, rising gradually to a 120 ms cap', () => {
+  for (const n of [0, 1, 2, 3]) assert.equal(flushInterval(n), 40);
+  assert.ok(flushInterval(4) > 40);
+  assert.ok(flushInterval(8) > flushInterval(5));
+  assert.equal(flushInterval(19), 120);
+  assert.equal(flushInterval(200), 120);
+});
 
 test('chat delta: encode/apply round trip appends text, replaces a changed tool and adds a new part', () => {
   const before = { id: 'r', role: 'assistant', status: 'streaming', parts: [{ type: 'text', text: 'Hola' }, { type: 'tool', id: 't1', status: 'running' }, { type: 'thinking', text: 'pienso' }] };

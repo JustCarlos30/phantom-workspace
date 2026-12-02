@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { subscribe } from './useWorkspace';
 import { mergeChat } from './chatState';
+import { createBatcher, foldEvents } from './chat-batch.mjs';
 import { terminalDestination } from './context-view.mjs';
 
 // The conversation of one chat card for its selected provider. The host owns
@@ -30,14 +31,20 @@ export function useChat({ workspaceId, nodeId, provider, api, connected = true }
       } catch (e) { if (!disposed) setError(e.message); }
       finally { inflight = false; if (again && !disposed) { again = false; load(); } }
     };
+    // Events of one frame fold, in order, into a single state update.
+    const batch = createBatcher({
+      apply: events => setEntry(current => current?.scope === scope ? { scope, chat: foldEvents(current.chat, events, mergeChat) } : current),
+      onReset: () => load(),
+    });
     const off = subscribe(event => {
       if (event.type !== 'chat.update' || event.nodeId !== nodeId || (event.workspaceId && event.workspaceId !== workspaceId)) return;
       // Anything that arrives mid-load or resets the thread is re-read whole.
-      if (event.reset || inflight) { load(); return; }
-      setEntry(current => current?.scope === scope ? { scope, chat: mergeChat(current.chat, event) } : current);
+      if (event.reset) { batch.push(event); return; }
+      if (inflight) { batch.flush(); load(); return; }
+      batch.push(event);
     });
     load();
-    return () => { disposed = true; off(); };
+    return () => { disposed = true; off(); batch.cancel(); };
   }, [workspaceId, nodeId, provider, api, connected, scope]);
   const call = useCallback((method, payload = {}) => api(method, { workspaceId, nodeId, ...payload }).then(result => { setError(''); return result; }, e => { setError(e.message); throw e; }), [api, workspaceId, nodeId]);
   const writable = (method, payload) => {

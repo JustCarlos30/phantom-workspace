@@ -17,7 +17,7 @@ import { provisionBrowserTerminal, credentialFile } from './agent-browser.mjs';
 import { driveOpenCode, openCodeServerEnv } from './opencode-chat.mjs';
 import { claudeCompactArgs, driveClaudeCompaction, probeClaudeCompaction } from './claude-compact.mjs';
 import { codexModels } from './chat-models.mjs';
-import { encodeDelta } from '../shared/chat-delta.mjs';
+import { encodeDelta, cloneMessage, flushInterval } from '../shared/chat-delta.mjs';
 import { adaptTraceEvent, adaptTurnTrace, createTraceState, traceRootId } from './agent-trace-adapters.mjs';
 import { GLOBAL_ACT_TOOL, GLOBAL_MCP_SERVER, GLOBAL_NODE_ID, GLOBAL_WORKSPACE_ID, globalInstructions, globalMcpConfig } from './global-agent.mjs';
 import { actionKey, createApprovals, describeAction, validateAction } from './global-actions.mjs';
@@ -743,11 +743,11 @@ export class Chats {
     };
     const flush = () => {
       if (!turn.sent || turn.full || Date.now() - turn.sentAt >= 1000) { turn.full = false; publish(); return; }
-      const message = structuredClone(reply), from = turn.rev; turn.rev += 1;
+      const message = cloneMessage(turn.sent, reply), from = turn.rev; turn.rev += 1;
       const delta = encodeDelta(turn.sent, message, from, turn.rev); turn.sent = message;
       this.emit({ ...update(), messages: [], delta });
     };
-    const schedule = full => { this.dirty = true; if (full) turn.full = true; turn.timer ??= setTimeout(() => { turn.timer = null; flush(); }, 40); };
+    const schedule = full => { this.dirty = true; if (full) turn.full = true; turn.timer ??= setTimeout(() => { turn.timer = null; flush(); }, flushInterval(this.turns.size)); };
     turn.schedule = schedule;
     const apply = provider === 'claude' ? applyClaudeEvent : provider === 'codex' ? applyCodexEvent : applyOpenCodeEvent;
     const finish = (code, failure) => {
