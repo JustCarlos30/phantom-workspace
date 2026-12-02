@@ -263,7 +263,8 @@
 .project-rail .rail-project-head[aria-expanded="false"] > svg { transform: rotate(-90deg); }
 @media (hover: hover) { .project-rail .rail-project-head:hover { background-color: var(--row-hover); } }
 .project-rail .rail-project-head:active:not(:disabled) { background-color: var(--row-press); }
-.project-rail .rail-project-list { position: relative; display: flex; flex-direction: column; gap: var(--row-air); padding-left: calc(var(--rail-icon) + var(--ds-space-3)); }
+.project-rail .rail-project-list { position: relative; padding-left: calc(var(--rail-icon) + var(--ds-space-3)); }
+.project-rail .rail-project-list > * + * { margin-top: var(--row-air); }
 .project-rail .rail-project-list::before { content: ""; position: absolute; inset-block: 0; left: calc(var(--ds-space-2) + var(--rail-icon) / 2); width: 1px; background: var(--hairline); pointer-events: none; }
 .project-rail .rail-project-list .rail-more { padding-left: var(--ds-space-2); }
 .project-rail .rail-project-empty { margin: 0; padding: var(--ds-space-1) var(--ds-space-2); color: var(--ink-3); font: var(--t-support); }
