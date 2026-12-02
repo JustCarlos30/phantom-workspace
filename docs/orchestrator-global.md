@@ -5,7 +5,7 @@
 
 ## Objetivo
 
-Quitar al orquestador como intermediario que repara bloqueos. Las terminales son autónomas: se desbloquean solas y, cuando no pueden, el input de Carlos las desbloquea. El nivel superior solo avisa, pregunta y enruta la respuesta.
+Quitar al orquestador como intermediario que repara bloqueos. Las terminales son autónomas: se desbloquean solas; lo que no pueden, el host intenta destrabarlo solo con acciones acotadas (como mucho 2 intentos), y solo cuando eso tampoco basta el input de Carlos las desbloquea. El nivel superior no trabaja: avisa, pregunta y enruta la respuesta.
 
 ## Tres niveles
 
@@ -26,7 +26,7 @@ Categorías de `classifyBlocker` en `integrations/run-blockers.mjs`.
 | `rate_limit` | `auto` si hay `retryAt`; si no, `orchestrator` | Reintento automático sin avisar |
 | `contract`, `verification`, `no_change`, turnos (y herramientas/tiempo) | autonomy `orchestrator` | La terminal dueña del encargo se repara, máximo 2 intentos; al agotarlos escala a pregunta para Carlos |
 | `judge` | `orchestrator`, con contrato nuevo | Ronda de reparación en la misma terminal y luego pregunta |
-| Presupuesto de tokens | `ask_user` | Pregunta a Carlos con un botón |
+| Presupuesto de tokens | `ask_user` | Automático: el host amplía y relanza, con tope de 2 intentos; al agotarlos pregunta a Carlos (decisión de Carlos del 2026-12-01) |
 | `policy` y `engine` | `human` | Solo Carlos, sin atajo |
 
 El nivel de autonomía `orchestrator` se renombra a `self`. El contador de intentos es por encargo, no por terminal ni por sesión.
@@ -66,6 +66,7 @@ En v2:
    - Hecho (2026-12-01): conversación padre en el host (`host/global-agent.mjs`, `host/global-actions.mjs`, `scripts/global-agent-mcp.mjs`). Es un chat sin proyecto: workspace sintético `global` (nunca en el store ni en `state.get`), nodo `phantom:global`, los RPC `chat.*` existentes y cwd en `dataDir/global-session` (0700, sin checkout). Solo Claude Code, con `--tools ''`, `--strict-mcp-config` y dos servidores MCP: la compuerta de permisos y `phantom_global` (`feed`, `detail`, `act`). Entorno desde una lista permitida, sin `PHANTOM_MERGE_TOKEN`, sin rol de orquestador ni `PHANTOM_WORKSPACE_ID`. Modo de permisos siempre «preguntar». Recibe lo nuevo del feed agrupado, con el chat libre y como mucho un aviso automático por minuto.
    - Catálogo cerrado de acciones: `amend_and_rerun`, `rerun` y `cancel` (cards), `retry_integration` (integraciones) y `tell_owner` (mensaje de Carlos a la terminal dueña). El ítem debe estar abierto en el feed; proyecto y entidad salen del ítem, nunca de la entrada. Si la acción sale bien, el ítem sale del feed.
    - Regla de aprobación: `act` siempre pide permiso con la marca de peligro (no hay «permitir siempre»), en cualquier modo. El host solo ejecuta con una aprobación de un clic para esa entrada exacta, de un solo uso y válida solo durante ese turno; sin aprobación, si Carlos la rechaza o si termina el turno, no se ejecuta nada. Una entrada que no valida contra el feed se deniega sin preguntar. Los RPC `global.agent.feed|detail|act` solo aceptan el token de un turno global vivo.
+   - Hecho (2026-12-01): piloto automático y terminados (`host/global-autopilot.mjs`, cableado en `host/server.mjs`). Cada vez que entra algo al feed, y una vez al arrancar el host, el host intenta destrabar solo cada ítem abierto, como mucho 2 veces por entidad: `rerun` o `amend_and_rerun` (bloqueo `ask_user`) en cards, `retry_integration` en integraciones fallidas y `tell_owner` con un aviso fijo a la terminal dueña (conflictos, o un fallo que ya se reintentó). Nunca cancela, nunca toca bloqueos `human`, `policy` ni `engine` ni ítems con alerta, no recibe `PHANTOM_MERGE_TOKEN`, no incorpora ni publica; proyecto y entidad salen siempre del ítem. Usa las mismas dependencias que `act`, sin aprobación. Una acción correcta no descarta el ítem: lo cierra el bus cuando la entidad avanza; el contador es durable y se hereda si la entidad vuelve a bloquearse. Cada ítem lleva `auto = { attempts, max, action, ok, at, exhausted }`. Al agente global solo se le anuncia lo que necesita a Carlos: sin plan automático, agotado, con el último intento fallido o con el piloto apagado. Interruptor durable en `dataDir/global-autopilot.json` (0600, encendido por defecto y si el archivo es ilegible) con el RPC `global.autopilot.set { enabled }`, solo del renderer. `global.feed` devuelve además `done` (cards `completed` raíz e integraciones `integrated`, máximo 50) y `autopilot: { enabled, max: 2 }`; `global.feed.dismiss` también descarta entradas de `done`.
    - Falta: aviso push al teléfono, «Aceptar así» del juez (fase 5) y la interfaz propia del padre (fase 4).
 4. Interfaz: vista padre y vista de repo (`src/components/OrchestratorHub.jsx`, `src/components/PhantomOrchestrator.jsx`, `src/hooks/orchestrator-inbox.mjs`).
 5. Juez con reparación y veredicto humano.

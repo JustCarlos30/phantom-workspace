@@ -88,6 +88,8 @@ test.before(async () => {
   const at = new Date().toISOString();
   const item = (id, entityId, title) => ({ id, workspaceId: shared.ws.id, kind: 'card', entityId, title, status: 'blocked', reason: 'budget exhausted: maxTokens', escalated: false, at, receivedAt: at });
   fs.writeFileSync(path.join(shared.dataDir, 'global-feed.json'), JSON.stringify({ version: 1, updatedAt: at, items: [item('ev-1', 'task_aaa', 'Arreglar X'), item('ev-2', 'task_bbb', 'Arreglar Y')], dismissed: [], closed: [] }));
+  // Estas pruebas miden solo las acciones aprobadas: el piloto automático queda apagado.
+  fs.writeFileSync(path.join(shared.dataDir, 'global-autopilot.json'), JSON.stringify({ enabled: false }));
   shared.host = host = await start(shared.dataDir, shared.calls);
 });
 test.after(async () => { await shared.host?.close(); fs.rmSync(root, { recursive: true, force: true }); });
@@ -201,6 +203,37 @@ test('el token de otro chat es rechazado en global.agent.act', async () => {
   await assert.rejects(host.invoke('global.agent.act', { token: 'inventado', ...actInput('ev-2') }), /Forbidden/);
   await assert.rejects(host.invoke('global.agent.feed', { token: 'inventado' }), /Forbidden/);
   assert.equal(controls().length, 1);
+});
+
+test('piloto al arrancar: amplía y relanza un ask_user sin aprobación, no toca un human y se detiene tras 2 intentos', async () => {
+  const dir = path.join(root, 'auto-boot'); fs.mkdirSync(path.join(dir, 'proyecto'), { recursive: true });
+  const dataDir = path.join(dir, 'state'), calls = [];
+  let host = await start(dataDir, calls);
+  const ws = await host.invoke('workspace.open', { path: path.join(dir, 'proyecto') });
+  await host.close();
+  const at = new Date().toISOString();
+  const item = (id, entityId, blocker) => ({ id, workspaceId: ws.id, kind: 'card', entityId, title: entityId, status: 'blocked', reason: 'motivo', blocker, escalated: false, at, receivedAt: at });
+  fs.writeFileSync(path.join(dataDir, 'global-feed.json'), JSON.stringify({ version: 1, updatedAt: at, items: [item('ev-a', 'task_ask', { category: 'budget', autonomy: 'ask_user' }), item('ev-h', 'task_human', { category: 'policy', autonomy: 'human' })], dismissed: [], closed: [] }));
+  const control = () => calls.filter(c => c.method === 'phantom.control').map(c => [c.payload.id, c.payload.action]);
+  const autoOf = async () => (await host.invoke('global.feed', {})).items.find(i => i.id === 'ev-a')?.auto;
+  try {
+    host = await start(dataDir, calls);
+    assert.deepEqual((await host.invoke('global.feed', {})).autopilot, { enabled: true, max: 2 });
+    const first = await until(async () => (await autoOf())?.attempts === 1 && autoOf());
+    assert.deepEqual(control(), [['task_ask', 'amend'], ['task_ask', 'run']]);
+    assert.equal(first.ok, true);
+    assert.equal(first.exhausted, false);
+    await host.close();
+    host = await start(dataDir, calls);
+    const second = await until(async () => (await autoOf())?.attempts === 2 && autoOf());
+    assert.equal(second.exhausted, true);
+    await host.close();
+    host = await start(dataDir, calls);
+    await pause(300);
+    assert.equal(control().length, 4, 'agotado: no se reintenta');
+    assert.ok(control().every(([id]) => id === 'task_ask'), 'el bloqueo human nunca se toca');
+    assert.equal((await host.invoke('global.feed', {})).items.find(i => i.id === 'ev-h').auto, undefined);
+  } finally { await host.close(); }
 });
 
 async function feedFixture(t, name) {

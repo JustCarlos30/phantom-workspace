@@ -6,7 +6,16 @@
  * - Un solo ítem abierto por workspaceId+kind+entityId: uno nuevo sustituye al anterior.
  * - observe(event) cierra el ítem abierto de su entidad con un estado posterior que ya no es para el operador.
  * - Un ítem descartado no reaparece con el mismo eventId; sí con un evento nuevo de la entidad.
- * - Persistencia atómica en `file` (0600). El archivo y los textos son datos no confiables: se validan, no se interpretan.
+ * - Registro de terminados: observe con card 'completed' sin parentId o integration 'integrated' (evento con eventId/id)
+ *   añade a `done` { id, workspaceId, kind, entityId, title, status, ownerNodeId?, at }; una entrada por entidad (la nueva
+ *   sustituye), máximo 50, más reciente al final. observe devuelve true también si solo cambió done. list() -> {items, done, updatedAt}.
+ * - Intentos automáticos: contador durable por entidad (máx. 1000 claves). attemptsOf(item) -> entero.
+ *   noteAttempt(itemId, {action, ok, max}) incrementa el contador de la entidad del ítem abierto y fija
+ *   item.auto = {attempts, max, action, ok, at, exhausted: attempts >= max}; false si el ítem no está abierto.
+ *   Un ítem nuevo de la misma entidad hereda item.auto vigente. Registrar un terminado borra el contador.
+ * - dismiss(id) descarta un ítem abierto o una entrada de done con ese id.
+ * - Persistencia atómica en `file` (0600), versión 1; `done` y `attempts` son opcionales al cargar.
+ *   El archivo y los textos son datos no confiables: se validan, no se interpretan.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +26,18 @@ const CLOSING = {
 };
 const MAX_DISMISSED = 1000;
 const MAX_CLOSED = 1000;
+const MAX_DONE = 50;
+const MAX_ATTEMPTS = 1000;
+const DONE_STATUS = { card: 'completed', integration: 'integrated' };
+
+function toAuto(raw) {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { attempts, max } = raw;
+  const action = str(raw.action, 80);
+  const at = iso(raw.at);
+  if (!Number.isInteger(attempts) || attempts < 1 || !Number.isInteger(max) || max < 1 || max > 1e6 || !action || typeof raw.ok !== 'boolean' || !at) return undefined;
+  return { attempts, max, action, ok: raw.ok, at, exhausted: attempts >= max };
+}
 
 const str = (v, max = 200) => (typeof v === 'string' && v ? v.slice(0, max) : undefined);
 const iso = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : undefined);
@@ -50,16 +71,28 @@ function toItem(raw, receivedAt, prev) {
   item.at = at;
   if (Number.isInteger(raw.seq) && raw.seq >= 0) item.seq = raw.seq;
   item.receivedAt = iso(raw.receivedAt) ?? receivedAt;
+  const auto = toAuto(raw.auto); if (auto) item.auto = auto;
   return item;
 }
 
-const publicItem = ({ seq, ...item }) => ({ ...item, ...(item.blocker ? { blocker: { ...item.blocker } } : {}) });
+function toDone(raw) {
+  const item = toItem({ ...raw, auto: undefined }, undefined);
+  if (!item || item.status !== DONE_STATUS[item.kind]) return null;
+  const entry = { id: item.id, workspaceId: item.workspaceId, kind: item.kind, entityId: item.entityId, title: item.title, status: item.status };
+  if (item.ownerNodeId) entry.ownerNodeId = item.ownerNodeId;
+  entry.at = item.at;
+  return entry;
+}
+
+const publicItem = ({ seq, ...item }) => ({ ...item, ...(item.blocker ? { blocker: { ...item.blocker } } : {}), ...(item.auto ? { auto: { ...item.auto } } : {}) });
 
 export function createGlobalFeed({ file, now = Date.now, limit = 200 } = {}) {
   const max = Math.max(1, Math.floor(Number.isFinite(limit) ? limit : 200));
   let items = [];
   let dismissed = [];
   const closed = new Map();
+  let done = [];
+  const attempts = new Map(); // clave de entidad -> auto vigente (su attempts es el contador)
   let updatedAt = null;
 
   function persist() {
@@ -67,7 +100,7 @@ export function createGlobalFeed({ file, now = Date.now, limit = 200 } = {}) {
     const tmp = `${file}.${process.pid}.tmp`;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(tmp, JSON.stringify({ version: 1, updatedAt, items, dismissed, closed: [...closed] }), { mode: 0o600 });
+      fs.writeFileSync(tmp, JSON.stringify({ version: 1, updatedAt, items, dismissed, closed: [...closed], done, attempts: [...attempts] }), { mode: 0o600 });
       fs.renameSync(tmp, file);
     } catch {
       try { fs.rmSync(tmp, { force: true }); } catch { /* sin acción */ }
@@ -96,6 +129,25 @@ export function createGlobalFeed({ file, now = Date.now, limit = 200 } = {}) {
       }
       while (closed.size > MAX_CLOSED) closed.delete(closed.keys().next().value);
     }
+    if (Array.isArray(data.done)) {
+      const byKey = new Map();
+      for (const raw of data.done) {
+        const entry = toDone(raw);
+        if (!entry) continue;
+        const k = keyOf(entry);
+        byKey.delete(k);
+        byKey.set(k, entry);
+      }
+      done = [...byKey.values()].slice(-MAX_DONE);
+    }
+    if (Array.isArray(data.attempts)) {
+      for (const entry of data.attempts) {
+        if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue;
+        const auto = toAuto(entry[1]);
+        if (auto) attempts.set(entry[0], auto);
+      }
+      while (attempts.size > MAX_ATTEMPTS) attempts.delete(attempts.keys().next().value);
+    }
     updatedAt = iso(data.updatedAt) ?? null;
   }
 
@@ -106,8 +158,10 @@ export function createGlobalFeed({ file, now = Date.now, limit = 200 } = {}) {
     for (const raw of Array.isArray(events) ? events : [events]) {
       const prevIndex = raw && typeof raw === 'object' ? items.findIndex((i) => i.workspaceId === raw.workspaceId && i.kind === raw.kind && i.entityId === raw.entityId) : -1;
       const prev = prevIndex >= 0 ? items[prevIndex] : undefined;
-      const item = toItem({ ...raw, receivedAt: undefined }, new Date(now()).toISOString(), prev);
+      const item = toItem({ ...raw, receivedAt: undefined, auto: undefined }, new Date(now()).toISOString(), prev);
       if (!item || dismissed.includes(item.id)) continue;
+      const inherited = attempts.get(keyOf(item));
+      if (inherited) item.auto = { ...inherited };
       const close = closed.get(keyOf(item));
       if (close && !older(close, item)) continue;
       if (prev && prev.id === item.id && prev.escalated === item.escalated) continue;
@@ -129,24 +183,57 @@ export function createGlobalFeed({ file, now = Date.now, limit = 200 } = {}) {
     const mark = { at, ...(Number.isInteger(event.seq) ? { seq: event.seq } : {}) };
     const k = keyOf(event);
     const last = closed.get(k);
-    if (!last || !older(mark, last)) { closed.delete(k); closed.set(k, mark); }
+    const fresh = !last || !older(mark, last);
+    if (fresh) { closed.delete(k); closed.set(k, mark); }
     while (closed.size > MAX_CLOSED) closed.delete(closed.keys().next().value);
+    let changed = false;
     const index = items.findIndex((i) => keyOf(i) === k);
     if (index >= 0 && !older(mark, items[index])) {
       items.splice(index, 1);
-      touch();
-      return true;
+      changed = true;
     }
-    return false;
+    if (fresh && event.status === DONE_STATUS[event.kind] && !(event.kind === 'card' && event.parentId)) {
+      const entry = toDone(event);
+      if (entry) {
+        done = done.filter((d) => keyOf(d) !== k);
+        done.push(entry);
+        done = done.slice(-MAX_DONE);
+        attempts.delete(k);
+        changed = true;
+      }
+    }
+    if (changed) touch();
+    return changed;
   }
 
   function dismiss(id) {
     if (typeof id !== 'string' || !id) return false;
+    const doneIndex = done.findIndex((d) => d.id === id);
+    if (doneIndex >= 0) done.splice(doneIndex, 1);
     const index = items.findIndex((i) => i.id === id);
-    if (index < 0) return false;
+    if (index < 0) {
+      if (doneIndex >= 0) touch();
+      return doneIndex >= 0;
+    }
     items.splice(index, 1);
     if (!dismissed.includes(id)) dismissed.push(id);
     dismissed = dismissed.slice(-MAX_DISMISSED);
+    touch();
+    return true;
+  }
+
+  const attemptsOf = (item) => (item && typeof item === 'object' ? attempts.get(keyOf(item))?.attempts ?? 0 : 0);
+
+  function noteAttempt(itemId, { action, ok, max: cap } = {}) {
+    const item = typeof itemId === 'string' ? items.find((i) => i.id === itemId) : undefined;
+    if (!item) return false;
+    const k = keyOf(item);
+    const auto = toAuto({ attempts: (attempts.get(k)?.attempts ?? 0) + 1, max: cap, action, ok, at: new Date(now()).toISOString() });
+    if (!auto) return false;
+    attempts.delete(k);
+    attempts.set(k, auto);
+    while (attempts.size > MAX_ATTEMPTS) attempts.delete(attempts.keys().next().value);
+    item.auto = { ...auto };
     touch();
     return true;
   }
@@ -157,6 +244,8 @@ export function createGlobalFeed({ file, now = Date.now, limit = 200 } = {}) {
     add,
     observe,
     dismiss,
-    list: () => ({ items: items.map(publicItem), updatedAt }),
+    attemptsOf,
+    noteAttempt,
+    list: () => ({ items: items.map(publicItem), done: done.map((d) => ({ ...d })), updatedAt }),
   };
 }

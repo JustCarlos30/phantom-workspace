@@ -1,5 +1,5 @@
 import React from 'react';
-import OrchestratorHub, { OrchestratorHubButton, OrchestratorRailEntry } from '../components/OrchestratorHub';
+import OrchestratorHub, { OrchestratorFoot, OrchestratorHubButton, OrchestratorRailEntry } from '../components/OrchestratorHub';
 import { demo } from './decorators';
 import { orchestratorHubWorkspaces } from './host-mock';
 import { noop } from './fixtures';
@@ -19,7 +19,16 @@ export const OrquestadorGlobalVacio = { render: () => <Frame>{hub({ workspaces: 
 export const OrquestadorGlobalCargando = { render: () => <Frame>{hub()}</Frame>, parameters: { host: { scenario: 'loading' } } };
 export const OrquestadorGlobalError = { render: () => <Frame>{hub()}</Frame>, parameters: { host: { scenario: 'error' } } };
 export const OrquestadorGlobalSinConexion = { render: () => <Frame>{hub({ connected: false })}</Frame> };
-export const OrquestadorGlobalAccesos = { render: () => <div style={{ display: 'grid', gap: 12, width: 272 }}>
+// Autopilot: Alfa's card ran out of automatic attempts (still needs you), a Beta card is unblocking itself (intento 1 de 2),
+// two finished pieces of work under «Terminado» with «Quitar», and «Destrabar sola» next to the global agent switch.
+export const BandejaPilotoAutomatico = { render: () => <Frame width={900}>{hub()}</Frame>, parameters: { host: { scenario: 'orchestrator-hub-autopilot' } } };
+// The strip at the foot of the canvas: with work pending, unblocking and a last finished item; and with nothing pending.
+const FootSlot = ({ children }) => <div style={{ position: 'relative', width: 360, height: 48 }}>{children}</div>;
+export const BandejaFranjaInferior = { render: () => <div style={{ display: 'grid', gap: 12 }}>
+  <FootSlot><OrchestratorFoot pending={3} repairing={1} lastDone={{ title: 'feat/hero incorporada a main' }} onClick={noop} /></FootSlot>
+  <FootSlot><OrchestratorFoot pending={0} repairing={0} lastDone={null} onClick={noop} /></FootSlot>
+</div> };
+export const OrquestadorGlobalAccesos ={ render: () => <div style={{ display: 'grid', gap: 12, width: 272 }}>
   <OrchestratorHubButton pending={2} active={false} onClick={noop} />
   <OrchestratorRailEntry pending={2} active onClick={noop} />
 </div> };
