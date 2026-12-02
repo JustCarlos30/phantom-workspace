@@ -8,6 +8,7 @@ import { livePollDelay } from '../../hooks/poll-schedule.mjs';
 import { delegateView } from '../../hooks/delegation-model.mjs';
 import { closure, stepState, stepVerb } from '../../hooks/session-state.mjs';
 import { Decision } from './ChatPermissions';
+import { useStepTip } from './StepTip';
 
 const TOOL_KINDS = [[/^(read|view|cat|notebookread|leyendo)/, FileText, 'read'], [/^(edit|multiedit|write|patch|apply|notebookedit)/, Pencil, 'edit'], [/^(bash|shell|exec|run|ejecutando)/, SquareTerminal, 'shell'], [/^(grep|glob|search|list|ls|find|toolsearch|buscando)/, Search, 'search'], [/^(web|fetch|consultando)/, Globe, 'web'], [/^(task|agent|delegando)/, Cpu, 'agent'], [/^(check|verify)$/, ListChecks, 'check'], [/^todo/, ListChecks, 'todo']];
 const toolKind = name => TOOL_KINDS.find(([pattern]) => pattern.test(String(name).toLowerCase())) || [null, Wrench, 'other'];
@@ -28,18 +29,20 @@ export const ToolRow = React.memo(function ToolRow({ part }) {
   const objectText = phantom ? phantomCallSummary(part) : part.detail;
   const slash = typeof objectText === 'string' && (kind === 'read' || kind === 'edit') ? objectText.lastIndexOf('/') : -1;
   const path = slash > 0 ? [objectText.slice(0, slash + 1), objectText.slice(slash + 1)] : null;
+  const { bind, tip } = useStepTip(part.name, typeof objectText === 'string' ? objectText : '');
   const summary = <>
     <span className="pc-tool-mark" aria-hidden="true">{phantom ? <PhantomGlyph size={14} /> : <Icon size={14} />}</span>
-    <span className="pc-tool-label" title={part.name}>{phantom ? PHANTOM_CALL_LABEL[call] : stepVerb(kind, part.status)}</span>
+    <span className="pc-tool-label">{phantom ? PHANTOM_CALL_LABEL[call] : stepVerb(kind, part.status)}</span>
     {!phantom && kind === 'other' && <span className="pc-tool-name">{part.name}</span>}
-    {objectText && <span className={`pc-tool-detail${codeDetail || phantom ? ' is-code' : ''}`} title={objectText}>{path ? <><span className="pc-path-dir">{path[0]}</span><span className="pc-path-base">{path[1]}</span></> : objectText}</span>}
+    {objectText && <span className={`pc-tool-detail${codeDetail || phantom ? ' is-code' : ''}`}>{path ? <><span className="pc-path-dir">{path[0]}</span><span className="pc-path-base">{path[1]}</span></> : objectText}</span>}
     {part.diff && <span className="pc-tool-diff" aria-label={`${part.diff.added} líneas añadidas, ${part.diff.removed} quitadas`}><b>+{part.diff.added}</b><i>−{part.diff.removed}</i></span>}
     <StepWord status={part.status} />
     {expandable && <Caret />}
+    {tip}
   </>;
   const className = `pc-tool is-${part.status}`;
-  if (!expandable) return <li className={className} data-kind={kind}><div className="pc-tool-row">{summary}</div></li>;
-  return <li className={className} data-kind={kind}><details onToggle={e => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}><summary className="pc-tool-row">{summary}</summary><div className="pc-tool-output">
+  if (!expandable) return <li className={className} data-kind={kind}><div className="pc-tool-row" {...bind}>{summary}</div></li>;
+  return <li className={className} data-kind={kind}><details onToggle={e => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}><summary className="pc-tool-row" {...bind}>{summary}</summary><div className="pc-tool-output">
     <p className="pc-tool-context"><span>{part.name}</span>{part.detail && (kind !== 'shell' || part.status === 'error') && <span className={codeDetail ? 'is-code' : undefined}>{part.detail}</span>}</p>
     {open && <ToolOutput part={part} kind={kind} />}
   </div></details></li>;
@@ -47,12 +50,14 @@ export const ToolRow = React.memo(function ToolRow({ part }) {
 
 // A nested step (inside a sub-agent or an assignment): the same 24 px row, hanging 22 px from the parent's guide.
 function NestedStep({ icon: Icon, verb, name, detail, status, ...rest }) {
-  return <li className={`pc-tool is-${status}`} {...rest}><div className="pc-tool-row is-nested">
+  const { bind, tip } = useStepTip(name || verb, typeof detail === 'string' ? detail : '');
+  return <li className={`pc-tool is-${status}`} {...rest}><div className="pc-tool-row is-nested" {...bind}>
     <span className="pc-tool-mark" aria-hidden="true"><Icon size={14} /></span>
     <span className="pc-tool-label">{verb}</span>
     {name && <span className="pc-tool-name">{name}</span>}
-    {detail && <span className="pc-tool-detail is-code" title={detail}>{detail}</span>}
+    {detail && <span className="pc-tool-detail is-code">{detail}</span>}
     <StepWord status={status} />
+    {tip}
   </div></li>;
 }
 

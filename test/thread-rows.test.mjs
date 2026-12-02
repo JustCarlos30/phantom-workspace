@@ -56,8 +56,8 @@ test('the caret is always visible on what opens and turns 90° when open', () =>
 });
 
 test('the shared row: 24 px at every level, a 14 px icon in ink-3, verb in ink 500, object on surface-2 and «hecho» in ink, not green', () => {
-  assert.match(chat.match(/\n\.pc-tool-row\s*\{([^}]*)\}/)[1], /min-height:\s*24px/);
-  assert.match(chat, /\.pc-tool-row\.is-nested\s*\{[^}]*min-height:\s*24px/);
+  assert.match(chat.match(/\n\.pc-tool-row\s*\{([^}]*)\}/)[1], /min-height:\s*28px/);
+  assert.match(chat, /\.pc-tool-row\.is-nested\s*\{[^}]*min-height:\s*28px/);
   assert.match(chat, /\n\.pc-tool-mark\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;[^}]*color: var\(--ink-3\)/);
   assert.match(chat, /\n\.pc-tool-label\s*\{[^}]*color: var\(--ink\);[^}]*font-weight: 500/);
   assert.match(chat, /\.pc-tool-row > \.pc-tool-detail\s*\{[^}]*border-radius: var\(--r-mark\);[^}]*background: var\(--surface-2\)/);
@@ -68,6 +68,21 @@ test('the shared row: 24 px at every level, a 14 px icon in ink-3, verb in ink 5
   assert.doesNotMatch(chat, /\.pc-tool[^{]*\.pc-tool-(label|name)\s*\{[^}]*--(danger|attention)/);
   assert.doesNotMatch(chat, /\.pc-tool-state\.is-done\s*\{[^}]*--success/);
   assert.doesNotMatch(chat, /\.pc-subagent\.is-done[^{]*\{[^}]*--success/);
+});
+
+test('air in the thread: 28 px rows 2 px apart, a chip with vertical padding and a StepTip popover instead of native titles', () => {
+  assert.match(chat, /\.pc-tool \+ \.pc-tool\s*\{[^}]*margin-top:\s*2px/);
+  assert.match(chat, /\.pc-tool-row > \.pc-tool-detail\s*\{[^}]*padding:\s*2px 6px/);
+  const row = fn(tools, 'ToolRow'), nested = fn(tools, 'NestedStep');
+  assert.doesNotMatch(row, /title=/);
+  assert.doesNotMatch(nested, /title=/);
+  assert.match(tools, /import \{ useStepTip \} from '\.\/StepTip'/);
+  assert.match(row, /useStepTip\(/);
+  const tip = read('src/components/chat/StepTip.jsx');
+  assert.match(tip, /popover="manual"/);
+  assert.match(tip, /showPopover\(\)/);
+  assert.match(tip, /role="tooltip"/);
+  assert.match(chat, /\.pc-step-tip\s*\{[^}]*pointer-events:\s*none/);
 });
 
 test('what is nested hangs 22 px from its row with a hairline guide; no continuous group line', () => {

@@ -532,7 +532,7 @@ test('E5 session rows, quote and activity use two surface levels and measured pr
   assert.match(chat, /\.pc-message\.is-user\s*\{[^}]*align-self: flex-end;[^}]*max-width: 80%;[^}]*border-radius: var\(--r-group\);[^}]*background: var\(--surface-2\)/);
   assert.doesNotMatch(chat.match(/\n\.pc-message\.is-user\s*\{([^}]*)\}/)[1], /border-left/);
   assert.doesNotMatch(chat, /\.pc-tools::before/);
-  assert.match(chat, /\n\.pc-tool-row\s*\{[^}]*min-height:\s*24px/);
+  assert.match(chat, /\n\.pc-tool-row\s*\{[^}]*min-height:\s*28px/);
   assert.match(chat, /\n\.pc-tool-mark\s*\{[^}]*width:\s*14px;[^}]*height:\s*14px;[^}]*color: var\(--ink-3\)/);
   assert.match(chat, /\.pc-subagent\s*\{[^}]*background: none/);
   assert.match(chat, /\.pc-session-row\s*\{[^}]*border-radius: var\(--r-row\)/);
