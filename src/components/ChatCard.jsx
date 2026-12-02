@@ -12,6 +12,7 @@ import { useVoiceDraft } from './VoiceProvider';
 import { Mic } from 'lucide-react';
 import { RunProgress, locationOf } from './TerminalCard';
 import { sessionChipLabel } from '../hooks/sessionChipLabel.mjs';
+import { parseSystemNotice } from '../hooks/system-notice.mjs';
 import TouchedFiles from './TouchedFiles.jsx';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { appendReviewComment } from '../hooks/changes-canvas.mjs';
@@ -71,6 +72,10 @@ const clock = iso => { const date = new Date(iso); return Number.isNaN(date.getT
 
 // `docked`: the host draws pending permissions and questions in its decision dock; the thread keeps an attention row.
 export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false, integration }) {
+  if (message.role === 'user') {
+    const notice = parseSystemNotice(message.parts.map(part => part.text).join('\n'));
+    if (notice) return <p className="pc-message is-notice" data-tone={notice.tone}>{notice.text}</p>;
+  }
   if (message.role === 'user') return <blockquote className="pc-message is-user"><Markdown source={message.parts.map(part => part.text).join('\n')} /></blockquote>;
   return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} integration={integration} />;
 });
