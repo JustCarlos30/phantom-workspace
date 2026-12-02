@@ -1134,7 +1134,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-offset: 2
   .app-shell.studio-inspector-open { --shelf-right: calc(var(--inspector-width) + var(--gutter)); }
 }
 .app-shell.studio-focused { --shelf-left: 0px; --shelf-right: 0px; --nav-space: 0px; --shelf-inset: var(--gutter); }
-.app-shell:has(.activity-dock .dock-titi) { --titi-room: 44px; }
+.app-shell:has(.activity-dock .dock-titi) { --titi-room: 56px; }
 /* Only when the free canvas (window less rail, inspector and chat) is under
    900px (data-nav-lift, set by Canvas.jsx) does the navigation rise above the
    dock, on the right, and the dock take the whole row. */

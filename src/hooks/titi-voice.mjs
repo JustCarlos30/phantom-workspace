@@ -55,6 +55,45 @@ const keys = list => new Set((list || []).map(item => item.key).filter(Boolean))
 const FAILED = ['failed', 'checks', 'conflict', 'lost', 'returned'];
 const ASKED = ['permission', 'approval'];
 
+const ASKING = ['question', 'permission', 'approval'];
+const noticeTarget = item => {
+  const cardId = text(item.cardId) || (item.target === 'tasks' ? text(item.id) : '');
+  const nodeId = text(item.nodeId);
+  const kind = item.target === 'phantom' || item.target === 'integration' ? 'orchestrator' : cardId ? 'card' : nodeId ? 'session' : 'orchestrator';
+  return { cardId, nodeId, kind };
+};
+const noticeName = item => text(item.headline) || text(item.title) || 'una tarea';
+
+/**
+ * The orchestrator's notice between two activity snapshots, or null:
+ * { key, kind, tone, title, sub, sticky, target }. The first snapshot never
+ * notices. Priority: fallo > pregunta > termino/integro > encarga.
+ */
+export function titiNotice(previous, next) {
+  if (!previous || !next) return null;
+  const make = (item, kind, tone, title, sub = '', sticky = false) => ({ key: `${kind}:${item.key}`, kind, tone, title: cut(title), sub: cut(sub), sticky, target: noticeTarget(item) });
+  const failedBefore = keys([...(previous.needs || []).filter(item => FAILED.includes(item.need)), ...(previous.stuck || [])]);
+  const failed = [...(next.needs || []).filter(item => FAILED.includes(item.need)), ...(next.stuck || [])].find(item => item.key && !failedBefore.has(item.key));
+  if (failed) return make(failed, 'fallo', 'danger', text(failed.headline) || text(failed.title) || text(failed.label) || 'Algo falló', text(failed.context), true);
+  const askedBefore = keys(previous.needs);
+  const asked = (next.needs || []).find(item => item.key && !askedBefore.has(item.key) && !FAILED.includes(item.need) && (item.target === 'phantom' || ASKING.includes(item.need)));
+  if (asked) return make(asked, 'pregunta', 'attention', text(asked.label) || 'Necesito tu respuesta', text(asked.headline), true);
+  const was = keys(previous.finished);
+  const done = (next.finished || []).filter(item => item.key && !was.has(item.key) && item.tone === 'done');
+  const merged = done.find(item => item.target === 'integration');
+  if (merged) {
+    const branch = text(merged.branch) || text(merged.headline) || text(merged.title) || 'una rama';
+    const base = text(merged.base) || text(merged.baseBranch);
+    return make(merged, 'integro', 'success', `Integré ${branch} en main`, base ? `Base ${base}` : '');
+  }
+  const finished = done.find(item => item.target === 'tasks');
+  if (finished) return make(finished, 'termino', 'success', `Terminó «${noticeName(finished)}»`);
+  const started = keys((previous.current || []).filter(item => item.target === 'tasks'));
+  const launched = (next.current || []).find(item => item.target === 'tasks' && item.tone === 'working' && item.key && !started.has(item.key));
+  if (launched) return make(launched, 'encarga', 'working', `Lancé ${noticeName(launched)}`);
+  return null;
+}
+
 /**
  * A one-off moment between two activity snapshots, or null. Only real changes
  * of the model fire: a task or branch that finished (termino), something that

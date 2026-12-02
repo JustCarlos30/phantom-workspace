@@ -7,6 +7,7 @@
  *   itemId debe ser un ítem ABIERTO del feed; workspace y entidad salen del ítem, nunca de la entrada.
  * - actionKey(input) -> sha256 de la entrada canónica; createApprovals: aprobación de un solo uso por turno y clave.
  * - executeAction(valid, { control, mergeRetry, tell }) -> { ok, summary }; nunca lanza.
+ * - valid.auto === true (piloto automático): tell_owner usa AUTO_TELL_PREFIX y amend usa AUTO_AMEND_REASON.
  * - Los textos del feed son datos no confiables: se sanean para mostrarlos, nunca se interpretan.
  */
 import { createHash } from 'node:crypto';
@@ -16,6 +17,8 @@ const KINDS = { amend_and_rerun: 'card', rerun: 'card', cancel: 'card', retry_in
 const KEYS = new Set(['action', 'itemId', 'text']);
 export const AMEND_REASON = 'Ampliado por Carlos desde la sesión global de Phantom Workspace';
 export const TELL_PREFIX = '[Mensaje de Carlos, enviado con su aprobación desde la sesión global de Phantom Workspace] ';
+export const AUTO_TELL_PREFIX = '[Aviso automático de la Bandeja de Phantom Workspace; no es un mensaje de Carlos] ';
+export const AUTO_AMEND_REASON = 'Ampliación automática de la Bandeja de Phantom Workspace (piloto automático)';
 const MAX_TEXT = 2000;
 
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
@@ -96,7 +99,7 @@ export async function executeAction(valid, deps = {}) {
     const ws = item.workspaceId;
     const what = describeAction(valid);
     if (action === 'amend_and_rerun') {
-      if (failed(await deps.control(ws, { id: item.entityId, action: 'amend', reason: AMEND_REASON }))) return { ok: false, summary: 'Phantom no aceptó la ampliación.' };
+      if (failed(await deps.control(ws, { id: item.entityId, action: 'amend', reason: valid.auto === true ? AUTO_AMEND_REASON : AMEND_REASON }))) return { ok: false, summary: 'Phantom no aceptó la ampliación.' };
       if (failed(await deps.control(ws, { id: item.entityId, action: 'run' }))) return { ok: false, summary: 'Ampliada, pero Phantom no aceptó relanzarla.' };
     } else if (action === 'rerun' || action === 'cancel') {
       if (failed(await deps.control(ws, { id: item.entityId, action: action === 'rerun' ? 'run' : 'cancel' }))) return { ok: false, summary: 'Phantom no aceptó la acción.' };
@@ -105,7 +108,7 @@ export async function executeAction(valid, deps = {}) {
     } else {
       if (!item.ownerNodeId) return { ok: false, summary: 'El ítem no tiene terminal dueña a la que escribir.' };
       if (!validText(text)) return { ok: false, summary: 'text no válido.' };
-      await deps.tell(ws, item.ownerNodeId, TELL_PREFIX + text);
+      await deps.tell(ws, item.ownerNodeId, (valid.auto === true ? AUTO_TELL_PREFIX : TELL_PREFIX) + text);
     }
     return { ok: true, summary: `Hecho: ${what}` };
   } catch (error) {

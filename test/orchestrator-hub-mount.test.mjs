@@ -50,6 +50,21 @@ test('el contador de la Bandeja es único y sale de inbox.asks', () => {
   assert.doesNotMatch(app, /hubBroken|hubInbox\.broken/);
 });
 
+test('la franja inferior vive en el área del lienzo, fuera del riel, con un proyecto abierto, y abre o cierra la Bandeja', () => {
+  const tags = [...app.matchAll(/<OrchestratorFoot\b[^\n]*?\/>/g)];
+  assert.equal(tags.length, 1, 'una sola franja');
+  assert.match(app, /\{workspace && <OrchestratorFoot key="hub-foot" pending=\{hubPending\} repairing=\{hubInbox\.selfRepairing\} lastDone=\{hubInbox\.done\[0\]\} active=\{hubOpen\} onClick=\{\(\) => toggleHub\(\)\} \/>\}/);
+  const at = app.indexOf('<OrchestratorFoot');
+  assert.ok(at > app.indexOf('<div key="canvas-region"') && at < app.indexOf('{sitesOpen && <GlobalSites'), 'dentro de .canvas-region');
+  assert.ok(at > app.indexOf('</aside>'), 'no dentro del sidebar');
+  assert.ok(at > app.indexOf('<div key="create-dock"'), 'después del dock: no cambia su orden ni su rueda de teclado');
+  assert.match(app, /import OrchestratorHub, \{ OrchestratorFoot, OrchestratorHubButton, OrchestratorRailEntry \} from '\.\/components\/OrchestratorHub'/);
+  const hub = source('src/components/OrchestratorHub.jsx');
+  assert.match(hub, /export function OrchestratorFoot\(\{ pending = 0, repairing = 0, lastDone = null, active = false, onClick \}\)/);
+  assert.match(hub, /api\('global\.feed\.dismiss', \{ id \}\)/);
+  assert.match(hub, /api\('global\.autopilot\.set', \{ enabled \}\)/);
+});
+
 test('«Ahora» del dock es el único contador global: sin rail-attention ni campana', () => {
   assert.doesNotMatch(app, /rail-attention/);
   assert.doesNotMatch(app, /attention-button/);

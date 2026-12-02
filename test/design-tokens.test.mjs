@@ -836,7 +836,7 @@ test('E4 identity reuses Titi, preserves legacy preference keys and stops decora
   // Titi lives outside the dock, on its baseline; concentration hides it instead of dimming it.
   const notch = source('src/components/ActivityNotch.jsx');
   assert.match(notch, /<span ref=\{face\} className="dock-titi" data-hidden=\{concentration \|\| undefined\}>/);
-  assert.match(notch, /<TitiGhost state=\{moment \|\| voice\.state\}[^>]*size=\{36\}[^>]*data-identity="dock"/);
+  assert.match(notch, /<TitiGhost state=\{moment \|\| voice\.state\}[^>]*size=\{48\}[^>]*data-identity="dock"/);
   // At rest the dock falls silent only with the tray closed and Titi on screen; then Titi opens the tray.
   assert.match(notch, /const quiet = !!voice\?\.silent && !stale && !open && !concentration;/);
   assert.match(notch, /<button ref=\{attach\} type="button" className="dock-titi" aria-label="Todo en orden\. Abrir la bandeja" aria-expanded=\{!!control\.open\} aria-controls="activity-tray" onClick=\{\(\) => control\.onToggle\('needs'\)\}>/);
@@ -895,7 +895,7 @@ test('Sistema v3 en producción: canvas bars share one row, navigation at natura
   const canvas = sheets.find(sheet => sheet.name === 'src/canvas-ui.css').css;
   const source = readFileSync(path.join(root, 'src/components/Canvas.jsx'), 'utf8');
   assert.match(canvas, /--nav-space: calc\(var\(--nav-width, 0px\) \+ 24px \+ var\(--titi-room\)\)/);
-  assert.match(canvas, /\.app-shell:has\(\.activity-dock \.dock-titi\) \{ --titi-room: 44px; \}/, 'Titi keeps its 44px out of the dock room');
+  assert.match(canvas, /\.app-shell:has\(\.activity-dock \.dock-titi\) \{ --titi-room: 56px; \}/, 'Titi keeps its 56px out of the dock room');
   assert.match(canvas, /\.app-shell\[data-nav-lift\]:not\(\.studio-focused\) \{ --nav-space: var\(--titi-room\); --nav-lift: calc\(var\(--dock-h\) \+ 8px\); \}/);
   assert.doesNotMatch(canvas, /--tools-column|@media[^{]*\{ \.app-shell[^{]*\{ --nav-space: 0px/, 'no fixed navigation column and no window breakpoints for the lift');
   assert.match(source, /shell\.style\.setProperty\('--nav-width', `\$\{node\.offsetWidth\}px`\)/);

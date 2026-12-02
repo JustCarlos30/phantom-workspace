@@ -1,0 +1,96 @@
+/* Sistema v3 · Titi más presente (prefijo v3tp-): dock con avisos del
+   orquestador y Titi en la conversación. Reutiliza v3t- (titi.css), v3sp-
+   (sidebar-page.css) y ds-bar (dock.css). Solo Storybook: no cambia producción. */
+
+.v3tp-events { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1); width: 100%; }
+.v3tp-events .ds-dot { margin-right: var(--ds-space-1); }
+.v3tp-acted { margin-left: var(--ds-space-2); color: var(--muted); font: var(--t-support); }
+
+/* ---------- Escena ---------- */
+.v3tp-stage { display: grid; grid-template-columns: minmax(0, 1fr); height: 560px; border-bottom: 1px solid var(--hairline); }
+.v3tp-stage[data-chat] { grid-template-columns: minmax(0, 1fr) 380px; }
+.v3tp-canvas {
+  position: relative; overflow: hidden; contain: layout; container-type: inline-size;
+  background-color: var(--bg); background-image: radial-gradient(var(--hairline) 1px, transparent 1px); background-size: var(--ds-space-5) var(--ds-space-5);
+}
+.v3tp-panel { min-height: 120px; }
+
+/* El dock centrado; Titi a su derecha sobre la misma línea de base, o en la esquina. */
+.v3tp-dockwrap { position: absolute; bottom: var(--ds-space-4); left: 50%; transform: translateX(-50%); }
+.v3tp-face { position: absolute; bottom: 0; z-index: 2; width: var(--v3tp-size); height: var(--v3tp-size); }
+.v3tp-face[data-place="junto"] { left: calc(100% + var(--ds-space-2)); }
+.v3tp-face[data-place="esquina"] { right: var(--ds-space-4); bottom: var(--ds-space-4); }
+.v3tp-face-btn { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--r-obj); background: none; color: inherit; cursor: pointer; }
+.v3tp-face-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.v3tp-face .v3t-titi { transition: transform var(--ds-dur-2) var(--ds-ease), opacity var(--ds-dur-2) var(--ds-ease); }
+.v3tp-face[data-moved] .v3t-titi { transform: translateY(12px); opacity: 0; }
+
+/* ---------- Globo: lo que cuenta el orquestador ---------- */
+.v3tp-bubble {
+  position: absolute; right: 0; bottom: calc(100% + var(--ds-space-2)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--ds-space-2);
+  box-sizing: border-box; width: 300px; padding: var(--ds-space-3); border-radius: var(--r-obj); background: var(--surface-2); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-float);
+  animation: v3tp-rise var(--ds-dur-2) var(--ds-ease) both;
+}
+.v3tp-face[data-place="junto"] .v3tp-bubble { right: calc(var(--v3tp-size) / 2 - 24px); }
+/* Cola del globo, apuntando a Titi. */
+.v3tp-bubble::after { content: ""; position: absolute; right: 18px; bottom: -5px; width: 10px; height: 10px; background: var(--surface-2); box-shadow: 1px 1px 0 0 var(--hairline); transform: rotate(45deg); }
+.v3tp-bubble[data-tone="attention"] { box-shadow: inset 0 0 0 1px var(--ds-state-attention), var(--shadow-float); }
+.v3tp-bubble[data-tone="danger"] { box-shadow: inset 0 0 0 1px var(--ds-state-blocked), var(--shadow-float); }
+.v3tp-bubble > .ds-dot { margin-top: 6px; }
+.v3tp-bubble-text { display: grid; gap: 2px; min-width: 0; }
+.v3tp-bubble-text small, .v3tp-ask small { color: var(--ink-3); font: var(--t-micro); text-transform: uppercase; letter-spacing: .04em; }
+.v3tp-bubble-text b { font: var(--t-headline); }
+.v3tp-bubble-text p { overflow: hidden; margin: 0; color: var(--muted); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+.v3tp-bubble-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
+.v3tp-bubble-x { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-3); cursor: pointer; }
+.v3tp-bubble-x:hover { background: var(--surface-3); color: var(--ink); }
+.v3tp-bubble-x svg { width: 14px; height: 14px; }
+.v3tp-bubble-more { position: absolute; top: -8px; right: -8px; min-width: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--ink); color: var(--bg); font: var(--t-micro); font-variant-numeric: tabular-nums; text-align: center; }
+@keyframes v3tp-rise { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* ---------- Chat ---------- */
+.v3tp-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--hairline); background: var(--surface); color: var(--ink); font: var(--t-body); }
+.v3tp-chat-head { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 48px; padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--hairline); }
+.v3tp-chat-face { display: grid; flex: none; place-items: center; }
+.v3tp-chat-ghost { display: grid; place-items: center; width: 24px; height: 24px; color: var(--muted); }
+.v3tp-chat-who { display: grid; min-width: 0; }
+.v3tp-chat-who b { font: var(--t-title); }
+.v3tp-chat-who span { display: flex; align-items: center; gap: var(--ds-space-1); overflow: hidden; min-width: 0; color: var(--muted); font: var(--t-support); white-space: nowrap; }
+.v3tp-chat-who em { overflow: hidden; color: var(--ink-3); font: var(--t-code); font-style: normal; text-overflow: ellipsis; }
+.v3tp-chat-who span[data-state="necesita"] { color: var(--ink); }
+
+.v3tp-notice { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-4); border: 0; border-bottom: 1px solid var(--hairline); background: var(--surface-2); color: var(--ink); font: var(--t-support); text-align: left; cursor: pointer; animation: v3tp-rise var(--ds-dur-2) var(--ds-ease) both; }
+.v3tp-notice b { font-weight: 600; white-space: nowrap; }
+.v3tp-notice span { overflow: hidden; color: var(--muted); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+
+.v3tp-thread { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: var(--ds-space-4); overflow: auto; padding: var(--ds-space-4); }
+.v3tp-msg p { margin: 0; }
+.v3tp-msg--you { align-self: flex-end; max-width: 85%; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--r-obj); background: var(--surface-3); }
+.v3tp-msg--titi { display: grid; gap: var(--ds-space-2); }
+.v3tp-sign { display: flex; align-items: center; gap: var(--ds-space-2); font: var(--t-headline); }
+.v3tp-glyph { display: grid; place-items: center; width: 16px; height: 16px; }
+.v3tp-tools { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.v3tp-tools li { display: grid; grid-template-columns: 14px auto minmax(0, 1fr); align-items: center; gap: var(--ds-space-2); color: var(--muted); font: var(--t-support); }
+.v3tp-tools svg { width: 14px; height: 14px; }
+.v3tp-tools code { overflow: hidden; color: var(--ink-3); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+.v3tp-dots { margin: 0; color: var(--muted); font: var(--t-support); }
+
+.v3tp-live { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--r-obj); background: var(--bg); box-shadow: inset 0 0 0 1px var(--hairline); }
+.v3tp-live div { display: grid; min-width: 0; }
+.v3tp-live b { font: var(--t-headline); }
+.v3tp-live span { overflow: hidden; color: var(--muted); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+
+.v3tp-hello { display: grid; justify-items: center; gap: var(--ds-space-2); margin: auto 0; padding: var(--ds-space-5) var(--ds-space-3); text-align: center; }
+.v3tp-hello b { margin-top: var(--ds-space-2); font: var(--t-display); }
+.v3tp-hello p { max-width: 30ch; margin: 0; color: var(--muted); font: var(--t-support); }
+.v3tp-today-empty { margin: auto 0; color: var(--muted); text-align: center; }
+
+.v3tp-ask { display: flex; align-items: flex-start; gap: var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--r-obj); background: var(--bg); box-shadow: inset 0 0 0 1px var(--ds-state-attention); }
+.v3tp-ask > div { display: grid; gap: 2px; min-width: 0; }
+.v3tp-ask b { font: var(--t-headline); }
+
+.v3tp-composer { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-3); border-radius: var(--r-obj); background: var(--bg); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-3); }
+
+@media (max-width: 900px) { .v3tp-stage[data-chat] { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (prefers-reduced-motion: reduce) { .v3tp-bubble, .v3tp-notice, .v3tp-face .v3t-titi { animation: none; transition: none; } }

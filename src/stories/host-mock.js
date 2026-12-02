@@ -32,6 +32,16 @@ const globalMessages = () => [
   { id: 'global-m1', role: 'user', createdAt: minutesAgo(4), parts: [{ type: 'text', text: '¿Qué necesita de mí ahora mismo?' }] },
   { id: 'global-m2', role: 'assistant', createdAt: minutesAgo(3), status: 'done', parts: [{ type: 'text', text: 'Alfa · pagos tiene una tarea bloqueada por presupuesto de tokens. Propongo reintentarla.' }, structuredClone(globalActionPermission)] },
 ];
+// Autopilot (scenario 'orchestrator-hub-autopilot'): Alfa's escalated card ran out of automatic attempts,
+// a Beta card is being unblocked on its first try, and two pieces of work finished (newest last, as the host sends them).
+export const autopilotFeedItems = () => [
+  { ...globalFeedItem, auto: { attempts: 2, max: 2, action: 'rerun', ok: false, at: minutesAgo(6), exhausted: true } },
+  { id: 'feed-beta-auto', workspaceId: 'hub-beta', kind: 'card', entityId: 'task_beta_preview', title: 'Publicar la landing en preview', status: 'blocked', reason: 'Los checks fallaron de forma intermitente', escalated: true, at: minutesAgo(3), auto: { attempts: 1, max: 2, action: 'rerun', ok: true, at: minutesAgo(1), exhausted: false } },
+];
+export const autopilotDone = () => [
+  { id: 'done-gamma-1', workspaceId: 'hub-gamma', kind: 'card', entityId: 'task_gamma_links', title: 'Corregir los enlaces rotos de la guía', status: 'completed', at: minutesAgo(40) },
+  { id: 'done-beta-1', workspaceId: 'hub-beta', kind: 'integration', entityId: 'merge-beta-hero', title: 'feat/hero incorporada a main', status: 'integrated', at: minutesAgo(8) },
+];
 // Only Alfa's main conversation (phantom:hub-alfa) and the global one have history; the others start empty.
 const hubThread = nodeId => ({ provider: 'phantom', sessionId: 'hub-thread', running: false, queue: [], compactions: [], continuations: [], meta: {}, messages: nodeId === 'phantom:global' ? globalMessages() : nodeId !== 'phantom:hub-alfa' ? [] : [
   { id: 'hub-m1', role: 'user', createdAt: minutesAgo(9), parts: [{ type: 'text', text: 'Revisa por qué se bloqueó la migración de facturas.' }] },
@@ -70,7 +80,11 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
   if (scenario === 'attention') chat.messages.push({ id: 'permission', role: 'assistant', parts: [{ id: 'permission-demo', type: 'permission', status: 'pending', tool: 'read', detail: 'src/example.jsx', reason: 'Lectura sintética' }] });
   const feedDismissed = new Set();
   const hubChats = new Map();
-  const hubScenario = scenario === 'orchestrator-hub' || scenario === 'orchestrator-hub-off';
+  const autopilotScenario = scenario === 'orchestrator-hub-autopilot';
+  const hubScenario = scenario === 'orchestrator-hub' || scenario === 'orchestrator-hub-off' || autopilotScenario;
+  const autopilot = { enabled: true, max: 2 };
+  const feedItems = () => autopilotScenario ? autopilotFeedItems() : [globalFeedItem];
+  const doneItems = () => autopilotScenario ? autopilotDone() : [];
   let globalProvider = scenario === 'orchestrator-hub-off' ? null : 'phantom';
   const hubChat = nodeId => { if (!hubChats.has(nodeId)) hubChats.set(nodeId, hubThread(nodeId)); const value = hubChats.get(nodeId); if (nodeId === 'phantom:global') value.provider = globalProvider; return value; };
   const hubUpdate = (p, chat, messages) => emit({ type: 'chat.update', workspaceId: p.workspaceId, nodeId: p.nodeId, provider: chat.provider, sessionId: chat.sessionId, running: chat.running, messages });
@@ -176,9 +190,11 @@ export function createHost({ scenario = 'data', overrides = {}, workspaceId = wo
     'global.feed': async () => {
       // The Bandeja example item only exists while Alfa has sessions (quiet/garbage overrides leave it out).
       const sessions = hubScenario && typeof responses['terminal.list'] === 'function' ? await responses['terminal.list']({ workspaceId: 'hub-alfa' }) : [];
-      return { items: Array.isArray(sessions) && sessions.length && !feedDismissed.has(globalFeedItem.id) ? [globalFeedItem] : [], updatedAt: date };
+      const open = Array.isArray(sessions) && sessions.length ? feedItems().filter(item => !feedDismissed.has(item.id)) : [];
+      return { items: open, done: doneItems().filter(item => !feedDismissed.has(item.id)), updatedAt: date, ...(autopilotScenario ? { autopilot: { ...autopilot } } : {}) };
     },
-    'global.feed.dismiss': p => { const known = p?.id === globalFeedItem.id && !feedDismissed.has(p.id); if (known) feedDismissed.add(p.id); return { dismissed: known }; },
+    'global.feed.dismiss': p => { const known = [...feedItems(), ...doneItems()].some(item => item.id === p?.id) && !feedDismissed.has(p.id); if (known) feedDismissed.add(p.id); return { dismissed: known }; },
+    'global.autopilot.set': p => { autopilot.enabled = p?.enabled === true; return { enabled: autopilot.enabled }; },
     ...(hubScenario ? {
       'terminal.list': p => orchestratorHubData(p.workspaceId).sessions,
       'phantom.list': p => orchestratorHubData(p.workspaceId).tasks,

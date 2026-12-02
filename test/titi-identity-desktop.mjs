@@ -104,11 +104,12 @@ try {
     await page.screenshot({ path: path.join(evidence, filename) });
     captures.push(filename);
   };
+   const DOCK_CANVAS = 48 * 11 / 9; // 48px rig plus 1u (size / 9) of air per side
    const sprite = page.locator('[data-identity]');
    const assertSprite = async (motion, size) => {
      await page.waitForFunction(({ motion, size }) => {
        const canvas = document.querySelector('canvas[data-identity]');
-       return canvas?.dataset.motion === motion && canvas.getBoundingClientRect().width === size && canvas.getBoundingClientRect().height === size
+       return canvas?.dataset.motion === motion && Math.abs(canvas.getBoundingClientRect().width - size) < 0.5 && Math.abs(canvas.getBoundingClientRect().height - size) < 0.5
          && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value > 0);
      }, { motion, size });
      assert.equal(await sprite.count(), 1, 'One identity placement per scene');
@@ -124,7 +125,7 @@ try {
     await page.getByRole('button', { name: screen === 'welcome' ? 'Abrir carpeta' : 'Crear terminal', exact: true }).click();
     assert.equal(await page.evaluate(() => window.fixtureAction), screen === 'welcome' ? 'Abrir carpeta' : 'Crear terminal');
   }
-  // Titi, la voz de Phantom: Titi lives outside the bar (36px rig, 44px canvas with
+  // Titi, la voz de Phantom: Titi lives outside the bar (48px rig, 58.67px canvas with
   // 1u of air), to its right; it does what the agent does.
   // The dock is silent at rest; while an agent works it says the verb and target;
   // who needs you is the amber dot and the count. undefined = no status control.
@@ -138,16 +139,16 @@ try {
     if (word === undefined) {
       // At rest Titi is the button that opens the tray. shell.css: the dock's 32px
       // ghost-button rule (position: relative, height: 32px) outranks the .dock-titi
-      // box, so the button keeps its 36px width, is 32px tall and sits in the dock's
+      // box, so the button keeps its 48px width, is 32px tall and sits in the dock's
       // row raised by its bottom: 2px (4px padding + 2px).
       assert.equal(await page.locator('.activity-dock button.dock-titi[aria-label="Todo en orden. Abrir la bandeja"]').count(), 1, 'At rest Titi is the tray control');
-      assert.ok(Math.abs(place.bottom - (place.dockBottom - 6)) < 1 && place.width === 36 && place.height === 32, `Rest control: 36 × 32 in the dock row (${JSON.stringify(place)})`);
+      assert.ok(Math.abs(place.bottom - (place.dockBottom - 6)) < 1 && place.width === 48 && place.height === 32, `Rest control: 48 × 32 in the dock row (${JSON.stringify(place)})`);
     } else {
-      // shell.css .dock-titi: absolute, bottom: 2px, 36 × 36.
-      assert.ok(Math.abs(place.bottom - (place.dockBottom - 2)) < 1 && place.width === 36 && place.height === 36, `Same baseline, 36px (${JSON.stringify(place)})`);
+      // shell.css .dock-titi: absolute, bottom: 2px, 48 × 48.
+      assert.ok(Math.abs(place.bottom - (place.dockBottom - 2)) < 1 && place.width === 48 && place.height === 48, `Same baseline, 48px (${JSON.stringify(place)})`);
     }
     assert.equal(await face.evaluate(el => getComputedStyle(el).animationName), 'none'); assert.equal(await face.evaluate(el => getComputedStyle(el).filter), 'none');
-    await assertSprite('stopped', 44);
+    await assertSprite('stopped', DOCK_CANVAS);
     if (word === undefined) assert.equal(await page.locator('.activity-notch').count(), 0, 'At rest the dock says nothing');
     else if (word === null) {
       assert.equal(await page.locator('.activity-notch strong').count(), 0);
@@ -180,32 +181,32 @@ try {
   await capture('concentration');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
    await render({ screen: 'populated', state: 'working' });
-   await assertSprite('running', 44);
+   await assertSprite('running', DOCK_CANVAS);
    await render({ screen: 'populated', state: 'calm' });
-   await assertSprite('stopped', 44);
+   await assertSprite('stopped', DOCK_CANVAS);
    const rest = await sprite.evaluate(el => el.toDataURL());
    await page.waitForTimeout(500);
    assert.equal(await sprite.evaluate(el => el.toDataURL()), rest, 'rest has no decorative loop');
    // Someone needs you but nobody works: Titi keeps resting; the glance needs a panel on screen.
    await render({ screen: 'populated', state: 'grin' });
-   await assertSprite('stopped', 44);
+   await assertSprite('stopped', DOCK_CANVAS);
    // Concentración: Titi hides behind the dock instead of dimming to 12 %.
    await render({ screen: 'populated', state: 'working', concentration: true });
-   await assertSprite('stopped', 44);
+   await assertSprite('stopped', DOCK_CANVAS);
    assert.equal(await page.locator('.dock-titi').getAttribute('data-hidden'), 'true');
    assert.equal(await sprite.evaluate(el => getComputedStyle(el).opacity), '0.55');
    await render({ screen: 'populated', state: 'working' });
-   await assertSprite('running', 44);
+   await assertSprite('running', DOCK_CANVAS);
    assert.equal(await page.locator('.dock-titi').getAttribute('data-hidden'), null);
   // Visibility lifecycle without moving focus to a real user's window.
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
-   await assertSprite('stopped', 44);
+   await assertSprite('stopped', DOCK_CANVAS);
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
-   await assertSprite('running', 44);
+   await assertSprite('running', DOCK_CANVAS);
    await sprite.evaluate(el => { el.style.transform = 'translateX(3000px)'; });
-   await assertSprite('stopped', 44);
+   await assertSprite('stopped', DOCK_CANVAS);
    await sprite.evaluate(el => { el.style.transform = ''; });
-   await assertSprite('running', 44);
+   await assertSprite('running', DOCK_CANVAS);
   await page.setViewportSize({ width: 1100, height: 699 });
   await render({ screen: 'empty' });
    await assertSprite('stopped', 66);

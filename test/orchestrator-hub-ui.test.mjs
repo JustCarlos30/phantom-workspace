@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
@@ -703,6 +704,214 @@ test('cabecera de la sesión global: nombre, estado del agente en texto e interr
   assert.equal(await page.locator('.oh-thread-head').count(), 0, 'un proyecto no lleva cabecera global');
   await close(page);
   results.push('Cabecera del hilo global con «Phantom (global)», «Agente apagado/encendido» e interruptor; sin .oh-thread-line; con un proyecto como destino no hay cabecera.');
+});
+
+const AUTOPILOT = 'orchestrator-hub-autopilot';
+
+test('piloto automático: lo que se destraba sola sale de «Te necesita» y lo agotado se queda con sus intentos', async () => {
+  const page = await render({ width: 900, scenario: AUTOPILOT });
+  const needs = region(page, /^Te necesita/);
+  const exhausted = needs.locator('.oh-row', { hasText: 'Regenerar el informe de cobros' });
+  await exhausted.waitFor();
+  assert.match(await exhausted.innerText(), /Presupuesto de tokens agotado · 2 intentos automáticos sin éxito/);
+  assert.doesNotMatch(await needs.innerText(), /Publicar la landing en preview/, 'lo que se destraba no te necesita');
+  assert.equal(await page.locator('.oh-summary').innerText(), '3 te necesitan · 2 reparándose solas');
+  const beta = region(page, 'Repos').locator('.oh-fine-item', { hasText: 'Beta · web' });
+  await beta.getByRole('button', { name: /^Reparándose solas \(2\)/ }).click();
+  assert.match(await beta.locator('.oh-row', { hasText: 'Publicar la landing en preview' }).innerText(), /Destrabando sola · intento 1 de 2/);
+  await close(page);
+  results.push('Piloto automático: el ítem en curso vive en «Reparándose solas» con «Destrabando sola · intento 1 de 2»; el agotado sigue en «Te necesita» con «2 intentos automáticos sin éxito».');
+});
+
+test('«Terminado»: una fila por entrada, la más reciente primero, con check, «Proyecto · título · hace X» y «Quitar»', async () => {
+  const page = await render({ width: 900, scenario: AUTOPILOT });
+  const done = region(page, /^Terminado/);
+  await done.waitFor();
+  const rows = done.locator('.oh-row');
+  assert.equal(await rows.count(), 2);
+  assert.match(await rows.nth(0).locator('.oh-row-title').innerText(), /^Beta · web · feat\/hero incorporada a main · hace 8 min$/);
+  assert.match(await rows.nth(1).locator('.oh-row-title').innerText(), /^Gamma · docs · Corregir los enlaces rotos de la guía · hace 40 min$/);
+  assert.match(await rows.nth(0).locator('.oh-disc svg').getAttribute('class'), /lucide-check\b/, 'icono de check');
+  assert.equal(await rows.nth(0).locator('.oh-disc').evaluate(el => getComputedStyle(el).color), await resolve(page, '--success'));
+  assert.deepEqual(await page.locator('.oh-group-title').evaluateAll(list => list.map(el => el.firstChild.textContent)), ['Te necesita', 'Repos', 'Terminado']);
+  await rows.nth(0).getByRole('button', { name: 'Quitar: feat/hero incorporada a main' }).click();
+  await until(async () => (await done.locator('.oh-row').count()) === 1);
+  assert.match(await done.innerText(), /Corregir los enlaces rotos de la guía/);
+  const dismissed = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'global.feed.dismiss').map(call => call.payload));
+  assert.deepEqual(dismissed, [{ id: 'done-beta-1' }]);
+  await close(page);
+  results.push('«Terminado» lista done (más reciente primero) con check en --success, «Proyecto · título · hace X» y «Quitar», que llama global.feed.dismiss { id } y recarga.');
+});
+
+test('interruptor «Destrabar sola» junto al del agente: llama global.autopilot.set, recarga y es alcanzable con flechas', async () => {
+  const page = await render({ width: 900, scenario: AUTOPILOT });
+  const head = globalThread(page).locator('.oh-thread-head');
+  const toggle = head.getByRole('switch', { name: /^Destrabar sola/ });
+  await toggle.waitFor();
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+  assert.equal(await toggle.innerText(), 'Destrabar sola: encendido');
+  assert.match(await head.innerText(), /Agente encendido[\s\S]*Apagar agente[\s\S]*Destrabar sola: encendido/);
+  await toggle.click();
+  await until(async () => (await toggle.getAttribute('aria-checked')) === 'false');
+  assert.equal(await toggle.innerText(), 'Destrabar sola: apagado');
+  await toggle.click();
+  await until(async () => (await toggle.getAttribute('aria-checked')) === 'true');
+  const sets = await page.evaluate(() => window.hub.calls.filter(call => call.method === 'global.autopilot.set').map(call => call.payload));
+  assert.deepEqual(sets, [{ enabled: false }, { enabled: true }]);
+  await head.getByRole('button', { name: 'Apagar agente' }).focus();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'switch');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid', 'foco visible');
+  await close(page);
+  // A host that does not send autopilot yet: the switch reads «encendido» (default) and nothing breaks.
+  const plain = await render({ width: 900 });
+  const fallback = globalThread(plain).getByRole('switch', { name: /^Destrabar sola/ });
+  await fallback.waitFor();
+  assert.equal(await fallback.getAttribute('aria-checked'), 'true');
+  assert.equal(await plain.locator('#oh-done').count(), 0, 'sin done no hay sección «Terminado»');
+  await close(plain);
+  results.push('«Destrabar sola: encendido/apagado» (role=switch) junto a «Apagar agente»: global.autopilot.set { enabled } y recarga; sin autopilot del host vale encendido y sin done no hay «Terminado».');
+});
+
+// The canvas foot strip and «Terminado» with more than five entries, mounted with the real CSS and a real canvas shelf
+// (dock and navigation bars with their production classes), outside the shared fixture.
+const EXTRA = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import OrchestratorHub, { OrchestratorFoot } from '../../src/components/OrchestratorHub.jsx';
+import { createHost, orchestratorHubWorkspaces } from '../../src/stories/host-mock.js';
+import '../../src/styles.css';
+import '../../src/studio.css';
+import '../../src/canvas-ui.css';
+import '../../src/shell.css';
+import '../../src/chat.css';
+import '../../src/phantom-chat.css';
+let root;
+const mount = node => { root?.unmount(); root = createRoot(document.getElementById('fixture')); flushSync(() => root.render(node)); };
+window.mountManyDone = count => {
+  const done = Array.from({ length: count }, (_, i) => ({ id: 'd' + i, workspaceId: 'hub-gamma', kind: 'card', entityId: 'e' + i, title: 'Hecho ' + i, status: 'completed', at: new Date(Date.now() - (count - i) * 60000).toISOString() }));
+  const host = createHost({ scenario: 'orchestrator-hub', overrides: { 'global.feed': () => ({ items: [], done, updatedAt: null }) } });
+  window.extraUnknown = host.unknown;
+  mount(<div className="oh-surface" style={{ position: 'absolute', inset: 0 }}><OrchestratorHub workspaces={orchestratorHubWorkspaces} selectedWorkspaceId="hub-alfa" api={host.invoke} connected notify={() => {}} /></div>);
+};
+window.mountFoot = ({ shell = '', foot = true, props = {} } = {}) => {
+  window.footClicks = 0;
+  mount(<div className={'app-shell ' + shell} style={{ position: 'relative', height: '100vh' }}>
+    <div className="canvas-region" style={{ width: '100%', height: '100%' }}>
+      <section className="canvas"><div className="canvas-view-controls"><div className="canvas-navigation" role="toolbar" aria-label="Navegación"><button type="button">Alejar</button><button type="button">100 %</button><button type="button">Acercar</button></div></div></section>
+      <div className="create-dock activity-dock" role="toolbar" aria-label="Crear panel"><div className="dock-main"><button type="button" className="dock-action dock-primary">Nueva sesión</button><button type="button" className="dock-action">Nota</button></div></div>
+      {foot && <OrchestratorFoot {...props} onClick={() => { window.footClicks++; }} />}
+    </div>
+  </div>);
+};
+`;
+let extraBundle;
+async function extraPage(width) {
+  extraBundle ??= await build({ stdin: { contents: EXTRA, resolveDir: fileURLToPath(new URL('./fixtures/', import.meta.url)), sourcefile: 'orchestrator-hub-extra.jsx', loader: 'jsx' }, bundle: true, write: false, outdir: `${artifacts}/bundle-extra`, format: 'iife', platform: 'browser', define: { 'process.env.NODE_ENV': '"test"' }, loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' } });
+  const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => route.abort());
+  await page.setContent('<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body><div id="fixture"></div></body></html>');
+  await page.addStyleTag({ content: extraBundle.outputFiles.find(file => file.path.endsWith('.css')).text });
+  await page.addStyleTag({ content: 'body { margin: 0; } #fixture { position: relative; height: 100vh; }' });
+  await page.addScriptTag({ content: extraBundle.outputFiles.find(file => file.path.endsWith('.js')).text });
+  page.errors = errors;
+  return page;
+}
+const rect = (page, selector) => page.evaluate(selector => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }, selector);
+const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+
+test('«Terminado» muestra 5 y pliega el resto con «Ver N más»', async () => {
+  const page = await extraPage(900);
+  await page.evaluate(() => window.mountManyDone(7));
+  const done = region(page, /^Terminado/);
+  await done.waitFor();
+  assert.equal(await done.locator('.oh-row:visible').count(), 5);
+  assert.match(await done.locator('.oh-row').first().innerText(), /Gamma · docs · Hecho 6/, 'la más reciente primero');
+  const more = done.getByRole('button', { name: 'Ver 2 más' });
+  assert.equal(await more.getAttribute('aria-expanded'), 'false');
+  await more.click();
+  assert.equal(await done.getByRole('button', { name: 'Ver menos' }).getAttribute('aria-expanded'), 'true');
+  assert.equal(await done.locator('.oh-row:visible').count(), 7);
+  assert.deepEqual(page.errors, []);
+  assert.deepEqual(await page.evaluate(() => window.extraUnknown), []);
+  await page.close();
+  results.push('«Terminado» con 7 entradas muestra 5 y pliega 2 en «Ver 2 más» (aria-expanded), como los avisos.');
+});
+
+test('franja inferior: una línea con lo que te necesita, lo que se destraba y lo último terminado, o «todo en orden»', async () => {
+  const page = await extraPage(1280);
+  await page.evaluate(() => window.mountFoot({ props: { pending: 3, repairing: 1, lastDone: { title: 'feat/hero incorporada a main' } } }));
+  const foot = page.locator('.oh-foot');
+  assert.equal(await foot.innerText(), '3 te necesitan · 1 destrabando · ✓ feat/hero incorporada a main');
+  assert.equal(await foot.getAttribute('aria-label'), 'Bandeja: 3 te necesitan · 1 destrabando · ✓ feat/hero incorporada a main');
+  assert.equal(await foot.locator('.oh-foot-count').evaluate(el => getComputedStyle(el).color), await resolve(page, '--attention'), 'tono de atención con N > 0');
+  await page.evaluate(() => window.mountFoot({ props: { pending: 0, repairing: 2 } }));
+  assert.equal(await foot.innerText(), '0 te necesitan · 2 destrabando');
+  assert.notEqual(await foot.locator('.oh-foot-count').evaluate(el => getComputedStyle(el).color), await resolve(page, '--attention'), 'sin atención con N = 0');
+  await page.evaluate(() => window.mountFoot({ props: { pending: 0, repairing: 0, lastDone: null } }));
+  assert.equal(await foot.innerText(), 'Bandeja · todo en orden');
+  await page.evaluate(() => window.mountFoot({ props: { pending: 1, lastDone: { title: 'Un título larguísimo '.repeat(12) } } }));
+  const line = await foot.evaluate(el => { const text = el.querySelector('.oh-foot-text'); return { height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width, white: getComputedStyle(text).whiteSpace, cut: text.scrollWidth > text.clientWidth }; });
+  assert.deepEqual([Math.round(line.height), line.white, line.cut], [32, 'nowrap', true], 'una línea truncada');
+  assert.ok(line.width <= 320, `ancho acotado (${line.width})`);
+  assert.match(await foot.innerText(), /^1 te necesita · ✓ Un título/);
+  await foot.click();
+  assert.equal(await page.evaluate(() => window.footClicks), 1);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  results.push('Franja: «N te necesitan» (ámbar solo si N > 0), «· N destrabando», «· ✓ último terminado» truncado en una línea de 32 px y ≤ 320 px, o «Bandeja · todo en orden»; el clic llama onClick.');
+});
+
+test('franja inferior: abajo a la izquierda, sin tapar ni mover el dock ni la navegación, foco visible y sin transición con movimiento reducido', async () => {
+  for (const width of [700, 1280]) {
+    const page = await extraPage(width);
+    await page.evaluate(() => window.mountFoot({ foot: false }));
+    await page.evaluate(async () => { await Promise.all([...document.fonts].map(font => font.load().catch(() => {}))); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
+    const before = { dock: await rect(page, '.create-dock'), nav: await rect(page, '.canvas-navigation') };
+    await page.evaluate(() => window.mountFoot({ props: { pending: 2, repairing: 1, lastDone: { title: 'Corregir los enlaces rotos de la guía' } } }));
+    await page.evaluate(async () => { await Promise.all([...document.fonts].map(font => font.load().catch(() => {}))); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
+    const after = { dock: await rect(page, '.create-dock'), nav: await rect(page, '.canvas-navigation'), foot: await rect(page, '.oh-foot') };
+    assert.deepEqual([after.dock, after.nav], [before.dock, before.nav], `${width}px: el dock y la navegación no se mueven`);
+    assert.ok(apart(after.foot, after.dock) && apart(after.foot, after.nav), `${width}px: no tapa las barras ${JSON.stringify(after)}`);
+    assert.ok(after.foot.bottom <= after.dock.top, `${width}px: por encima de la fila de las barras`);
+    assert.ok(after.foot.left >= 0 && after.foot.right <= width && after.foot.bottom <= 800, `${width}px: dentro de la ventana`);
+    assert.ok(after.foot.left < after.dock.left || after.foot.right <= width / 2, `${width}px: a la izquierda`);
+    if (width === 1280) assert.ok(after.foot.left >= 272, 'fuera del riel lateral');
+    await page.locator('.create-dock button').last().focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.className), 'oh-foot');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'solid', `${width}px: foco visible`);
+    assert.equal(await page.locator('.oh-foot').evaluate(el => getComputedStyle(el).transitionDuration), '0s', 'movimiento reducido emulado: sin transición');
+    await page.screenshot({ path: `${artifacts}/orchestrator-foot-${width}.png` });
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+  const css = fs.readFileSync(new URL('../src/orchestrator-hub.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ button\.oh-foot \{ transition: none !important; \} \}/);
+  results.push('Franja abajo a la izquierda sobre la fila del dock y la navegación, sin taparlas ni moverlas (700 y 1280 px), fuera del riel, con foco visible y sin transición con movimiento reducido.');
+});
+
+test('franja inferior: con la Bandeja abierta se aparta en ventanas estrechas y sigue a la vista en las anchas', async () => {
+  let page = await extraPage(900);
+  await page.evaluate(() => window.mountFoot({ props: { pending: 1, active: false } }));
+  assert.ok(await page.locator('.oh-foot').isVisible());
+  assert.equal(await page.locator('.oh-foot').getAttribute('aria-expanded'), 'false');
+  await page.evaluate(() => window.mountFoot({ props: { pending: 1, active: true } }));
+  assert.equal(await page.locator('.oh-foot').isVisible(), false, 'oculta con la Bandeja abierta a 900 px');
+  await page.close();
+  page = await extraPage(1900);
+  await page.evaluate(() => window.mountFoot({ shell: 'rail-collapsed', props: { pending: 1, active: true } }));
+  const foot = page.locator('.oh-foot');
+  assert.ok(await foot.isVisible(), 'visible a 1900 px con el riel contraído');
+  assert.equal(await foot.getAttribute('aria-expanded'), 'true');
+  const box = await foot.boundingBox();
+  assert.ok(box.x + box.width <= (1900 - 920) / 2, 'no queda bajo la superficie de 920 px centrada');
+  await page.close();
+  results.push('Con la Bandeja abierta la franja se oculta en ventanas estrechas (900 px) y sigue visible, fuera de la superficie, a 1900 px.');
 });
 
 async function until(check, ms = 5000) {
