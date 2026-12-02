@@ -13,6 +13,7 @@ import { useVoiceDraft } from './VoiceProvider';
 import { Mic } from 'lucide-react';
 import { RunProgress, locationOf } from './TerminalCard';
 import { sessionChipLabel } from '../hooks/sessionChipLabel.mjs';
+import { parseSystemNotice } from '../hooks/system-notice.mjs';
 import TouchedFiles from './TouchedFiles.jsx';
 import { ChangesCanvasContext } from './ChangesCanvasContext.jsx';
 import { appendReviewComment } from '../hooks/changes-canvas.mjs';
@@ -74,8 +75,12 @@ const clock = iso => { const date = new Date(iso); return Number.isNaN(date.getT
 export const Message = React.memo(function Message({ message, label, provider, model, onAnswer, onReply, api, workspaceId, onOpenPanel, onOpenAgent, docked = false, integration }) {
   if (message.role === 'user') {
     const source = message.parts.map(part => part.text).join('\n');
-    const notice = autoNotice(source);
-    if (notice) return <details className="pc-message pc-auto-notice"><summary><Bell size={14} aria-hidden="true" /><strong>Aviso de Phantom</strong><span>{notice.text}</span></summary><p>{notice.text}</p></details>;
+    // Aviso del host: fila discreta plegable; el resumen (con tono) sale de parseSystemNotice y el detalle es el texto completo.
+    const notice = parseSystemNotice(source);
+    if (notice) {
+      const full = autoNotice(source)?.text ?? source.slice(source.indexOf(']') + 1).trim();
+      return <details className="pc-message pc-auto-notice" data-tone={notice.tone}><summary><Bell size={14} aria-hidden="true" /><strong>Aviso de Phantom</strong><span>{notice.text}</span></summary><p>{full}</p></details>;
+    }
     return <blockquote className="pc-message is-user"><Markdown source={source} /></blockquote>;
   }
   return <AgentMessage message={message} label={label} provider={provider} model={model} onAnswer={onAnswer} onReply={onReply} api={api} workspaceId={workspaceId} onOpenPanel={onOpenPanel} onOpenAgent={onOpenAgent} docked={docked} integration={integration} />;

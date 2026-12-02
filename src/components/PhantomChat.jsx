@@ -9,6 +9,45 @@ import { useVoiceDraft } from './VoiceProvider';
 import { ComposerControls, ContextMeter, ContextNudge, Message, ModelPicker, PermissionRow, PermissionSwitch, ProviderChoices, QueuedMessages, ReasoningPicker, SessionChip, SessionContext, configurePermission, useCompaction, useEnabledProviders, withEdited } from './ChatCard';
 import { QuestionCard } from './chat/ChatTools';
 import PhantomOrchestrator from './PhantomOrchestrator';
+import TitiGhost from './TitiGhost';
+import { stepVerb } from '../hooks/titi-voice.mjs';
+
+const clampGaze = (v, a, b) => Math.max(a, Math.min(b, v));
+// Titi del saludo: sigue el puntero con la mirada; 3 s después de parar vuelve al reposo.
+function TitiHello({ name }) {
+  const ref = useRef(null);
+  const [gaze, setGaze] = useState(null);
+  useEffect(() => {
+    let timer = 0;
+    const follow = event => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      const x = Math.round(clampGaze((event.clientX - (r.left + r.width / 2)) / 240, -.5, .5) * 20) / 20, y = Math.round(clampGaze((event.clientY - (r.top + r.height / 2)) / 240, -.35, .35) * 20) / 20;
+      setGaze(old => (old && old[0] === x && old[1] === y ? old : [x, y]));
+      clearTimeout(timer);
+      timer = setTimeout(() => setGaze(null), 3000);
+    };
+    const leave = () => { clearTimeout(timer); setGaze(null); };
+    document.addEventListener('pointermove', follow);
+    document.documentElement.addEventListener('pointerleave', leave);
+    return () => { clearTimeout(timer); document.removeEventListener('pointermove', follow); document.documentElement.removeEventListener('pointerleave', leave); };
+  }, []);
+  return <div className="pc-hello"><TitiGhost ref={ref} state="esperando" gaze={gaze} size={64} className="titi-ghost pc-hello-titi" /><h3 className="pc-hello-title">¿Qué hacemos en {name}?</h3></div>;
+}
+
+// Último paso de herramienta del último mensaje del asistente, como línea «Herramienta objetivo».
+function lastStep(messages) {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m.role === 'user') return '';
+    const tools = (m.parts || []).filter(p => p.type === 'tool' && p.name);
+    if (!tools.length) continue;
+    const t = tools[tools.length - 1], input = t.input && typeof t.input === 'object' ? t.input : {};
+    const target = [input.file_path, input.path, input.filePath, input.pattern, input.command, input.description, typeof t.input === 'string' ? t.input : ''].find(v => typeof v === 'string' && v.trim()) || '';
+    return `${t.name} ${target}`.trim();
+  }
+  return '';
+}
 
 const PROVIDERS = [{ id: 'claude', label: 'Claude', hint: 'Claude Code en la carpeta del proyecto' }, { id: 'opencode', label: 'OpenCode', hint: 'OpenCode en la carpeta del proyecto' }, { id: 'codex', label: 'Codex', hint: 'Codex en la carpeta del proyecto' }];
 const SUGGESTIONS = [
@@ -58,6 +97,11 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   // Pending permissions and questions: one decision block in the dock above the composer, «1 de N» when there are more.
   const pendingAsks = messages.flatMap(message => (message.parts || []).filter(part => (part.type === 'permission' || part.type === 'question') && part.status === 'pending'));
   const decision = pendingAsks[0], counter = { index: 1, total: pendingAsks.length };
+  const greeting = !messages.length && connected && !!chat;
+  const step = running ? lastStep(messages) : '';
+  const verb = step ? stepVerb(step) : null;
+  const titiState = waiting ? 'necesita' : running ? (verb ? verb.state : 'pensando') : 'esperando';
+  const liveText = waiting ? 'Te necesita' : verb ? verb.word : running ? 'Pensando' : '';
   const recorderVoice = useVoiceRecorder({
     api, workspaceId: workspace.id, scopeId: `${nodeId}:${active}:${tab}`, enabled: connected && tab === 'chat',
     onText: text => {
@@ -106,10 +150,10 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
   return <aside className="phantom-chat pc" onFocusCapture={() => onFocusOwnership?.(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) onFocusOwnership?.(false); }} data-provider={active} data-agent={running ? 'working' : 'idle'} aria-label="Phantom"
     onKeyDown={e => { if (e.key === 'Escape' && voice.status !== 'idle') { e.preventDefault(); e.stopPropagation(); voice.cancel(); } }}>
     <header className="phantom-chat-head">
-      <span className="phantom-chat-mark" aria-hidden="true"><MessageSquare size={20} /></span>
+      <span className="phantom-chat-mark" aria-hidden="true"><TitiGhost state={titiState} still={greeting} size={32} className="titi-ghost" /></span>
       <h2 className="phantom-chat-title">Phantom</h2>
       {running && tab === 'chat'
-        ? <span className={`phantom-chat-live ${waiting ? 'is-waiting' : ''}`} role="status">{waiting ? 'Te necesita' : 'Respondiendo'}</span>
+        ? <span className={`phantom-chat-live ${waiting ? 'is-waiting' : ''}`} role="status">{liveText}{!waiting && verb?.lead && <> · <code className="phantom-chat-lead">{verb.lead}</code></>}</span>
         : <span className="phantom-chat-where" title={workspace.canonicalPath}>{workspace.name}</span>}
       <span className="pc-bar-space" />
       {tab === 'chat' && <button type="button" className="pc-icon" title="Conversación nueva" aria-label="Empezar una conversación nueva con Phantom" disabled={running || compaction.locked || !messages.length} onClick={() => clear().catch(() => {})}><MessageSquarePlus size={16} /></button>}
@@ -123,7 +167,7 @@ export default function PhantomChat({ workspace, api, notify, connected, onClose
     <div ref={thread} className="pc-thread phantom-chat-thread" role="log" aria-label="Conversación con Phantom" aria-live="off" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       <div className="pc-column">
         {!messages.length && (!connected || !chat) && <p role="status">{!connected ? 'Sin conexión con el host' : 'Cargando la conversación…'}</p>}
-        {!messages.length && connected && chat && <div className="pc-session-new"><p className="pc-session-lead">Escribe qué quieres hacer en {workspace.name}.</p><ProviderChoices active={active} enabled={enabled} disabled={running || switching || compaction.locked} onChoose={chooseProvider} />{context}<details className="phantom-chat-starters"><summary>Ideas para empezar</summary><div className="phantom-chat-suggestions">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={running || sending || compaction.locked} onClick={() => submit(text)}><Icon size={16} aria-hidden="true" /><span>{text}</span></button>)}</div></details></div>}
+        {!messages.length && connected && chat && <div className="pc-session-new"><TitiHello name={workspace.name} /><p className="pc-session-lead">Escribe qué quieres hacer en {workspace.name}.</p><ProviderChoices active={active} enabled={enabled} disabled={running || switching || compaction.locked} onChoose={chooseProvider} />{context}<details className="phantom-chat-starters"><summary>Ideas para empezar</summary><div className="phantom-chat-suggestions">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={running || sending || compaction.locked} onClick={() => submit(text)}><Icon size={16} aria-hidden="true" /><span>{text}</span></button>)}</div></details></div>}
         {messages.map(message => <Message key={message.id} message={message} label="Phantom" provider={active} model={meta.model} onAnswer={answer} onReply={reply} api={api} workspaceId={workspace.id} onOpenPanel={onOpenPanel} onOpenAgent={openAgent} docked />)}
       </div>
     </div>

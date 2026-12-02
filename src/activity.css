@@ -56,6 +56,7 @@
 .activity-item-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: var(--t-headline); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .activity-item-title code { padding: 1px 6px; border-radius: var(--r-mark); background: var(--fill-3); font: var(--t-support); font-family: var(--mono); overflow-wrap: anywhere; }
 .activity-item-meta { display: flex; flex-wrap: wrap; margin: 0; font: var(--t-support); color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
+.activity-item-reason { display: block; }
 .activity-item-meta > span + span::before { content: '·'; margin: 0 6px; }
 .activity-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 300px; }
 .activity-actions:empty { display: none; }

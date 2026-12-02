@@ -27,5 +27,5 @@ test('ChatCard usa autoNotice y conserva el blockquote de usuario', () => {
   const src = readFileSync(new URL('../src/components/ChatCard.jsx', import.meta.url), 'utf8');
   assert.match(src, /autoNotice\(/);
   assert.ok(src.includes('<blockquote className="pc-message is-user">'));
-  assert.ok(src.includes('<details className="pc-message pc-auto-notice">'));
+  assert.match(src, /<details className="pc-message pc-auto-notice"[ >]/);
 });

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { reuseBlocks } from '../hooks/markdownBlocks.mjs';
 import { markdownTarget } from '../hooks/markdownLinks.mjs';
 import { tableStartsAt, parseTable, pendingTableAt, splitRow } from '../hooks/markdownTable.mjs';
 import MarkdownTable from './MarkdownTable';
@@ -103,15 +104,22 @@ export function parseMarkdown(source, { streaming = false } = {}) {
   return blocks;
 }
 
+const BlockView = React.memo(function BlockView({ block, i }) {
+  if (block.type === 'code') return <figure className="md-code"><figcaption><span>{block.lang || 'código'}</span><CopyButton value={block.text} label="Copiar código" /></figcaption><pre><code>{block.text}</code></pre></figure>;
+  if (block.type === 'h') return React.createElement(`h${Math.min(6, block.level + 2)}`, null, inline(block.text, i));
+  if (block.type === 'hr') return <hr />;
+  if (block.type === 'table') return <MarkdownTable id={`t${i}`} block={block} inline={inline} />;
+  if (block.type === 'quote') return <blockquote>{inline(block.text, i)}</blockquote>;
+  if (block.type === 'list') return React.createElement(block.ordered ? 'ol' : 'ul', null, block.items.map((text, j) => <li key={j}>{inline(text, `${i}-${j}`)}</li>));
+  return <p>{inline(block.text, i)}</p>;
+});
+
 export default React.memo(function Markdown({ source, streaming = false }) {
-  const blocks = useMemo(() => parseMarkdown(source, { streaming }), [source, streaming]);
-  return <div className="md">{blocks.map((block, i) => {
-    if (block.type === 'code') return <figure key={i} className="md-code"><figcaption><span>{block.lang || 'código'}</span><CopyButton value={block.text} label="Copiar código" /></figcaption><pre><code>{block.text}</code></pre></figure>;
-    if (block.type === 'h') return React.createElement(`h${Math.min(6, block.level + 2)}`, { key: i }, inline(block.text, i));
-    if (block.type === 'hr') return <hr key={i} />;
-    if (block.type === 'table') return <MarkdownTable key={i} id={`t${i}`} block={block} inline={inline} />;
-    if (block.type === 'quote') return <blockquote key={i}>{inline(block.text, i)}</blockquote>;
-    if (block.type === 'list') return React.createElement(block.ordered ? 'ol' : 'ul', { key: i }, block.items.map((text, j) => <li key={j}>{inline(text, `${i}-${j}`)}</li>));
-    return <p key={i}>{inline(block.text, i)}</p>;
-  })}</div>;
+  const previous = useRef([]);
+  const blocks = useMemo(() => {
+    const next = reuseBlocks(previous.current, parseMarkdown(source, { streaming }));
+    previous.current = next;
+    return next;
+  }, [source, streaming]);
+  return <div className="md">{blocks.map((block, i) => <BlockView key={i} block={block} i={i} />)}</div>;
 });

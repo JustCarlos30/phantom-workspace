@@ -230,6 +230,29 @@ test('global: más de 3 avisos globales se agrupan con destino global', () => {
   assert.equal(planNotifications(facts.slice(0, 3), { focused: false }).native.length, 3);
 });
 
+const autoOf = (over = {}) => ({ attempts: 1, max: 2, action: 'rerun', ok: true, at: '2026-11-26T12:00:00Z', exhausted: false, ...over });
+
+test('global: un ítem que se destraba solo (auto en curso) no avisa «te necesita»', () => {
+  assert.deepEqual(globalFeedFacts(feed(feedItem('f1', { auto: autoOf() })), [ws()]), []);
+  assert.deepEqual(globalFeedFacts(feed(feedItem('f1', { auto: autoOf({ max: undefined }) })), [ws()]), [], 'sin max sigue en curso');
+  const facts = globalFeedFacts(feed(feedItem('f1', { auto: autoOf() }), feedItem('f2')), [ws()]);
+  assert.deepEqual(facts.map(f => f.key), ['global:item:f2']);
+});
+
+test('global: agotado, fallido o sin auto válido sí avisa, y lo hace al agotarse', () => {
+  for (const auto of [autoOf({ attempts: 2, exhausted: true, ok: false }), autoOf({ exhausted: true }), autoOf({ ok: false }), autoOf({ attempts: 2, max: 2 }), null, 'x', { ok: true }, { attempts: 0, ok: true }]) {
+    const [f] = globalFeedFacts(feed(feedItem('f1', { auto })), [ws()]);
+    assert.equal(f?.key, 'global:item:f1', JSON.stringify(auto));
+    assert.equal(f.title, 'Apolo · te necesita');
+  }
+  // While it runs it stays silent; once exhausted it notifies once.
+  const running = trackSeen(null, globalFeedFacts(feed(feedItem('f1', { auto: autoOf() })), [ws()]));
+  assert.deepEqual(running.fresh, []);
+  const exhausted = trackSeen(running.seen, globalFeedFacts(feed(feedItem('f1', { auto: autoOf({ attempts: 2, exhausted: true, ok: false }) })), [ws()]));
+  assert.deepEqual(exhausted.fresh.map(f => f.key), ['global:item:f1']);
+  assert.equal(planNotifications(exhausted.fresh, { focused: false }).native.length, 1);
+});
+
 test('pendingCount cuenta los hechos vigentes', () => {
   assert.equal(pendingCount([]), 0);
   assert.equal(pendingCount(mk(4)), 4);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GLOBAL_ACTIONS, validateAction, actionKey, describeAction, createApprovals, executeAction, AMEND_REASON, TELL_PREFIX } from '../host/global-actions.mjs';
+import { GLOBAL_ACTIONS, validateAction, actionKey, describeAction, createApprovals, executeAction, AMEND_REASON, TELL_PREFIX, AUTO_TELL_PREFIX, AUTO_AMEND_REASON } from '../host/global-actions.mjs';
 
 const card = { id: 'ev-card', workspaceId: 'ws-a', kind: 'card', entityId: 'task_1', title: 'Arreglar login', status: 'blocked', ownerNodeId: 'node-1' };
 const integ = { id: 'ev-int', workspaceId: 'ws-b', kind: 'integration', entityId: 'merge_9', title: 'Rama x', status: 'failed' };
@@ -157,4 +157,24 @@ test('amend_and_rerun no relanza si falla la ampliación', async () => {
   const r = await executeAction({ action: 'amend_and_rerun', item: card }, { control: async (ws, p) => { calls.push(p.action); if (p.action === 'amend') throw new Error('no'); } });
   assert.equal(r.ok, false);
   assert.deepEqual(calls, ['amend']);
+});
+
+test('auto: tell_owner usa el prefijo automático', async () => {
+  const { calls, deps } = recorder();
+  assert.equal((await executeAction({ action: 'tell_owner', item: card, text: 'sigue', auto: true }, deps)).ok, true);
+  assert.deepEqual(calls, [['tell', 'ws-a', 'node-1', `${AUTO_TELL_PREFIX}sigue`]]);
+  assert.match(AUTO_TELL_PREFIX, /no es un mensaje de Carlos/);
+  assert.notEqual(AUTO_TELL_PREFIX, TELL_PREFIX);
+});
+
+test('auto: amend usa el motivo automático; sin auto o auto distinto de true no cambia', async () => {
+  const auto = recorder();
+  await executeAction({ action: 'amend_and_rerun', item: card, auto: true }, auto.deps);
+  assert.deepEqual(auto.calls[0], ['control', 'ws-a', { id: 'task_1', action: 'amend', reason: AUTO_AMEND_REASON }]);
+  assert.match(AUTO_AMEND_REASON, /automática de la Bandeja/);
+  const plain = recorder();
+  await executeAction({ action: 'amend_and_rerun', item: card, auto: 'yes' }, plain.deps);
+  await executeAction({ action: 'tell_owner', item: card, text: 'x', auto: 1 }, plain.deps);
+  assert.equal(plain.calls[0][2].reason, AMEND_REASON);
+  assert.equal(plain.calls[2][3], `${TELL_PREFIX}x`);
 });

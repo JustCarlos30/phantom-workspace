@@ -53,15 +53,26 @@ function stuckRows(workspaceId, workspace, sessions, tasks, cards, connected, no
 }
 
 const byUrgency = (a, b) => (b._broken ? 1 : 0) - (a._broken ? 1 : 0) || (ms(a.at) || Infinity) - (ms(b.at) || Infinity) || a.id.localeCompare(b.id);
-const clean = ({ _broken, _self, ...row }) => row;
+const clean = ({ _broken, _self, _auto, ...row }) => row;
 
 export const SELF_STALE_MS = 1800000;
 // Owner of a row: 'self' when a terminal repairs it alone, unless it has been stuck too long.
+// An autopilot attempt in progress is 'self' until the host says it is exhausted.
 function withOwner(row, now) {
+  if (row._auto) return { ...row, owner: 'self' };
   if (!row._self) return { ...row, owner: 'you' };
   const at = ms(row.at);
   if (Number.isFinite(at) && now - at > SELF_STALE_MS) return { ...row, owner: 'you', state: 'Atascado', reason: `Lleva más de 30 min sin resolverse sola. ${row.reason}` };
   return { ...row, owner: 'self' };
+}
+
+// item.auto (optional): attempts ≥ 1, max, ok, exhausted. Anything else is no autopilot.
+const count = value => Number.isInteger(value) && value >= 1 ? value : null;
+function autoOf(value) {
+  const a = obj(value), attempts = count(a.attempts);
+  if (!attempts) return null;
+  const max = count(a.max);
+  return { attempts, max, running: a.ok === true && a.exhausted !== true && !(max && attempts >= max) };
 }
 
 // Host-escalated items (global.feed). Texts are untrusted data: only strings, shown as plain text.
@@ -76,12 +87,14 @@ function feedRows(workspaceId, feed, existing) {
     const bad = integration ? ['conflict', 'failed'].includes(status) : status === 'failed';
     const state = integration && status === 'conflict' ? 'Conflicto de incorporación' : integration && status === 'failed' ? 'Incorporación fallida' : bad ? 'Falló'
       : obj(it.blocker).autonomy === 'user' ? 'Bloqueado: te necesita' : text(it.alert) ? 'Sin atender' : it.escalated === true ? 'Escalado' : 'Te necesita';
-    const reason = text(it.reason) || text(it.alert) || text(obj(it.blocker).category);
+    const auto = autoOf(it.auto), base = text(it.reason) || text(it.alert) || text(obj(it.blocker).category);
+    const reason = auto && !auto.running ? [base, `${plural(auto.attempts, 'intento automático', 'intentos automáticos')} sin éxito`].filter(Boolean).join(' · ') : base;
     const at = Number.isFinite(ms(text(it.at))) ? new Date(ms(text(it.at))).toISOString() : Number.isFinite(ms(text(it.receivedAt))) ? new Date(ms(text(it.receivedAt))).toISOString() : null;
     rows.push({
-      id: `feed:${id}`, workspaceId, kind: integration ? 'integration' : 'task', title: text(it.title) || 'Sin título', state, reason, at,
+      id: `feed:${id}`, workspaceId, kind: integration ? 'integration' : 'task', title: text(it.title) || 'Sin título',
+      state: auto?.running ? `Destrabando sola · intento ${auto.attempts}${auto.max ? ` de ${auto.max}` : ''}` : state, reason, at,
       action: integration ? { kind: 'review-integration', label: 'Revisar incorporación', target: entityId } : { kind: 'open-card', label: 'Abrir tarea', target: entityId },
-      _broken: bad,
+      _broken: bad && !auto?.running, _auto: !!auto?.running,
     });
   }
   return rows;
@@ -102,8 +115,8 @@ export function buildInbox({ workspaces, perWorkspace, feed, connected = true, n
     const asks = owned.filter(r => r.owner === 'you').map(clean), selfRepairing = owned.filter(r => r.owner === 'self').map(clean);
     askTotal += asks.length;
     selfTotal += selfRepairing.length;
-    const brokenRows = rows.filter(r => r._broken).map(clean), needsYou = rows.filter(r => !r._broken).map(clean);
-    pending += activity.count + extra.length;
+    const brokenRows = rows.filter(r => r._broken).map(clean), needsYou = rows.filter(r => !r._broken && !r._auto).map(clean);
+    pending += activity.count + extra.filter(r => !r._auto).length;
     broken += brokenRows.length;
     const working = activity.current.length;
     return {
@@ -113,7 +126,26 @@ export function buildInbox({ workspaces, perWorkspace, feed, connected = true, n
   });
   const oldest = p => Math.min(...[...p.broken, ...p.needsYou].map(r => ms(r.at)).filter(Number.isFinite), Infinity);
   projects.sort((a, b) => (b.broken.length > 0) - (a.broken.length > 0) || (b.needsYou.length > 0) - (a.needsYou.length > 0) || oldest(a) - oldest(b) || a.name.localeCompare(b.name));
-  return { projects, pending, broken, updatedAt: iso(now), asks: askTotal, selfRepairing: selfTotal };
+  return { projects, pending, broken, updatedAt: iso(now), asks: askTotal, selfRepairing: selfTotal, done: doneRows(feed, projects), autopilot: autopilotOf(feed) };
+}
+
+// Finished work (global.feed done[], newest last) of known projects, newest first. Texts are untrusted: plain strings only.
+function doneRows(feed, projects) {
+  const names = new Map(projects.map(p => [p.workspaceId, p.name])), seen = new Set(), rows = [];
+  itemsOf(obj(feed).done).forEach((raw, index) => {
+    const d = obj(raw), id = text(d.id), workspaceId = text(d.workspaceId);
+    if (!id || seen.has(id) || !names.has(workspaceId) || !['card', 'integration'].includes(d.kind)) return;
+    seen.add(id);
+    const at = ms(text(d.at));
+    rows.push({ id, workspaceId, project: names.get(workspaceId), kind: d.kind, title: plain(d.title) || 'Sin título', at: iso(at), _order: [Number.isFinite(at) ? at : -Infinity, index] });
+  });
+  return rows.sort((a, b) => (b._order[0] - a._order[0]) || b._order[1] - a._order[1]).map(({ _order, ...row }) => row);
+}
+
+export const AUTOPILOT_MAX = 2;
+function autopilotOf(feed) {
+  const a = obj(obj(feed).autopilot);
+  return { enabled: typeof a.enabled === 'boolean' ? a.enabled : true, max: count(a.max) || AUTOPILOT_MAX };
 }
 
 const SUPERVISOR = {

@@ -181,6 +181,86 @@ test('feed: contadores coherentes con las filas añadidas', () => {
   assert.deepEqual([inbox.pending, inbox.broken, inbox.asks], [base.pending + 2, base.broken + 1, base.asks + 2]);
 });
 
+const auto = (over = {}) => ({ attempts: 1, max: 2, action: 'rerun', ok: true, at: new Date(now - 2000).toISOString(), exhausted: false, ...over });
+
+test('piloto automático en curso: no te necesita, se destraba sola con su intento', () => {
+  const base = buildInbox({ workspaces: [A, B, C], perWorkspace: per, now });
+  const inbox = withFeed([feedItem({ auto: auto() })]);
+  const a = inbox.projects.find(p => p.workspaceId === 'a');
+  assert.ok(!a.asks.some(r => r.id === 'feed:f1'), 'fuera de «te necesitan»');
+  const row = a.selfRepairing.find(r => r.id === 'feed:f1');
+  assert.deepEqual([row.state, row.owner, row.action.kind, row.action.target], ['Destrabando sola · intento 1 de 2', 'self', 'open-card', 'card-nueva']);
+  assert.ok(!('_auto' in row) && !('_broken' in row));
+  assert.deepEqual([inbox.asks, inbox.selfRepairing, inbox.pending], [base.asks, base.selfRepairing + 1, base.pending]);
+  assert.ok(!a.needsYou.some(r => r.id === 'feed:f1') && !a.broken.some(r => r.id === 'feed:f1'));
+  // Old attempts are still the host's: never «Atascado» on our clock.
+  const old = withFeed([feedItem({ at: new Date(now - 3 * SELF_STALE_MS).toISOString(), auto: auto({ attempts: 1, max: 3 }) })]);
+  assert.equal(old.projects.find(p => p.workspaceId === 'a').selfRepairing[0].state, 'Destrabando sola · intento 1 de 3');
+  // A failed integration being retried is not «broken» while it tries.
+  const integration = withFeed([feedItem({ id: 'f5', workspaceId: 'c', kind: 'integration', entityId: 'int-9', status: 'failed', auto: auto() })]);
+  assert.deepEqual([integration.broken, integration.projects.find(p => p.workspaceId === 'c').selfRepairing.length], [base.broken, 1]);
+});
+
+test('piloto automático agotado o fallido: sigue en «te necesitan» y el motivo cuenta los intentos', () => {
+  for (const over of [{ attempts: 2, max: 2, ok: false, exhausted: true }, { attempts: 2, max: 2, ok: true, exhausted: true }, { attempts: 1, max: 2, ok: false }, { attempts: 3, max: 3, ok: true, exhausted: false }]) {
+    const a = withFeed([feedItem({ reason: 'Presupuesto agotado', auto: auto(over) })]).projects.find(p => p.workspaceId === 'a');
+    const row = a.asks.find(r => r.id === 'feed:f1');
+    assert.ok(row, JSON.stringify(over));
+    assert.equal(row.state, 'Escalado');
+    assert.equal(row.reason, `Presupuesto agotado · ${over.attempts} ${over.attempts === 1 ? 'intento automático' : 'intentos automáticos'} sin éxito`);
+    assert.equal(a.selfRepairing.length, 0);
+  }
+  const bare = withFeed([feedItem({ auto: auto({ attempts: 1, ok: false }) })]).projects.find(p => p.workspaceId === 'a').asks.find(r => r.id === 'feed:f1');
+  assert.equal(bare.reason, '1 intento automático sin éxito');
+});
+
+test('piloto automático ausente o malformado: el ítem se trata como antes', () => {
+  const plain = withFeed([feedItem()]).projects.find(p => p.workspaceId === 'a').asks.find(r => r.id === 'feed:f1');
+  for (const bad of [null, 'x', 3, [], {}, { attempts: 0, ok: true }, { attempts: '1', ok: true }, { attempts: 1.5, ok: true }]) {
+    const row = withFeed([feedItem({ auto: bad })]).projects.find(p => p.workspaceId === 'a').asks.find(r => r.id === 'feed:f1');
+    assert.deepEqual(row, plain, JSON.stringify(bad));
+  }
+  const noMax = withFeed([feedItem({ auto: { attempts: 1, ok: true } })]).projects.find(p => p.workspaceId === 'a').selfRepairing[0];
+  assert.equal(noMax.state, 'Destrabando sola · intento 1');
+});
+
+const doneEntry = (id, over = {}) => ({ id, workspaceId: 'a', kind: 'card', entityId: `e-${id}`, title: `Hecho ${id}`, status: 'completed', at: new Date(now - 60000).toISOString(), ...over });
+
+test('terminados: solo proyectos conocidos, más reciente primero, con título, tipo, proyecto, at e id', () => {
+  const done = [
+    doneEntry('d1', { at: new Date(now - 300000).toISOString() }),
+    doneEntry('d2', { workspaceId: 'b', kind: 'integration', title: 'rama-y', status: 'integrated', at: new Date(now - 60000).toISOString() }),
+    doneEntry('d3', { workspaceId: 'zz' }),
+    doneEntry('d4', { kind: 'otra' }),
+    doneEntry('d1', { title: 'Repetido' }),
+    null, 7, { id: 5 },
+  ];
+  const inbox = buildInbox({ workspaces: [A, B, C], perWorkspace: per, feed: { items: [], done, updatedAt: null }, now });
+  assert.deepEqual(inbox.done, [
+    { id: 'd2', workspaceId: 'b', project: 'Beta', kind: 'integration', title: 'rama-y', at: new Date(now - 60000).toISOString() },
+    { id: 'd1', workspaceId: 'a', project: 'Alfa', kind: 'card', title: 'Hecho d1', at: new Date(now - 300000).toISOString() },
+  ]);
+  // Same or missing time: the host order (newest last) decides.
+  const order = buildInbox({ workspaces: [A], perWorkspace: per, feed: { done: [doneEntry('x', { at: null }), doneEntry('y', { at: 'nope' })] }, now }).done;
+  assert.deepEqual(order.map(d => [d.id, d.at]), [['y', null], ['x', null]]);
+  assert.equal(inbox.asks, buildInbox({ workspaces: [A, B, C], perWorkspace: per, now }).asks, 'lo terminado no cuenta');
+});
+
+test('terminados: textos no confiables como texto plano', () => {
+  const [row] = buildInbox({ workspaces: [A], perWorkspace: per, feed: { done: [doneEntry('d1', { title: 'Uno\u0000\n\tdos  <b>tres</b>' }), doneEntry('d2', { title: { html: 'x' } })] }, now }).done.sort((a, b) => a.id.localeCompare(b.id));
+  assert.equal(row.title, 'Uno dos <b>tres</b>');
+  assert.equal(buildInbox({ workspaces: [A], perWorkspace: per, feed: { done: [doneEntry('d2', { title: { html: 'x' } })] }, now }).done[0].title, 'Sin título');
+});
+
+test('piloto automático: interruptor por defecto encendido con 2 intentos si el host no lo envía', () => {
+  for (const feed of [undefined, null, 'x', { items: [] }, { autopilot: 'x' }, { autopilot: { enabled: 'no', max: 0 } }]) {
+    const inbox = buildInbox({ workspaces: [A], perWorkspace: per, feed, now });
+    assert.deepEqual(inbox.autopilot, { enabled: true, max: 2 }, JSON.stringify(feed));
+    assert.deepEqual(inbox.done, []);
+  }
+  assert.deepEqual(buildInbox({ workspaces: [A], perWorkspace: per, feed: { autopilot: { enabled: false, max: 3 } }, now }).autopilot, { enabled: false, max: 3 });
+});
+
 test('supervisor: etiquetas de todos los estados', () => {
   const labels = { disabled: 'Desactivado', idle: 'En espera', pending: 'Esperando para resumir', running: 'Resumiendo', error: 'Con error', unavailable: 'No disponible', 'rate-limited': 'Límite por hora alcanzado' };
   for (const [status, label] of Object.entries(labels)) assert.equal(supervisorLine({ status }, now).state, label);

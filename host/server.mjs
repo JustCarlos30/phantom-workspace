@@ -42,6 +42,7 @@ import { createEventDelivery } from './event-delivery.mjs';
 import { createGlobalFeed } from './global-feed.mjs';
 import { GLOBAL_NODE_ID, GLOBAL_WORKSPACE_ID, globalWorkspace, feedMessage } from './global-agent.mjs';
 import { actionKey, executeAction, validateAction } from './global-actions.mjs';
+import { createAutopilot, planAuto } from './global-autopilot.mjs';
 import { renderNotice, priorRepairsFor } from './event-notice.mjs';
 import { createTaskProjection } from '../shared/task-activity.mjs';
 import { classifyBlocker, MAX_SELF_REPAIRS } from '../integrations/run-blockers.mjs';
@@ -371,9 +372,34 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
   // Feed -> agente global: solo lo nuevo, con el chat libre, agrupado y como mucho un aviso automático por minuto.
   // Lo abierto al arrancar ya se anunció (o se ve en el feed): solo se envía lo que llega después; con el agente apagado, nada.
   const GLOBAL_AUTO_MS=60_000,globalAnnounced=new Set(globalFeed.list().items.map(i=>i.id));let globalLastAuto=-Infinity,globalTimer;
+  // Piloto automático: hasta GLOBAL_AUTO_MAX intentos por entidad; interruptor durable, encendido salvo un false explícito.
+  const GLOBAL_AUTO_MAX=2,autopilotFile=path.join(dataDir,'global-autopilot.json');
+  let autopilotOn=true;try{autopilotOn=JSON.parse(fs.readFileSync(autopilotFile,'utf8'))?.enabled!==false;}catch{}
+  const setAutopilot=enabled=>{
+    const tmp=`${autopilotFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp,JSON.stringify({enabled}),{mode:0o600});fs.renameSync(tmp,autopilotFile);autopilotOn=enabled;
+  };
+  // Dependencias de las acciones del catálogo, compartidas por global.agent.act y el piloto. Sin token de merge.
+  const actionDeps={
+    control:(workspaceId,payload)=>routeIntegration('phantom.control',{workspaceId,...payload}),
+    mergeRetry:(workspaceId,id)=>merges.handle('merge.retry',{workspaceId,id}),
+    tell:async(workspaceId,nodeId,message)=>{
+      let node;try{node=wakeNode({workspaceId,nodeId});}catch{}
+      assert(node,'La terminal dueña ya no existe');
+      const channel=deliveryChannel(null,node);assert(channel,'La terminal dueña no puede recibir el mensaje ahora');
+      const answer=await deliverNotice({workspaceId,nodeId,via:channel==='chat'?'chat':'terminal'},'global',channel==='chat'?message:message.replace(/\s*\n\s*/g,' '));
+      assert(answer?.delivered,'La terminal dueña no puede recibir el mensaje ahora');
+    },
+  };
+  const autopilot=createAutopilot({feed:globalFeed,max:GLOBAL_AUTO_MAX,isEnabled:()=>autopilotOn&&!closingPromise,
+    execute:valid=>closingPromise?{ok:false,summary:'El host se cierra'}:executeAction(valid,actionDeps)});
+  // Una acción automática correcta no descarta el ítem: lo cierra el bus cuando la entidad avanza.
+  const runAutopilot=()=>{if(closingPromise||!autopilotOn)return;autopilot.run().then(r=>{if(r.length&&!closingPromise)feedChanged();}).catch(()=>{});};
+  // Al agente solo le llega lo que el piloto no resuelve: sin plan, agotado, fallido o con el piloto apagado.
+  const needsCarlos=i=>!autopilotOn||i.auto?.exhausted===true||i.auto?.ok===false||!planAuto(i,{attempts:globalFeed.attemptsOf(i),max:GLOBAL_AUTO_MAX});
   const pumpGlobal=()=>{
     if(closingPromise||!chats)return;
-    const fresh=globalFeed.list().items.filter(i=>!globalAnnounced.has(i.id));if(!fresh.length)return;
+    const fresh=globalFeed.list().items.filter(i=>!globalAnnounced.has(i.id)&&needsCarlos(i));if(!fresh.length)return;
     const node=chats.mainNode(globalW);if(!node.data.chat?.provider){for(const i of fresh)globalAnnounced.add(i.id);return;}
     const later=ms=>{clearTimeout(globalTimer);globalTimer=setTimeout(pumpGlobal,ms);globalTimer.unref?.();};
     if(chats.running(node.id)||chats.turns.size+chats.operations.size>=16||chats.get(node).queue.length){later(2000);return;}
@@ -403,7 +429,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     ready:async sub=>{try{return deliveryReady(sub);}catch{return false;}},
     deliver:async({sub,events,message})=>{
       if(closingPromise)return {retry:true,reason:'El host se cierra'};
-      if(sub.role==='global'){if(globalFeed.add(events))feedChanged();return {delivered:true};}
+      if(sub.role==='global'){if(globalFeed.add(events)){feedChanged();runAutopilot();}return {delivered:true};}
       let node;try{node=wakeNode(deliveryTarget(sub));}catch{}
       if(!node)return {gone:true};
       let channel=null;try{channel=deliveryChannel(sub,node);}catch{}
@@ -763,10 +789,15 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(method==='terminal.agent.traces') return traceAgentRead(p);
     if(method==='workspace.events.status') return activityStatus(p);
     // Feed global: solo el renderer. Parámetros exactos; cualquier sesión o principal de agente se rechaza.
-    if(method==='global.feed'||method==='global.feed.dismiss'){
+    if(method==='global.feed'||method==='global.feed.dismiss'||method==='global.autopilot.set'){
       const keys=Object.keys(p);
       if('sessionId' in p||'principal' in p)throw forbidden();
-      if(method==='global.feed'){assert(keys.length===0,'global.feed no admite parámetros');return globalFeed.list();}
+      if(method==='global.feed'){assert(keys.length===0,'global.feed no admite parámetros');return {...globalFeed.list(),autopilot:{enabled:autopilotOn,max:GLOBAL_AUTO_MAX}};}
+      if(method==='global.autopilot.set'){
+        assert(keys.length===1&&typeof p.enabled==='boolean','Parámetros no válidos');
+        setAutopilot(p.enabled);feedChanged();runAutopilot();
+        return {enabled:autopilotOn};
+      }
       assert(keys.length===1&&typeof p.id==='string'&&p.id.length>0&&p.id.length<=400,'Parámetros no válidos');
       const dismissed=globalFeed.dismiss(p.id);if(dismissed)feedChanged();
       return {dismissed};
@@ -1030,17 +1061,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       const input={action:p.action,itemId:p.itemId,...(p.text!==undefined?{text:p.text}:{})};
       const valid=validateAction(input,items);
       assert(chats.approvals.consume(p.token,actionKey(input)),'sin aprobación: Carlos no aprobó esta acción; no se ejecutó nada');
-      const result=await executeAction(valid,{
-        control:(workspaceId,payload)=>routeIntegration('phantom.control',{workspaceId,...payload}),
-        mergeRetry:(workspaceId,id)=>merges.handle('merge.retry',{workspaceId,id}),
-        tell:async(workspaceId,nodeId,message)=>{
-          let node;try{node=wakeNode({workspaceId,nodeId});}catch{}
-          assert(node,'La terminal dueña ya no existe');
-          const channel=deliveryChannel(null,node);assert(channel,'La terminal dueña no puede recibir el mensaje ahora');
-          const answer=await deliverNotice({workspaceId,nodeId,via:channel==='chat'?'chat':'terminal'},'global',channel==='chat'?message:message.replace(/\s*\n\s*/g,' '));
-          assert(answer?.delivered,'La terminal dueña no puede recibir el mensaje ahora');
-        },
-      });
+      const result=await executeAction(valid,actionDeps);
       if(result.ok&&globalFeed.dismiss(valid.item.id))feedChanged();
       return result;
     }
@@ -1209,7 +1230,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       send(socket,{event:{type:'connection',status:'connected'}});
     });
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(socketPath,()=>{ownsSocket=true;fs.chmodSync(socketPath,0o600);resolve();});});
-    reconcileDelivery();syncActivity();
+    reconcileDelivery();syncActivity();runAutopilot();
     return {invoke,eventDelivery,close,store,terminals,chats,merges,traces,supervisor,server,socketPath,emit,syncActivity};
   } catch(e) {await close();throw e;}
 }
