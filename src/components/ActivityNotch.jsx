@@ -129,12 +129,17 @@ const NEED = {
   ready: [GitBranch, 'muted'], unsaved: [Save, 'muted'], queue: [GitMerge, 'muted'],
   working: [CircleDot, 'working'], waiting: [Clock, 'muted'], done: [CheckCircle2, 'success'], cancelled: [Ban, 'muted'], unread: [Bell, 'attention'], read: [Bell, 'muted'],
 };
-function Row({ kind, title, code, meta = [], expanded, onOpen, detail, children }) {
+// «Continuación bloqueada para task_X: motivo» → título corto, ID y motivo; si no coincide, se queda el título original.
+const WAKE_BLOCKED = /^\s*Continuaci[oó]n bloqueada\s+para\s+(\S+?)\s*[:：]\s*([\s\S]+?)\s*$/i;
+function Row({ kind, title, code, meta = [], expanded, onOpen, detail, children, eventKey }) {
   const [Icon, ink] = NEED[kind] || NEED.blocked;
+  const wake = String(eventKey || '').startsWith('wake-blocked:') ? WAKE_BLOCKED.exec(String(title || '')) : null;
+  if (wake) { code = wake[1]; title = 'Continuación bloqueada'; }
   return <li className="activity-item" data-ink={ink}>
     <span className="activity-item-icon" aria-hidden="true"><Icon size={16} /></span>
     <div className="activity-item-main">
-      {onOpen ? <button type="button" className="activity-item-title activity-need-title" aria-expanded={expanded} onClick={onOpen}>{title}</button> : <strong className="activity-item-title" title={title}>{title}{code && <> <code title={code}>{code}</code></>}</strong>}
+      {onOpen ? <button type="button" className="activity-item-title activity-need-title" aria-expanded={expanded} onClick={onOpen}>{title}{wake && <> <code title={code}>{code}</code></>}</button> : <strong className="activity-item-title" title={title}>{title}{code && <> <code title={code}>{code}</code></>}</strong>}
+      {wake && <p className="activity-item-meta activity-item-reason">{wake[2]}</p>}
       {meta.some(Boolean) && <p className="activity-item-meta">{meta.filter(Boolean).map((part, index) => <span key={index}>{part}</span>)}</p>}
       {detail}
     </div>
@@ -264,7 +269,7 @@ export function ActivityTray({ activity, workspace, api, notify, filter = 'needs
         {!activity.connected && <p className="activity-note" role="status">Sin conexión.</p>}
         {activity.connected && failing && <p className="activity-note" role="status">{STALE}. <button type="button" className="activity-link" onClick={activity.retry}>Reintentar</button></p>}
         {view === 'needs' && <>
-          {count > 0 && <Group id="activity-now" title="Decide ahora">{byReason('activity-now', now, item => <Row key={item.key} kind={item.need} title={item.headline} meta={[item.context, waiting(item.at, activity.now)]} expanded={opened === item.key} onOpen={() => setOpenKey(item.key)} detail={<>
+          {count > 0 && <Group id="activity-now" title="Decide ahora">{byReason('activity-now', now, item => <Row key={item.key} eventKey={item.eventKey} kind={item.need} title={item.headline} meta={[item.context, waiting(item.at, activity.now)]} expanded={opened === item.key} onOpen={() => setOpenKey(item.key)} detail={<>
             {item.need === 'conflict' && <ConflictLanes item={item} />}
             {opened === item.key && <>
             {item.excerpt && <TerminalExcerpt item={item} api={api} activity={activity} />}
@@ -296,7 +301,7 @@ export function ActivityTray({ activity, workspace, api, notify, filter = 'needs
           ? <Group id="activity-progress" title="En curso">{activity.current.map(item => <Row key={item.key} kind={item.tone} title={item.headline} meta={[item.state, item.context]}>{open(item)}</Row>)}</Group>
           : <EmptyState className="activity-empty" size="compact" description="Nadie está trabajando ahora mismo." />)}
         {view === 'today' && (activity.today.length
-          ? <Group id="activity-today" title="Hoy">{activity.today.map(item => <Row key={item.key} kind={item.tone} title={item.headline} meta={[item.state, item.at ? clock(item.at) : '']}>{open(item)}{item.target === 'notice' && seen(item)}</Row>)}</Group>
+          ? <Group id="activity-today" title="Hoy">{activity.today.map(item => <Row key={item.key} eventKey={item.eventKey} kind={item.tone} title={item.headline} meta={[item.state, item.at ? clock(item.at) : '']}>{open(item)}{item.target === 'notice' && seen(item)}</Row>)}</Group>
           : <EmptyState className="activity-empty" size="compact" description="Hoy todavía no ha terminado nada." />)}
       </div>
     </div>
