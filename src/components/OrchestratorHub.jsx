@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowUp, ChevronDown, ChevronRight, ClipboardList, GitMerge, Inbox, Mic, RefreshCw, SquareTerminal, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, Check, ChevronDown, ChevronRight, ClipboardList, GitMerge, Inbox, Mic, RefreshCw, SquareTerminal, X } from 'lucide-react';
 import { Message, PermissionRow } from './ChatCard';
 import Select from './Select.jsx';
 import { QuestionCard } from './chat/ChatTools';
@@ -35,6 +35,20 @@ export function OrchestratorHubButton({ pending = 0, active = false, onClick }) 
 export function OrchestratorRailEntry({ pending = 0, active = false, onClick }) {
   return <button type="button" className="oh-rail rail-action" aria-current={active ? 'page' : undefined} aria-label={`Bandeja: ${countLabel(pending)}`} onClick={onClick}>
     <span className="oh-rail-icon" aria-hidden="true"><Inbox size={16} /></span><span className="oh-rail-label">Bandeja</span>{pending > 0 && <span className="oh-rail-count" aria-hidden="true">{formatCount(pending)}</span>}
+  </button>;
+}
+
+// The strip at the foot of the canvas: one line that opens or closes the Bandeja.
+export function OrchestratorFoot({ pending = 0, repairing = 0, lastDone = null, active = false, onClick }) {
+  const done = typeof lastDone === 'string' ? lastDone : typeof lastDone?.title === 'string' ? lastDone.title : '';
+  const quiet = !(pending > 0) && !(repairing > 0);
+  const line = [quiet ? 'Bandeja · todo en orden' : plural(pending > 0 ? pending : 0, 'te necesita', 'te necesitan'), !quiet && repairing > 0 && `${repairing} destrabando`, done && `✓ ${done}`].filter(Boolean).join(' · ');
+  return <button type="button" className="oh-foot" aria-expanded={active} aria-label={quiet ? line : `Bandeja: ${line}`} title={line} onClick={onClick}>
+    <Inbox size={16} aria-hidden="true" />
+    <span className="oh-foot-text">
+      {quiet ? 'Bandeja · todo en orden' : <><span className="oh-foot-count" data-tone={pending > 0 ? 'attention' : undefined}>{plural(pending > 0 ? pending : 0, 'te necesita', 'te necesitan')}</span>{repairing > 0 && ` · ${repairing} destrabando`}</>}
+      {done && <> · <span aria-hidden="true">✓</span> {done}</>}
+    </span>
   </button>;
 }
 
@@ -164,16 +178,59 @@ function Projects({ projects, now, handlers }) {
   </section>;
 }
 
+const DONE_SHOWN = 5;
+
+// Finished work from the host (global.feed done[]), newest first; «Quitar» dismisses one entry.
+function Done({ done, now, api, connected, reload }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
+  const rest = done.length - DONE_SHOWN;
+  const dismiss = async id => {
+    setError('');
+    try { await api('global.feed.dismiss', { id }); reload(); }
+    catch (err) { setError(err?.message || String(err)); }
+  };
+  const list = rows => rows.map(row => {
+    const when = row.at ? ago(Date.parse(row.at), now) : '';
+    const line = [row.project, row.title, when].filter(Boolean).join(' · ');
+    return <li key={row.id} className="oh-row" data-tone="done">
+      <span className="oh-disc" aria-hidden="true"><Check size={18} strokeWidth={1.75} /></span>
+      <div className="oh-row-main">
+        <p className="oh-row-title oh-line" title={line}>{row.project} · {row.title}{when && <> · <time className="oh-when" dateTime={row.at}>{when}</time></>}</p>
+        <p className="oh-row-head"><span className="oh-kind">{KIND[row.kind] || 'Elemento'}</span> · <span className="oh-state">Terminado</span></p>
+      </div>
+      <button type="button" className="oh-action" data-oh-nav="" disabled={!connected} aria-label={`Quitar: ${row.title}`} onClick={() => dismiss(row.id)}>Quitar</button>
+    </li>;
+  });
+  return <section className="oh-group" aria-labelledby="oh-done">
+    <h3 id="oh-done" className="oh-group-title">Terminado<span className="oh-group-count">{done.length}</span></h3>
+    {error && <p className="oh-fine-error" role="alert">No se pudo quitar: {error}</p>}
+    <div className="oh-self">
+      <ul className="oh-rows" aria-label="Terminado">{list(done.slice(0, DONE_SHOWN))}</ul>
+      {rest > 0 && <>
+        <ul id="oh-done-more" className="oh-rows" aria-label="Más terminado" hidden={!open}>{list(done.slice(DONE_SHOWN))}</ul>
+        <button type="button" className="oh-thread-toggle" data-oh-nav="" aria-expanded={open} aria-controls="oh-done-more" onClick={() => setOpen(!open)}>
+          {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}<span>{open ? 'Ver menos' : `Ver ${rest} más`}</span>
+        </button>
+      </>}
+    </div>
+  </section>;
+}
+
 const THREAD_LIMIT = 20;
 
 // The repo's main conversation (phantom:<workspaceId>), read in place.
-// Header of the global session: its name, the agent's state in words and its switch.
-function GlobalHead({ off, onSwitch }) {
+// Header of the global session: its name, the agent's state in words and its switch,
+// and the autopilot switch («Destrabar sola»).
+function GlobalHead({ off, onSwitch, autopilot, onAutopilot }) {
   return <div className="oh-thread-head">
     <div className="oh-thread-head-line">
       <h3 className="oh-thread-name">{GLOBAL_LABEL}</h3>
       <span className="oh-thread-state" role="status">{off ? 'Agente apagado' : 'Agente encendido'}</span>
-      <button type="button" className="oh-link" data-oh-nav="" onClick={() => onSwitch(off ? 'claude' : null)}>{off ? 'Encender agente' : 'Apagar agente'}</button>
+      <span className="oh-switches">
+        <button type="button" className="oh-link" data-oh-nav="" onClick={() => onSwitch(off ? 'claude' : null)}>{off ? 'Encender agente' : 'Apagar agente'}</button>
+        <button type="button" className="oh-link" role="switch" aria-checked={autopilot.enabled} data-oh-nav="" title={`Reintenta sola hasta ${autopilot.max} veces lo que se traba antes de pedírtelo`} onClick={() => onAutopilot(!autopilot.enabled)}>Destrabar sola: {autopilot.enabled ? 'encendido' : 'apagado'}</button>
+      </span>
     </div>
     {off && <p className="oh-muted">El agente de la sesión global está apagado: los avisos siguen llegando a la Bandeja.</p>}
   </div>;
@@ -297,6 +354,11 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
     try { await api('chat.configure', { workspaceId: GLOBAL_WORKSPACE, nodeId: 'phantom:global', provider }); setAgentTick(t => t + 1); }
     catch (err) { setAgentError(err?.message || String(err)); }
   };
+  const setAutopilot = async enabled => {
+    setAgentError('');
+    try { await api('global.autopilot.set', { enabled }); reload(); }
+    catch (err) { setAgentError(err?.message || String(err)); }
+  };
   const agentKnown = isGlobal && connected && agent.provider !== undefined;
   const agentOff = agentKnown && agent.provider === null;
   const thread = useChat({ workspaceId: target.workspaceId, nodeId, provider: 'phantom', api, connected });
@@ -338,9 +400,10 @@ export default function OrchestratorHub({ workspaces, selectedWorkspaceId, api, 
       {status === 'ready' && projects.length > 0 && !asks && <p className="oh-empty">Nada te necesita ahora mismo.</p>}
       <Group id="oh-needs" title="Te necesita" tone="attention" projects={projects} pick={p => p.asks} now={now} handlers={handlers} primary />
       {projects.length > 0 && <Projects projects={projects} now={now} handlers={handlers} />}
+      {inbox.done.length > 0 && <Done done={inbox.done} now={now} api={api} connected={connected} reload={reload} />}
     </div>
     {target.workspaceId && (chat || connected
-      ? <Thread key={threadKey} name={targetName} workspaceId={target.workspaceId} chat={chat} error={connected ? thread.error : ''} connected={connected} answer={thread.answer} reply={thread.reply} api={api} onOpenPanel={onOpenPanel} onSelectWorkspace={onSelectWorkspace} head={agentKnown ? <GlobalHead off={agentOff} onSwitch={switchAgent} /> : null} />
+      ? <Thread key={threadKey} name={targetName} workspaceId={target.workspaceId} chat={chat} error={connected ? thread.error : ''} connected={connected} answer={thread.answer} reply={thread.reply} api={api} onOpenPanel={onOpenPanel} onSelectWorkspace={onSelectWorkspace} head={agentKnown ? <GlobalHead off={agentOff} onSwitch={switchAgent} autopilot={inbox.autopilot} onAutopilot={setAutopilot} /> : null} />
       : <ThreadLine name={targetName} />)}
     {isGlobal && agentError && <p className="oh-banner" data-tone="danger" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{agentError}</span></p>}
     {decision && <div className="pc-dock oh-decisions" aria-label={`Decisiones pendientes de ${targetName}`} role="region">{decision.type === 'question'

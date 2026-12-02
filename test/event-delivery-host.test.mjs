@@ -59,13 +59,15 @@ function fakeHarness({ extension = true } = {}) {
   return { spawn, procs, push: (...events) => { for (const p of procs) if (p.streaming) for (const e of events) p.out(frame(e)); } };
 }
 
-async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, health, events, watch, detail } = {}) {
+async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, health, events, watch, detail, autopilot } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phantom-delivery-'));
   const dataDir = path.join(root, 'state');
-  const foreground = new Set(), writes = [], chatSends = [];
+  const foreground = new Set(), writes = [], chatSends = [], controls = [];
+  if (autopilot !== undefined) { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(path.join(dataDir, 'global-autopilot.json'), autopilot); }
   const start = (h) => createHost({
     dataDir,
     handleIntegration: async (method, payload) => {
+      if (method === 'phantom.control') { controls.push(payload); return { handled: true, result: { ok: true } }; }
       if (method === 'phantom.events' && health) return { handled: true, result: health(payload.id) };
       const goal = method === 'phantom.detail' && detail ? detail(payload.id) : undefined;
       return goal ? { handled: true, result: { contract: { goal } } } : { handled: false };
@@ -86,7 +88,7 @@ async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, heal
   const workspace = await host.invoke('workspace.open', { path: root });
   const status = async () => (await host.invoke('workspace.events.status', { workspaceId: workspace.id })).workspaces[0];
   return {
-    root, dataDir, workspace, status, harness, foreground, writes, chatSends,
+    root, dataDir, workspace, status, harness, foreground, writes, chatSends, controls,
     get host() { return host; },
     streaming: () => until(async () => { const s = await status(); return s.client?.state === 'streaming' && s; }),
     restart: async (h) => { await host.close(); host = await start(h); return host; },
@@ -407,6 +409,99 @@ test('global.feed y global.feed.dismiss se rechazan para una sesión de agente',
   await assert.rejects(f.host.invoke('global.feed.dismiss', { sessionId, id: 'x' }));
   await assert.rejects(f.host.invoke('global.feed', { extra: 1 }));
   assert.deepEqual((await f.host.invoke('global.feed', {})).items, []);
+});
+
+// Piloto automático: el host intenta destrabar solo, con tope de 2 intentos por entidad.
+const globalFeedOf = (f) => f.host.invoke('global.feed', {});
+const openItem = (f, entityId, pred = () => true) => until(async () => (await globalFeedOf(f)).items.find((i) => i.entityId === entityId && pred(i)));
+const rootBlocked = (f, id, reason = 'budget exhausted: maxTokens') => f.harness.push({ id, taskId: P, parentTaskId: null, type: 'task.blocked', payload: { reason } });
+const rootRunning = (f, id) => f.harness.push({ id, taskId: P, parentTaskId: null, type: 'task.running', payload: {} });
+
+test('piloto: un bloqueo ask_user se amplía y relanza sin aprobación y tras 2 intentos no se reintenta', async (t) => {
+  const f = await fixture(t);
+  await f.streaming();
+  rootBlocked(f, 'a1');
+  await until(() => f.controls.length >= 2);
+  assert.deepEqual(f.controls.map((c) => [c.workspaceId, c.id, c.action]), [[f.workspace.id, P, 'amend'], [f.workspace.id, P, 'run']]);
+  assert.match(f.controls[0].reason, /automática/);
+  const first = await openItem(f, P, (i) => i.auto?.attempts === 1);
+  assert.equal(first.auto.ok, true, 'una acción correcta no descarta el ítem');
+  assert.equal(first.auto.exhausted, false);
+  assert.equal(first.auto.max, 2);
+  assert.equal(first.auto.action, 'amend_and_rerun');
+  // La entidad avanza: el bus cierra el ítem. Si vuelve a bloquearse, segundo y último intento.
+  rootRunning(f, 'r1');
+  await until(async () => !(await globalFeedOf(f)).items.some((i) => i.entityId === P));
+  rootBlocked(f, 'a2');
+  await until(() => f.controls.length >= 4);
+  const second = await openItem(f, P, (i) => i.auto?.attempts === 2);
+  assert.equal(second.auto.exhausted, true);
+  rootRunning(f, 'r2');
+  await until(async () => !(await globalFeedOf(f)).items.some((i) => i.entityId === P));
+  rootBlocked(f, 'a3');
+  const third = await openItem(f, P, (i) => i.id !== second.id);
+  await pause(300);
+  assert.equal(f.controls.length, 4, 'agotado: no se reintenta');
+  assert.equal(third.auto.attempts, 2);
+  assert.equal(third.auto.exhausted, true);
+  assert.ok(f.controls.every((c) => c.action !== 'cancel'));
+});
+
+test('piloto: un bloqueo human nunca se toca', async (t) => {
+  const f = await fixture(t);
+  await f.streaming();
+  rootBlocked(f, 'h1', 'PHANTOM_GATE_REFUSED: ruta protegida');
+  const item = await openItem(f, P);
+  assert.equal(item.blocker.autonomy, 'human');
+  await pause(300);
+  assert.equal(f.controls.length, 0);
+  assert.equal((await globalFeedOf(f)).items.find((i) => i.entityId === P).auto, undefined);
+});
+
+test('piloto: con el interruptor apagado no se ejecuta nada y al encenderlo sí', async (t) => {
+  const f = await fixture(t, { autopilot: JSON.stringify({ enabled: false }) });
+  assert.deepEqual((await globalFeedOf(f)).autopilot, { enabled: false, max: 2 });
+  await f.streaming();
+  rootBlocked(f, 'o1');
+  await openItem(f, P);
+  await pause(300);
+  assert.equal(f.controls.length, 0);
+  assert.deepEqual(await f.host.invoke('global.autopilot.set', { enabled: true }), { enabled: true });
+  await until(() => f.controls.length >= 2);
+  const file = path.join(f.dataDir, 'global-autopilot.json');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { enabled: true });
+  assert.deepEqual(await f.host.invoke('global.autopilot.set', { enabled: false }), { enabled: false });
+  assert.deepEqual((await globalFeedOf(f)).autopilot, { enabled: false, max: 2 });
+});
+
+test('piloto: un archivo de interruptor ilegible deja el piloto encendido', async (t) => {
+  const f = await fixture(t, { autopilot: '{roto' });
+  assert.deepEqual((await globalFeedOf(f)).autopilot, { enabled: true, max: 2 });
+});
+
+test('global.autopilot.set rechaza principales de agente y parámetros no exactos', async (t) => {
+  const f = await fixture(t);
+  const { sessionId } = await session(f);
+  await assert.rejects(f.host.invoke('global.autopilot.set', { sessionId, enabled: false }), /Forbidden/);
+  await assert.rejects(f.host.invoke('global.autopilot.set', { principal: { sessionId }, enabled: false }), /Forbidden/);
+  await assert.rejects(f.host.invoke('global.autopilot.set', { enabled: false, extra: 1 }));
+  await assert.rejects(f.host.invoke('global.autopilot.set', { enabled: 'no' }));
+  await assert.rejects(f.host.invoke('global.autopilot.set', {}));
+  assert.equal((await globalFeedOf(f)).autopilot.enabled, true);
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'global-autopilot.json')), false);
+});
+
+test('un terminado aparece en done de global.feed', async (t) => {
+  const f = await fixture(t);
+  const item = { id: 'req-5', branch: 'feature/z' };
+  f.host.merges.transition(f.workspace.id, item, 'queued');
+  f.host.merges.transition(f.workspace.id, item, 'integrated');
+  const feed = await until(async () => { const r = await globalFeedOf(f); return r.done.length && r; });
+  assert.deepEqual(feed.done.map((d) => [d.workspaceId, d.kind, d.entityId, d.status]), [[f.workspace.id, 'integration', 'req-5', 'integrated']]);
+  assert.deepEqual(feed.items, []);
+  assert.deepEqual(await f.host.invoke('global.feed.dismiss', { id: feed.done[0].id }), { dismissed: true });
+  assert.deepEqual((await globalFeedOf(f)).done, []);
 });
 
 // run-watch + bus: la salud del run se inyecta con handleIntegration('phantom.events'); los intervalos, con deliveryOptions.events/watch.

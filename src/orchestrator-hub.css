@@ -41,6 +41,7 @@
 .oh-disc { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--fill-2); color: var(--muted); }
 .oh-row[data-tone="danger"] .oh-disc { color: var(--danger); }
 .oh-row[data-tone="attention"] .oh-disc { color: var(--attention); }
+.oh-row[data-tone="done"] .oh-disc { color: var(--success); }
 .oh-row-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .oh-row-head { font: var(--t-support); color: var(--ink-3); overflow-wrap: anywhere; }
 .oh-row[data-tone="danger"] .oh-state { color: var(--danger); }
@@ -116,7 +117,7 @@
 .oh-thread-head { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; min-width: 0; font: var(--t-support); overflow-wrap: anywhere; }
 .oh-thread-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .oh-thread-name { font: var(--t-control); color: var(--ink); min-width: 0; }
-.oh-thread-head-line > .oh-link { margin-left: auto; }
+.oh-switches { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .oh-thread > .pc-thread { flex: 1 1 auto; min-height: 160px; max-width: none; }
 .oh-thread .pc-column { min-height: 0; padding-inline: 0; }
 /* Decision dock: fixed between the thread and the composer; the thread yields height while it waits. */
@@ -158,6 +159,27 @@
 /* The rail entry is a row of the rail: its shape lives with «Buscar» in sidebar.css. */
 .oh-rail-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oh-button:focus-visible { outline: var(--focus-width) solid var(--focus-ink); outline-offset: var(--focus-offset); }
+
+/* Foot strip: one line bottom left of the canvas, just above the shelf (dock and navigation keep
+   their row and room); left of the dock's room, past the rail. It never covers the open Bandeja. */
+.oh-foot {
+  position: absolute; left: calc(var(--shelf-left, 0px) + var(--shelf-inset, var(--gutter))); bottom: calc(var(--canvas-shelf, 0px) + 8px); z-index: 12;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; min-width: 0;
+  max-width: min(320px, calc(100% - var(--shelf-left, 0px) - var(--shelf-right, 0px) - var(--shelf-inset, var(--gutter)) - var(--gutter)));
+  border: 0; border-radius: var(--r-ctl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-chrome);
+  color: var(--muted); font: var(--t-support); text-align: left; cursor: pointer;
+  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear;
+}
+.oh-foot > svg { flex: none; }
+.oh-foot:hover, .oh-foot[aria-expanded="true"] { background: var(--surface-3); color: var(--ink); }
+.oh-foot:focus-visible { outline: var(--focus-width) solid var(--focus-ink); outline-offset: var(--focus-offset); }
+.oh-foot-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oh-foot-count[data-tone="attention"] { color: var(--attention); }
+@media (pointer: coarse) { .oh-foot { height: var(--target); } }
+/* The open Bandeja (920 px, centred) reaches the strip in these windows: the strip steps aside. */
+@media (max-width: 1799px) { .oh-foot[aria-expanded="true"] { display: none; } }
+@media (min-width: 851px) and (max-width: 2299px) { .app-shell:not(.rail-collapsed) .oh-foot[aria-expanded="true"] { display: none; } }
+@media (prefers-reduced-motion: reduce) { button.oh-foot { transition: none !important; } }
 
 @container (max-width: 400px) {
   .oh-head { padding: 8px 12px; }

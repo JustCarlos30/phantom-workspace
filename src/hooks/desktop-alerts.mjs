@@ -93,13 +93,18 @@ const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const sane = (value, max) => clip((typeof value === 'string' ? value : '').replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim(), max);
 const plainId = value => (typeof value === 'string' && value.length > 0 && value.length <= 128 ? value : '');
 
+// Piloto automático en curso (auto presente, ok y sin agotar): aún no te necesita.
+const attempt = value => (Number.isInteger(value) && value >= 1 ? value : 0);
+const autoRunning = auto => !!auto && typeof auto === 'object' && attempt(auto.attempts) > 0 && auto.ok === true && auto.exhausted !== true
+  && !(attempt(auto.max) && auto.attempts >= auto.max);
+
 // (a) Ítems abiertos del feed global (global.feed): uno por id.
 export function globalFeedFacts(feed, workspaces = []) {
   const names = new Map(array(workspaces).filter(ws => ws && ws.id).map(ws => [ws.id, ws.name || ws.id]));
   const facts = [], ids = new Set();
   for (const item of array(feed?.items)) {
     const id = plainId(item?.id);
-    if (!id || ids.has(id)) continue;
+    if (!id || ids.has(id) || autoRunning(item.auto)) continue;
     ids.add(id);
     const workspaceId = plainId(item.workspaceId);
     const project = sane(names.get(workspaceId) || workspaceId, 60) || 'Proyecto';

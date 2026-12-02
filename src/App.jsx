@@ -26,7 +26,7 @@ import ActivityNotch, { ActivityTray } from './components/ActivityNotch';
 import { useActivity } from './hooks/useActivity';
 import { useReadyBranches } from './hooks/useReadyBranches';
 import { createNavigation, useDesktopAlerts } from './hooks/useDesktopAlerts';
-import OrchestratorHub, { OrchestratorHubButton, OrchestratorRailEntry } from './components/OrchestratorHub';
+import OrchestratorHub, { OrchestratorFoot, OrchestratorHubButton, OrchestratorRailEntry } from './components/OrchestratorHub';
 import { useOrchestratorInbox } from './hooks/useOrchestratorInbox';
 import { useSpaces } from './hooks/useSpaces';
 import Spaces from './components/Spaces';
@@ -754,6 +754,7 @@ function WorkspaceUI({ model, toasts, setToasts, notify }) {
             </div>
             {dockMore && <div ref={dockMoreMenu} className="dock-more-menu" role="menu" aria-label="Más hubs" onKeyDown={dockMenuKeys}>{HUB_MORE.map(type => { const Icon = TYPES.find(item => item[0] === type)[2]; return <button key={type} role="menuitem" disabled={!!busy} title={HUBS[type].hint} onClick={() => { onOpenPanel(type); setDockMore(false); }}><Icon size={16} aria-hidden="true" /><span>{HUBS[type].name}</span></button>; })}<hr className="menu-separator" /><button role="menuitem" disabled={!!busy} onClick={() => { setDockMore(false); setTools(true); }}><Layers size={16} aria-hidden="true" /><span>Todas las herramientas</span></button></div>}
           </div>}
+          {workspace && <OrchestratorFoot key="hub-foot" pending={hubPending} repairing={hubInbox.selfRepairing} lastDone={hubInbox.done[0]} active={hubOpen} onClick={() => toggleHub()} />}
           {workspace && !focused && <button key="panel-index-button" className={`panel-index-button ${list ? 'active' : ''}`} title={`Buscar paneles · ${formatBinding(bindings.panels)}`} onClick={() => { setList(v => !v); setTools(false); }}><List size={14} /><span>{workspace.nodes?.length || 0} paneles</span>{selected.length > 1 && <b>{selected.length} seleccionados</b>}</button>}
           {selected.length > 1 && !focused && <button key="zone-selection" className="zone-selection button" onClick={zoneFromSelection}><Frame size={14} /> Crear zona</button>}
           {selected.length > 1 && !focused && <button key="group-selection" className="group-selection button" onClick={groupSelection}><Target size={14} /> Agrupar en misión</button>}
