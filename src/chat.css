@@ -273,6 +273,7 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-phantom-phases .is-failed b { color: var(--danger); }
 .pc-phantom-phases .is-blocked b { color: var(--attention); }
 .pc-phantom-warning { margin: 0; color: var(--muted); font: var(--t-support); }
+.pc-phantom-note { margin: 0; color: var(--muted); font: var(--t-support); }
 @media (prefers-reduced-motion: reduce) { .pc-phantom-attempts .pc-subagent-more > summary, .pc-phantom-attempts .pc-subagent-more > summary > svg { transition: none; } }
 .pc-phantom-final { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
 .pc-phantom-warning .pc-phantom-open { margin-left: var(--s-1); text-decoration: underline; background: none; border: 0; padding: 0 var(--s-1); cursor: pointer; }
