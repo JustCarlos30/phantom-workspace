@@ -98,7 +98,11 @@
 .plugin-preference .ds-select-root { min-width: 160px; max-width: 100%; }
 .command-center .plugin-preference .ds-select-root { flex: 0 0 auto; }
 .oh-target .ds-select-root { flex: 0 1 auto; max-width: 100%; }
-.pd-agent-bar .ds-select-root { flex: 1 1 140px; max-width: 100%; }
+.pd-agent-bar .ds-select-root { flex: 1 1 140px; min-width: 0; max-width: 100%; }
+.pd-agent-bar .ds-select-trigger { min-width: 0; overflow: hidden; }
+.pd-agent-bar .ds-select-value { padding-right: var(--ds-space-1); }
+.pd-agent-bar .ds-select-menu { max-width: min(360px, 90vw); }
+.pd-agent-bar .ds-select-option-label { overflow: visible; text-overflow: clip; }
 .sites-filter .ds-select-root, .vl-filters .ds-select-root { width: 100%; }
 .rp-theme-label .ds-select-root { width: 110px; }
 .tf-panel .tf-browser div.tf-compact-select { padding: 0; min-height: 0; background: none; }
