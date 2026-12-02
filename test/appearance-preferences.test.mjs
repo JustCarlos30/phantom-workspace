@@ -75,6 +75,27 @@ test('appearance validates independent settings and defaults to a still environm
   assert.equal(normalizeAppearance({ intensity: NaN, titiIntensity: Infinity }).titiIntensity, 55);
 });
 
+test('accent is global across projects and falls back to the project accent', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const values = new Map([
+    ['phantom:studio:a', JSON.stringify({ v: 4, accent: 'green' })],
+    ['phantom:studio:b', JSON.stringify({ v: 4, accent: 'red' })],
+  ]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => values.get(key) ?? null, setItem: (k, v) => values.set(k, v) } });
+  try {
+    assert.equal(loadAppearance('a').accent, 'green');
+    assert.equal(loadAppearance('b').accent, 'red');
+    values.set('phantom:studio:global-accent', 'orange');
+    assert.equal(loadAppearance('a').accent, 'orange');
+    assert.equal(loadAppearance('b').accent, 'orange');
+    values.set('phantom:studio:global-accent', 'bogus');
+    assert.equal(loadAppearance('b').accent, 'red');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+});
+
 test('appearance reads only the target project and recovers malformed storage without overwriting it', () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const values = new Map([

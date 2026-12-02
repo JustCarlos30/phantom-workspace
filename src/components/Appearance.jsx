@@ -43,6 +43,7 @@ export function Appearance({ appearance, update, reset, workspace, interfaceScal
       <div className="st-row st-slider-row"><label htmlFor="background-intensity">Intensidad</label><output htmlFor="background-intensity">{appearance.intensity}%</output><div className="st-slider" style={{ '--range-value': `${appearance.intensity}%` }}><span className="st-slider-fill" /><Sun size={16} aria-hidden="true" /><input id="background-intensity" className="st-range" type="range" min="0" max="100" value={appearance.intensity} onChange={e => update({ intensity: Number(e.target.value) })} /></div></div>
     </Group>
     <Group title="Color de acento">
+      <p className="st-hint">Aplica a todos los proyectos. Restablecer no lo afecta salvo que se restablezca todo.</p>
       <div className="st-block"><div className="accent-options" role="group" aria-label="Color de acento">{ACCENTS.map(([key, name, color]) => <button type="button" key={key} aria-label={`Acento ${name}`} aria-pressed={appearance.accent === key} style={{ '--swatch': color }} onClick={() => update({ accent: key })}><span>{appearance.accent === key && <Check size={14} />}</span>{name}</button>)}</div></div>
     </Group>
     <Group title="Titi">
