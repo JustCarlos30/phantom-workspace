@@ -1,6 +1,7 @@
 import React from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { TitiPage } from './v3-titi';
+import { TitiPresencePage } from './v3-titi-presence';
 
 export default {
   title: 'Sistema v3/Titi',
@@ -29,5 +30,23 @@ export const Propuesta = {
     await expect(canvasElement.querySelector('.v3t-panel[data-slot="c"]')).toHaveAttribute('data-located');
     await userEvent.click(page.getByRole('button', { name: 'Permitir' }));
     await waitFor(() => expect(actor()).toHaveAttribute('data-state', 'esperando'));
+  },
+};
+
+export const Presencia = {
+  render: (args, context) => <TitiPresencePage dir={context.globals.v3dir || 'a'} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(canvasElement.querySelector('.v3tp-face canvas.v3t-titi')).not.toBeNull();
+    // Un aviso del orquestador sale en el globo sobre Titi y su gesto cambia el estado.
+    await userEvent.click(page.getByRole('button', { name: /Te pregunta/ }));
+    await waitFor(() => expect(canvasElement.querySelector('.v3tp-bubble')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('.v3tp-face canvas')).toHaveAttribute('data-state', 'necesita'));
+    await userEvent.click(page.getByRole('button', { name: 'Integrar' }));
+    await waitFor(() => expect(canvasElement.querySelector('.v3tp-bubble')).toBeNull());
+    // Con el chat abierto Titi se muda a la cabecera.
+    await userEvent.click(page.getByRole('button', { name: 'Abrir chat' }));
+    await expect(canvasElement.querySelector('.v3tp-chat-face canvas')).not.toBeNull();
+    await expect(canvasElement.querySelector('.v3tp-face')).toHaveAttribute('data-moved');
   },
 };
