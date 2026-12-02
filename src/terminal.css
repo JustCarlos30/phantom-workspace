@@ -162,7 +162,15 @@
 .pt-focus .agent-identity-toggle { max-width: 160px; color: var(--muted); font-size: 12px; }
 .pt-focus .agent-editor { inset: 41px 12px auto auto; width: min(480px, calc(100% - 24px)); max-height: calc(100vh - 160px); border-radius: var(--r-obj); box-shadow: var(--shadow-float); }
 .pt-focus .terminal-host { flex: 1; min-height: 0; border: 0; border-radius: 0; background: var(--terminal-bg); }
-.pt-focus .terminal-host > .xterm { padding: 16px 16px 12px 22px; background: var(--terminal-bg); }
+.pt-secondary { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.pt-bar:hover .pt-secondary, .pt-bar:focus-within .pt-secondary { opacity: .8; }
+.pt-bar .pt-secondary:hover, .pt-bar .pt-secondary:focus-within { opacity: 1; }
+.pt-focus .terminal-host[data-ready="false"] { opacity: 0; }
+.terminal-connecting { position: absolute; right: var(--s-3); bottom: var(--s-3); color: var(--muted); font: var(--t-support); pointer-events: none; }
+.terminal-panel.pt-focus { position: relative; animation: pt-open 120ms var(--ease-out) both; }
+@keyframes pt-open { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .terminal-panel.pt-focus { animation: none; } .pt-secondary { transition: none; } }
+.pt-focus .terminal-host > .xterm { padding: 16px; background: var(--terminal-bg); }
 .pt-focus .terminal-host .xterm-viewport { background-color: var(--terminal-bg); scrollbar-color: var(--scroll-thumb) var(--terminal-bg); }
 /* A terminal wraps; it never scrolls sideways. */
 .terminal-host .xterm-viewport { overflow-x: hidden; }
