@@ -129,7 +129,7 @@
 .app-shell .activity-dock .activity-notch > .notch-need + .notch-count { margin-left: -4px; }
 .app-shell .activity-dock .dock-titi {
   position: absolute; left: calc(100% + 8px); bottom: 2px; display: grid; place-items: center;
-  width: 36px; height: 36px; pointer-events: none;
+  width: 48px; height: 48px; pointer-events: none;
 }
 /* Hiding fades after «esconde» starts; coming back is immediate so «sale» is seen
    (and the sprite's visibility check sees it at once). */
@@ -144,6 +144,30 @@
 }
 .app-shell .activity-dock button.dock-titi:focus-visible { box-shadow: 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 @media (prefers-reduced-motion: reduce) { .app-shell .activity-dock .dock-titi { transition: none; } }
+
+/* Avisos del orquestador: globo sobre Titi, alineado a su derecha, con la cola hacia él. */
+.app-shell .activity-dock .titi-bubble {
+  position: absolute; right: -44px; bottom: calc(100% + 10px); z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px;
+  box-sizing: border-box; width: 300px; padding: 12px; border-radius: var(--r-obj); background: var(--surface-2); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-float);
+  animation: titi-bubble-rise var(--ds-dur-2) var(--ds-ease) both;
+}
+.app-shell .activity-dock .titi-bubble::after { content: ""; position: absolute; right: 30px; bottom: -5px; width: 10px; height: 10px; background: linear-gradient(var(--hairline), var(--hairline)) right / 1px 100% no-repeat, linear-gradient(var(--hairline), var(--hairline)) bottom / 100% 1px no-repeat, var(--surface-2); transform: rotate(45deg); }
+.app-shell .activity-dock .titi-bubble[data-tone="attention"] { box-shadow: inset 0 0 0 1px var(--ink-3), var(--shadow-float); }
+.app-shell .activity-dock .titi-bubble[data-tone="danger"] { box-shadow: inset 0 0 0 1px var(--danger), var(--shadow-float); }
+.app-shell .activity-dock .titi-bubble-dot { width: 6px; height: 6px; margin-top: 6px; border-radius: var(--r-pill); background: var(--ink-3); }
+.app-shell .activity-dock .titi-bubble[data-tone="success"] .titi-bubble-dot { background: var(--success, var(--working)); }
+.app-shell .activity-dock .titi-bubble[data-tone="working"] .titi-bubble-dot { background: var(--working); }
+.app-shell .activity-dock .titi-bubble[data-tone="attention"] .titi-bubble-dot { background: var(--ink); }
+.app-shell .activity-dock .titi-bubble[data-tone="danger"] .titi-bubble-dot { background: var(--danger); }
+.app-shell .activity-dock .titi-bubble button.titi-bubble-text { display: grid; gap: 2px; height: auto; min-width: 0; padding: 0; background: none; text-align: left; justify-content: stretch; align-items: start; }
+.app-shell .activity-dock .titi-bubble-text small { color: var(--ink-3); font: var(--t-micro); text-transform: uppercase; letter-spacing: .04em; }
+.app-shell .activity-dock .titi-bubble-text b { overflow: hidden; font: var(--t-headline); text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .activity-dock .titi-bubble-text span { overflow: hidden; color: var(--muted); font: var(--t-code); text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .activity-dock .titi-bubble button.titi-bubble-x { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; background: none; color: var(--ink-3); }
+.app-shell .activity-dock .titi-bubble-more { position: absolute; top: -8px; right: -8px; min-width: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--ink); color: var(--bg); font: var(--t-micro); font-variant-numeric: tabular-nums; text-align: center; }
+@keyframes titi-bubble-rise { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .app-shell .activity-dock .titi-bubble { animation: none; } }
 
 /* ---------- Density (useFitDensity): the bars never scroll, they shed text ----------
    compact: no reason, hubs icon-only, no zoom steps.

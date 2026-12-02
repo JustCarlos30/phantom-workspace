@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildActivity } from './activityModel.mjs';
-import { stepVerb, titiMoment, titiVoice } from './titi-voice.mjs';
+import { stepVerb, titiMoment, titiNotice, titiVoice } from './titi-voice.mjs';
 
 const now = Date.parse('2026-12-01T12:00:00Z');
 const sources = Object.fromEntries(['tasks', 'sessions', 'merges'].map(key => [key, { at: now }]));
@@ -63,4 +63,45 @@ test('titiMoment fires only on real changes of the model', () => {
   assert.equal(titiMoment(asking, model()), null, 'a request that vanished without work resuming is not an approval');
   assert.equal(titiMoment(base, model({ current: [{ key: 'task:9', target: 'tasks', tone: 'working' }] })), 'encarga');
   assert.equal(titiMoment(model({ current: [{ key: 'task:9', target: 'tasks', tone: 'working' }] }), model({ current: [{ key: 'task:9', target: 'tasks', tone: 'working' }] })), null);
+});
+
+test('titiNotice: the first snapshot and unchanged models never notice', () => {
+  const next = model({ finished: [{ key: 'task:1', target: 'tasks', tone: 'done', headline: 'X' }] });
+  assert.equal(titiNotice(null, next), null);
+  assert.equal(titiNotice(next, next), null);
+});
+
+test('titiNotice: termino, integro and encarga', () => {
+  const base = model();
+  const finished = titiNotice(base, model({ finished: [{ key: 'task:1', target: 'tasks', tone: 'done', cardId: 'c1', nodeId: 'n1', headline: 'Pruebas' }] }));
+  assert.deepEqual(finished, { key: 'termino:task:1', kind: 'termino', tone: 'success', title: 'Terminó «Pruebas»', sub: '', sticky: false, target: { cardId: 'c1', nodeId: 'n1', kind: 'card' } });
+  const merged = titiNotice(base, model({ finished: [{ key: 'merge:1', target: 'integration', tone: 'done', branch: 'feat/x', base: 'dev' }] }));
+  assert.deepEqual([merged.kind, merged.tone, merged.title, merged.sub, merged.target.kind], ['integro', 'success', 'Integré feat/x en main', 'Base dev', 'orchestrator']);
+  assert.equal(titiNotice(base, model({ finished: [{ key: 'task:2', target: 'tasks', tone: 'cancelled' }] })), null);
+  const launched = titiNotice(base, model({ current: [{ key: 'task:9', target: 'tasks', tone: 'working', headline: 'Migración', nodeId: 'n9' }] }));
+  assert.deepEqual([launched.kind, launched.tone, launched.title, launched.sticky, launched.target.kind], ['encarga', 'working', 'Lancé Migración', false, 'session']);
+});
+
+test('titiNotice: fallo and pregunta are sticky', () => {
+  const base = model();
+  const failed = titiNotice(base, model({ stuck: [{ key: 'stuck:judge', headline: 'El juez no aprobó' }] }));
+  assert.deepEqual([failed.kind, failed.tone, failed.sticky, failed.title], ['fallo', 'danger', true, 'El juez no aprobó']);
+  const asked = titiNotice(base, model({ needs: [{ key: 'chat:a', target: 'phantom', need: 'question', label: 'Te hizo una pregunta', headline: '¿Sigo con la rama?' }] }));
+  assert.deepEqual([asked.kind, asked.tone, asked.sticky, asked.sub, asked.target.kind], ['pregunta', 'attention', true, '¿Sigo con la rama?', 'orchestrator']);
+  assert.equal(titiNotice(base, model({ needs: [{ key: 'session:b', nodeId: 'b', need: 'approval', headline: 'Usar Bash' }] })).kind, 'pregunta');
+});
+
+test('titiNotice: priority fallo > pregunta > termino > encarga, texts ≤ 72', () => {
+  const base = model();
+  const all = {
+    needs: [{ key: 'merge:x', need: 'checks', headline: 'x'.repeat(200) }, { key: 'chat:a', need: 'question', headline: 'q' }],
+    finished: [{ key: 'task:1', target: 'tasks', tone: 'done', headline: 'T' }],
+    current: [{ key: 'task:9', target: 'tasks', tone: 'working', headline: 'N' }],
+  };
+  const top = titiNotice(base, model(all));
+  assert.equal(top.kind, 'fallo');
+  assert.ok(top.title.length <= 72);
+  assert.equal(titiNotice(base, model({ ...all, needs: [all.needs[1]] })).kind, 'pregunta');
+  assert.equal(titiNotice(base, model({ ...all, needs: [] })).kind, 'termino');
+  assert.equal(titiNotice(base, model({ ...all, needs: [], finished: [] })).kind, 'encarga');
 });
