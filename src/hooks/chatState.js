@@ -4,10 +4,14 @@ import { structuralShare } from './structuralShare.js';
 // upserted by ID, so a streamed reply simply replaces its previous version.
 export function mergeChat(chat, event) {
   if (!chat || event.provider !== chat.provider) return chat;
-  const messages = [...chat.messages];
+  let messages = chat.messages, copied = false;
   for (const message of event.messages || []) {
-    const index = messages.findIndex(m => m.id === message.id);
-    if (index >= 0) messages[index] = structuralShare(messages[index], message); else messages.push(message);
+    let index = messages.length - 1;
+    while (index >= 0 && messages[index].id !== message.id) index--;
+    const shared = index >= 0 ? structuralShare(messages[index], message) : message;
+    if (index >= 0 && shared === messages[index]) continue;
+    if (!copied) { messages = [...messages]; copied = true; }
+    if (index >= 0) messages[index] = shared; else messages.push(shared);
   }
   const terminalContinuation = event.terminalContinuation ?? event.meta?.terminalContinuation ?? chat.terminalContinuation ?? chat.meta?.terminalContinuation;
   return { ...chat, sessionId: event.sessionId === undefined ? chat.sessionId : event.sessionId, running: event.running ?? chat.running, operation: event.operation === undefined ? chat.operation : event.operation, compactions: event.compactions ?? chat.compactions ?? [], continuations: event.continuations ?? chat.continuations ?? [], meta: event.meta ?? chat.meta, ...(terminalContinuation ? { terminalContinuation } : {}), messages, queue: event.queue ?? chat.queue ?? [] };
