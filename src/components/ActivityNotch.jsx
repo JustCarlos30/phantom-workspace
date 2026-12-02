@@ -3,7 +3,7 @@ import { Ban, Bell, Check, CheckCircle2, CircleDot, Clock, GitBranch, GitMerge, 
 import TitiGhost from './TitiGhost.jsx';
 import EmptyState from './EmptyState.jsx';
 import { STUCK_STEPS, ago, excerptLines, freshness, leadNeed, waiting } from '../hooks/activityModel.mjs';
-import { titiMoment, titiVoice } from '../hooks/titi-voice.mjs';
+import { titiMoment, titiNotice, titiVoice } from '../hooks/titi-voice.mjs';
 import { collapseRows, countTitle, formatCount, groupByReason } from '../hooks/attention-levels.mjs';
 import { useTerminalTail } from '../hooks/useTerminalTail';
 import { TONES } from '../hooks/session-state.mjs';
@@ -38,15 +38,31 @@ const workingCount = activity => activity.current ? activity.current.filter(row 
 // the working agent does (titiVoice); every 7 s it glances at the panel that
 // needs you; one-off moments come from real changes of the model (titiMoment);
 // in Concentración it hides behind the dock.
-function DockTiti({ activity, voice, concentration, control = null }) {
+const NOTICE_MS = 5000;
+function DockTiti({ activity, voice: said, concentration, control = null, onCard, onTerminal, onOrchestrator }) {
   const face = useRef(null), last = useRef(null), hidden = useRef(concentration);
-  const [moment, setMoment] = useState(null), [cue, setCue] = useState(null), [glance, setGlance] = useState(null);
+  const [moment, setMoment] = useState(null), [cue, setCue] = useState(null), [glance, setGlance] = useState(null), [queue, setQueue] = useState([]);
+  const head = concentration ? null : queue[0] || null;
+  // While a question from the orchestrator is on screen Titi needs you.
+  const voice = head?.kind === 'pregunta' ? { ...said, state: 'necesita' } : said;
   useEffect(() => {
-    const kind = titiMoment(last.current, activity);
+    const kind = titiMoment(last.current, activity), notice = titiNotice(last.current, activity);
     last.current = activity;
     if (kind === 'termino' || kind === 'fallo') setMoment(kind);
     else if (kind) setCue({ name: kind });
+    if (notice) setQueue(list => list.some(item => item.key === notice.key) ? list : [...list, notice]);
   }, [activity]);
+  useEffect(() => {
+    if (!head || head.sticky) return undefined;
+    const timer = setTimeout(() => setQueue(list => list.filter(item => item.key !== head.key)), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [head?.key]);
+  const drop = () => setQueue(list => list.slice(1));
+  const act = () => {
+    const { kind, cardId, nodeId } = head.target || {};
+    drop();
+    if (kind === 'card' && cardId) onCard?.(cardId); else if (kind === 'session' && nodeId) onTerminal?.(nodeId); else onOrchestrator?.();
+  };
   useEffect(() => {
     if (!moment) return undefined;
     // «termino» goes back to rest by itself (onState); «fallo» after its scene.
@@ -71,20 +87,26 @@ function DockTiti({ activity, voice, concentration, control = null }) {
     const timer = setInterval(aim, 7000);
     return () => clearInterval(timer);
   }, [voice.target]);
-  const ghost = <TitiGhost state={moment || voice.state} glance={glance} cue={cue} size={36} className="phantom-face titi-ghost" data-identity="dock" onState={key => { if (key === 'esperando') setMoment(current => current === 'termino' ? null : current); }} />;
+  const ghost = <TitiGhost state={moment || voice.state} glance={glance} cue={cue} size={48} className="phantom-face titi-ghost" data-identity="dock" onState={key => { if (key === 'esperando') setMoment(current => current === 'termino' ? null : current); }} />;
+  const bubble = head && <div key={head.key} className="titi-bubble" role="status" data-tone={head.tone}>
+    <i className="titi-bubble-dot" aria-hidden="true" />
+    <button type="button" className="titi-bubble-text" onClick={act}><small>Orquestador</small><b>{head.title}</b>{head.sub && <span>{head.sub}</span>}</button>
+    <button type="button" className="titi-bubble-x" aria-label="Descartar aviso" onClick={drop}><X size={14} aria-hidden="true" /></button>
+    {queue.length > 1 && <span className="titi-bubble-more" aria-label={`${queue.length - 1} avisos más`}>+{queue.length - 1}</span>}
+  </div>;
   // When the dock falls silent Titi is the control that opens the tray.
   if (control) {
     const attach = element => { face.current = element; if (typeof control.buttonRef === 'function') control.buttonRef(element); else if (control.buttonRef) control.buttonRef.current = element; };
-    return <button ref={attach} type="button" className="dock-titi" aria-label="Todo en orden. Abrir la bandeja" aria-expanded={!!control.open} aria-controls="activity-tray" onClick={() => control.onToggle('needs')}>{ghost}</button>;
+    return <>{bubble}<button ref={attach} type="button" className="dock-titi" aria-label="Todo en orden. Abrir la bandeja" aria-expanded={!!control.open} aria-controls="activity-tray" onClick={() => control.onToggle('needs')}>{ghost}</button></>;
   }
-  return <span ref={face} className="dock-titi" data-hidden={concentration || undefined}>{ghost}</span>;
+  return <>{bubble}<span ref={face} className="dock-titi" data-hidden={concentration || undefined}>{ghost}</span></>;
 }
 
 // One ghost control: a 6px dot, the count in mono, a word and, when there is
 // room, why the first one waits. Colour lives only in the dot.
 // With Titi (identity) the dock is silent at rest and, while an agent works,
 // says its verb and target; the amber dot and the count say who needs you.
-export default function ActivityNotch({ activity, open, onToggle, buttonRef, identity = false, concentration = false }) {
+export default function ActivityNotch({ activity, open, onToggle, buttonRef, identity = false, concentration = false, onCard, onTerminal, onOrchestrator }) {
   const fresh = freshness(activity);
   const count = activity.needs.length, working = workingCount(activity);
   const offline = fresh.state === 'offline', loading = !offline && fresh.state === 'loading' && !count;
@@ -103,7 +125,7 @@ export default function ActivityNotch({ activity, open, onToggle, buttonRef, ide
   const quiet = !!voice?.silent && !stale && !open && !concentration;
   // Titi stays first so it keeps its rig (and its moments) when the dock falls silent.
   return <div className="activity-strip" role="group" aria-label="Te necesitan" data-silent={quiet ? '' : undefined}>
-    {identity && <DockTiti activity={activity} voice={voice} concentration={concentration} control={quiet ? { open, onToggle, buttonRef } : null} />}
+    {identity && <DockTiti activity={activity} voice={voice} concentration={concentration} onCard={onCard} onTerminal={onTerminal} onOrchestrator={onOrchestrator} control={quiet ? { open, onToggle, buttonRef } : null} />}
     {!quiet && <button ref={buttonRef} type="button" className={`activity-notch ${shown ? 'needs-you' : ''}`} data-level={shown ? 'blocking' : busy ? 'working' : 'rest'} data-state={state} data-voice={voice ? voice.state : undefined} aria-label={label} title={[shown ? total : '', stale ? STALE : ''].filter(Boolean).join(' · ') || undefined} aria-expanded={!!open} aria-controls="activity-tray" onClick={() => onToggle('needs')}>
       {voice && ((busy && speaks) || shown) ? <>
         {speaks && <strong>{voice.word}</strong>}
