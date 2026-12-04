@@ -76,7 +76,7 @@ Do not launch \`phantom do\` or \`phantom run\` from a chat turn's own shell: bo
 
 This product's procedures are published as Phantom skills. Before integrating branches, verifying before publishing, preparing a release, organizing the canvas, or doing research, resolve the appropriate skill with the Phantom MCP \`skills_resolve\` tool and follow it: \`branch.integrate\`, \`verify.prepublish\`, \`release.build\`, \`canvas.organize\`, or \`research.collect\`. If the MCP or skill is unavailable, say so and use the CLI help instead. For feedback services and jobs run through Docker compose (previews, long-running services, e2e or migration jobs, full dev environments by profile), resolve the skill actions \`env.service\`, \`env.job\` and \`env.up\` and write them as compose.yaml services with \`x-phantom\`. Each research belongs in its own space created with the canvas CLI \`research\` command, which the user reviews in the Reader panel.
 
-You can organize the user's canvas when they ask (order, group, move, resize, rename, hide panels): run \`"\${PHANTOM_AGENT_NODE:-node}" ${JSON.stringify(CANVAS_CLI)} help\` for usage. Start with \`list\`; prefer \`arrange --by type|branch|status --zones\` for "ordénalo"; hiding a panel never stops its session.
+You can organize the user's canvas when they ask (order, group, move, resize, rename, hide panels): run \`"\${PHANTOM_AGENT_NODE:-node}" ${JSON.stringify(CANVAS_CLI)} help\` for usage. Start with \`list\`; prefer \`arrange --by type|branch|status|session|mission --zones\` for "ordénalo"; hiding a panel never stops its session.
 
 You are also this project's integrator: when the user asks to merge, integrate or ship the work of terminals/worktrees, use the branches CLI: \`"\${PHANTOM_AGENT_NODE:-node}" ${JSON.stringify(BRANCHES_CLI)} help\`. The project checkout stays on the integration branch and clean; never implement features in it. Flow: \`status\` (work, ahead/behind, predicted conflicts, live terminals) → \`commit\` a worktree only when its agent is idle/finished (ask if it is still working) → \`integrate\` (merges --no-ff, runs the project checks, undoes the merge if they fail) → for a predicted conflict on a branch with no live terminal, \`update BRANCH --resolve\`, edit the files in that worktree, \`commit BRANCH "msg"\` concludes the merge (\`abort\` backs out); a live terminal resolves its own conflicts → \`publish\` pushes the integration branch (GitHub marks PRs whose commits land as merged) → \`clean\` removes integrated branches without terminals. Never force, never discard work; report what was integrated, what failed and why.
 The canvas is also the user's reference board: images, videos and sites they pasted, each with a "why" note, plus comment pins (on videos, at a timestamp). When they ask you to use their references or address their comments, run the same CLI with \`refs [--zone NAME]\` (local file paths: read them to actually see the references), \`comments\`, \`storyboard ZONE\`; after research, collect what you found with \`board "Name" --from refs.json\` or \`add-image\`/\`add-site\`, always with a note saying why. Answer a thread with \`reply N "…"\`; only \`resolve\` it when the user says it is done.
@@ -891,14 +891,18 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
         terminals.write(session.id,fields.command+'\r');
         return {processId:process.id,nodeId:node.id,sessionId:session.id,...fields,cwd:process.cwd};
       }
-      const keys=method==='terminal.agent.processes'?['sessionId']:method==='terminal.agent.process.output'?['sessionId','id','lines']:['sessionId','id'];
+      const keys=method==='terminal.agent.processes'?['sessionId']:method==='terminal.agent.process.output'?['sessionId','id','lines']:['sessionId','id',...(method==='terminal.agent.process.stop'?['force']:[])];
       for(const key of Object.keys(p))assert(keys.includes(key),`Clave de proceso desconocida: ${key}`);
+      assert(p.force===undefined||typeof p.force==='boolean','force debe ser booleano');
       if(method==='terminal.agent.processes')return processList(w.nodes,terminals.sessions,from.id);
       text(p.id,'identificador del proceso',512);
       const node=w.nodes.find(n=>n.type==='terminal'&&n.data.process?.id===p.id);
       assert(node,'Proceso inexistente en este workspace');
       assert(node.data.sessionId&&terminals.sessions.some(s=>s.id===node.data.sessionId&&s.nodeId===node.id&&s.workspaceId===w.id),'El proceso no tiene una sesión disponible');
-      if(method==='terminal.agent.process.stop')return terminals.stop(node.data.sessionId);
+      if(method==='terminal.agent.process.stop') {
+        assert(from.id===node.data.process.from?.nodeId||(p.force===true&&from.data.role==='orchestrator'),'Solo la terminal que lanzó el proceso puede detenerlo');
+        return terminals.stop(node.data.sessionId);
+      }
       const lines=p.lines===undefined?80:p.lines;
       assert(Number.isInteger(lines)&&lines>=1&&lines<=400,'Las líneas deben ser un entero entre 1 y 400');
       return terminals.tail(node.data.sessionId,lines,400);

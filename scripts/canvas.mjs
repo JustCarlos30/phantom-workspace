@@ -12,7 +12,7 @@ import { RESEARCH_STATUS, statusOf, withStatus } from '../shared/research.mjs';
 
 const USAGE = `Uso: canvas.mjs <acción> [opciones]
   list [--all] [--json]                 Paneles del proyecto (id corto, tipo, título, rama, posición)
-  arrange [--by type|branch|status|none] [--zones] [--gap N] [--dry-run]
+  arrange [--by type|branch|status|session|mission|none] [--zones] [--gap N] [--dry-run]
                                         Ordena los paneles visibles sin solaparlos; las zonas
                                         propias se mueven con su contenido. --zones dibuja una
                                         zona por grupo (sustituye las zonas automáticas previas).
@@ -59,7 +59,18 @@ const inside = (n, z) => n.x >= z.x && n.y >= z.y && n.x + n.width <= z.x + z.wi
 const spaceOf = n => n.data?.spaceId ?? null;
 
 const TYPE_LABELS = { terminal: 'Terminales', browser: 'Navegadores', note: 'Notas', reference: 'Referencias', tasks: 'Tareas', context: 'Contexto', git: 'Git', branches: 'Ramas', services: 'Servicios', docker: 'Docker', mission: 'Misiones', workflows: 'Flujos', playwright: 'Playwright', playground: 'Playground', plugins: 'Plugins', 'phantom-cards': 'Cards', 'phantom-skills': 'Skills', 'skills-catalog': 'Skills', 'command-center': 'Centro de mando', incorporaciones: 'Incorporaciones' };
-export function groupKey(node, by) {
+export function groupKey(node, by, ctx = {}) {
+  if (by === 'session') {
+    if (node.type === 'terminal') return node.title || node.id;
+    const owner = ctx.nodes?.find(n => n.type === 'terminal' && (n.id === node.data?.process?.from?.nodeId || (node.data?.agentTerminal && n.data?.sessionId === node.data.agentTerminal)));
+    return owner ? owner.title || owner.id : 'Sin sesión';
+  }
+  if (by === 'mission') {
+    const missions = ctx.missions || [];
+    const id = node.type === 'mission' ? node.data?.missionId : null;
+    const m = (id && missions.find(m => m.id === id)) || missions.find(m => (m.refs || []).some(r => r.kind === 'node' && r.id === node.id));
+    return m ? m.title || m.id : 'Sin misión';
+  }
   if (by === 'type') return TYPE_LABELS[node.type] || node.type;
   if (by === 'branch') return node.data?.worktree?.branch || 'Sin rama';
   if (by === 'status') return { working: 'Trabajando', blocked: 'Bloqueado', review: 'En revisión', idle: 'En espera' }[node.data?.agent?.status] || 'Sin estado';
@@ -68,7 +79,8 @@ export function groupKey(node, by) {
 
 // Pure layout: returns { moves:[{id,x,y}], zones:[{title,x,y,width,height,color,spaceId}], removeZones:[id] }.
 // Each space is laid out independently, since spaces are separate views.
-export function planArrange(nodes, { by = 'type', zones = false, gap = 48 } = {}) {
+export function planArrange(nodes, { by = 'type', zones = false, gap = 48, missions = [] } = {}) {
+  const ctx = { nodes, missions };
   const visible = nodes.filter(n => !n.data?.hidden), moves = [], newZones = [], removeZones = [];
   const autoZones = visible.filter(n => n.type === 'zone' && n.data?.auto === 'canvas');
   if (zones) removeZones.push(...autoZones.map(z => z.id));
@@ -83,7 +95,7 @@ export function planArrange(nodes, { by = 'type', zones = false, gap = 48 } = {}
     }
     const loose = inSpace.filter(n => n.type !== 'zone' && !claimed.has(n.id) && !(n.data?.auto === 'canvas'));
     const groups = new Map();
-    for (const n of [...loose].sort((a, b) => a.y - b.y || a.x - b.x)) { const key = groupKey(n, by); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(n); }
+    for (const n of [...loose].sort((a, b) => a.y - b.y || a.x - b.x)) { const key = groupKey(n, by, ctx); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(n); }
     let color = 0;
     for (const [key, members] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
       const cols = Math.min(MAX_COLS, Math.ceil(Math.sqrt(members.length))), rows = [];
@@ -397,8 +409,8 @@ export async function main(args = process.argv.slice(2), env = process.env, call
   }
   if (action === 'list') { const rows = nodes.filter(n => opt.all || !n.data?.hidden).map(describe); return opt.json ? rows : rows.length ? rows.map(r => `${r.id}  ${r.type.padEnd(14)} ${r.title.slice(0, 40).padEnd(40)} ${String(r.x).padStart(6)},${String(r.y).padEnd(6)} ${r.width}x${r.height}${r.branch ? `  [${r.branch}]` : ''}${r.status ? `  ${r.status}` : ''}${r.hidden ? '  (oculto)' : ''}${r.zone ? `  (zona ${r.zone})` : ''}`).join('\n') : 'No hay paneles visibles.'; }
   if (action === 'arrange') {
-    const by = opt.by || 'type'; if (!['type', 'branch', 'status', 'none'].includes(by)) throw new Error('--by debe ser type, branch, status o none');
-    const plan = planArrange(nodes, { by, zones: !!opt.zones, gap: opt.gap === undefined ? 48 : num(opt.gap, '--gap') });
+    const by = opt.by || 'type'; if (!['type', 'branch', 'status', 'session', 'mission', 'none'].includes(by)) throw new Error('--by debe ser type, branch, status, session, mission o none');
+    const plan = planArrange(nodes, { by, missions: w.missions || [], zones: !!opt.zones, gap: opt.gap === undefined ? 48 : num(opt.gap, '--gap') });
     if (opt['dry-run']) return plan;
     for (const id of plan.removeZones) await call('node.remove', { workspaceId: w.id, id });
     const byId = new Map(nodes.map(n => [n.id, n]));

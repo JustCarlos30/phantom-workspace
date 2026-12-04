@@ -42,7 +42,7 @@ export function hookStatusPatch(payload) {
 }
 const USAGE='Uso: agent.mjs context | bind ID | report "Paso actual" [idle|working|blocked|review] | run ID [MODELO] | runs\n'
   +'Encargos: projects | handoff [--project ID|NOMBRE] [--title TÍTULO] [--agent claude|codex|opencode|none] (TEXTO | --file RUTA | -)\n'
-  +'Procesos: launch [--title TÍTULO] "COMANDO" | processes | output ID [LÍNEAS] | stop ID\n'
+  +'Procesos: launch [--title TÍTULO] "COMANDO" | processes | output ID [LÍNEAS] | stop ID [--force]\n'
   +'Entorno (Docker compose): env list | env up SERVICIO|--profile P | env run JOB [--timeout S] | env down [SERVICIO]\n'
   +'Incorporaciones (terminal): queue | submit ["Resumen"] | withdraw\n'
   +'Incorporaciones (sesión orquestadora): plan "Texto" | order ID [ID…] | note ID "Texto" | merge ID | reject ID "Motivo"\n'
@@ -128,9 +128,11 @@ export async function main(args=process.argv.slice(2), env=process.env) {
     } else if(action==='processes') {
       if(rest.length)throw new Error(USAGE);
     } else {
+      const force=action==='stop'&&rest.length===2&&rest[1]==='--force';
+      if(force)rest.pop();
       if(rest.length<1||rest.length>(action==='output'?2:1)||!line(rest[0],512)||rest[0].startsWith('-')||(rest.length===2&&(!/^\d+$/.test(rest[1])||Number(rest[1])<1||Number(rest[1])>400)))throw new Error(USAGE);
       method=`terminal.agent.process.${action}`;
-      payload={id:rest[0],...(rest.length===2?{lines:Number(rest[1])}:{})};
+      payload={id:rest[0],...(rest.length===2?{lines:Number(rest[1])}:{}),...(force?{force:true}:{})};
     }
     if(!env.PHANTOM_TERMINAL_SESSION_ID)throw new Error('Falta la identidad de terminal; abre una sesión nueva en Phantom Workspace.');
     return invokeAgent(method,{sessionId:env.PHANTOM_TERMINAL_SESSION_ID,...payload},env.PHANTOM_WORKSPACE_SOCKET,action==='launch'?60000:10000);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHost, phantomInstructions } from '../host/server.mjs';
-import { main as canvas, planArrange, resolve } from '../scripts/canvas.mjs';
+import { main as canvas, planArrange, groupKey, resolve } from '../scripts/canvas.mjs';
 
 const node = (id, type, x, y, data = {}, w = 640, h = 400) => ({ id, type, title: id, x, y, width: w, height: h, data });
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -27,6 +27,24 @@ test('manual zones move rigidly with their contents; previous auto zones are rep
   assert.deepEqual(plan.removeZones, ['auto']);
   const z = plan.moves.find(m => m.id === 'z'), inner = plan.moves.find(m => m.id === 'in');
   assert.deepEqual([inner.x - z.x, inner.y - z.y], [40, 64]);
+});
+
+test('arrange --by session groups processes and agent browsers with their terminal', () => {
+  const nodes = [node('t1', 'terminal', 0, 0, { sessionId: 's1' }), node('t2', 'terminal', 0, 500, { sessionId: 's2' }), node('p1', 'services', 800, 0, { process: { from: { nodeId: 't1' } } }), node('b1', 'browser', 800, 500, { agentTerminal: 's2' }), node('n1', 'note', 1600, 0)];
+  const plan = planArrange(nodes, { by: 'session', zones: true });
+  assert.deepEqual(plan.zones.map(z => z.title).sort(), ['t1', 't2']);
+  assert.equal(plan.moves.length, 5);
+  assert.equal(groupKey(nodes[4], 'session', { nodes }), 'Sin sesión');
+  assert.equal(groupKey(nodes[2], 'session', { nodes }), 't1');
+  assert.equal(groupKey(nodes[3], 'session', { nodes }), 't2');
+});
+
+test('arrange --by mission groups panels by the first mission that references them', () => {
+  const missions = [{ id: 'm1', title: 'Alfa', refs: [{ kind: 'node', id: 'a', title: 'a' }, { kind: 'node', id: 'b', title: 'b' }] }, { id: 'm2', title: 'Beta', refs: [{ kind: 'node', id: 'b', title: 'b' }] }];
+  const nodes = [node('a', 'note', 0, 0), node('b', 'note', 700, 0), node('mp', 'mission', 0, 500, { missionId: 'm2' }), node('c', 'note', 700, 500)];
+  assert.deepEqual(nodes.map(n => groupKey(n, 'mission', { missions })), ['Alfa', 'Alfa', 'Beta', 'Sin misión']);
+  const plan = planArrange(nodes, { by: 'mission', zones: true, missions });
+  assert.deepEqual(plan.zones.map(z => z.title), ['Alfa'], 'single-panel groups are not framed');
 });
 
 test('spaces are laid out independently', () => {

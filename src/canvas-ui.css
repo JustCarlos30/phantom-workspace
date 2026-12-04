@@ -634,14 +634,18 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
    aro que un panel (1 px al 8 %; seleccionada, 1,5 px en tinta de foco) y una
    etiqueta de texto. El color de la zona vive solo en el punto. */
 .canvas-zone {
-  --zone: var(--muted);
+  --zone: var(--badge-violet);
   position: absolute; pointer-events: none; border-radius: var(--r-obj);
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   border: 1px solid transparent;
   box-shadow: 0 0 0 calc(1px * var(--overview-scale, 1)) var(--hairline);
   transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
-.zone-mint, .zone-amber, .zone-rose, .zone-slate { --zone: var(--muted); }
+.zone-iris { --zone: var(--badge-violet); }
+.zone-mint { --zone: var(--badge-mint); }
+.zone-amber { --zone: var(--badge-honey); }
+.zone-rose { --zone: var(--badge-coral); }
+.zone-slate { --zone: var(--badge-steel); }
 .canvas-zone.selected { box-shadow: 0 0 0 calc(1.5px * var(--overview-scale, 1)) var(--focus-ink); }
 .canvas-zone.is-dragging { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .zone-label {
