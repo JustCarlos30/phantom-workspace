@@ -1,5 +1,6 @@
 // Habla con el orquestador de un proyecto sin abrir su terminal.
 // No toca permisos de incorporación ni el merge guard: solo entrega texto.
+import { submitToPty, promptHolds } from './pty-submit.mjs';
 const KEYS = ['workspaceId', 'text'];
 const MAX_TEXT = 8000;
 
@@ -28,6 +29,9 @@ export async function deliverToOrchestrator({ store, terminals, chats, invoke },
   }
   const session = terminals.sessions.find(s => s.id === node.data?.sessionId && s.nodeId === node.id && s.workspaceId === workspaceId && s.status === 'running');
   if (!session) throw new Error('La sesión del orquestador no está activa');
-  terminals.write(session.id, text + '\r');
+  await submitToPty({
+    write: (id, data) => terminals.write(id, data), id: session.id, text,
+    pending: typeof terminals.tail === 'function' ? () => { try { return promptHolds(terminals.tail(session.id, 12).lines, text); } catch { return false; } } : undefined,
+  });
   return { workspaceId, nodeId: node.id, mode: 'pty', created };
 }

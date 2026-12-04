@@ -30,7 +30,7 @@ test('modo PTY: escribe el texto con Enter en la sesión viva', async () => {
   });
   const r = await deliverToOrchestrator(h.deps, { workspaceId: 'w1', text: 'incorpora x' });
   assert.deepEqual(r, { workspaceId: 'w1', nodeId: 'o1', mode: 'pty', created: false });
-  assert.deepEqual(h.writes, [['s1', 'incorpora x\r']]);
+  assert.deepEqual(h.writes, [['s1', 'incorpora x'], ['s1', '\r']]);
   assert.equal(h.calls.length, 0);
 });
 
