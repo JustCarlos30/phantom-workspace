@@ -207,6 +207,32 @@ test('CLI launch, processes, output y stop llegan al host con identidad de termi
   assert.equal((await agentCLI(['launch','echo hola'],f.env)).title,'echo hola');
 });
 
+test('solo el emisor detiene su proceso; force solo lo concede la orquestadora',async t=>{
+  const f=await fixture(t),result=await f.launch(),msg=/Solo la terminal que lanzó el proceso puede detenerlo/;
+  const stop=(sessionId,extra={})=>f.host.invoke('terminal.agent.process.stop',{sessionId,id:result.processId,...extra});
+  const {session:other}=await f.host.invoke('terminal.create',{workspaceId:f.w.id,shell:'/bin/sh'});
+  await assert.rejects(stop(other.id),msg);
+  await assert.rejects(stop(other.id,{force:true}),msg);
+  await assert.rejects(stop(other.id,{force:'si'}),/force/);
+  assert.equal(f.host.terminals.get(result.sessionId).status,'running');
+  await f.host.invoke('merge.configure',{workspaceId:f.w.id,enabled:true});
+  const created=await f.host.invoke('node.create',{workspaceId:f.w.id,type:'terminal',title:'Orquestador',data:{role:'orchestrator'}});
+  const {session:orchestrator}=await f.host.invoke('terminal.create',{workspaceId:f.w.id,nodeId:created.id,shell:'/bin/sh'});
+  await assert.rejects(stop(orchestrator.id),msg);
+  await assert.rejects(stop(orchestrator.id,{force:false}),msg);
+  assert.equal(f.host.terminals.get(result.sessionId).status,'running');
+  assert.deepEqual(await stop(orchestrator.id,{force:true}),{ok:true});
+  await until(()=>f.host.terminals.get(result.sessionId).status!=='running');
+});
+
+test('CLI stop acepta --force y rechaza formas inválidas',async t=>{
+  const f=await fixture(t),result=await f.launch();
+  await assert.rejects(agentCLI(['stop','--force'],f.env),/Uso: agent.mjs/);
+  await assert.rejects(agentCLI(['stop',result.processId,'--otro'],f.env),/Uso: agent.mjs/);
+  assert.equal(f.host.terminals.get(result.sessionId).status,'running');
+  assert.deepEqual(await agentCLI(['stop',result.processId,'--force'],f.env),{ok:true});
+});
+
 test('CLI argumentos inválidos dan USAGE antes de consultar identidad o host',async()=>{
   for(const args of [
     ['launch'],['launch','a','b'],['launch','--title'],['launch','--unknown','T','echo hola'],
