@@ -43,7 +43,18 @@ export async function verifyReviewRender(root, slug, pkg) {
     return handle;
   } catch (error) { await handle.close(); throw error; }
 }
-export async function videoReview(method, payload, context) {
+// Admission order = arrival order: each CLI call reserves its turn synchronously
+// and waits for the previous one to be queued (or to have failed) before queueing.
+let admission = Promise.resolve();
+export function videoReview(method, payload, context) {
+  if (method === 'review.projects') return review(method, payload, context, fn => fn());
+  const previous = admission;
+  let release;
+  admission = new Promise(resolve => { release = resolve; });
+  const admit = async fn => { await previous; try { return fn(); } finally { release(); } };
+  return review(method, payload, context, admit).finally(release);
+}
+async function review(method, payload, context, admit) {
   const { root } = await workspaceRoot(context, payload);
   try { await regular(root, 'bin/video.mjs'); await regular(root, 'REVIEW.md'); }
   catch (error) { return { available: false, reason: `Esta carpeta no es un taller de videos válido: necesita bin/video.mjs y REVIEW.md sin enlaces simbólicos. ${error.message}` }; }
@@ -88,7 +99,7 @@ export async function videoReview(method, payload, context) {
   if (action === 'export' && input.render !== undefined && !validRender(input.render)) throw new Error('Nombre de render inválido.');
   let output;
   try {
-    output = await workshopCommand(root, context, ['bin/video.mjs', 'review', action, payload.slug, '--json', JSON.stringify(input)]);
+    output = await admit(() => workshopCommand(root, context, ['bin/video.mjs', 'review', action, payload.slug, '--json', JSON.stringify(input)]));
     if (output.code !== undefined && output.code !== 0 || output.exitCode !== undefined && output.exitCode !== 0) throw new Error(output.stderr || 'El taller terminó con error.');
   } catch (error) {
     const message = (error.stderr || error.message).replace(/^.*?Error:\s*/s, '');
