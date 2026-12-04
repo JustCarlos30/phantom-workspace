@@ -11,6 +11,15 @@ Todo lo que ejecutas para dar feedback vive como servicio de `compose.yaml` del 
 
 Sin nada de esto que mostrar o probar, no uses esta skill.
 
+## Reglas duras
+
+Aprendidas el 2026-12-03.
+
+1. Nada de `docker run` a mano ni puertos inventados (6066, 6056...): dejaron 5 Storybooks zombis que sobrevivieron a sus sesiones y los 5 estaban rotos. Todo servicio va por compose con `env up`/`env run`.
+2. Si el puerto publicado en `compose.yaml` choca (otro worktree ya lo usa, p. ej. 6006), no improvises otro puerto ni otro contenedor: primero `env list` para ver si ya corre uno reutilizable y de quién es. Si no sirve, repórtalo (`report ... blocked` o en tu respuesta) con el puerto y el dueño, y espera.
+3. Una vista está sana solo si sirve una página real: en Storybook, una historia (p. ej. `/iframe.html?id=ID-DE-HISTORIA` o un archivo que la historia carga, como `/.storybook/preview.ts`); en una web, la ruta que vas a enseñar. Responder en `/`, en el índice o que el healthcheck diga healthy no basta: el de 6006 decía healthy y servía 404 porque su worktree había perdido `.storybook/`. Compruébalo con `curl -fsS` a esa URL antes de decir que corre.
+4. Lo que levantas se apaga al terminar la sesión: `env down` de lo ephemeral y `stop ID` de lo lanzado con `launch`, aunque el ciclo lo haría solo. En el Cierre di qué apagaste y qué quedó vivo (solo lo persistent).
+
 ## Ciclo de vida: `x-phantom`
 
 Cada servicio declara su ciclo en la extensión `x-phantom`. Sin ella es `ephemeral`.
@@ -45,7 +54,7 @@ Comandos (desde el CLI del agente):
 1. `env list`: comprueba si el servicio ya existe y de quién es.
 2. Si falta, añádelo a `compose.yaml` dentro del diff de la tarea (que quede en el alcance escrito), con `x-phantom`, puerto publicado solo en `127.0.0.1` y `healthcheck`.
 3. Servicios y perfiles: `env up SERVICIO` o `env up --profile PERFIL`. Jobs: `env run JOB`.
-4. Muestra el resultado. Con URL, ábrela en un panel browser del canvas. Con job, informa `exitCode` y los logs (los últimos 16 KiB); un `exitCode` distinto de 0 o `timedOut` es fallo, no lo maquilles.
+4. Muestra el resultado. Con URL, antes de mostrarla comprueba con `curl -fsS` una página real (regla dura 3: historia de Storybook o la ruta a enseñar; `/` o healthy no bastan) y ábrela en un panel browser del canvas. Con job, informa `exitCode` y los logs (los últimos 16 KiB); un `exitCode` distinto de 0 o `timedOut` es fallo, no lo maquilles.
 5. Al terminar, `env down SERVICIO` de lo `ephemeral`. Sin argumento baja todo lo efímero de tu terminal. Lo `persistent` no se baja; se deja a Entorno.
 
 Solo puedes bajar lo tuyo: un servicio de otra terminal viva o uno `persistent` se rechaza.
@@ -116,4 +125,4 @@ Un job que depende de un servicio lo declara con `depends_on` y `condition: serv
 
 ## Cierre
 
-Reporta: servicios levantados, URL o `exitCode`, y qué quedó `persistent`. No afirmes que algo corre sin haberlo visto en `env list` o en el resultado del comando.
+Reporta: servicios levantados, URL o `exitCode`, qué apagaste (`env down`, `stop ID`) y qué quedó vivo (solo `persistent`). No afirmes que algo corre sin haberlo visto en `env list` o en el resultado del comando.

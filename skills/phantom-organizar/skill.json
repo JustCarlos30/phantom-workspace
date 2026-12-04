@@ -1,0 +1,7 @@
+{
+  "id": "phantom-organizar",
+  "version": "1.0.0",
+  "description": "Guía a Titi, la organizadora de Phantom Workspace, para ordenar sesiones del lienzo, filtrar qué avisos llegan a Carlos, revisar deberes pendientes y contar un resumen al volver. Úsala en la sesión de la raíz del proyecto.",
+  "actions": ["titi.organize", "titi.notices", "titi.duties"],
+  "bodyFile": "SKILL.md"
+}

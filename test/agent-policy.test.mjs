@@ -36,6 +36,15 @@ test('la política incluye la regla de corte paralelo exactamente una vez', () =
 
 const count = (text, part) => text.split(part).length - 1;
 
+test('deberes de la terminal: duties aparece una vez en terminalPolicy y en el contexto', () => {
+  for (const sessionId of [undefined, 's']) {
+    assert.equal(count(terminalPolicy({ workspaceId: 'w', nodeId: 'n', sessionId, cwd: '/tree' }), POLICY_HINTS.duties), 1);
+  }
+  for (const needle of ['classification', 'risk', 'env down', 'stop ID', 'docker run', 'phantom cancel']) assert.ok(POLICY_HINTS.duties.includes(needle), needle);
+  const { policy } = agentContext({ id: 'w', canonicalPath: '/project' }, { id: 'n', data: { cwd: '/tree' } });
+  assert.equal(policy.duties, POLICY_HINTS.duties);
+});
+
 test('carril live: la política lo declara una vez y conserva la regla vigente', () => {
   const base = { workspaceId: 'w', nodeId: 'n', cwd: '/tree' };
   for (const sessionId of ['s1', undefined]) {
