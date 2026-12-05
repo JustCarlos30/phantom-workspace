@@ -61,7 +61,13 @@ case $name in
             case $wait in ''|*[!0-9]*) wait=130 ;; esac
             if [ -n "$PHANTOM_HOOKS_TOKEN" ]; then
               settings='{"hooks":{'; sep=
-              for event in SessionStart SessionEnd SubagentStart SubagentStop Stop StopFailure PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit Notification PermissionRequest; do
+              # Claude Code 2.1.337 descarta hooks http en SessionStart/SessionEnd («HTTP hooks are not supported
+              # for SessionStart»): esos dos van como command async (un proceso por sesión, no por herramienta).
+              if [ -n "$PHANTOM_AGENT_CLI" ]; then
+                cmd='{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}'
+                settings="$settings\"SessionStart\":[{\"hooks\":[$cmd]}],\"SessionEnd\":[{\"hooks\":[$cmd]}]"; sep=,
+              fi
+              for event in SubagentStart SubagentStop Stop StopFailure PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit Notification PermissionRequest; do
                 limit=5; [ "$event" = PermissionRequest ] && limit=$wait
                 settings="$settings$sep\"$event\":[{\"hooks\":[{\"type\":\"http\",\"url\":\"$PHANTOM_HOOKS_URL/hooks/$event\",\"headers\":{\"Authorization\":\"Bearer \$PHANTOM_HOOKS_TOKEN\"},\"allowedEnvVars\":[\"PHANTOM_HOOKS_TOKEN\"],\"timeout\":$limit}]}]"; sep=,
               done
