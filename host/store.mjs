@@ -158,5 +158,6 @@ export class Store {
     if (!w) { const now = new Date().toISOString(); w = {id:randomUUID(), name:path.basename(canonicalPath) || canonicalPath,path:canonicalPath,canonicalPath,createdAt:now,updatedAt:now,camera:{x:0,y:0,zoom:1}}; for (const key of arrays) w[key] = []; this.state.workspaces.push(w); }
     w.plugins ??= defaultPlugins(); return this.activate(w);
   }
-  transaction(fn) { const before = structuredClone(this.state); try { const result = fn(); validateState(this.state, { clone: false }); this.persist(); return result; } catch (e) { this.state = before; throw e; } }
+  // clones: contador de copias completas del estado (ADR 0012 §5 lo mide por llamada a herramienta).
+  transaction(fn) { this.clones = (this.clones ?? 0) + 1; const before = structuredClone(this.state); try { const result = fn(); validateState(this.state, { clone: false }); this.persist(); return result; } catch (e) { this.state = before; throw e; } }
 }

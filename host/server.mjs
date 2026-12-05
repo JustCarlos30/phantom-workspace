@@ -7,8 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
 import { Store, assert, object, text, canonicalFolder, validateState, validateSessionDefaults, NODE_TYPES, dataHome, pushAttention } from './store.mjs';
 import { applySubagent, validateSubagentOp } from './subagents.mjs';
-import { Terminals } from './terminals.mjs';
-import { Chats, chatMode, validateChat, validateModel, permissionPatch, applyPatch, assertNewChatPolicy } from './chats.mjs';
+import { Terminals, terminalApprovals } from './terminals.mjs';
+import { createHooksEndpoint } from './hooks-http.mjs';
+import { subagentOp, hookStatusPatch, permissionAnswer } from './hook-events.mjs';
+import { adaptHookTrace } from './agent-trace-adapters.mjs';
+import { Chats, chatMode, validateChat, validateModel, permissionPatch, applyPatch, assertNewChatPolicy, toolDetail } from './chats.mjs';
 import { continuationDirectory } from './worktrees.mjs';
 import { continuationDraft, continuationSettings, validateSummary } from './continuation.mjs';
 import { createContinuationSummarizer } from './continuation-summary.mjs';
@@ -91,7 +94,7 @@ export function probeSocket(socketPath) { return new Promise(resolve => { const 
 async function bounded(promise,milliseconds,label) {
   let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(`${label} timed out`)),milliseconds);})]);}finally{clearTimeout(timer);}
 }
-export async function createHost({dataDir=dataHome(),handleIntegration,shutdownIntegrations,mobileOptions,handoffOptions,processOptions,providerOptions,traceOptions,supervisorOptions,activityOptions,deliveryOptions,continuationOptions}={}) {
+export async function createHost({dataDir=dataHome(),handleIntegration,shutdownIntegrations,mobileOptions,handoffOptions,processOptions,providerOptions,traceOptions,supervisorOptions,activityOptions,deliveryOptions,continuationOptions,hooksOptions}={}) {
   assert(!process.versions.electron,'Run the host with system Node, never Electron');
   dataDir=path.resolve(dataDir); fs.mkdirSync(dataDir,{recursive:true,mode:0o700}); fs.chmodSync(dataDir,0o700);
   const socketPath=path.join(dataDir,'host.sock'), lockPath=path.join(dataDir,'host.lock');
@@ -541,8 +544,16 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(workspaceId)dirtyWorkspaces.add(workspaceId);else dirtyGlobal=true;
     dirtyTimer??=setImmediate(()=>{dirtyTimer=undefined;const ids=[...dirtyWorkspaces],global=dirtyGlobal;dirtyWorkspaces.clear();dirtyGlobal=false;for(const workspaceId of ids)broadcast({type:'state.changed',workspaceId});if(global)broadcast({type:'state.changed'});syncActivity();try{reconcileDelivery();}catch{}});
   };
+  // ADR 0012 §5: lo que llega de hooks se difunde por ventana (250 ms), no un state.changed por evento.
+  const quietWorkspaces=new Set();let quietTimer;
+  const markChangedSoon=workspaceId=>{
+    quietWorkspaces.add(workspaceId??null);
+    quietTimer??=setTimeout(()=>{quietTimer=undefined;const ids=[...quietWorkspaces];quietWorkspaces.clear();if(!closingPromise)for(const id of ids)markChanged(id??undefined);},hooksOptions?.broadcastWindowMs??250);
+    quietTimer.unref?.();
+  };
   const persist=workspaceId=>{store.persist();markChanged(workspaceId);};
   const mutate=(workspaceId,fn)=>{ const value=store.transaction(fn); markChanged(workspaceId); return value; };
+  const mutateQuiet=(workspaceId,fn)=>{ const value=store.transaction(fn); markChangedSoon(workspaceId); return value; };
   let integration=handleIntegration,integrationLoad,shutdownIntegration=shutdownIntegrations;
   const inFlightIntegrations=new Set(), terminalTransfers=new Map(), nativeStarts=new Map();
   const routeIntegration=async(method,payload,envCwd,uncached=false)=>{
@@ -702,6 +713,50 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(traceReads.size>500)for(const [key,value] of traceReads)if(!value.some(t=>now-t<1000))traceReads.delete(key);
   }
   const sessionLookup={session:id=>terminals.sessions.find(s=>s.id===id),workspaces:()=>store.state.workspaces};
+  // Sub-agentes vivos de una terminal (hook o CLI). Solo hay mutate si la lista cambia de verdad.
+  function agentSubagent(p,{quiet=false}={}){
+    const session=terminals.get(p.sessionId),w=store.getWorkspace(session.workspaceId),node=w.nodes.find(n=>n.id===session.nodeId);
+    assert(node?.type==='terminal','Terminal node not found');
+    assert(session.status==='running' && node.data.sessionId===session.id,'Report requires the current live terminal session');
+    const op=validateSubagentOp(p.op),list=applySubagent(node.data.subagents,op);
+    if(JSON.stringify(list)!==JSON.stringify(node.data.subagents))(quiet?mutateQuiet:mutate)(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);current.data.subagents=applySubagent(current.data.subagents,op);});
+    return {count:list.length};
+  }
+  // Estado declarado de una terminal. ADR 0012 §5: un informe que no cambia nada no clona, no persiste ni difunde.
+  function agentReport(p,{quiet=false}={}){
+    const session=terminals.get(p.sessionId),w=store.getWorkspace(session.workspaceId),node=w.nodes.find(n=>n.id===session.nodeId);
+    assert(node?.type==='terminal','Terminal node not found');
+    assert(session.status==='running' && node.data.sessionId===session.id,'Report requires the current live terminal session');
+    object(p.patch);for(const key of Object.keys(p.patch)) assert(['step','status'].includes(key),'Reports may only update step and status');
+    const patch=structuredClone(p.patch);validateAgent(patch);
+    const same=agent=>agent?.source==='agent'&&Object.keys(patch).every(k=>agent[k]===patch[k]);
+    const agent=same(node.data.agent)?node.data.agent:(quiet?mutateQuiet:mutate)(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);if(same(current.data.agent))return current.data.agent;current.data.agent={...current.data.agent,...patch,source:'agent',updatedAt:new Date().toISOString()};return current.data.agent;});
+    try{hostEvents.report({workspaceId:w.id,nodeId:node.id,agent});}catch{}
+    return {w,session,agent};
+  }
+  // --- Hooks http de Claude Code (ADR 0012 §2-4): mismo trabajo que `agent.mjs subagent`, sin proceso ni socket. ---
+  const hookFailures=(payload,failed)=>{
+    if(!failed.length||!path.isAbsolute(process.env.PHANTOM_AGENT_HOOK_LOG??''))return;
+    try{fs.appendFileSync(process.env.PHANTOM_AGENT_HOOK_LOG,failed.map(item=>JSON.stringify({at:new Date().toISOString(),hook:payload?.hook_event_name,via:'http',...item})).join('\n')+'\n',{mode:0o600});}catch{}
+  };
+  function hookObserve(sessionId,payload){
+    if(closingPromise)return;
+    const failed=[],attempt=(method,fn)=>{try{fn();}catch(error){failed.push({method,error:String(error?.message??error).slice(0,300)});}};
+    const op=subagentOp(payload),records=adaptHookTrace(payload,{provider:'claude'}),patch=hookStatusPatch(payload);
+    if(op)attempt('terminal.agent.subagent',()=>agentSubagent({sessionId,op},{quiet:true}));
+    if(records.length)attempt('terminal.agent.trace',()=>traceIngest({sessionId,records}));
+    if(patch)attempt('terminal.agent.report',()=>agentReport({sessionId,patch},{quiet:true}));
+    attempt('terminal.hook',()=>terminals.hookEvent(sessionId,payload));
+    hookFailures(payload,failed);
+  }
+  async function hookDecide(sessionId,payload,{signal}={}){
+    hookObserve(sessionId,payload);
+    const session=terminals.sessions.find(s=>s.id===sessionId);
+    if(!session||closingPromise)return null;
+    const {hold,timeoutSec}=terminalApprovals(store.state.settings);
+    return terminals.requestPermission(sessionId,payload,{detail:toolDetail(payload.tool_input,session.cwd),hold,timeoutMs:hooksOptions?.permissionTimeoutMs??timeoutSec*1000,signal});
+  }
+  const hooks=createHooksEndpoint({observe:hookObserve,decide:hookDecide});
   // Hooks of an agent running in a live PTY: the host imposes workspace and node from that session.
   function traceIngest(p){
     for(const key of Object.keys(p))assert(['sessionId','records'].includes(key),`Clave de traza desconocida: ${key}`);
@@ -950,24 +1005,20 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     }
     // Browser bridge: is this chat card's capability backed by a live turn? Desktop-only, not renderer IPC.
     if(method==='chat.browser.active') {store.getWorkspace(p.workspaceId);return chats.browserActive(p);}
-    if(method==='terminal.agent.subagent') {
+    if(method==='terminal.agent.subagent') return agentSubagent(p);
+    if(method==='terminal.agent.context') {
       const session=terminals.get(p.sessionId),w=store.getWorkspace(session.workspaceId),node=w.nodes.find(n=>n.id===session.nodeId);
       assert(node?.type==='terminal','Terminal node not found');
-      assert(session.status==='running' && node.data.sessionId===session.id,'Report requires the current live terminal session');
-      const op=validateSubagentOp(p.op),list=applySubagent(node.data.subagents,op);
-      if(JSON.stringify(list)!==JSON.stringify(node.data.subagents))mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);current.data.subagents=applySubagent(current.data.subagents,op);});
-      return {count:list.length};
+      return agentContext(w,node,session);
     }
-    if(method==='terminal.agent.context' || method==='terminal.agent.report') {
-      const session=terminals.get(p.sessionId),w=store.getWorkspace(session.workspaceId),node=w.nodes.find(n=>n.id===session.nodeId);
-      assert(node?.type==='terminal','Terminal node not found');
-      if(method==='terminal.agent.context') return agentContext(w,node,session);
-      assert(session.status==='running' && node.data.sessionId===session.id,'Report requires the current live terminal session');
-      object(p.patch);for(const key of Object.keys(p.patch)) assert(['step','status'].includes(key),'Reports may only update step and status');
-      const patch=structuredClone(p.patch);validateAgent(patch);
-      const reported=mutate(w.id,()=>{const current=store.getWorkspace(w.id).nodes.find(n=>n.id===node.id);const prev=current.data.agent;if(prev?.source==='agent'&&Object.keys(patch).every(k=>prev[k]===patch[k]))return {context:agentContext(w,current,session),agent:prev};current.data.agent={...current.data.agent,...patch,source:'agent',updatedAt:new Date().toISOString()};return {context:agentContext(w,current,session),agent:current.data.agent};});
-      try{hostEvents.report({workspaceId:w.id,nodeId:node.id,agent:reported.agent});}catch{}
-      return reported.context;
+    if(method==='terminal.agent.report') {
+      const {w,session}=agentReport(p);
+      return agentContext(w,store.getWorkspace(w.id).nodes.find(n=>n.id===session.nodeId),session);
+    }
+    if(method==='terminal.permission.answer') {
+      for(const key of Object.keys(p))assert(['sessionId','requestId','decision'].includes(key),`Clave desconocida: ${key}`);
+      text(p.sessionId,'session ID',128);text(p.requestId,'request ID',128);
+      return terminals.answerPermission(p.sessionId,p.requestId,p.decision,permissionAnswer);
     }
     if(method==='terminal.agent.plan') {
       for(const key of Object.keys(p))assert(['sessionId','op'].includes(key),`Clave de plan desconocida: ${key}`);
@@ -1178,7 +1229,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     if(closingPromise)return closingPromise;
     runWatch.stop();runWake.close();quota.close();relay.close();
     for(const item of activityClients.values()){try{item.client.stop();}catch{}}activityClients.clear();
-    eventDelivery.close();hostEvents.close();unsubscribeLimits?.();limits.stop?.();
+    eventDelivery.close();hostEvents.close();unsubscribeLimits?.();limits.stop?.();clearTimeout(quietTimer);hooks.close().catch(()=>{});
     // Cancels any summary in flight (its Claude Code process included) and every pending timer.
     for(const timer of snapshotTimers.values())clearTimeout(timer);snapshotTimers.clear();traceReads.clear();
     try{supervisor?.close();}catch{}
@@ -1234,8 +1285,13 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       send(socket,{event:{type:'connection',status:'connected'}});
     });
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(socketPath,()=>{ownsSocket=true;fs.chmodSync(socketPath,0o600);resolve();});});
+    // Sin listener de hooks (desactivado o fallo), las terminales no reciben PHANTOM_HOOKS_URL y el shim usa los hooks command.
+    if(hooksOptions?.enabled!==false&&store.state.settings.hooksHttp!==false){
+      const port=Number.isInteger(hooksOptions?.port)?hooksOptions.port:Number.isInteger(store.state.settings.hooksPort)&&store.state.settings.hooksPort>=1024&&store.state.settings.hooksPort<=65535?store.state.settings.hooksPort:0;
+      try{await hooks.listen(port);terminals.hooks=hooks;}catch(error){emit({type:'host.error',message:`Hooks http no disponibles: ${error.message}`});}
+    }
     reconcileDelivery();syncActivity();runAutopilot();
-    return {invoke,eventDelivery,close,store,terminals,chats,merges,traces,supervisor,server,socketPath,emit,syncActivity};
+    return {invoke,eventDelivery,close,store,terminals,chats,merges,traces,supervisor,server,socketPath,emit,syncActivity,hooks};
   } catch(e) {await close();throw e;}
 }
 export const startHost=createHost;

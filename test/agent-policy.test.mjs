@@ -560,6 +560,34 @@ test('Claude shim adds eight async hooks only when terminal hooks are enabled an
   assert.ok(!run('codex',['hi'],env).includes('--settings'));
 });
 
+// ADR 0012: with the host's loopback listener the same events (plus the ones that say "Te necesita") arrive as native
+// http hooks carrying this session's token; no process starts per event. A malformed URL falls back to the command hooks.
+test('Claude shim prefers http hooks with the session token when the host listener is announced', t => {
+  const { run, policy }=fakeAgents(t);
+  const env={PHANTOM_AGENT_CLI:'/x/agent.mjs',PHANTOM_TERMINAL_SESSION_ID:'s',PHANTOM_HOOKS_URL:'http://127.0.0.1:41234',PHANTOM_HOOKS_TOKEN:'t'.repeat(43),PHANTOM_HOOKS_PERMISSION_TIMEOUT:'130'};
+  const argv=run('claude',['hi'],env);
+  assert.deepEqual(argv.slice(0,3),['--append-system-prompt',policy.replace(/\n+$/,''),'--settings']);
+  assert.equal(argv[4],'hi');
+  const hooks=JSON.parse(argv[3]).hooks;
+  assert.deepEqual(Object.keys(hooks).sort(),['Notification','PermissionRequest','PostToolUse','PostToolUseFailure','PreToolUse','SessionEnd','SessionStart','Stop','StopFailure','SubagentStart','SubagentStop','UserPromptSubmit']);
+  for(const [event,entries] of Object.entries(hooks)) {
+    assert.equal(entries.length,1);assert.equal(entries[0].matcher,undefined);
+    // The token never enters argv: Claude interpolates it from the environment into the header.
+    assert.deepEqual(entries[0].hooks,[{type:'http',url:`http://127.0.0.1:41234/hooks/${event}`,headers:{Authorization:'Bearer $PHANTOM_HOOKS_TOKEN'},allowedEnvVars:['PHANTOM_HOOKS_TOKEN'],timeout:event==='PermissionRequest'?130:5}]);
+    assert.equal(entries[0].hooks[0].onFailure,undefined,'sin decisión no es un deny: el diálogo del TUI sigue');
+  }
+  assert.ok(!argv[3].includes('t'.repeat(43)));
+  const commands=argv=>Object.values(JSON.parse(argv[3]).hooks).every(entries=>entries[0].hooks[0].type==='command');
+  for(const url of ['http://localhost:41234','http://127.0.0.1:41234/x"','https://127.0.0.1:1','http://127.0.0.1:'])assert.ok(commands(run('claude',['hi'],{...env,PHANTOM_HOOKS_URL:url})),url);
+  assert.ok(commands(run('claude',['hi'],{...env,PHANTOM_HOOKS_TOKEN:''})));
+  assert.equal(JSON.parse(run('claude',['hi'],{...env,PHANTOM_HOOKS_PERMISSION_TIMEOUT:'x'})[3]).hooks.PermissionRequest[0].hooks[0].timeout,130);
+  // Http hooks need no CLI path; the session identity and the user's own --settings / HOOKS_OFF still rule.
+  assert.ok(run('claude',['hi'],{...env,PHANTOM_AGENT_CLI:''}).includes('--settings'));
+  assert.deepEqual(run('claude',['--settings','{}','hi'],env),['--append-system-prompt',policy.replace(/\n+$/,''),'--settings','{}','hi']);
+  assert.deepEqual(run('claude',['hi'],{...env,PHANTOM_AGENT_HOOKS_OFF:'1'}),['--append-system-prompt',policy.replace(/\n+$/,''),'hi']);
+  assert.deepEqual(run('claude',['hi'],{...env,PHANTOM_TERMINAL_SESSION_ID:''}),['--append-system-prompt',policy.replace(/\n+$/,''),'hi']);
+});
+
 test('agent shims stay out of the way when there is nothing to add', t => {
   const { run } = fakeAgents(t);
   assert.deepEqual(run('claude', ['mcp', 'list']), ['mcp', 'list']);

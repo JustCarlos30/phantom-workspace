@@ -216,6 +216,9 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   const done = !trustAsked && !asked && !['approval', 'turn', 'working', 'blocked', 'failed', 'error'].includes(state) && (DONE.includes(agent.status) || agent.run?.phase === 'completed');
   const [trusting, setTrusting] = useState(false), [answering, setAnswering] = useState(false);
   const permission = asked && tail.screenState === 'awaiting_approval';
+  // Con hooks, el host sabe qué pide (herramienta y detalle) y, mientras retiene la respuesta, contesta desde aquí.
+  const hooked = permission ? tail.permission : null;
+  const askedTitle = hooked ? `Pide permiso: ${hooked.tool || 'herramienta'}` : permission ? 'Pide permiso en la terminal' : 'Espera tu respuesta en la terminal';
   const blocker = useMemo(() => runProgressView(agent.run, 0)?.blocker || null, [agent.run]);
   const blockedAsk = !trustAsked && !asked && !done && !!blocker;
   const touched = useChangedFiles({ api, workspaceId: workspace?.id, tree: node.data?.worktree?.path, enabled: connected && enabled && visible && (mid || done || (overview && lod !== 'dot')) });
@@ -239,10 +242,14 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
     catch (err) { notify?.(err?.message || String(err)); }
     finally { setTrusting(false); }
   }
-  // El permiso del agente se contesta en su TUI: «1» es «Yes» (una vez) y Esc rechaza.
-  async function answer(yes) {
+  // El permiso del agente: si el host retiene el PermissionRequest, la decisión va por el hook (allow / always / deny);
+  // si no, se contesta en su TUI: «1» es «Yes» (una vez) y Esc rechaza.
+  async function answer(yes, always = false) {
     setAnswering(true);
-    try { await api('terminal.write', { sessionId, data: yes ? '1' : '\x1b' }); }
+    try {
+      if (hooked?.held) await api('terminal.permission.answer', { sessionId, requestId: hooked.id, decision: !yes ? 'deny' : always ? 'always' : 'allow' });
+      else await api('terminal.write', { sessionId, data: yes ? '1' : '\x1b' });
+    }
     catch (err) { notify?.(err?.message || String(err), 'error'); }
     finally { setAnswering(false); }
   }
@@ -257,7 +264,7 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
   const toIncorporate = () => (onOpenPanel ? onOpenPanel('incorporaciones') : review());
   // Las acciones de lo que la sesión pide, iguales en la ficha, la vista rápida y la tarjeta: primaryOnly deja solo la principal.
   const actions = primaryOnly => trustAsked ? <><button type="button" className="pt-card-action is-primary" disabled={trusting} onClick={trust} title={`Confiar en ${project} para Claude Code`} aria-label={`Confiar en el proyecto ${project}`}>Confiar en este proyecto</button>{!primaryOnly && <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>}</>
-    : permission ? <><button type="button" className="pt-card-action is-primary" disabled={answering} onClick={() => answer(true)}>Sí, esta vez</button>{!primaryOnly && <button type="button" className="pt-card-action" disabled={answering} onClick={() => answer(false)}>No</button>}</>
+    : permission ? <><button type="button" className="pt-card-action is-primary" disabled={answering} onClick={() => answer(true)}>Sí, esta vez</button>{!primaryOnly && hooked?.held && <button type="button" className="pt-card-action" disabled={answering} onClick={() => answer(true, true)} title="Permite esta regla durante la sesión de Claude">Siempre en esta sesión</button>}{!primaryOnly && <button type="button" className="pt-card-action" disabled={answering} onClick={() => answer(false)}>No</button>}</>
     : asked ? <button type="button" className="pt-card-action is-primary" onClick={onOpen}>Abrir para responder</button>
     : blockedAsk ? <><button type="button" className="pt-card-action is-primary" onClick={onOpen}>Resolver bloqueo</button>{!primaryOnly && <button type="button" className="pt-card-action" onClick={toPhantom}>Abrir en Phantom</button>}</>
     : done ? <><button type="button" className="pt-card-action is-primary" onClick={review}>Revisar cambios</button>{!primaryOnly && <button type="button" className="pt-card-action" onClick={toIncorporate}>Incorporar</button>}</> : null;
@@ -268,7 +275,7 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
     : null;
   if (overview) {
     // Lo que pide o hace; la petición pone su acción principal en la ficha y todas en la vista rápida.
-    const what = trustAsked ? `Pide confiar en ${project}` : asked ? (permission ? 'Pide permiso en la terminal' : 'Espera tu respuesta en la terminal')
+    const what = trustAsked ? `Pide confiar en ${project}` : asked ? (hooked?.detail ? `${askedTitle} · ${hooked.detail}` : askedTitle)
       : blockedAsk ? `Phantom la bloqueó: ${blocker.title.toLowerCase()}`
       : done ? totals.title : journey.activity ? [journey.activity.label, journey.activity.detail].filter(Boolean).join(' · ') : agent.step || (preparing || ended ? sessionLabel(status, preparing) : said);
     return <div ref={card} className="pt-card is-overview" data-lod={lod === 'dot' ? 'dot' : 'far'} style={reviewOnly ? { display: 'none' } : undefined} data-agent={state || 'idle'} data-session={status} onDoubleClick={e => { if (!e.target.closest('button')) onOpen(); }}>
@@ -292,7 +299,7 @@ export default function TerminalCard({ node, workspace, api, notify, overview = 
       <button type="button" className="pt-card-action is-primary" disabled={trusting} onClick={trust} title={`Confiar en ${project} para Claude Code`} aria-label={`Confiar en el proyecto ${project}`}>Confiar en este proyecto</button>
       <button type="button" className="pt-card-action" onClick={onOpen}>Abrir</button>
     </Need>}
-    {!overview && asked && <Need title={permission ? 'Pide permiso en la terminal' : 'Espera tu respuesta en la terminal'} line={lastLine(tail.lines, line => /\?\s*$/.test(line))}>{actions(false)}</Need>}
+    {!overview && asked && <Need title={askedTitle} line={hooked ? hooked.detail : lastLine(tail.lines, line => /\?\s*$/.test(line))}>{actions(false)}</Need>}
     {!overview && mid && blockedAsk && <Need title={`Phantom la bloqueó: ${blocker.title.toLowerCase()}`} line={blocker.commands[0] || blocker.summary}>{actions(false)}</Need>}
     {!overview && done && <Need title={totals.title} detail={agent.step && agent.step !== 'Terminó' ? `${agent.step} · Falta tu revisión.` : 'Falta tu revisión.'}>{actions(false)}</Need>}
     {showRun && !(mid && blockedAsk) && <RunProgress run={agent.run} workspaceId={workspace?.id} api={api} notify={notify} onOpen={trustAsked || asked || done ? null : onOpen} />}

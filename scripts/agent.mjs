@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { adaptHookTrace } from '../host/agent-trace-adapters.mjs';
+import { subagentOp, hookStatusPatch } from '../host/hook-events.mjs';
 import { EVENTS_METHOD } from '../shared/workspace-events.mjs';
 
 export function invokeAgent(method, payload, socketPath, timeout=10000) {
@@ -17,29 +18,8 @@ export function invokeAgent(method, payload, socketPath, timeout=10000) {
     socket.once('end',()=>finish(new Error('Se cerró la conexión con el host.')));
   });
 }
-export function subagentOp(payload) {
-  if(!payload || typeof payload!=='object' || Array.isArray(payload))return null;
-  const {hook_event_name:event,tool_use_id:id}=payload;
-  const valid=value=>typeof value==='string'&&value.length>0;
-  if(event==='SessionStart'||event==='SessionEnd')return {op:'reset'};
-  if(event==='SubagentStop')return valid(payload.agent_id)?{op:'end',agentId:payload.agent_id}:null;
-  if(payload.tool_name!=='Agent'||!valid(id))return null;
-  if(event==='PreToolUse') {
-    const input=payload.tool_input;
-    return {op:'start',id,type:typeof input?.subagent_type==='string'?input.subagent_type.slice(0,80):'',description:typeof input?.description==='string'?input.description.replace(/[\s\x00-\x1f\x7f-\x9f]+/g,' ').trim().slice(0,240):'',background:input?.run_in_background===true};
-  }
-  if(event==='PostToolUse')return payload.tool_response?.status==='async_launched'&&valid(payload.tool_response.agentId)?{op:'background',id,agentId:payload.tool_response.agentId}:{op:'end',id};
-  return event==='PostToolUseFailure'?{op:'end',id}:null;
-}
-export function hookStatusPatch(payload) {
-  if(!payload || typeof payload!=='object' || Array.isArray(payload))return null;
-  const {hook_event_name:event,tool_name:tool,notification_type:kind}=payload;
-  if(event==='StopFailure')return {status:'blocked'};
-  if(event==='Notification')return ['permission_prompt','elicitation_dialog','agent_needs_input'].includes(kind)?{status:'blocked'}:kind==='idle_prompt'?{status:'review'}:null;
-  if(event==='PreToolUse')return tool==='AskUserQuestion'||tool==='ExitPlanMode'?{status:'blocked'}:null;
-  if(event==='Stop')return {status:'review'};
-  return ['UserPromptSubmit','PostToolUse','PostToolUseFailure'].includes(event)?{status:'working'}:null;
-}
+// Los mapeos puros viven en el host: el endpoint http de hooks y esta CLI (respaldo) comparten la misma lógica.
+export { subagentOp, hookStatusPatch };
 const USAGE='Uso: agent.mjs context | bind ID | report "Paso actual" [idle|working|blocked|review] | run ID [MODELO] | runs\n'
   +'Encargos: projects | handoff [--project ID|NOMBRE] [--title TÍTULO] [--agent claude|codex|opencode|none] (TEXTO | --file RUTA | -)\n'
   +'Procesos: launch [--title TÍTULO] "COMANDO" | processes | output ID [LÍNEAS] | stop ID [--force]\n'

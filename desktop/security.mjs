@@ -15,7 +15,7 @@ export const HOST_METHODS = new Set([
   'android.status', 'android.configure', 'android.start', 'android.link', 'android.stop', 'android.pairing', 'android.bootstrap', 'android.approve', 'android.revoke',
   'workspace.open', 'workspace.select', 'workspace.update', 'workspace.relocate',
   'node.create', 'node.update', 'node.remove',
-  'terminal.setup.retry', 'terminal.create', 'terminal.list', 'terminal.attach', 'terminal.tail', 'terminal.write', 'terminal.trust', 'terminal.resize', 'terminal.stop', 'terminal.close',
+  'terminal.setup.retry', 'terminal.create', 'terminal.list', 'terminal.attach', 'terminal.tail', 'terminal.write', 'terminal.trust', 'terminal.permission.answer', 'terminal.resize', 'terminal.stop', 'terminal.close',
   'terminal.agent.update', 'terminal.agent.context', 'terminal.agent.report', 'opencode.sessions',
   // Observabilidad de agentes: el operador lee historial y supervisor; terminal.agent.trace[s] es API de agentes y no entra aquí.
   'agent.traces.list', 'agent.traces.detail', 'supervisor.read', 'supervisor.configure', 'supervisor.refresh',

@@ -46,9 +46,33 @@ case $name in
     fi
     hooks=1
     for arg do case $arg in --settings|--settings=*) hooks= ;; esac; done
-    if [ -n "$hooks" ] && [ -z "$PHANTOM_AGENT_HOOKS_OFF" ] && [ -n "$PHANTOM_AGENT_CLI" ] && [ -n "$PHANTOM_TERMINAL_SESSION_ID" ]; then
-      settings='{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"SubagentStart":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"Stop":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"SubagentStop":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"PreToolUse":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"PostToolUse":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"PostToolUseFailure":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}]}}'
-      exec "$real" --append-system-prompt "$(cat "$policy")" --settings "$settings" "$@"
+    # Hooks (ADR 0012): with the host's loopback listener they are native http
+    # hooks with this session's token, so no process starts per event. Observation
+    # answers at once (5 s cap). PermissionRequest may wait for an answer from the
+    # app; on failure or timeout there is no decision (onFailure stays "continue"),
+    # so the TUI dialog, shown at the same time, still decides: no decision is not
+    # a deny. Without the listener the old async command hooks remain.
+    if [ -n "$hooks" ] && [ -z "$PHANTOM_AGENT_HOOKS_OFF" ] && [ -n "$PHANTOM_TERMINAL_SESSION_ID" ]; then
+      settings=
+      case ${PHANTOM_HOOKS_URL-} in
+        http://127.0.0.1:[0-9]*)
+          case ${PHANTOM_HOOKS_URL#http://127.0.0.1:} in *[!0-9]*) ;; *)
+            wait=${PHANTOM_HOOKS_PERMISSION_TIMEOUT:-130}
+            case $wait in ''|*[!0-9]*) wait=130 ;; esac
+            if [ -n "$PHANTOM_HOOKS_TOKEN" ]; then
+              settings='{"hooks":{'; sep=
+              for event in SessionStart SessionEnd SubagentStart SubagentStop Stop StopFailure PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit Notification PermissionRequest; do
+                limit=5; [ "$event" = PermissionRequest ] && limit=$wait
+                settings="$settings$sep\"$event\":[{\"hooks\":[{\"type\":\"http\",\"url\":\"$PHANTOM_HOOKS_URL/hooks/$event\",\"headers\":{\"Authorization\":\"Bearer \$PHANTOM_HOOKS_TOKEN\"},\"allowedEnvVars\":[\"PHANTOM_HOOKS_TOKEN\"],\"timeout\":$limit}]}]"; sep=,
+              done
+              settings="$settings}}"
+            fi ;;
+          esac ;;
+      esac
+      if [ -z "$settings" ] && [ -n "$PHANTOM_AGENT_CLI" ]; then
+        settings='{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"SubagentStart":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"Stop":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"SubagentStop":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"PreToolUse":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"PostToolUse":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}],"PostToolUseFailure":[{"hooks":[{"type":"command","command":"\"${PHANTOM_AGENT_NODE:-node}\" \"$PHANTOM_AGENT_CLI\" subagent","async":true}]}]}}'
+      fi
+      [ -z "$settings" ] || exec "$real" --append-system-prompt "$(cat "$policy")" --settings "$settings" "$@"
     fi
     exec "$real" --append-system-prompt "$(cat "$policy")" "$@" ;;
   codex)
