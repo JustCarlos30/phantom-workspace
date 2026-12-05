@@ -84,6 +84,25 @@ test('concurrent panels serialize CLI calls and a failure does not block the nex
   assert.deepEqual(results.map(result => result.status), ['rejected', 'fulfilled', 'fulfilled']);
 });
 
+test('CLI calls reach the workshop in arrival order even if the first prepares slowly', async t => {
+  const f = await workshop(t);
+  let active = 0, maximum = 0;
+  const order = [];
+  const context = {
+    getWorkspace: async id => { if (id === 'slow') await new Promise(resolve => setTimeout(resolve, 30)); return { id, path: f.root }; },
+    execFile: async (file, args) => {
+      order.push(JSON.parse(args[5]).n); active++; maximum = Math.max(maximum, active);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      active--;
+      return { stdout: '{"schemaVersion":1,"comments":[]}' };
+    }
+  };
+  const call = (n, workspaceId) => videoReview('review.list', { slug: 'demo', workspaceId, input: { n } }, context);
+  await Promise.all([call(1, 'slow'), call(2, 'a'), call(3, 'b')]);
+  assert.deepEqual(order, [1, 2, 3]);
+  assert.equal(maximum, 1);
+});
+
 test('requires one JSON object and schemaVersion 1 where applicable', async t => {
   const f = await workshop(t);
   for (const stdout of ['{}\n{}', 'log\n{}', '[]', 'null', '{"schemaVersion":2}', '{}']) {
