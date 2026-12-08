@@ -1,0 +1,7 @@
+{
+  "id": "phantom-harness-integrar",
+  "version": "1.0.0",
+  "description": "Integra ramas que tocan packages/harness del monorepo de Phantom Workspace: archivos protegidos, judgeRequired y evidencia de judge, compatibilidad de datos aditiva, tests y fallos conocidos, conflictos típicos y reinstalación global tras integrar. Úsala junto a branch.integrate cuando la rama cambie el harness.",
+  "actions": ["harness.integrate"],
+  "bodyFile": "SKILL.md"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "phantom-resolver",
+  "version": "1.0.0",
+  "description": "Resuelve un merge en conflicto dentro del worktree de la rama: entiende las dos intenciones, resuelve archivo por archivo con reglas por tipo (código, tests, package.json, lockfiles, documentación, generados), corre los checks y concluye o aborta. Úsala cuando haya que traer la base a una rama y resolver conflictos.",
+  "actions": ["branch.resolve"],
+  "bodyFile": "SKILL.md"
+}

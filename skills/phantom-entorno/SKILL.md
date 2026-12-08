@@ -51,6 +51,8 @@ Comandos (desde el CLI del agente):
 "$PHANTOM_AGENT_NODE" "$PHANTOM_AGENT_CLI" env down SERVICIO
 ```
 
+Todos necesitan la identidad de una terminal de Phantom, y `up`, `run` y `down` además que esa terminal siga viva: la sesión que los corre es la dueña de lo que levanta. Sin `PHANTOM_TERMINAL_SESSION_ID` (la conversación principal de Phantom no lo tiene) fallan con «Falta la identidad de terminal»: no los reintentes; encarga el entorno a una sesión (acción `coord.env`).
+
 1. `env list`: comprueba si el servicio ya existe y de quién es.
 2. Si falta, añádelo a `compose.yaml` dentro del diff de la tarea (que quede en el alcance escrito), con `x-phantom`, puerto publicado solo en `127.0.0.1` y `healthcheck`.
 3. Servicios y perfiles: `env up SERVICIO` o `env up --profile PERFIL`. Jobs: `env run JOB`.

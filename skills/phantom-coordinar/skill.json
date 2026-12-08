@@ -1,0 +1,7 @@
+{
+  "id": "phantom-coordinar",
+  "version": "1.0.0",
+  "description": "Guía a la conversación principal de Phantom (la sesión de abajo) para mover la mesa, abrir sesiones y darles encargos, pedir entornos Docker a una sesión e integrar ramas sin editar archivos. Úsala ante cualquier pedido de Carlos que implique actuar sobre canvas, sesiones, entornos o ramas.",
+  "actions": ["coord.operate", "coord.delegate", "coord.env"],
+  "bodyFile": "SKILL.md"
+}
