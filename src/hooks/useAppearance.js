@@ -37,17 +37,29 @@ export function normalizeAppearance(saved = {}) {
     v: VERSION,
   };
 }
+export const GLOBAL_ACCENT_KEY = 'phantom:studio:global-accent';
+function globalAccent() {
+  try {
+    const key = localStorage.getItem(GLOBAL_ACCENT_KEY);
+    return ACCENTS.some(([accent]) => accent === key) ? key : null;
+  } catch { return null; }
+}
 export function loadAppearance(id) {
+  let value;
   try {
     const saved = JSON.parse(localStorage.getItem(keyFor(id))) || {};
-    return normalizeAppearance(saved);
-  } catch { return normalizeAppearance(); }
+    value = normalizeAppearance(saved);
+  } catch { value = normalizeAppearance(); }
+  const accent = globalAccent();
+  return accent ? { ...value, accent } : value;
 }
 
 export function useAppearance(workspaceId, notify) {
   const [entry, setEntry] = useState(() => ({ id: workspaceId, value: loadAppearance(workspaceId) }));
   // Never copy the previous project's preferences across a workspace switch.
-  const appearance = entry.id === workspaceId ? entry.value : loadAppearance(workspaceId);
+  const base = entry.id === workspaceId ? entry.value : loadAppearance(workspaceId);
+  const global = globalAccent();
+  const appearance = global && global !== base.accent ? { ...base, accent: global } : base;
   useEffect(() => {
     const accent = accentColor(appearance.accent);
     document.documentElement.style.setProperty('--accent', accent);
@@ -55,10 +67,13 @@ export function useAppearance(workspaceId, notify) {
   }, [appearance.accent]);
   const update = change => {
     const next = normalizeAppearance({ ...appearance, ...change, v: VERSION });
-    try { localStorage.setItem(keyFor(workspaceId), JSON.stringify(next)); }
+    try {
+      localStorage.setItem(keyFor(workspaceId), JSON.stringify(next));
+      if (change.accent !== undefined) localStorage.setItem(GLOBAL_ACCENT_KEY, next.accent);
+    }
     catch { notify('No se pudo guardar la apariencia local. Libera espacio y vuelve a intentarlo.', 'error'); return false; }
     setEntry({ id: workspaceId, value: next });
     return true;
   };
-  return { appearance, update, reset: () => update(defaults) };
+  return { appearance, update, reset: () => { const { accent, ...rest } = defaults; return update(rest); } };
 }
