@@ -318,7 +318,8 @@ test('entrega temporal fallida se reintenta con una sola escritura efectiva y de
   const f = await failedRunFixture(t, { terminal: true });
   let attempts = 0, writes = 0;
   f.host.terminals.foreground = () => ({ agent: true });
-  f.host.terminals.write = () => { if (++attempts === 1) throw new Error('temporarily busy'); writes++; };
+  // El aviso escribe el texto y después el Enter aparte (pty-submit): solo cuentan las escrituras del texto.
+  f.host.terminals.write = (_id, data) => { if (data === '\r') return; if (++attempts === 1) throw new Error('temporarily busy'); writes++; };
   await assert.rejects(f.run(), /another workspace/);
   f.repeat();
   await until(() => writes === 1);
