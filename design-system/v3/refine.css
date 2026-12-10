@@ -1,0 +1,138 @@
+/* Sistema v3 · refinamiento (propuesta). Solo Storybook.
+   Se activa en cualquier elemento con data-refine. No cambia la composición ni
+   la paleta: sube el contraste de lo que hoy casi no se ve (borde, hover,
+   pantalla de la terminal) y aplica a la Cola las reglas que el resto de
+   pantallas ya cumple. Cada bloque dice qué valor de producción sustituye. */
+
+[data-refine] {
+  /* ---- Borde: un aro, iluminado desde arriba ----
+     Hoy: 8 % plano en todo el contorno (--hairline). El objeto y el lienzo
+     distan 10 niveles de gris y el aro apenas los separa.
+     Propuesta: 20 % en el canto superior que cae a 10 % en 32 px. Los
+     separadores interiores siguen en --hairline (8 %). */
+  --rf-edge: color-mix(in srgb, #fff 10%, transparent);
+  --rf-edge-lit: color-mix(in srgb, #fff 20%, transparent);
+  --rf-edge-hover: color-mix(in srgb, #fff 26%, transparent);
+  --object-ring: linear-gradient(180deg, var(--rf-edge-lit), var(--rf-edge) 32px);
+  --ds-edge-hover: var(--rf-edge-hover);
+
+  /* ---- Hover: se tiene que ver ----
+     Hoy: velo blanco al 4 % (#ffffff0a), pulsado negro al 25 %.
+     Propuesta: 8 % al pasar, 5 % al pulsar, 12 % seleccionado. Entra en 70 ms
+     y sale en 200 ms: responde al instante y no parpadea al recorrer la lista. */
+  --row-hover: #ffffff14;
+  --row-press: #ffffff0d;
+  --row-selected: color-mix(in srgb, var(--surface), #fff 12%);
+  --row-selected-hover: color-mix(in srgb, var(--surface), #fff 15%);
+  --row-selected-press: color-mix(in srgb, var(--surface), #fff 9%);
+  --rf-in: 70ms;
+  --rf-out: 200ms;
+
+  /* ---- Terminal: una pantalla, no un gris más ----
+     Hoy: pozo #0f0f0f sobre tarjeta #141414 (5 niveles) y paleta ANSI lavanda.
+     Propuesta: pantalla #070707, más oscura que el lienzo; tinta #e4e4e4 y
+     líneas pasadas #8c8c8c (6,0:1 sobre la pantalla). */
+  --well-terminal: #070707;
+  --terminal-bg: #070707;
+  --terminal-ink: #e4e4e4;
+  --rf-terminal-dim: #8c8c8c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-refine] { --rf-in: 0ms; --rf-out: 0ms; }
+}
+
+/* ================= Borde ================= */
+
+/* Producción fija el aro del panel del lienzo en plano; aquí vuelve a la luz
+   superior, sube con el puntero y conserva la tinta de foco al seleccionar. */
+[data-refine] .canvas-node { --object-ring: linear-gradient(180deg, var(--rf-edge-lit), var(--rf-edge) 32px); }
+[data-refine] .canvas-node:hover:not(.focused, .selected) { --object-ring: linear-gradient(180deg, color-mix(in srgb, #fff 34%, transparent), var(--rf-edge-hover) 32px); }
+[data-refine] .canvas-node::before { transition: opacity var(--rf-out) var(--ds-ease); }
+
+/* ================= Hover ================= */
+
+/* Asimetría: las transiciones de fila y control usan --ds-dur-1 y --dur-fast;
+   en reposo valen la salida (200 ms) y bajo el puntero la entrada (70 ms). */
+[data-refine] { --ds-dur-1: var(--rf-out); --dur-fast: var(--rf-out); }
+@media (hover: hover) {
+  [data-refine] :is(button, summary, [role="button"], .rail-panel-row):hover { --ds-dur-1: var(--rf-in); --dur-fast: var(--rf-in); }
+  /* La fila bajo el puntero sube a tinta: título y marca, no solo el velo. */
+  [data-refine] .project-rail .rail-panel-row:hover :is(.rail-panel-label, .rail-agent-mark) { color: var(--ink); }
+  [data-refine] .project-rail .rail-action:hover > span:first-child { color: var(--ink); }
+  [data-refine] .project-rail .rail-usage-row:hover .rail-usage-ic { color: var(--ink); }
+}
+[data-refine] .project-rail :is(.rail-panel-label, .rail-agent-mark, .rail-action > span:first-child, .rail-usage-ic) { transition: color var(--rf-out) var(--ds-ease); }
+
+/* Botones con aro: el borde responde, no solo el relleno. */
+[data-refine] .pt-card-action:not(.is-primary) { box-shadow: inset 0 0 0 1px var(--rf-edge); }
+@media (hover: hover) {
+  [data-refine] .pt-card-action:not(.is-primary):hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--rf-edge-hover); }
+}
+[data-refine] :is(.pt-card-action, .fh-button, .inc-button):active:not(:disabled) { transform: translateY(.5px); }
+
+/* ================= Sidebar ================= */
+
+/* Grupos a 16 px en vez de 24: la lista gana una fila a la vista sin apretar. */
+[data-refine] .project-rail .rail-session-group + .rail-session-group,
+[data-refine] .project-rail .rail-panel-group + .rail-panel-group { margin-top: var(--ds-space-4); }
+/* La cuenta del grupo pasa a mono: se lee como dato, no como parte del rótulo. */
+[data-refine] .project-rail .rail-group-label .rail-count { font-family: var(--mono); color: var(--ink-3); }
+/* Seleccionada: el paso de 12 % y su barra de acento de 2 px, ahora a toda la altura útil. */
+[data-refine] .project-rail .rail-panels .rail-panel-row.selected::before { inset-block: 8px; }
+/* El segmentado se apoya en un carril con hairline: hoy flota sin borde sobre el rail. */
+[data-refine] .project-rail .rail-heading .rail-seg { box-shadow: inset 0 0 0 1px var(--hairline); }
+/* El pie se separa de la lista con el mismo hairline que Buscar y Bandeja. */
+[data-refine] .project-rail > .rail-usage { padding-top: var(--ds-space-2); background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; }
+
+/* ================= Terminal ================= */
+
+/* La pantalla queda hundida: una línea de sombra arriba la separa de la cabecera. */
+[data-refine] .pt-card-screen { box-shadow: inset 0 1px 0 #000, inset 0 2px 0 color-mix(in srgb, #fff 3%, transparent); }
+[data-refine] .pt-card-screen pre { color: var(--rf-terminal-dim); }
+[data-refine] .pt-card-screen .pt-card-line.is-current { color: var(--terminal-ink); }
+/* El cursor es la señal de que trabaja: lima, como «Trabajando». */
+[data-refine] .pt-card-caret { background: var(--working); }
+[data-refine] .pt-card-kbd { box-shadow: inset 0 0 0 1px var(--rf-edge); color: var(--muted); }
+
+/* ================= Cola (Incorporaciones) ================= */
+
+/* Resumen: cifras sobre el panel, sin losa gris; el dato en mono tabular. */
+[data-refine] .inc { gap: var(--ds-space-5); }
+[data-refine] .inc-resumen { gap: var(--ds-space-4) var(--ds-space-5); padding: 0 var(--ds-space-1) var(--ds-space-4); border-radius: 0; background: linear-gradient(var(--hairline), var(--hairline)) left bottom / 100% 1px no-repeat; }
+[data-refine] .inc-resumen dt { color: var(--ink-3); font: var(--t-micro); }
+[data-refine] .inc-resumen dd { margin-top: var(--ds-space-1); font: 600 16px/24px var(--mono); letter-spacing: -.01em; }
+
+/* Grupos: un objeto con aro y filas separadas por hairline, en vez de losas
+   grises a 2 px. La fila abierta es la única con relleno. */
+[data-refine] .inc-group { gap: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--rf-edge); }
+[data-refine] .inc-item { background: none; }
+[data-refine] .inc-item + .inc-item { background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; }
+[data-refine] .inc-item.is-open { background-color: var(--fill); }
+[data-refine] .inc-line { min-height: 56px; padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-2) var(--ds-space-4); }
+[data-refine] .inc-item > .inc-review-body { padding: 0 var(--ds-space-4) var(--ds-space-4); }
+[data-refine] .inc-why { padding: 0 var(--ds-space-4) var(--ds-space-4); }
+[data-refine] .inc-section { gap: var(--ds-space-2); }
+[data-refine] .inc-heading, [data-refine] .tw-content .inc-heading { color: var(--ink-3); font: var(--t-micro); }
+
+/* Estado: punto con tono y palabra en tinta; ni píldora ni frase en color. */
+[data-refine] .inc-chip { height: auto; padding: 0; border-radius: 0; background: none; color: var(--ink); font: var(--t-support); }
+[data-refine] .inc-chip::before { background: var(--tone); }
+[data-refine] .inc-chip:not([data-tone="working"], [data-tone="danger"], [data-tone="success"]) { color: var(--muted); }
+[data-refine] .inc p.tw-warning { display: flex; align-items: baseline; gap: var(--ds-space-2); max-width: none; margin: 0; padding: 0 var(--ds-space-1); border-radius: 0; background: none; color: var(--muted); font: var(--t-support); }
+[data-refine] .inc p.tw-warning::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--attention); transform: translateY(-1px); }
+
+/* Interruptor de Configuración (32 × 18, pulgar de 12): el de 44 × 26 ya estaba derogado. */
+[data-refine] .inc-switch { width: 32px; height: 18px; padding: 3px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--rf-edge); }
+[data-refine] .inc-switch i { width: 12px; height: 12px; background: var(--muted); }
+[data-refine] .inc-switch[aria-checked="true"] { background: var(--on); box-shadow: none; }
+[data-refine] .inc-switch[aria-checked="true"] i { transform: translateX(14px); background: var(--on-ink); }
+
+/* Una acción principal por fila; el resto baja a relleno sin aro, y «Ver cambios» a texto. */
+[data-refine] .inc-button:not(.is-primary) { color: var(--muted); }
+[data-refine] .fh-button:not(.is-primary, .is-quiet) { background: var(--fill); box-shadow: none; }
+@media (hover: hover) {
+  [data-refine] .fh-button:not(.is-primary, .is-quiet):hover:not(:disabled) { background: var(--fill-3); box-shadow: none; }
+}
+[data-refine] .fh-actions { gap: var(--ds-space-2); }
+[data-refine] .mp-missing-list i { border-radius: var(--r-mark); font-family: var(--mono); }

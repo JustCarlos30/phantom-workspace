@@ -1,0 +1,86 @@
+/* Sistema v3 · página «Refinamiento · antes y después» (prefijo rf-). Solo Storybook.
+   La raíz no lleva data-refine: la columna «Hoy» monta producción con su CSS
+   y solo la columna «Propuesta» recibe la capa de design-system/v3/refine.css. */
+
+.rf { display: grid; gap: var(--ds-space-7); max-width: 1440px; margin: 0 auto; padding: var(--ds-space-5) var(--ds-space-4) var(--ds-space-7); color: var(--ink); font: var(--t-body); }
+.rf ::selection { background: var(--accent); color: var(--primary-ink); }
+.rf-head { display: grid; gap: var(--ds-space-2); }
+.rf-head h1 { margin: 0; font: var(--t-display); letter-spacing: -.01em; text-wrap: balance; }
+.rf-head p, .rf-sec-head p { max-width: 72ch; margin: 0; color: var(--muted); text-wrap: pretty; }
+
+.rf-sec { display: grid; gap: var(--ds-space-4); min-width: 0; }
+.rf-sec-head { display: grid; gap: var(--ds-space-1); }
+.rf-sec-head h2 { margin: 0; font: var(--t-title); }
+.rf-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-5); align-items: start; min-width: 0; }
+.rf-col { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.rf-col-label { margin: 0; color: var(--ink-3); font: var(--t-micro); }
+.rf-next > .rf-col-label { color: var(--ink); }
+@media (max-width: 900px) { .rf-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Qué cambia: término y valor en dos columnas, sin viñetas. */
+.rf-changes { display: grid; grid-template-columns: max-content minmax(0, 72ch); gap: var(--ds-space-2) var(--ds-space-4); margin: 0; padding: var(--ds-space-3) 0 0; list-style: none; background: linear-gradient(var(--hairline), var(--hairline)) left top / 100% 1px no-repeat; font: var(--t-support); }
+.rf-changes > li { display: contents; }
+.rf-changes b { color: var(--ink); font-weight: 500; }
+.rf-changes span { color: var(--muted); }
+@media (max-width: 600px) { .rf-changes { grid-template-columns: minmax(0, 1fr); } .rf-changes b { margin-top: var(--ds-space-2); } }
+
+/* ---------- Iconos ---------- */
+.rf-icons { display: grid; gap: var(--ds-space-4); min-width: 0; }
+.rf-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--ds-space-1) var(--ds-space-3); margin: 0; padding: var(--ds-space-3); list-style: none; border-radius: var(--r-obj); background: var(--surface); }
+.rf-icon-grid > li { display: flex; align-items: center; gap: var(--ds-space-2); min-width: 0; height: 32px; color: var(--ink); }
+.rf-icon-grid > li > .shell-icon { color: var(--ink); }
+.rf-icon-grid > li > span { overflow: hidden; margin-left: var(--ds-space-1); color: var(--muted); font: var(--t-support); text-overflow: ellipsis; white-space: nowrap; }
+.rf-icon-use { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-4); }
+.rf-dock { display: inline-flex; gap: 2px; padding: var(--ds-space-1); border-radius: var(--r-obj); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-chrome); }
+.rf-dock > button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-ctl); background: none; color: var(--muted); transition: background-color var(--ds-dur-1) var(--ds-ease), color var(--ds-dur-1) var(--ds-ease); }
+.rf-dock > button:hover { background: var(--row-hover); color: var(--ink); }
+.rf-dock > button[aria-pressed="true"] { background: var(--row-selected); color: var(--ink); }
+.rf-dock > button:focus-visible { outline: var(--focus-width) solid var(--focus-ink); outline-offset: -2px; }
+.rf-nav { display: grid; grid-template-columns: repeat(2, 168px); gap: 2px var(--ds-space-2); margin: 0; padding: var(--ds-space-2); list-style: none; border-radius: var(--r-obj); background: var(--surface); }
+.rf-nav > li { display: flex; align-items: center; gap: var(--ds-space-3); height: 32px; padding: 0 var(--ds-space-2); border-radius: var(--r-ctl); color: var(--muted); font: var(--t-control); }
+.rf-nav > li[data-s="selected"] { background: var(--row-selected); color: var(--ink); }
+.rf-nav > li[data-s="selected"] .shell-icon { color: var(--ink); }
+
+/* ---------- Hover y borde: estados fijados para compararlos sin puntero ---------- */
+.rf-states { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-4); padding: var(--ds-space-4); border-radius: var(--r-obj); background: var(--bg); box-shadow: inset 0 0 0 1px var(--hairline); }
+.rf-rows { display: grid; gap: var(--row-air); max-width: 360px; margin: 0; padding: var(--ds-space-2); list-style: none; border-radius: var(--r-obj); background: var(--surface); }
+.rf-row { position: relative; display: flex; align-items: center; gap: var(--ds-space-3); height: 36px; padding: 0 var(--ds-space-2); border-radius: var(--r-ctl); color: var(--muted); font: var(--t-control); }
+.rf-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-row > small { flex: none; color: var(--ink-3); font: var(--t-micro); }
+.rf-row[data-s="hover"] { background: var(--row-hover); }
+.rf-row[data-s="press"] { background: var(--row-press); }
+.rf-row[data-s="selected"] { background: var(--row-selected); color: var(--ink); }
+.rf-row[data-s="selected"] .shell-icon { color: var(--ink); }
+.rf-row[data-s="selected"]::before { content: ""; position: absolute; inset-block: 8px; left: 0; width: 2px; border-radius: var(--r-pill); background: var(--accent); }
+.rf-today .rf-row[data-s="selected"]::before { inset-block: 4px; }
+.rf-next .rf-row:is([data-s="hover"], [data-s="press"]), .rf-next .rf-row:is([data-s="hover"], [data-s="press"]) .shell-icon { color: var(--ink); }
+.rf-objs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); }
+.rf-obj { position: relative; display: flex; align-items: flex-end; height: 96px; padding: var(--ds-space-3); border-radius: var(--r-obj); background: var(--surface); color: var(--muted); font: var(--t-support); }
+.rf-obj::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: var(--rf-ring); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.rf-obj[data-s="selected"]::before { padding: 1.5px; background: var(--focus-ink); }
+.rf-today .rf-obj { --rf-ring: linear-gradient(var(--hairline), var(--hairline)); }
+.rf-today .rf-obj[data-s="hover"] { --rf-ring: linear-gradient(var(--ds-edge-hover), var(--ds-edge-hover)); }
+.rf-next .rf-obj { --rf-ring: var(--object-ring); }
+.rf-next .rf-obj[data-s="hover"] { --rf-ring: linear-gradient(180deg, color-mix(in srgb, #fff 34%, transparent), var(--rf-edge-hover) 32px); }
+
+/* ---------- Sidebar ---------- */
+.rf-rail { display: flex; height: 720px; padding: var(--ds-space-2); border-radius: var(--r-obj); background: var(--bg); box-shadow: inset 0 0 0 1px var(--hairline); }
+.rf-rail .project-rail { border-radius: var(--r-obj); }
+.rf-rail > .v3sp-frame--fixed { height: 100%; }
+
+/* ---------- Terminal ---------- */
+.rf-terminal { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.rf-terminal .canvas-node { display: flex; flex-direction: column; overflow: hidden; }
+.rf-terminal .canvas-node > .node-body { flex: 1; min-height: 0; }
+/* Producción aplica estas dos reglas bajo .canvas; la muestra no tiene lienzo. */
+.rf-today .canvas-node { --object-ring: linear-gradient(var(--hairline), var(--hairline)); }
+.rf-today .canvas-node:hover { --object-ring: linear-gradient(var(--ds-edge-hover), var(--ds-edge-hover)); }
+.rf-ansi { display: grid; gap: var(--ds-space-3); margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--r-obj); box-shadow: inset 0 0 0 1px var(--hairline); }
+.rf-ansi pre { margin: 0; overflow: auto; font: var(--t-code); white-space: pre; }
+.rf-ansi figcaption { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; max-width: 320px; }
+.rf-ansi figcaption > i { height: 12px; border-radius: 2px; }
+
+/* ---------- Cola ---------- */
+.rf-panel { min-width: 0; padding: var(--ds-space-4); border-radius: var(--r-obj); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+
+@media (prefers-reduced-motion: reduce) { .rf-dock > button { transition: none; } }

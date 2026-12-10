@@ -53,7 +53,7 @@ const CHANGES = [
 /* ---------- Hoy: el rail de producción ---------- */
 
 // Mismo montaje que src/App.jsx (aside#project-rail): cabecera, Buscar y Bandeja, lista y pie.
-function RailToday({ scenario: s, collapsed = false, onCollapse, frameRef, className = '', initialMenu = null }) {
+export function RailToday({ scenario: s, collapsed = false, onCollapse, frameRef, className = '', initialMenu = null }) {
   const [menu, setMenu] = useState(initialMenu);
   const workspace = s.workspace;
   const status = s.connection.status;
