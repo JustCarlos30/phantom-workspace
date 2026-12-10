@@ -570,7 +570,10 @@ test('Claude shim prefers http hooks with the session token when the host listen
   assert.equal(argv[4],'hi');
   const hooks=JSON.parse(argv[3]).hooks;
   assert.deepEqual(Object.keys(hooks).sort(),['Notification','PermissionRequest','PostToolUse','PostToolUseFailure','PreToolUse','SessionEnd','SessionStart','Stop','StopFailure','SubagentStart','SubagentStop','UserPromptSubmit']);
+  // Claude Code descarta http en SessionStart/SessionEnd: esos dos siguen como command async (uno por sesión).
+  for(const event of ['SessionStart','SessionEnd']) assert.deepEqual(hooks[event],[{hooks:[{type:'command',command:'"${PHANTOM_AGENT_NODE:-node}" "$PHANTOM_AGENT_CLI" subagent',async:true}]}]);
   for(const [event,entries] of Object.entries(hooks)) {
+    if(['SessionStart','SessionEnd'].includes(event)) continue;
     assert.equal(entries.length,1);assert.equal(entries[0].matcher,undefined);
     // The token never enters argv: Claude interpolates it from the environment into the header.
     assert.deepEqual(entries[0].hooks,[{type:'http',url:`http://127.0.0.1:41234/hooks/${event}`,headers:{Authorization:'Bearer $PHANTOM_HOOKS_TOKEN'},allowedEnvVars:['PHANTOM_HOOKS_TOKEN'],timeout:event==='PermissionRequest'?130:5}]);
@@ -582,7 +585,9 @@ test('Claude shim prefers http hooks with the session token when the host listen
   assert.ok(commands(run('claude',['hi'],{...env,PHANTOM_HOOKS_TOKEN:''})));
   assert.equal(JSON.parse(run('claude',['hi'],{...env,PHANTOM_HOOKS_PERMISSION_TIMEOUT:'x'})[3]).hooks.PermissionRequest[0].hooks[0].timeout,130);
   // Http hooks need no CLI path; the session identity and the user's own --settings / HOOKS_OFF still rule.
-  assert.ok(run('claude',['hi'],{...env,PHANTOM_AGENT_CLI:''}).includes('--settings'));
+  const noCli=run('claude',['hi'],{...env,PHANTOM_AGENT_CLI:''});
+  assert.ok(noCli.includes('--settings'));
+  assert.equal(JSON.parse(noCli[3]).hooks.SessionStart,undefined,'sin CLI no hay command para inicio/fin');
   assert.deepEqual(run('claude',['--settings','{}','hi'],env),['--append-system-prompt',policy.replace(/\n+$/,''),'--settings','{}','hi']);
   assert.deepEqual(run('claude',['hi'],{...env,PHANTOM_AGENT_HOOKS_OFF:'1'}),['--append-system-prompt',policy.replace(/\n+$/,''),'hi']);
   assert.deepEqual(run('claude',['hi'],{...env,PHANTOM_TERMINAL_SESSION_ID:''}),['--append-system-prompt',policy.replace(/\n+$/,''),'hi']);
