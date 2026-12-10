@@ -460,14 +460,14 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 /* Acciones: botones fantasma de 28 px que flotan sobre el final de la fila, antes del interruptor.
    En reposo no ocupan sitio; aparecen con hover o foco dentro del panel. */
 .canvas-node > .node-header > .node-actions { position: absolute; top: 0; right: 8px; bottom: 0; display: flex; align-items: center; gap: 2px; padding-left: 12px; background: var(--surface); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
-.canvas-node > .node-header:has(> .pc-modes) > .node-actions { right: calc(28px * 2 + 22px); }
+.canvas-node > .node-header:has(> .pc-modes) > .node-actions { right: calc(32px * 2 + 22px); }
 .canvas-node:is(:hover, :focus-within, .focused) > .node-header > .node-actions { opacity: 1; }
 @media (hover: none) { .canvas-node > .node-header > .node-actions { opacity: 1; } }
 .canvas-node > .node-header > .node-actions > .icon-button { flex: none; }
 /* Interruptor Chat · Terminal: dos casillas de 28 × 24 con icono; la palabra queda para el lector de pantalla. */
-.app-shell .canvas-node > .node-header > .pc-modes.control-segmented { --seg-height: 28px; --seg-pad: 2px; --seg-gap: 2px; flex: none; margin-left: auto; }
+.app-shell .canvas-node > .node-header > .pc-modes.control-segmented { --seg-height: 32px; --seg-pad: 2px; --seg-gap: 2px; flex: none; margin-left: auto; }
 .canvas-node > .node-header > :is(.panel-now, .panel-age) ~ .pc-modes { margin-left: 0; }
-.app-shell .canvas-node > .node-header > .pc-modes.control-segmented > button { width: 28px; min-width: 28px; padding: 0; }
+.app-shell .canvas-node > .node-header > .pc-modes.control-segmented > button { width: 32px; min-width: 32px; padding: 0; }
 .app-shell .canvas-node > .node-header > .pc-modes.control-segmented > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .canvas-node > .node-header > .pc-modes > button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--ds-edge-focus), var(--ds-focus-ring); }
 .canvas-node.is-dragging { box-shadow: var(--shadow-float); border-color: var(--hairline); z-index: 6; }

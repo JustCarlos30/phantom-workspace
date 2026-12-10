@@ -37,7 +37,7 @@ test('las acciones flotan al final de la fila y solo se ven con hover o foco', (
   assert.ok(rule);
   assert.match(rule, /position: absolute; top: 0; right: 8px; bottom: 0;/);
   assert.match(rule, /opacity: 0;/);
-  assert.match(canvasCss, /\.canvas-node > \.node-header:has\(> \.pc-modes\) > \.node-actions \{ right: calc\(28px \* 2 \+ 22px\); \}/);
+  assert.match(canvasCss, /\.canvas-node > \.node-header:has\(> \.pc-modes\) > \.node-actions \{ right: calc\(32px \* 2 \+ 22px\); \}/);
   assert.match(canvasCss, /\.canvas-node:is\(:hover, :focus-within, \.focused\) > \.node-header > \.node-actions \{ opacity: 1; \}/);
   assert.match(canvasCss, /@media \(hover: none\) \{ \.canvas-node > \.node-header > \.node-actions \{ opacity: 1; \} \}/);
   assert.match(canvasCss, /\.node-actions > \.icon-button \{ flex: none; \}/);
@@ -83,8 +83,8 @@ test('cabecera: glifo de 16 px en --muted, título en --t-headline y rótulo hai
 test('el interruptor Chat · Terminal cierra la cabecera de toda sesión', () => {
   assert.match(node, /import \{ ModeSwitch \} from '\.\.\/chat\/ChatPermissions';/);
   assert.match(node, /<\/span>\n\s*\{node\.type === 'terminal' && !small && <ModeSwitch node=\{node\} workspace=\{workspace\} api=\{api\} notify=\{notify\} disabled=\{!!provider && state === 'working'\} \/>\}\n\s*<\/header>/);
-  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented \{ --seg-height: 28px; --seg-pad: 2px; --seg-gap: 2px; flex: none; margin-left: auto; \}/);
-  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented > button \{ width: 28px; min-width: 28px; padding: 0; \}/);
+  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented \{ --seg-height: 32px; --seg-pad: 2px; --seg-gap: 2px; flex: none; margin-left: auto; \}/);
+  assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented > button \{ width: 32px; min-width: 32px; padding: 0; \}/);
   assert.match(canvasCss, /\.node-header > \.pc-modes\.control-segmented > button > span \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);/);
   assert.match(modes, /aria-label="Interfaz de la sesión"/);
   assert.match(modes, /<MessageSquare size=\{14\} aria-hidden="true" \/> : <SquareTerminal size=\{14\} aria-hidden="true" \/>/);

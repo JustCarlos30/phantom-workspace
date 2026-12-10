@@ -89,8 +89,14 @@
    a 14 px icon, the verb, the object, meta on the right and a caret that is always visible on what opens. */
 .pc-tool { position: relative; border-radius: var(--r-ctl); transition: opacity var(--dur-enter) var(--ease-settle), transform var(--dur-enter) var(--ease-settle); }
 @starting-style { .pc-tool { opacity: 0; transform: translateY(4px); } }
-.pc-tool-row { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 24px; min-width: 0; margin: 0; padding: 2px var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); list-style: none; }
-.pc-tool-row.is-nested { min-height: 24px; padding-inline: var(--ds-space-2); }
+.pc-tool-row { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 28px; min-width: 0; margin: 0; padding: 2px var(--row-px); border-radius: var(--r-row); color: var(--muted); font: var(--t-support); list-style: none; }
+.pc-tool-row.is-nested { min-height: 28px; padding-inline: var(--ds-space-2); }
+.pc-tool + .pc-tool { margin-top: 2px; }
+.pc-step-tip { position: fixed; inset: auto; margin: 0; display: none; flex-direction: column; gap: 2px; max-width: min(560px, 90vw); max-height: 240px; overflow: auto; padding: 8px 12px; border: 0; border-radius: var(--r-group); background: var(--surface-3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-chrome); pointer-events: none; animation: bar-tip-in var(--ds-dur-1) var(--ds-ease) backwards; }
+.pc-step-tip:popover-open { display: flex; }
+.pc-step-tip-name { color: var(--ink-3); font: var(--t-micro); }
+.pc-step-tip-text { font: var(--t-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .pc-step-tip { animation: none; } }
 .pc-tool-row::-webkit-details-marker { display: none; }
 summary.pc-tool-row { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 summary.pc-tool-row:hover { background: var(--row-hover); }
@@ -122,7 +128,7 @@ details[open] > summary > .pc-tool-caret { transform: rotate(90deg); }
   .pc-tool.is-running > .pc-tool-row > .pc-tool-label, .pc-tool.is-running > details > .pc-tool-row > .pc-tool-label { animation: none; background: none; color: var(--ink); }
 }
 /* The object of a step is a quiet code chip; a path keeps its folder muted and its file name in ink. */
-.pc-tool-row > .pc-tool-detail { flex: 0 1 auto; padding: 0 6px; border-radius: var(--r-mark); background: var(--surface-2); color: var(--ink); }
+.pc-tool-row > .pc-tool-detail { flex: 0 1 auto; padding: 2px 6px; border-radius: var(--r-mark); background: var(--surface-2); color: var(--ink); }
 .pc-tool-row > .pc-tool-detail.is-code { font: var(--t-code); }
 .pc-path-dir { color: var(--muted); }
 .pc-path-base { color: var(--ink); }
@@ -447,8 +453,8 @@ pre.pc-phantom-reason { font: var(--t-code); }
 /* Dictating: the level bar opens the line and the transcript follows it. */
 .pc-input:has(> .voice-level) :is(textarea, .voice-live) { text-indent: 36px; }
 .pc-field { container: pc-isle / inline-size; }
-.pc-controls { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: calc(var(--ds-space-2) * -1); padding: 0; color: var(--muted); font: var(--t-support); cursor: default; }
-.pc-selectors { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; }
+.pc-controls { display: flex; align-items: center; gap: var(--ds-space-1); min-width: 0; margin-left: calc(var(--ds-space-2) * -1); padding: 0; color: var(--muted); font: var(--t-support); cursor: default; }
+.pc-selectors { display: flex; flex: 0 1 auto; align-items: center; gap: var(--ds-space-1); min-width: 0; }
 .pc-selectors:empty { display: none; }
 .pc-selectors > * { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .pc-selectors > .pc-session-settings { flex: none; }
@@ -474,7 +480,7 @@ pre.pc-phantom-reason { font: var(--t-code); }
 .pc-selectors > .pc-me > .pc-me-trigger > svg { flex: none; }
 .pc-selectors > .pc-me > .pc-me-panel input { height: 34px; }
 .pc-selectors > .pc-me > .pc-me-panel { left: 0; right: 0; width: auto; max-width: min(360px, 100%); }
-.pc-composer-send { display: flex; flex: none; align-items: center; gap: 2px; min-width: 0; margin-left: auto; }
+.pc-composer-send { display: flex; flex: none; align-items: center; gap: var(--ds-space-1); min-width: 0; margin-left: auto; }
 .pc-composer-send > button { flex-shrink: 0; }
 /* Context meter: a 28 × 3 px bar and the share; neutral at every level. */
 .pc-controls > .pc-context-wrap { position: static; flex: none; }
