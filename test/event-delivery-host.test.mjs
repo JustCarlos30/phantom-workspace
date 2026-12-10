@@ -77,6 +77,7 @@ async function fixture(t, { harness = fakeHarness(), escalateAfterMs = 400, heal
     deliveryOptions: {
       foreground: (id) => (foreground.has(id) ? { command: 'claude', agent: 'claude', shell: false } : null),
       write: (id, data) => { writes.push({ id, data }); },
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, Math.min(ms, 5))),
       chatSend: (sub, message) => { chatSends.push({ id: sub.id, message }); },
       delivery: { windowMs: 20, retryMs: 40, escalateAfterMs },
       events,
@@ -121,7 +122,8 @@ test('un bloqueo de una tarea con dueño llega como aviso a la terminal dueña c
   owned(f, node, P);
   f.harness.push({ id: 'e1', taskId: C, parentTaskId: P, type: 'task.blocked', payload: { reason: 'budget exhausted: maxTokens' } });
   const [sent] = await until(() => { const found = sentTo(f, sessionId, C); return found.length && found; });
-  assert.ok(sent.data.endsWith('\r') && !sent.data.slice(0, -1).includes('\n'), 'una sola línea más \\r');
+  assert.ok(!sent.data.includes('\n') && !sent.data.endsWith('\r'), 'una sola línea sin \\r');
+  await until(() => f.writes.some((w) => w.id === sessionId && w.data === '\r'));
   assert.match(sent.data, /Aviso automático de Phantom Workspace/);
   assert.match(sent.data, /blocked/);
 });

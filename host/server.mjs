@@ -28,6 +28,7 @@ import { handleReference, forgetNode, mentionBrief } from './references.mjs';
 import { MobileAccess } from './mobile.mjs';
 import { agentProjects, resolveHandoffProject, validateHandoff, handoffCommand, handoffPosition, createHandoffLimit } from './handoffs.mjs';
 import { deliverToOrchestrator } from './orchestrator-route.mjs';
+import { submitToPty, promptHolds } from './pty-submit.mjs';
 import { validateLaunch, createProcessLimit, processList, validateEnv, createEnvLimit } from './processes.mjs';
 import { AndroidGateway } from './android-gateway.mjs';
 import { publicSettings, portableSettings } from './public-settings.mjs';
@@ -257,7 +258,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       if(!session||session.status!=='running'||session.nodeId!==node.id)return {reason:'El PTY no está disponible; no se puede continuar esta sesión'};
       if(!foreground(session.id)?.agent)return {retry:true,reason:'No hay un agente en primer plano; aviso sin entregar'};
       if(!wakeLimit.available(node.id))return {reason:'Tope de avisos automáticos alcanzado'};
-      try{ptyWrite(session.id,message+'\r');}catch(error){return {retry:true,reason:error.message};}
+      try{await submitToPty({write:ptyWrite,id:session.id,text:message,sleep:deliveryOptions?.sleep,pending:()=>{try{return promptHolds(terminals.tail(session.id,12).lines,message);}catch{return false;}}});}catch(error){return {retry:true,reason:error.message};}
       wakeLimit.allow(node.id);
       return {};
     },
@@ -355,7 +356,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
     }
     let session;try{session=terminals.get(node.data.sessionId);}catch{}
     if(!session||session.status!=='running'||session.nodeId!==node.id||!foreground(session.id)?.agent)return {};
-    try{ptyWrite(session.id,message+'\r');return {delivered:true};}catch{return {};}
+    try{await submitToPty({write:ptyWrite,id:session.id,text:message,sleep:deliveryOptions?.sleep,pending:()=>{try{return promptHolds(terminals.tail(session.id,12).lines,message);}catch{return false;}}});return {delivered:true};}catch{return {};}
   };
   // --- Bus -> agents: the host subscribes on behalf of each live session and delivers text notices through the channel its CLI listens to. ---
   const deliveryTarget=sub=>({workspaceId:sub.workspaceId,nodeId:sub.id});
@@ -438,7 +439,7 @@ export async function createHost({dataDir=dataHome(),handleIntegration,shutdownI
       let channel=null;try{channel=deliveryChannel(sub,node);}catch{}
       if(!channel)return {retry:true,reason:'El destinatario no puede recibir ahora'};
       if(channel==='chat'){await(deliveryOptions?.chatSend?deliveryOptions.chatSend(sub,message):chats.send(store.getWorkspace(sub.workspaceId),node,message));return {delivered:true};}
-      try{ptyWrite(node.data.sessionId,message+'\r');return {delivered:true};}catch(error){return {retry:true,reason:error.message};}
+      try{await submitToPty({write:ptyWrite,id:node.data.sessionId,text:message,sleep:deliveryOptions?.sleep,pending:()=>{try{return promptHolds(terminals.tail(node.data.sessionId,12).lines,message);}catch{return false;}}});return {delivered:true};}catch(error){return {retry:true,reason:error.message};}
     },
     ...deliveryOptions?.delivery,
   });
